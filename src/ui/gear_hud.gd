@@ -9,6 +9,8 @@ const INK := Color(0.95, 0.92, 0.85, 0.95)
 var prompt: Label
 var toast_label: Label
 var bar: ProgressBar             ## issue #309: a hold-to-act progress (the console hack); hidden when unused
+var boss_label: Label            ## issue #902: a boss's name over its health bar, top of the screen
+var boss_bar: ProgressBar
 var _toast_left := 0.0
 var _queued: Array = []          ## [{ text, secs }] tips waiting for the toast on screen to finish
 
@@ -35,6 +37,30 @@ func _ready() -> void:
 	bar.visible = false
 	RetroUI.skin(bar)
 	add_child(bar)
+	boss_label = Label.new()
+	boss_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	boss_label.position = Vector2(-300, 64)
+	boss_label.size = Vector2(600, 24)
+	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_label.add_theme_color_override("font_color", INK)
+	boss_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	boss_label.add_theme_constant_override("outline_size", 4)
+	boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_label.visible = false
+	add_child(boss_label)
+	boss_bar = ProgressBar.new()
+	boss_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	boss_bar.position = Vector2(-200, 90)
+	boss_bar.size = Vector2(400, 8)
+	boss_bar.min_value = 0.0
+	boss_bar.max_value = 1.0
+	boss_bar.step = 0.0
+	boss_bar.show_percentage = false
+	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar.visible = false
+	RetroUI.skin(boss_bar)
+	boss_bar.add_theme_font_size_override("font_size", 4)   # no text in it: a thin bar
+	add_child(boss_bar)
 
 
 func _label(from_bottom: float) -> Label:
@@ -63,6 +89,17 @@ func set_progress(frac: float) -> void:
 		return
 	bar.visible = frac >= 0.0
 	bar.value = clampf(frac, 0.0, 1.0)
+
+
+## Issue #902: a boss's health bar at the top of the screen, `title` over it; a
+## `frac` below 0 hides both.
+func set_boss(title: String, frac: float) -> void:
+	if boss_bar == null:
+		return
+	boss_bar.visible = frac >= 0.0
+	boss_label.visible = frac >= 0.0
+	boss_bar.value = clampf(frac, 0.0, 1.0)
+	boss_label.text = title
 
 
 func toast(text: String, secs: float = 3.0) -> void:

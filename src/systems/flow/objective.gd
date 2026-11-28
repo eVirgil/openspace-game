@@ -225,6 +225,10 @@ static func other_cruiser() -> Dictionary:
 		var lines: Dictionary = c.get("lines", {})
 		if WorldState.has_flag(str(c.get("id", cid)) + "_boarded"):
 			return { "text": str(lines.get("objective_general", "%s")) % Story.cruiser_general_name(c), "target": "cruiser:general" }
+		# Issue #902: a bay shut without its boarding codes says where to get them.
+		var need := str(c.get("dock", {}).get("requires", ""))
+		if need != "" and not WorldState.has_flag(need) and str(lines.get("objective_codes", "")) != "":
+			return { "text": str(lines.get("objective_codes", "")), "target": "" }
 		return { "text": str(lines.get("objective_bay", "")), "target": "cruiser:bay" }
 	return {}
 

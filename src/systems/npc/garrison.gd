@@ -84,6 +84,9 @@ var respawned := 0
 ## fight out there does not put the town on alert. Only one garrison handles the
 ## player being knocked out (and draws the health bar): handles_player.
 var handles_player := true
+## Issue #902: where a downed player wakes instead of the pit (a Callable returning a
+## world point, INF for the pit); set by whoever has a better place (BossFight).
+var wake_at: Callable
 var klaxon_at := Vector3.INF      ## INF = the town's klaxon marker
 var faction := "imperial_remnant" ## whose standing the checkpoint reads and moves (the gate guards' faction)
 var always_hostile := false       ## issue #193: the Remnant cruiser's crew shoot on sight, whatever your standing
@@ -1096,7 +1099,10 @@ func _wake_in_pit() -> void:
 	var floor_ok := checkpoint.lowest_tolerated()
 	if now < floor_ok:
 		WorldState.change_standing("imperial_remnant", floor_ok - now, "The Remnant dragged you to the pit and let it go.")
-	player.global_position = town.spawn_pos() + Vector3(0, 0.05, 0)
+	# Issue #902: somewhere else to wake (by your ship in the red cruiser's bay, downed
+	# in its bridge fight) when wake_at says so; else the pit.
+	var spot: Vector3 = wake_at.call() if wake_at.is_valid() else Vector3.INF
+	player.global_position = (spot if spot != Vector3.INF else town.spawn_pos()) + Vector3(0, 0.05, 0)
 	if player.has_method("align_to_ground"):
 		player.call("align_to_ground", true)
 	else:
