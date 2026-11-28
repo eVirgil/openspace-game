@@ -24,7 +24,7 @@
       { "id": "homes_2", "y": 52.0, "radius": 54.0, "rooms": 10 }
     ] }
   ],
-  "fill_note": "Issue #315: what is in the floors (src/systems/world/station_fill.gd, the render rules in docs/station/STATION_FILL.md). Each floor id with a 'use' is dressed: favela (the lower homes: rings of shacks, booths and the town's huts packed back to back at r metres, doors facing in or out, depth and h ranges in metres, booth_share/hut_share/stack_share of the pieces, alleys radial alleys alley_half wide and lane_half to the tunnel doors kept clear, lines_per_ring cables and washing lines over each alley), suites (the upper homes: every room a big suite dressed like the cantina's club and the barge), homes (the floor's open_rooms are furnished studios, the rest locked: lounge_at and kitchen_at are fractions of the way from the door to the window, partition_from_window and bed_from_window metres), market (rings of stalls at r metres from the tower's middle, every_m apart round the ring, facing in or out, huts in every other spot of a ring with huts: true (hut_h: the heights they take, a few so they share materials), or a packed ring of shacks and booths like the favela's with pack: true; nothing within lane_half metres of a tunnel door's line; paved in stone flags with tiles round the walkway, stock piled every stock_every_m metres in the gap behind back-to-back rings, lamps lamp posts round the walkway's edge, banners hung from the ceiling), engines (its rooms by turn), top (the main tower's top floor: its open rooms by turn, bridge (the cruiser's control room with crew desks and a command dais past it), cantina, barracks, lounge (an observation lounge) or garden; issue #314 brings the people). Every room's floor, walls and furniture are textured with the station shader's room finishes (carpet, tile, tread plate, marble, velvet, veneer...: StationFill._t), laid out in the room's own frame. A floor's fill is built budget_ms a physics tick (merging merge_verts vertices at a time, a material cut into meshes of at most mesh_verts), and drawn only while the camera is within show_dy metres of its height and show_m of its glass. A floor's 'rooms' may be a count: the suites' floor has 10, of which the two either side of its tunnel's corridor have no door, so 8 suites; the favela's floor has none (it is open from the walkway to the glass).",
+  "fill_note": "Issue #315: what is in the floors (src/systems/world/station_fill.gd, the render rules in docs/station/STATION_FILL.md). Each floor id with a 'use' is dressed: favela (the lower homes: rings of shacks, booths and the town's huts packed back to back at r metres, doors facing in or out, depth and h ranges in metres, booth_share/hut_share/stack_share of the pieces, alleys radial alleys alley_half wide and lane_half to the tunnel doors kept clear, lines_per_ring cables and washing lines over each alley), suites (the upper homes: every room a big suite dressed like the cantina's club and the barge), homes (the floor's open_rooms are furnished studios, the rest locked: lounge_at and kitchen_at are fractions of the way from the door to the window, partition_from_window and bed_from_window metres), market (rings of stalls at r metres from the tower's middle, every_m apart round the ring, facing in or out, huts in every other spot of a ring with huts: true (hut_h: the heights they take, a few so they share materials), or a packed ring of shacks and booths like the favela's with pack: true; nothing within lane_half metres of a tunnel door's line; paved in stone flags with tiles round the walkway, stock piled every stock_every_m metres in the gap behind back-to-back rings, lamps lamp posts round the walkway's edge, banners hung from the ceiling), engines (its rooms by turn), top (the main tower's top floor: its open rooms by turn, bridge (the cruiser's control room with crew desks and a command dais past it), cantina, barracks, lounge (an observation lounge) or garden; issue #314's people stand in the bridge and barracks: the 'remnant' block's 'top'). Every room's floor, walls and furniture are textured with the station shader's room finishes (carpet, tile, tread plate, marble, velvet, veneer...: StationFill._t), laid out in the room's own frame. A floor's fill is built budget_ms a physics tick (merging merge_verts vertices at a time, a material cut into meshes of at most mesh_verts), and drawn only while the camera is within show_dy metres of its height and show_m of its glass. A floor's 'rooms' may be a count: the suites' floor has 10, of which the two either side of its tunnel's corridor have no door, so 8 suites; the favela's floor has none (it is open from the walkway to the glass).",
   "fill": {
     "budget_ms": 2.0,
     "merge_verts": 4000,
@@ -122,7 +122,45 @@
     "guard_share": 0.5,
     "wake_within": 700.0,
     "sleep_m": 120.0,
-    "locals_after_s": 8.0
+    "locals_after_s": 8.0,
+    "tactics_note": "How the Remnant fight aboard (src/systems/world/station_tactics.gd, their garrisons' StationTactics). Every walk goes out of the room by its door ('door_in_m' inside it; 'arrive_m' is how near counts as there, more than the 0.8 m a body stops short of its point), round the walkway ring at 'ring' of the way across it (gap_radius + walkway x ring: clear of the deck's barricades and checkpoint posts) in chords of at most 'step_deg', and in at the target's door once within 'at_door_m' of it, stepping round the furniture in the way (the box grown by 'body_r' m, round its nearest clear corner; worked out every 'repath_s' s a body); a point on another floor or in the other tower is as far as the walkway facing it. Cover is behind the furniture of the room a trooper is in (the fill's colliders at least 'cover_min_height' m tall: bunks, desks, card tables, lockers), spots 'standoff' m off a box (0.5: the barracks' bunk rows leave 1 m between their ends, room for a crouched body and no more) every 'spot_step' m, between 'cover_min_d' and 'cover_max_d' m from the threat; on the walkway, behind what stands on it within 'walk_cover_reach' m. 'combat' goes over every trooper's profile aboard: hunt_after_s plus his share of hunt_stagger_s (rolled each fight), how long he fights from cover without seeing you before he leaves the room and hunts round the walkway, so they come out of the rooms one by one over 8 to 22 s; hunt_radius, how wide he searches round where you were.",
+    "tactics": {
+      "ring": 0.7,
+      "step_deg": 20.0,
+      "door_in_m": 1.5,
+      "at_door_m": 1.2,
+      "arrive_m": 1.2,
+      "body_r": 0.45,
+      "repath_s": 0.25,
+      "cover_min_height": 0.75,
+      "standoff": 0.5,
+      "spot_step": 1.4,
+      "cover_min_d": 1.5,
+      "cover_max_d": 80.0,
+      "walk_cover_reach": 12.0,
+      "combat": { "hunt_after_s": 8.0, "hunt_stagger_s": 14.0, "hunt_radius": 8.0 }
+    },
+    "top_note": "Issue #314: the Remnant on the main tower's top floor, part of the deck's place (one Territory place, 'station_<landmark id>'): the station is taken only once these are dead too, and whoever holds the deck holds them (the locals' guards take every other post, guard_share). 'tower' and 'floor': the floor. 'spots': who stands where in each room of that use (the fill's top 'rooms'): 'x' metres in from the room's door ('from': 'door') or out from its window ('from': 'window'), 'z' across it (+z its side +1), 'y' up (the general on the bridge's dais), 'face' [x, z] in the room's frame (x out toward the window; default facing the door), 'who' the profile key below. Bridge: all three up on the command dais by the glass (its top 0.4 m up, StationFill._bridge: centre 8 m in from the window, 3 m to its rail, the chair 8.3 m in, its back 8.75 m), the general at its front edge 1.25 m clear of the chair's back, an honour guard either side a step behind him, clear of the side consoles. Barracks: troopers off duty round the card tables (StationFill._bunks: 2.4 m long down the room's middle at 10 and 17 m from the door, the chairs either side at 0.85 m), standing behind the chairs and at a table's end, never in the aisle down the middle. They have their own garrison (StationRemnant.top_garrison), not the deck's, so a fight on the deck does not call them across the towers. The general and his guard hold the bridge (hold_ground); the troopers off duty take cover in their barracks and then hunt ('tactics').",
+    "top": {
+      "tower": "main",
+      "floor": "top",
+      "general": "cruiser_general",
+      "honour": "cruiser_honour_guard",
+      "off_duty": "station_off_duty",
+      "spots": {
+        "bridge": [
+          { "who": "general", "from": "window", "x": 10.0, "z": 0.0, "y": 0.45 },
+          { "who": "honour", "from": "window", "x": 9.1, "z": 1.8, "y": 0.45 },
+          { "who": "honour", "from": "window", "x": 9.1, "z": -1.8, "y": 0.45 }
+        ],
+        "barracks": [
+          { "who": "off_duty", "x": 9.4, "z": 1.55, "face": [0, -1] },
+          { "who": "off_duty", "x": 10.7, "z": -1.55, "face": [0, 1] },
+          { "who": "off_duty", "x": 11.95, "z": 0.3, "face": [-1, 0] },
+          { "who": "off_duty", "x": 17.5, "z": -1.55, "face": [0.3, 1] }
+        ]
+      }
+    }
   },
   "map_note": "The F11 Map page's side view of the station and its floor plans (src/ui/station_map_view.gd, GlobeMap.orbital_pins). 'owners': who holds each room, by its use (StationHull.floor_rooms: the top deck's and the engine deck's fill 'rooms', the Remnant deck's 'remnant' rooms, a 'suite', a locked 'home'). 'remnant' rooms follow the Remnant deck: once you take it (Territory 'station_<landmark id>') they are the locals' too. The owners' names and colours: content/core/flow/map.json 'station_owners', content/look/map.json 'station_view'. 'floors': what an open floor is (the markets, the favela), named on the map in place of its rooms.",
   "map": {

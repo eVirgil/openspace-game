@@ -16,6 +16,64 @@ Plain English, newest on top. One entry per milestone.
   water, lava, gas or rock.
 - **F11 > Game > Weather** starts one now (or ends it), and shows how far along it is.
 
+## Guards come out to hunt one by one, and chase you when they find you (2026-11-28)
+
+- **Everywhere, not just the station:** on an alarm with nobody in sight,
+  each guard waits his own time before he leaves cover to hunt, so a squad
+  trickles out over a few seconds instead of all at once. Aboard the ring
+  station they leave their rooms over about 8 to 22 seconds.
+- **A hunter who finds you pops out shooting and comes after you.** He stays
+  in the open, closes in as he fires if you're far off, and when you duck out
+  of sight he runs straight to where you were instead of going back to cover.
+  He only settles into hunting again once he has lost you for a while.
+
+## The station's Remnant fight from cover and come hunting (2026-11-28)
+
+- **On the alarm, the Remnant aboard the ring station duck behind their room's
+  furniture**: the bunks and card tables in the barracks, the crew desks on
+  the bridge, the gear on their deck. They fight from there in bursts.
+- **After about 10 seconds without seeing you they leave the room and hunt**:
+  out of the door and round the walkway to where you were. If you're on
+  another floor they wait on the walkway on your side.
+- **No more troopers stuck in corners.** They used to run straight at you
+  through the walls (or at cover spots down in the bay) and pin themselves in
+  a room's corner. Now every move goes out of the door and round the
+  walkway, and steps round tables and bunks in the way.
+
+## A water world in the red system (2026-11-28)
+
+- **The tide world**, the red system's second planet: a sea all the way round,
+  half a minute's flight from the red world.
+- **The town sits low on the water**, a packed, rusty favela on a deck, with a
+  speeder pad out front and a free speeder waiting on it.
+- **Speeders are the way about.** They ride the sea, lifting a little on the
+  swell. Ships can set down on the water too.
+- **Walk into the sea and you drown**, and wake by the landing bay.
+- **Five Remnant outposts on pontoons** out on the sea, a new front to take.
+
+## The Remnant on the ring station's top floor (2026-11-28)
+
+- **A Remnant general stands on the bridge's command dais** by the great window,
+  in front of the command chair, with an honour guard either side of him.
+- **Troopers off duty in both barracks**, four in each, standing round the card
+  tables behind the chairs. They are slower to spot you than troopers on duty.
+- **Everyone aboard the station faces the right way.** The Remnant on their
+  deck and the locals' guards who replace them used to stand with their backs
+  to what they were guarding.
+- **They are part of the station's Remnant.** Clearing the Remnant deck in the
+  second tower is no longer enough: the station falls to the locals only once
+  the general, his guard and the off-duty troopers are dead too. Then the
+  locals' guards stand some of their posts, and if those guards die the
+  Remnant have it all back.
+- They fight where they stand, so a fight on the deck doesn't send them
+  walking across the station.
+
+## The seeker launcher's tube is gray (2026-11-28)
+
+- **The seeker launcher's tube is painted gray** instead of olive, so it sits
+  with the gray and black rifle and pistol. Its dark bands, grips and blue
+  panel sight are the same. It stays the simple-shapes tube; no new model.
+
 ## The race crews stop getting stuck on the rocks (2026-11-28)
 
 - **Every race crew drives one of three good tracks round their course**, a
