@@ -1,0 +1,22 @@
+{
+  "id": "red_port_fence",
+  "label": "Fence",
+  "location": "port_red_town",
+  "marker": "vendor_1",
+  "reach": 3.5,
+  "buys": [
+    "contraband",
+    "*"
+  ],
+  "bounties": true,
+  "buy_rate": 2.5,
+  "any_rate": 0.5,
+  "resells": false,
+  "sell_rate": 1.6,
+  "stock": [],
+  "endless": true,
+  "endless_stock": ["grenade"],
+  "prices": { "grenade": 40 },
+  "pitch": "The %s buys what the fixer sends you after, and asks nothing",
+  "note": "Issue #901: the red port's fence, at the first stall off its square (vendor_1, a step from the cantina door). Buys the fixer's drops ('buys' contraband, at buy_rate 2.5: a little over the home fence's 2.0, so a run across the system is worth the fuel) and anything else at the gear trader's rate ('any_rate'). Pays the fixer's hits ('bounties': WorldState.bounty_pays_at, a contract set in this town) and takes a heist's flasks (Heist.fence_town: a fixer's heist records this town). Sells grenades, nothing else."
+}

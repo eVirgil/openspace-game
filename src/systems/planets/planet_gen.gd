@@ -174,6 +174,8 @@ static func make(cfg: Dictionary, cc = null) -> Dictionary:
 		_swap_locals(town, cfg.get("locals", {}))
 		if cfg.has("speeder_pad"):
 			add_speeder_pad(town, cfg.speeder_pad)    # issue #879: the tide world's pad out front
+		if cfg.has("fixer"):
+			add_talker(town, cfg.fixer)               # issue #901: the red port's fixer in its cantina
 	var world: Dictionary = {}
 	if cfg.has("world"):
 		world = CoreContent.resolve_layout(cc.get_world(str(cfg.world)), layout)    # issue #295: landmarks per layout
@@ -235,6 +237,31 @@ static func _town_kit(cfg: Dictionary) -> Dictionary:
 		if k != "note":
 			kit[k] = own[k]
 	return kit
+
+
+## Issue #901: someone to talk to placed in a generated town by data (the planet's
+## "fixer": { id, soldier, card, near (a town marker), offset [x, z] from it, face
+## (a marker they look at), reach }): a marker with the profile, an AI card for
+## its talk spot (TownDemo._build_npc: "talk_card") and role "talker", so the
+## people-by-distance rule never swaps the body out from under the spot.
+static func add_talker(town: Dictionary, t: Dictionary) -> void:
+	var near := {}
+	var face := {}
+	for m in town.get("markers", []):
+		if str(m.id) == str(t.get("near", "")):
+			near = m
+		if str(m.id) == str(t.get("face", "")):
+			face = m
+	if near.is_empty():
+		push_warning("PlanetGen: no marker %s for %s" % [str(t.get("near", "")), str(t.get("id", ""))])
+		return
+	var off: Array = t.get("offset", [0, 0])
+	var at := [float(near.pos[0]) + float(off[0]), 0.0, float(near.pos[2]) + float(off[1])]
+	var m := { "id": str(t.get("id", "talker")), "pos": at, "role": "talker", "soldier": str(t.soldier),
+		"talk_card": str(t.get("card", "")), "reach": float(t.get("reach", 2.6)) }
+	if not face.is_empty():
+		m["face"] = [float(face.pos[0]), 0.0, float(face.pos[2])]
+	(town.markers as Array).append(m)
 
 
 ## Issue #875: a planet's own people in its town: `locals` maps a soldier

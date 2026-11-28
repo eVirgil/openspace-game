@@ -1,0 +1,13 @@
+{
+  "id": "red_broker",
+  "base": "red_local_patron",
+  "archetype": "red_broker",
+  "label": "Fixer",
+  "note": "Issue #901: the red port's fixer, at a table in its cantina (the 'fixer' block in content/core/planets/port_red.json puts the marker there: PlanetGen.add_talker; content/core/npcs/red_broker_card.json makes them talk). A red local patron who never leaves the table, in their own look ('red_broker'). Shares the town's brain, so they fight back with the rest if you hurt one.",
+  "walk_speed": 0.9,
+  "patrol": {
+    "pause_s": 60.0,
+    "look_around_deg": 40.0,
+    "look_every_s": 3.5
+  }
+}

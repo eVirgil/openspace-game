@@ -1,0 +1,24 @@
+{
+  "id": "port_red_town",
+  "location": "port_red_town",
+  "place": "the red port",
+  "pickups": [],
+  "note": "Issue #901: the red port's drops, for the fixer's run into the rocks (board/bar_board.json j_red_drop_hills). Out past the gate on the road to the mountain towns, each far enough out to need a speeder or a jetpack: ground: sit on the sand and rock, never under it; marked: a beam of light, since they are far out. place: this town in words, for a drop taken elsewhere ('Fly to the red port').",
+  "drops": {
+    "areas": [
+      {
+        "id": "rocks_past_gate",
+        "hint": "in the rocks past the gate, on the road to the mountain towns",
+        "marker": "gate",
+        "ground": true,
+        "marked": true,
+        "spots": [
+          [140, 0, 34],
+          [170, 0, -26],
+          [195, 0, 12],
+          [220, 0, -8]
+        ]
+      }
+    ]
+  }
+}

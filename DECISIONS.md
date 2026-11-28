@@ -2504,3 +2504,33 @@ Issue #880 (epic #873): the red system's asteroid field.
 - **Outposts are skimmer outposts on rocks.** The gas giant's floating outposts
   already stand on nothing; here each gets a rock under its tower and its bay.
 
+
+## A career is board jobs in rungs, not a new kind of job (2026-11-28)
+
+Issue #901 (epic #873): the red port's fixer, from drops to hits to heists.
+
+- **Rungs on the board, counted per rung.** Each career job names its career and
+  rung; the `careers` block in `bar_board.json` gives each rung the count that
+  opens the next. `WorldState` counts jobs done per rung (`career_<id>_<n>`, a
+  saved counter) from `job_standing`, which every drop, contract and heist
+  already calls when it pays. No new job kinds: the drops are the smuggle kind,
+  the hits the bounty kind, the vaults the heist kind. Any town can get its own
+  career from data.
+- **Named `careers`, not `ladders`.** `content/core/flow/ladders.json` already
+  means climbable ladders.
+- **Taken in one town, found in another.** A drop now has `offer_at` (the board
+  it is on), `location` (the town it lies in) and `sell_at` (the fence that buys
+  it). Without them a job keeps its old meaning, so the home and moon runs are
+  unchanged. The pointer names the world to fly to when the drop or the fence is
+  elsewhere.
+- **Hits name their outposts.** A bounty job with `outposts` picks from that list
+  (the Remnant's only, never twice running, the first one first) instead of the
+  planet's own outposts, and is paid in the town it was taken in. An officer on a
+  field rock stands at its command deck (`StationRemnant`).
+- **The career's town has no plain contract.** The red port's fixer hands out its
+  hits, so the generic contract is not offered there.
+- **A station vault is the outpost console aboard.** `StationVault` runs the same
+  hold, run and wave rules as `RemnantOutposts.hack_step` at the control room's
+  console of a station deck, so a heist can name `station_<landmark>`.
+- **The boarding codes are a flag.** The last job sets `red_cruiser_codes` once
+  and is never offered again; the bridge fight (#902) opens on it.

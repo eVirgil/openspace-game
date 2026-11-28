@@ -2,6 +2,22 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## A fixer in the red port, from drops to hits to heists (2026-11-28)
+
+- **Venna Crale** stands at the far end of the red port's cantina bar. [E] to
+  talk; she only hands out red system work, and the red port's fence by the bar
+  pays for all of it.
+- **Drops first:** carry goods in from the rocks past the red port's gate, off
+  the tide port's speeder pontoon or from the field's dock. The pointer tells
+  you which world to fly to. A few hundred credits each.
+- **Three drops and she trusts you with names:** a named Remnant officer at a
+  tide pontoon, a desert outpost or a field rock. About a thousand each.
+- **Two names and she gives you vaults:** breach a red or tide outpost's control
+  room with the crew and the droid, as at home, plus her bonus. A few thousand.
+- **One vault and she gives you the big one:** the dark ring station's control
+  room vault. It pays over 5,000 and the boarding codes for the Remnant cruiser.
+- **The home system's drops, contracts and heists are unchanged.**
+
 ## An asteroid field in the red system (2026-11-28)
 
 - **The asteroid field**, the red system's third place: a few hundred rocks
