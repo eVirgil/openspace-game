@@ -9,6 +9,14 @@
   "lane": 4.0,
   "margin": 3.0,
   "lot": 11.0,
+  "clutter": {
+    "note": "Issue #944: the lanes' and stalls' goods and clutter (src/systems/world/town_clutter.gd): a doorstep at every house door, goods by some doors (jars, crates, barrels, planters, goods_odds of them), a lamp over some (lamp_odds), washing lines between houses 2.5 to washing_reach m apart (washing_odds a pair), a hanging sign and goods behind every stall. Visual only. Off here; a planet turns it on in its town_kit and its settlements block (port_red).",
+    "on": false,
+    "goods_odds": 0.6,
+    "lamp_odds": 0.35,
+    "washing_odds": 0.3,
+    "washing_reach": 7.0
+  },
   "apron": 30.0,
   "square": 8.0,
   "bay": 16.0,

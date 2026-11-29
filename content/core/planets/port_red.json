@@ -22,6 +22,7 @@
   "encounter": "orbital_skirmish",
   "replaces_sky_painting": true,
   "town_kit": {
+    "clutter": { "on": true, "note": "Issue #944: doorsteps, goods, lamps and washing in the lanes, signs and goods at the stalls (town_kit.json clutter)." },
     "note": "Issue #875: the port city built tall: the shared kit (content/core/planets/town_kit.json) with taller towers, more of them (tower_share) and from a smaller size. Only this planet's town.",
     "tower_share": 0.75,
     "towers": [
@@ -440,7 +441,8 @@
     }
   },
   "settlements": {
-    "note": "Issue #877: the mountain country's towns, each on a flat-topped peak of its own (DesertLandforms.settlement_buttes adds the peak; SettlementGen lays the town out; Settlements builds, dresses and peoples it by sight). kind: town (TownGen with no landing bay, the place's kit laid over the shared one), ring (ranch houses round a yard in one round wall) or ledge (a hamlet on a low shelf). palette: its colours (content/look/settlements.json). folk: its people, <folk>_resident and so on in content/core/soldiers/. lift: a glass lift from the sand by its foot to the top. ramp: a lit road curling up round its peak, speeder wide. butte: its peak's numbers laid over the look file's (radius, top_radius, seed).",
+    "clutter": { "on": true, "goods_odds": 0.8, "washing_odds": 0.5, "note": "Issue #944: the villages' lanes and stalls dressed like the port city's, a little fuller (town_kit.json clutter)." },
+    "note": "Issue #877: the mountain country's towns, each on a flat-topped peak of its own (DesertLandforms.settlement_buttes adds the peak; SettlementGen lays the town out; Settlements builds, dresses and peoples it by sight). kind: town (TownGen with no landing bay, the place's kit laid over the shared one), ring (ranch houses round a yard in one round wall) or ledge (a hamlet on a low shelf). palette: its colours (content/look/settlements.json). folk: its people, <folk>_resident and so on in content/core/soldiers/. lift: a glass lift from the sand by its foot to the top. ramp: a lit road curling up round its peak, speeder wide. butte: its peak's numbers laid over the look file's (radius, top_radius, seed). Issue #944: a ring's houses (up to 8), residents, stalls (1 or 2) and well; a ledge's half (its size), houses (up to 5), residents, stalls and well; a town's size and residents.",
     "cantinas": {
       "note": "The three cantina sizes, inside: length, width, height and the stage's width (m).",
       "small": {
@@ -497,9 +499,9 @@
         "palette": "pilgrim",
         "folk": "pilgrim",
         "cantina": "medium",
-        "size": 18,
+        "size": 23,
         "seed": 3,
-        "residents": 8,
+        "residents": 10,
         "lift": true,
         "storyteller": { "soldier": "pilgrim_storyteller", "card": "res://content/core/npcs/storyteller_card.json", "reach": 2.6 },
         "kit": {
@@ -524,12 +526,18 @@
               "per": 2,
               "min": 2,
               "max": 3
+            },
+            "merchants": {
+              "per": 4,
+              "min": 2,
+              "max": 2,
+              "note": "Issue #944: two stalls in the square, each with its keeper."
             }
           }
         },
         "butte": {
-          "radius": 80,
-          "top_radius": 50,
+          "radius": 98,
+          "top_radius": 64,
           "seed": 21
         },
         "note": "A pilgrims' stop on a high peak in the middle pocket, pale ochre and faded cloth. Its cantina is where the storyteller sits (#878). Up by the lift."
@@ -543,17 +551,20 @@
         "palette": "highfold",
         "folk": "highfold",
         "cantina": "small",
-        "houses": 4,
+        "houses": 8,
+        "residents": 6,
+        "stalls": 2,
+        "well": true,
         "seed": 2,
         "lift": true,
-        "ring_r": 24,
+        "ring_r": 32,
         "apron": 6,
         "butte": {
-          "radius": 74,
-          "top_radius": 45,
+          "radius": 92,
+          "top_radius": 58,
           "seed": 23
         },
-        "note": "Four ranch houses round one yard inside a shared round wall, a small cantina and a fire, on a peak in the east pocket. Up by the lift."
+        "note": "Eight ranch houses round one yard inside a shared round wall (issue #944: it was four), a small cantina, a fire, two stalls and a well, on a peak in the east pocket. Up by the lift."
       },
       {
         "id": "sootwell",
@@ -565,9 +576,9 @@
         "folk": "soot",
         "cantina": "large",
         "dancer": true,
-        "size": 18,
+        "size": 24,
         "seed": 5,
-        "residents": 8,
+        "residents": 10,
         "ramp": true,
         "kit": {
           "aspect": 1.1,
@@ -591,12 +602,18 @@
               "per": 2,
               "min": 2,
               "max": 3
+            },
+            "merchants": {
+              "per": 4,
+              "min": 2,
+              "max": 2,
+              "note": "Issue #944: two stalls in the square, each with its keeper."
             }
           }
         },
         "butte": {
-          "radius": 84,
-          "top_radius": 50,
+          "radius": 102,
+          "top_radius": 64,
           "seed": 22
         },
         "note": "The mining town by the mid-west tunnel's mouth: rust and soot, square streets, a rough bar with a dancer on its stage (the only club up here). Up by the lit road."
@@ -610,6 +627,11 @@
         "palette": "pilgrim",
         "folk": "pilgrim",
         "seed": 4,
+        "half": 17,
+        "houses": 5,
+        "residents": 4,
+        "stalls": 2,
+        "well": true,
         "butte": {
           "radius": 36,
           "top_radius": 21,
@@ -625,6 +647,11 @@
         "palette": "highfold",
         "folk": "highfold",
         "seed": 6,
+        "half": 17,
+        "houses": 5,
+        "residents": 4,
+        "stalls": 2,
+        "well": true,
         "butte": {
           "radius": 38,
           "top_radius": 21,
@@ -640,6 +667,11 @@
         "palette": "soot",
         "folk": "soot",
         "seed": 7,
+        "half": 17,
+        "houses": 5,
+        "residents": 4,
+        "stalls": 2,
+        "well": true,
         "butte": {
           "radius": 36,
           "top_radius": 21,
@@ -655,6 +687,11 @@
         "palette": "pilgrim",
         "folk": "pilgrim",
         "seed": 8,
+        "half": 17,
+        "houses": 5,
+        "residents": 4,
+        "stalls": 2,
+        "well": true,
         "butte": {
           "radius": 38,
           "top_radius": 21,

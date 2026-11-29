@@ -1033,8 +1033,10 @@ func _building(id: String, lot: Rect2, look: Dictionary, north: bool) -> void:
 	var bd := bw if round else float(_rng.randi_range(int(dr[0]), int(dr[1])))
 	var hr: Array = look.get("h", [4.0, 5.0])
 	var h := snappedf(_rng.randf_range(float(hr[0]), float(hr[1])), 0.5)
-	var slack_x := (lot.size.x - bw) * 0.5 - 1.0
-	var slack_z := (lot.size.y - bd) * 0.5 - 1.0
+	# Issue #944: never past its lot (a hut as wide as a small kit's lot sits square
+	# in it), so the resident strolling round the lot never walks into it.
+	var slack_x := maxf((lot.size.x - bw) * 0.5 - 1.0, 0.0)
+	var slack_z := maxf((lot.size.y - bd) * 0.5 - 1.0, 0.0)
 	var c := lot.get_center() + Vector2(_rng.randf_range(-slack_x, slack_x), _rng.randf_range(-slack_z, slack_z))
 	c = Vector2(snappedf(c.x, 0.5), snappedf(c.y, 0.5))
 	var extra := { "look": str(look.look), "face": "-z" if north else "+z" }
