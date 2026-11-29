@@ -2,6 +2,22 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Bug fix: LAN, the party barge and station fights are the same for everyone (2026-11-29)
+
+- **One barge fight.** On the host's planet, the barge crowd's fighters in a
+  guest's game are copies of the host's. A guest who shoots a dancer or the boss
+  starts the fight in the host's game, near where the guest stands; their shots
+  on a dancer land in the host's game, and whoever falls there falls in every
+  game.
+- **The same for the station crowds:** a fight a guest starts is the host's, and
+  its fighters, in their own clothes, are copies of the host's. The people just
+  walking about are still each game's own.
+- **The barge goes up for everyone.** Its blast, the sinking wreck and everyone
+  aboard gone happen in every game on the planet, and a guest who arrives later
+  finds the wreck. It is built again when the host's is.
+- The host's game builds the barge's party and a station's crowd when a guest is
+  near, not only the host.
+
 ## LAN: packs and the beast go for the nearest player (2026-11-29)
 
 - **A native pack notices, greets and fights whoever is nearest,** the host or a

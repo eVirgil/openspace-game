@@ -15,6 +15,13 @@ extends AnimatableBody3D
 ## crowd and the guards fight back (see _provoke); nothing that happens on board,
 ## the shots you fire there included, touches your standing with anyone.
 ##
+## LAN (issue #915): the host's barge is everyone's on its planet (NetWorld). In a
+## guest's town it is a copy: the guest's hits on its people, a fight it starts and
+## a blast that would blow it up go to the host's barge (net_hit, net_provoke,
+## net_blow); its fighters are copies of the host's (net_rouse, net_gone), its
+## people fall and stand when the host's do and it goes up, lies wrecked and is
+## built again when the host's does (net_hear).
+##
 ## Perf: until it is yours it is parked at its home and never moves, so neither do
 ## its colliders. The people on board are only built when you first come within
 ## `party_m` (one a physics tick), the club's lights and props only animate within
@@ -71,7 +78,7 @@ var home := Vector3.ZERO
 var travelled := 0.0
 var boss_hp := 400.0
 var party_frames := 0                 ## frames the crowd and band were animated (traces)
-var people: Array = []                ## { node, body, look, hit, deck, kind, perform, spot, yaw, off, hp, dead, back_at, fall, ragdoll, fighter, armed, groove, style (a FloatDances dance, or "") }
+var people: Array = []                ## { i (its place here: the same in every game), node, body, look, hit, deck, kind, perform, spot, yaw, off, hp, dead, back_at, fall, ragdoll, fighter, armed, groove, style (a FloatDances dance, or "") }
 var band: Array = []                  ## the performers: the band on top, the DJ below
 var boss: Node3D
 var console_spot := Vector3.ZERO      ## local: where you stand at the panel
@@ -119,6 +126,11 @@ var _folk                             ## Townsfolk running the fighters (made wh
 var _rousing: Array = []              ## people still to swap for fighters, nearest the player first
 var _calm_t := 0.0                    ## seconds the fighters' alarm has been down
 var _carry := Transform3D.IDENTITY    ## how the deck moved this tick (the fallen ride along)
+var net_hit: Callable                 ## LAN guest: your hit on someone aboard goes here (index, amount) instead
+var net_provoke: Callable             ## LAN guest: a fight you start goes here (where you are) instead
+var net_blow: Callable                ## LAN guest: what would blow it up asks the host's here instead
+var _net_heard := false               ## net_hear is blowing it up (the host's went up)
+var _blow_asked := -10000             ## msec net_blow was last asked (a beast under the hull asks every few ticks)
 
 
 static func defaults() -> Dictionary:
@@ -726,7 +738,8 @@ func _build_party() -> void:
 		return
 	# From _ground (set in _ready): the body's own transform reads the origin for its
 	# first tick.
-	if people.is_empty() and player.global_position.distance_to(_ground) > float(cfg.get("party_m", 220.0)):
+	# LAN host: a guest near it counts too (their fight is fought in this game).
+	if people.is_empty() and NetSession.nearest_m(_ground, NetSession.players_here(player)) > float(cfg.get("party_m", 220.0)):
 		return
 	var s: Dictionary = _pending.pop_front()
 	var p := _add_person(s.look, s.at, s.deck, s.kind, s.yaw)
@@ -785,7 +798,7 @@ func _add_person(look_id: String, at: Vector3, deck: String, kind: String, yaw :
 		body = Node3D.new()                 # headless: a stand-in that still moves
 		body.name = "Stand"
 		holder.add_child(body)
-	var p := { "node": holder, "body": body, "look": look_id, "deck": deck, "kind": kind, "perform": "", "off": _rng.randf() * 30.0,
+	var p := { "i": people.size(), "node": holder, "body": body, "look": look_id, "deck": deck, "kind": kind, "perform": "", "off": _rng.randf() * 30.0,
 		"spot": at, "yaw": holder.rotation.y, "beat": 0.0, "hp": float(cfg.get("person_hp", 60)), "dead": false,
 		"back_at": 0.0, "fall": 0.0, "rest": body.transform, "ragdoll": null, "fighter": null, "armed": true, "groove": false, "style": "" }
 	p.hit = _hit_for(p)
@@ -1047,7 +1060,16 @@ func _fall(p: Dictionary, dt: float) -> void:
 func hurt(p: Dictionary, amount: float, by: Node = null, sweep := Vector3.ZERO) -> void:
 	if p.dead or wrecked or amount <= 0.0:
 		return
-	if by == null or DroidController.by_player(by, player):
+	var yours: bool = by == null or DroidController.by_player(by, player)
+	if net_hit.is_valid():
+		# A LAN guest's copy: the host's game says who falls (net_hear). A stray in
+		# this game is not one there. The boss is still yours to beat (your save's).
+		if yours:
+			net_hit.call(int(p.i), amount)
+			if p.kind == "boss" and not owned:
+				hurt_boss(amount)
+		return
+	if yours:
 		_provoke()
 	if p.kind == "boss" and not owned:
 		hurt_boss(amount)
@@ -1141,8 +1163,14 @@ func _party_changed() -> void:
 ## boss only shouts. Once their alarm is down, each walks back to its spot (which
 ## rides with the barge) and dances again (_tick_fight). Without the town's
 ## brains (npc_brains off) nobody fights.
-func _provoke() -> void:
-	if wrecked or demo == null or not bool(demo.get("npc_brains")) or not demo.has_method("make_npc"):
+## `near`: where the one who started it stands (a LAN guest's), else the player.
+func _provoke(near := Vector3.INF) -> void:
+	if wrecked:
+		return
+	if net_provoke.is_valid():
+		net_provoke.call(player.global_position if player != null and is_instance_valid(player) else global_position)
+		return
+	if demo == null or not bool(demo.get("npc_brains")) or not demo.has_method("make_npc"):
 		return
 	if _folk == null:
 		_folk = demo.make_townsfolk("BargeFolk", [], barge_name)
@@ -1151,7 +1179,7 @@ func _provoke() -> void:
 	_folk.provoke()
 	_calm_t = 0.0
 	var kinds: Dictionary = cfg.get("fighters", {})
-	var ppos: Vector3 = player.global_position if player != null and is_instance_valid(player) else global_position
+	var ppos: Vector3 = near if near != Vector3.INF else (player.global_position if player != null and is_instance_valid(player) else global_position)
 	_rousing = people.filter(func(p): return not p.dead and p.fighter == null and p.armed and kinds.has(p.kind))
 	_rousing.sort_custom(func(a, b): return to_global(a.spot).distance_to(ppos) < to_global(b.spot).distance_to(ppos))
 	# The nearest one now: an alarm raised with nobody alive to fight stands down at once.
@@ -1160,10 +1188,23 @@ func _provoke() -> void:
 
 
 func _rouse(p: Dictionary) -> void:
+	var g := _make_fighter(p)
+	if g == null:
+		return
+	_folk.add_member(g)
+	if _folk.alarm.active():
+		g.perception.awareness = 1.0
+		g.perception.noticed = true
+	roused += 1
+
+
+## The fighter's body where the person stands, the person hidden (no brain yet:
+## the barge's Townsfolk, or on a LAN guest the host's game, runs it).
+func _make_fighter(p: Dictionary) -> NpcBody:
 	var id := str(cfg.get("fighters", {}).get(p.kind, ""))
 	var soldier: Dictionary = demo._content().get_soldier(id).duplicate(true)
 	if soldier.is_empty():
-		return
+		return null
 	soldier["archetype"] = p.look
 	var here := to_global(p.spot)
 	var f: Vector3 = global_basis * (Basis(Vector3.UP, float(p.yaw)) * Vector3.FORWARD)
@@ -1171,14 +1212,11 @@ func _rouse(p: Dictionary) -> void:
 	g.free_walk = true                  # no navmesh out here: straight across the deck
 	g.nav = null
 	g.died.connect(_on_fighter_died.bind(p))
+	g.set_meta("net_rouse", ["barge", int(p.i)])    # LAN: which of the crowd it is (NetWorld)
 	p.fighter = g
 	(p.node as Node3D).visible = false
 	(p.hit as PartyHit).collision_layer = 0
-	_folk.add_member(g)
-	if _folk.alarm.active():
-		g.perception.awareness = 1.0
-		g.perception.noticed = true
-	roused += 1
+	return g
 
 
 ## Back to dancing: the fighter goes and the dancer is there again (still dead,
@@ -1187,7 +1225,8 @@ func _settle(p: Dictionary) -> void:
 	var g = p.fighter
 	p.fighter = null
 	if g != null and is_instance_valid(g):
-		_folk.remove_member(g)
+		if _folk != null:
+			_folk.remove_member(g)
 		g.queue_free()
 	(p.node as Node3D).visible = true
 	if not p.dead:
@@ -1239,6 +1278,103 @@ func _tick_fight(dt: float) -> void:
 ## the gangplank or on the sand round it.
 func off_record(p: Vector3) -> bool:
 	return p.distance_to(global_position) < float(cfg.get("off_record_m", 60.0))
+
+
+# ------------------------------------------------------------------ LAN (issue #915)
+
+## Host: a guest's hit on person `i` (index in `people`, the same in every game),
+## `by` their body here (or null). It starts the fight where they stand; the boss
+## only raises it (his hp is each save's own: whose barge it is).
+func net_hurt(i: int, amount: float, by: Node, near: Vector3) -> void:
+	if i < 0 or i >= people.size() or wrecked or amount <= 0.0:
+		return
+	var p: Dictionary = people[i]
+	if p.dead or p.fighter != null:
+		return
+	_provoke(near)
+	if p.kind == "boss":
+		return
+	p.hp = float(p.hp) - amount
+	if float(p.hp) <= 0.0:
+		_kill(p, amount, by)
+
+
+## The host's fighters now (NetWorld sends them as it sends the town's people).
+func net_fighters() -> Array:
+	var out: Array = []
+	for p in people:
+		var g = p.fighter
+		if g != null and is_instance_valid(g) and (g as Node).is_inside_tree():
+			out.append(g)
+	return out
+
+
+## Host: [wrecked, wrecks, the people down (indexes)] for the guests (net_hear).
+func net_state() -> Array:
+	var down: Array = []
+	for i in people.size():
+		if people[i].dead:
+			down.append(i)
+	return [wrecked, wrecks, down]
+
+
+## A LAN guest's copy: the host's barge as it is now. `blast`: it went up there just
+## now (else, wrecked there already, the wreck with no blast). Who is down there is
+## down here; a fighter's own death is the host's word on that body (NetWorld).
+func net_hear(is_wrecked: bool, blast: bool, down: Array) -> void:
+	if is_wrecked and not wrecked:
+		if blast:
+			_net_heard = true
+			explode()
+			_net_heard = false
+		else:
+			ruin_now()
+	elif not is_wrecked and wrecked:
+		_rebuild()
+	if wrecked or not party_built:
+		return
+	for i in people.size():
+		var p: Dictionary = people[i]
+		if p.fighter != null:
+			continue
+		var gone := down.has(i)
+		if gone and not p.dead:
+			_kill(p)
+		elif not gone and p.dead:
+			_respawn(p)
+
+
+## Wrecked in the host's game before this copy heard of it: the wreck, no blast.
+func ruin_now() -> void:
+	if wrecked:
+		return
+	_wreck()
+
+
+## A LAN guest: the host's person `i` is fighting; this copy's fighter for them
+## (made now, the dancer hidden), run by the host's game. Null while not built.
+func net_rouse(i: int) -> NpcBody:
+	if i < 0 or i >= people.size() or wrecked or demo == null or not demo.has_method("make_npc"):
+		return null
+	var p: Dictionary = people[i]
+	var g = p.fighter
+	if g != null and is_instance_valid(g) and not g.dead:
+		return g
+	if g != null:
+		_settle(p)
+	if p.dead:
+		_respawn(p)
+	return _make_fighter(p)
+
+
+## A LAN guest: the host's fighter `g` went back to dancing (or its body went).
+func net_gone(g: NpcBody) -> void:
+	for p in people:
+		if p.fighter == g:
+			_settle(p)
+			return
+	if is_instance_valid(g):
+		g.queue_free()
 
 
 # ------------------------------------------------------------------ taking it over
@@ -1381,8 +1517,8 @@ func _physics_process(dt: float) -> void:
 	_t += dt
 	_tick += 1
 	if wrecked:
-		if WorldState.clock >= _rebuild_at:
-			_rebuild()
+		if WorldState.clock >= _rebuild_at and not net_blow.is_valid():
+			_rebuild()                 # a LAN guest's copy: when the host's is (net_hear)
 		_record_xf()
 		return
 	if not _pending.is_empty():
@@ -1394,8 +1530,8 @@ func _physics_process(dt: float) -> void:
 	_hear(dt)
 	_animate(dt)
 	_tick_fight(dt)
-	if _tick % 30 == 0:
-		_tick_respawns()
+	if _tick % 30 == 0 and not net_hit.is_valid():
+		_tick_respawns()            # a LAN guest's copy: they stand when the host's do (net_hear)
 	_record_xf()
 
 
@@ -1639,6 +1775,11 @@ func _crash_wreck() -> void:
 func explode() -> void:
 	if wrecked:
 		return
+	if net_blow.is_valid() and not _net_heard:
+		if Time.get_ticks_msec() - _blow_asked > 1000:
+			_blow_asked = Time.get_ticks_msec()
+			net_blow.call()            # a LAN guest's copy: it goes up when the host's does
+		return
 	var up := _up(global_position)
 	if player != null and is_instance_valid(player) and aboard(player.global_position):
 		if at_console:
@@ -1647,15 +1788,25 @@ func explode() -> void:
 		player.apply_damage_from(float(cfg.get("blast_damage", 70)), self)
 		if player.has_method("launch"):
 			player.launch(up * 9.0 + away * 4.0, away * 6.0, 3.0)
+	for k in 3:
+		var at := to_global(Vector3(_rng.randf_range(-2.0, 2.0), _y[1], lerpf(-_L * 0.35, _L * 0.35, k / 2.0)))
+		ExplosionFx.big(get_parent(), at, 2.4)
+		Sound.play("vehicle_boom", at)
+	_wreck()
+	_toast(line("exploded"))
+	exploded.emit()
+
+
+## Wrecked where it is: the hull's copy sinking and burning, everyone on board
+## gone, built again at home after rebuild_s (explode, and ruin_now with no blast).
+func _wreck() -> void:
+	if at_console:
+		leave_console()
 	at_console = false
 	autopilot = false
 	speed = 0.0
 	wrecked = true
 	wrecks += 1
-	for k in 3:
-		var at := to_global(Vector3(_rng.randf_range(-2.0, 2.0), _y[1], lerpf(-_L * 0.35, _L * 0.35, k / 2.0)))
-		ExplosionFx.big(get_parent(), at, 2.4)
-		Sound.play("vehicle_boom", at)
 	_crash_wreck()
 	look.visible = false
 	for cs in _shapes:
@@ -1671,8 +1822,6 @@ func explode() -> void:
 		_prompt.visible = false
 	if _keys != null:
 		_keys.visible = false
-	_toast(line("exploded"))
-	exploded.emit()
 
 
 func _rebuild() -> void:
