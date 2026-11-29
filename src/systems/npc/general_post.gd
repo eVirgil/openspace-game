@@ -83,7 +83,7 @@ func _ready() -> void:
 	var d = JSON.parse_string(f.get_as_text()) if f != null else null
 	cfg = d if d is Dictionary else {}
 	catch_up()
-	menu = DroidMenu.new()
+	menu = TalkCard.new()     # issue #951: the small talk card
 	add_child(menu)
 	_place()
 
