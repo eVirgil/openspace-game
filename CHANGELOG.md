@@ -27,6 +27,19 @@ Plain English, newest on top. One entry per milestone.
   boulders, armed ranchers and locals; drag pieces about, R turns one, Delete
   removes it, and dragging a corner makes the walls 48 to 96 m a side. Save and
   the ranch is rebuilt the way you laid it out. Free, any time.
+## The rave dancers hold their shape when they dance (2026-11-29)
+
+- **Their bodies no longer twist out of shape.** Arms bent in the wrong place,
+  one dancer's hand stayed stuck at her hip when she raised her arm, and the
+  leather jacket swung up with her arms. Their bodies now bend at the same
+  joints as everyone else's, and a jacket stays on the body while its sleeves
+  follow the arms.
+- **Clean necklines.** Each head now rises out of the choker or collar, at the
+  height the outfit was made for, with the skin the same colour above and below.
+- **All three dancers wear any of the three crest heads again**, the leather
+  dancer included.
+- **Darker goggles, and blank masks**: the mouths and nostrils are smoothed away.
+
 ## Bug fix: LAN, the party barge and station fights are the same for everyone (2026-11-29)
 
 - **One barge fight.** On the host's planet, the barge crowd's fighters in a
