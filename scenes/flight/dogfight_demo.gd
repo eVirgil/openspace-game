@@ -82,7 +82,7 @@ func _ready() -> void:
 	var me: Dictionary = df.get_ship(df.player_id)
 	if not me.is_empty():
 		var look: Dictionary = kit.looks.get(me.look, {})
-		chase.fit_to(float(look.get("length", 9.0)))
+		chase.fit_look(look)
 	_build_hud()
 	view.sync(df)
 	var title := str(df.encounter.get("label", "Dogfight"))

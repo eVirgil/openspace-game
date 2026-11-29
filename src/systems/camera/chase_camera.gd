@@ -17,7 +17,8 @@ var chase_back := 18.0      ## metres behind the ship
 var chase_up := 5.0         ## metres above
 var look_ahead := 60.0      ## the camera aims this far ahead of the nose
 var stiffness := 7.0        ## higher = tighter follow
-var cockpit_offset := Vector3(0.0, 0.9, -1.2)
+const COCKPIT_EYE := Vector3(0.0, 0.9, -1.2)   ## the pilot's eye when a look gives none
+var cockpit_offset := COCKPIT_EYE   ## the pilot's eye in the ship's frame (fit_look sets it)
 var xform := Transform3D.IDENTITY
 var cine := CinematicShots.new()
 var up := Vector3.UP        ## the ground's up, for the cinematic view (the owner sets it on a ball)
@@ -48,6 +49,23 @@ func fit_to(ship_length: float) -> void:
 	chase_back = maxf(12.0, ship_length * 2.0)
 	chase_up = maxf(3.5, ship_length * 0.55)
 	cine.scale = chase_back * 0.5
+
+
+## Fit both views to a ship's look (content/look/ships.json): the chase offset
+## from its length, the pilot's eye from its "cockpit_eye" (model metres, times
+## the look's "scale", so a scaled-up airframe keeps its eye at the glass).
+func fit_look(look: Dictionary) -> void:
+	fit_to(float(look.get("length", 9.0)))
+	cockpit_offset = cockpit_eye(look)
+
+
+## Where the pilot's eye sits in a ship of this look, in the ship's frame.
+static func cockpit_eye(look: Dictionary) -> Vector3:
+	var e: Variant = look.get("cockpit_eye", null)
+	var eye := COCKPIT_EYE
+	if e is Array and (e as Array).size() == 3:
+		eye = Vector3(float(e[0]), float(e[1]), float(e[2]))
+	return eye * float(look.get("scale", 1.0))
 
 
 func desired(ship: Transform3D) -> Transform3D:
