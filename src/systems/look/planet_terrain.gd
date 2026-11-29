@@ -207,6 +207,14 @@ static func sea_material(look: Dictionary, center: Vector3, planet_radius: float
 	m.set_shader_parameter("planet_center", center)
 	m.set_shader_parameter("planet_radius", planet_radius)
 	m.set_shader_parameter("sea_radius", sea_radius)
+	# Issue #936: the waves' shape (OceanSphere reads the same block); where they
+	# are and how strong comes each tick (PlanetTerrain._tick_waves).
+	var w: Dictionary = look.get("waves", {})
+	for pair in [["height_m", "wave_m"], ["length_m", "wave_len"], ["period_s", "wave_s"], ["radius_m", "wave_radius"]]:
+		if w.has(pair[0]):
+			m.set_shader_parameter(pair[1], float(w[pair[0]]))
+	if w.has("dir"):
+		m.set_shader_parameter("wave_dir", Vector2(float(w.dir[0]), float(w.dir[1])).normalized())
 	return m
 
 
@@ -909,6 +917,8 @@ func _physics_process(_dt: float) -> void:
 			if current_near.is_empty() or sphere.ground_dist(m, current_near.center) >= recenter_distance:
 				var c := snapped_center(p)
 				_start("near", Vector2(c.x, c.z))
+	if sphere is OceanSphere and (sphere as OceanSphere).wave_m > 0.0:
+		_tick_waves(_target.global_position if following else Vector3(INF, INF, INF))
 	if _with_mesh:
 		var eye := _visual_eye()
 		if mid_below_agl > 0.0:
@@ -930,6 +940,22 @@ func _physics_process(_dt: float) -> void:
 	if not following and not _camera_source.is_valid() and _jobs.is_empty() and _pending_jobs.is_empty() \
 			and _ready_meshes.is_empty():
 		set_physics_process(false)
+
+
+## Issue #936: the waves follow `p` (whoever this terrain follows, world space):
+## the sea's physics (OceanSphere) and its drawing (sea.gdshader) both move them
+## there, as strong as the nearest pad allows; INF stills them.
+func _tick_waves(p: Vector3) -> void:
+	var os := sphere as OceanSphere
+	if is_finite(p.x):
+		os.set_wave_focus(to_local(p))
+	else:
+		os.clear_wave_focus()
+	if material is ShaderMaterial:
+		var m := material as ShaderMaterial
+		m.set_shader_parameter("wave_focus", p if is_finite(p.x) else Vector3.ZERO)
+		m.set_shader_parameter("wave_k", os.wave_k)
+		m.set_shader_parameter("wave_t", os.sea_time())
 
 
 ## The collider (near) is built on the main thread, `rows_per_frame` rows each
