@@ -754,20 +754,27 @@ func _dome_wing(wd: Dictionary, d: Vector2, pit: Vector2, half: float, pring: fl
 	_zones.append({ "id": "hall_" + id, "min": [hl.position.x, hl.position.y], "max": [hl.end.x, hl.end.y] })
 	var mid := _dl(c, g, rw * 0.5, 0.0)       # half way in from the gate: clear of what fills it
 	_marker("dome_" + id, [snappedf(mid.x, 0.5), 0, snappedf(mid.y, 0.5)], "waypoint")
+	var back := Vector2.ZERO
 	match str(wd.get("fill", "")):
 		"barracks":
-			_barracks_dome(id, c, g)
+			back = _barracks_dome(id, c, g, rw)
 		"homes":
 			_homes_dome(id, c, g)
-	return { "id": id, "fill": str(wd.get("fill", "")), "center": [c.x, 0.0, c.y], "radius": rw,
+	var out := { "id": id, "fill": str(wd.get("fill", "")), "center": [c.x, 0.0, c.y], "radius": rw,
 		"gate": [g.x, g.y], "hall": { "dir": [d.x, d.y], "end": 10.0, "rim": half, "far": far, "half": hw,
 			"height": float(ring_cfg.get("hall_height", 5.0)) } }
+	if back != Vector2.ZERO:
+		out["back"] = [back.x, back.y]      # the back door's way out (AsteroidWorld)
+	return out
 
 
 ## The Remnant's barracks under a dome (kit domes.barracks): a metal hall at the
 ## back, its doors toward the gate, crates in the yard and trooper posts
 ## (role trooper_post) that change hands like the port's barracks (Territory).
-func _barracks_dome(id: String, c: Vector2, g: Vector2) -> void:
+## With the kit's back_door: a door out of the back wall onto the rock, an apron
+## outside it and the barracks' speeders on it (_barracks_back_door); returns the
+## way out through it (Vector2.ZERO when there is none).
+func _barracks_dome(id: String, c: Vector2, g: Vector2, rw: float) -> Vector2:
 	var k: Dictionary = kit.get("domes", {}).get("barracks", {})
 	var h: Dictionary = k.get("hall", {})
 	var front := float(h.get("front", 2.0))
@@ -791,6 +798,31 @@ func _barracks_dome(id: String, c: Vector2, g: Vector2) -> void:
 	var rs: Array = k.get("respawn", [-20.0, 0.0])
 	var at := _dl(c, g, float(rs[0]), float(rs[1]))
 	_marker(str(k.get("respawn_marker", "remnant_respawn")), [snappedf(at.x, 0.1), 0, snappedf(at.y, 0.1)], "waypoint")
+	var bd: Dictionary = k.get("back_door", {})
+	if bd.is_empty():
+		return Vector2.ZERO
+	_barracks_back_door(id, c, g, rw, bd)
+	return -g
+
+
+## Outside the barracks dome's back door (kit domes.barracks.back_door): a floor
+## box for the apron (so the ground under it is levelled with the station's floor,
+## PlanetSphere.configure_site) and a "vehicle" marker for each speeder on it,
+## nose out, painted for whoever holds the barracks when the town parks them.
+func _barracks_back_door(id: String, c: Vector2, g: Vector2, rw: float, bd: Dictionary) -> void:
+	var ap: Array = bd.get("apron", [20.0, 16.0])
+	var zone := "dome_%s_apron" % id
+	_dome_box(zone, zone, "floor", c, g, -rw - float(ap[0]), -rw, -float(ap[1]), float(ap[1]), -0.5, 0.0)
+	var p0 := _dl(c, g, -rw - float(ap[0]), -float(ap[1]))
+	var p1 := _dl(c, g, -rw, float(ap[1]))
+	_zones.append({ "id": zone, "min": [minf(p0.x, p1.x), minf(p0.y, p1.y)], "max": [maxf(p0.x, p1.x), maxf(p0.y, p1.y)] })
+	var yaw := snappedf(rad_to_deg(atan2(g.x, g.y)), 0.1)      # nose along -g (SpeederNode.place: yaw 0 = nose -z)
+	var n := 1
+	for sp in bd.get("speeders", []):
+		var at := _dl(c, g, -rw - float(sp[0]), float(sp[1]))
+		_markers.append({ "id": "%s_speeder_%d" % [id, n], "pos": [snappedf(at.x, 0.1), 0, snappedf(at.y, 0.1)],
+			"role": "vehicle", "yaw_deg": yaw, "paint": "remnant" })
+		n += 1
 
 
 ## Homes under a dome (kit domes.homes): the station's gray homes either side of a

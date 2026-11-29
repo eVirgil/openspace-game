@@ -2,6 +2,15 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Speeders behind the moon barracks (2026-11-29)
+
+- **A shield door in the back wall of the barracks dome** on both moons (the
+  moon and the lava moon), behind the hall. Walk through it and you are out on
+  the rock (armour on: there is no air out there).
+- **Three speeders parked on a metal apron outside it,** noses out, in the paint
+  of whoever holds that barracks: the Remnant's black and red, the locals' once
+  they take it. Climb on and ride off across the moon.
+
 ## A new pause menu (2026-11-29)
 
 - **A rail of buttons down the left edge** replaces the row of tabs: Map, Ledger,
