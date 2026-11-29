@@ -211,7 +211,7 @@ func _cloth(w: float, h: float, bow: float, rows: int) -> ArrayMesh:
 
 
 func _anchor(id: String, front: Vector3, back: Vector3) -> void:
-	anchors[id] = { "front": kit._xf * front, "back": kit._xf * back, "face": _face }
+	anchors[id] = { "front": kit._xf * front, "back": kit._xf * back, "face": _face, "floor": kit._xf.origin.y }
 
 
 ## One sheet, high over the vendor, sloping down past the customer's side.
@@ -611,9 +611,14 @@ func _items(parent: Node3D, id: String, looks: Array, lx: float, lz: float, h: f
 # ---------------------------------------------------------------- lights
 
 ## Strings of bulbs across the aisle, from each stall to the one facing it.
+## Issue #946: every bulb hangs clear of the tallest walker's head (content/look/
+## dressing.json market "lights_clear_of" and "lights_clearance", heights from
+## content/look/characters.json). Where the canopy edge is too low for that, the
+## string's ends ride up on a short iron pole, so the sag stays.
 func _string_lights(parent: Node3D, _stalls: Array) -> void:
 	var cable := mats.flat(Dressing.c("market", "cable", "#2b2522"), 0.7)
 	var bulb := kit.ball(0.06, 0.12, false, 6)
+	var low := lights_low()
 	var ids := anchors.keys()
 	ids.sort()
 	for a_id in ids:
@@ -637,13 +642,39 @@ func _string_lights(parent: Node3D, _stalls: Array) -> void:
 			continue
 		var p0: Vector3 = a.front + Vector3(0, -0.05, 0)
 		var p1: Vector3 = anchors[best].front + Vector3(0, -0.05, 0)
-		var pts := LookMeshKit.catenary(p0, p1, 0.6, 16)
+		# The lowest bulb: the sag's depth plus the bulb's drop and its radius
+		# below the ends. Raise both ends to one height that keeps it clear.
+		var floor_y := maxf(float(a.get("floor", p0.y - 2.4)), float(anchors[best].get("floor", p1.y - 2.4)))
+		var end_y := maxf(maxf(p0.y, p1.y), floor_y + low + LIGHT_SAG + BULB_DROP + 0.12)
+		for e in [p0, p1]:
+			if end_y - (e as Vector3).y > 0.05:
+				var hgt := end_y - (e as Vector3).y + 0.05
+				kit.put(kit.cyl(0.025, 0.03, hgt, 6), _iron, Transform3D(Basis.IDENTITY, Vector3(e.x, e.y + hgt * 0.5, e.z)))
+		p0.y = end_y
+		p1.y = end_y
+		var pts := LookMeshKit.catenary(p0, p1, LIGHT_SAG, 16)
 		var mi := MeshInstance3D.new()
 		mi.mesh = LookMeshKit.tube(pts, 0.015, 4)
 		mi.material_override = cable
+		mi.set_meta("decor", "string_light")
 		parent.add_child(mi)
 		for k in range(1, pts.size() - 1):
-			kit.put(bulb, kit.window_glow, Transform3D(Basis.IDENTITY, pts[k] + Vector3(0, -0.08, 0)))
+			kit.put(bulb, kit.window_glow, Transform3D(Basis.IDENTITY, pts[k] + Vector3(0, -BULB_DROP, 0)))
+		strings.append({ "from": p0, "to": p1, "low": end_y - LIGHT_SAG - BULB_DROP - 0.06, "floor": floor_y })
+
+
+const LIGHT_SAG := 0.6
+const BULB_DROP := 0.08
+var strings: Array = []      ## issue #946: { from, to, low (world y of the lowest bulb's bottom), floor } per string
+
+
+## Issue #946: how high above the floor the lowest bulb must be: the tallest of
+## the walkers named in the market's "lights_clear_of", plus "lights_clearance".
+static func lights_low() -> float:
+	var tallest := 0.0
+	for arch in Dressing.palette("market").get("lights_clear_of", ["player_smuggler", "remnant_trooper"]):
+		tallest = maxf(tallest, CharacterKit.size_of(str(arch)).y * CharacterKit.REF_HEIGHT)
+	return tallest + float(Dressing.palette("market").get("lights_clearance", 0.45))
 
 
 ## The back panel: planks, a cross rail, and a shelf of the stall's wares at
