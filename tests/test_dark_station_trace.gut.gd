@@ -75,6 +75,6 @@ func test_killing_its_general_sets_only_its_flag() -> void:
 	assert_eq(t.get("RED_FLAG"), "true")
 	assert_eq(t.get("BELT_FLAG"), "false", "the belt cruiser is untouched")
 	assert_eq(t.get("STORY_CRUISER"), "false", "the story's cruiser is untouched")
-	assert_eq(_n("PAID"), 18000.0, "its own reward")
+	assert_eq(_n("PAID"), 18000.0 + 12000.0, "its own reward and its warlord's purse (issue #902)")
 	assert_eq(t.get("HOLDER"), "locals")
 	assert_eq(t.get("BELT_HOLDER"), "remnant")

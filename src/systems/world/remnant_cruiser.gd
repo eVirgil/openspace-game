@@ -74,6 +74,8 @@ var _mats: Dictionary = {}
 static var _kept_mats: Dictionary = {}     ## issue #716: the glass and glows, shared by every cruiser
 var _flames: Array = []                ## the engines' flame nodes (Node3D), to flicker
 var holo: CruiserHolo                  ## the bridge's planet map, built the first time you are near it
+var fight: BossFight                   ## issue #902: the bridge's boss fight, when its general is a boss
+var _refused_said := false             ## issue #902: the "no boarding codes" toast, once an approach
 
 static var _meshes: Dictionary = {}    ## finish -> ArrayMesh, built once a session
 
@@ -236,9 +238,20 @@ func distance(p: Vector3) -> float:
 	return p.distance_to(frame.origin)
 
 
-## Close enough for Z to dock you.
+## Close enough for Z to dock you, and let aboard.
 func can_dock(p: Vector3) -> bool:
+	return in_dock_reach(p) and let_aboard()
+
+
+func in_dock_reach(p: Vector3) -> bool:
 	return distance(p) <= float(cfg.get("dock", {}).get("radius", 3200.0)) and not aboard(p)
+
+
+## Issue #902: a cruiser whose dock "requires" a flag (the red cruiser's boarding
+## codes) opens its bay to you only with it; once taken, to everyone.
+func let_aboard() -> bool:
+	var need := str(dock_cfg().get("requires", ""))
+	return need == "" or WorldState.has_flag(need) or taken()
 
 
 ## The world points the docking autopilot flies through from `p` (CruiserHull.dock_path).
@@ -500,6 +513,10 @@ func _add_general() -> void:
 		return
 	_enlist(general)
 	general.died.connect(_on_general_died)
+	if BossFight.wants(general):
+		fight = BossFight.new()            # issue #902: the warlord's phases, the bridge changing round you
+		add_child(fight)
+		fight.setup(self, general)
 
 
 ## A body joins the cruiser's garrison (made by the first one aboard).
@@ -557,6 +574,11 @@ func _on_general_died() -> void:
 	_toast(line("general_dead") % who, 6.0)
 	if pay > 0:
 		_toast(line("taken") % pay, 6.0)
+	if fight != null and is_instance_valid(fight):
+		var purse := fight.finish()        # issue #902: the boss's own purse on top
+		if purse > 0:
+			WorldState.credits += purse
+			_toast(line("purse") % purse, 6.0)
 	# The fight in its sky ends with him: landing in the bay only took you out of it.
 	if demo.pilot != null and demo.pilot.fight != null:
 		demo.pilot.end_fight("general")
@@ -576,6 +598,10 @@ func _abandon() -> void:
 		g.queue_free()
 	crew.clear()
 	general = null
+	if fight != null and is_instance_valid(fight):
+		fight.finish()
+		fight.queue_free()
+	fight = null
 	for u in units:
 		if is_instance_valid(u) and demo.droids != null:
 			demo.droids.remove_site_unit(u)
@@ -1015,8 +1041,14 @@ func _process(_dt: float) -> void:
 	var text := line("label") % label()
 	if can_dock(pilot.atmo.position()):
 		text = line("dock_hint") % [text, d / 1000.0]
+	elif in_dock_reach(pilot.atmo.position()) and line("dock_refused") != "":
+		text = line("dock_refused") % [text, d / 1000.0]     # issue #902: no boarding codes
+		if not _refused_said:
+			_refused_said = true
+			_toast(line("refused"), 6.0)
 	else:
 		text += "  %.1f km" % (d / 1000.0)
+		_refused_said = false
 	_label.text = text
 	_label.position = cam.unproject_position(at) + Vector2(14, -10)
 	_label.visible = true

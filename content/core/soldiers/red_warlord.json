@@ -1,0 +1,63 @@
+{
+  "id": "red_warlord",
+  "base": "cruiser_general",
+  "label": "Remnant warlord",
+  "archetype": "red_warlord",
+  "voice_profile": "man_shady",
+  "naming": {
+    "kind": "person_remnant",
+    "titles": "remnant_warlord_rank",
+    "nameplate_range": 40.0
+  },
+  "note": "Issue #902: the warlord who runs the red reach, in place of the red cruiser's general (content/core/cruiser/red_cruiser.json 'general'). A boss: the bridge's BossFight (src/systems/world/boss_fight.gd) runs the 'phases' below, each starting once the warlord's health falls to its 'at' (a fraction of hp). 'duel' is the start: the warlord and the honour guards on the dais, the warlord moving between the bridge's cover spots (the cruiser's 'boss.cover') every 'cover_every_s'. 'call' opens the bridge doors and sends 'wave' (count of soldier, from the cruiser's 'boss.wave_from'). 'lockdown' drops the shutters over the great window, turns the bridge's lights red and raises the 'shield': nothing hurts the warlord until both shield consoles (the cruiser's 'boss.consoles') are held for 'hold_s'; then it stays down 'down_s' seconds and comes back if the warlord still stands. 'say' is the warlord's shout as a phase starts, 'lines' the shouts in between (every 'line_every_s'). Never comes back.",
+  "hp": 1100,
+  "kill_reward": 0,
+  "weapon": {
+    "base": "pistol_blaster",
+    "damage": 18,
+    "bolt_speed": 70.0,
+    "rate": 0.32,
+    "range": 75.0,
+    "mag": 24,
+    "reload_time": 1.1,
+    "noise_radius": 60.0
+  },
+  "combat": {
+    "aim_error_deg": 1.1,
+    "burst_min": 3,
+    "burst_max": 6,
+    "hold_ground": true,
+    "hold_radius": 0.8
+  },
+  "boss": {
+    "bar": "%s",
+    "bar_shielded": "%s  ·  shielded",
+    "cover_every_s": 7.0,
+    "line_every_s": 11.0
+  },
+  "phases": [
+    {
+      "id": "duel",
+      "at": 1.0,
+      "say": "You came a long way to die on my bridge.",
+      "lines": ["Hold the dais!", "Keep them off the window!", "Is that all the fixer could buy?"]
+    },
+    {
+      "id": "call",
+      "at": 0.66,
+      "doors": "open",
+      "wave": { "count": 6, "soldier": "cruiser_trooper" },
+      "say": "Every hand to the bridge! Now!",
+      "lines": ["Flank them!", "Pin them down by the holo table!", "You will not leave this ship."]
+    },
+    {
+      "id": "lockdown",
+      "at": 0.33,
+      "shutters": true,
+      "lights": "lockdown",
+      "shield": { "hold_s": 3.0, "down_s": 18.0 },
+      "say": "Seal the bridge! Raise my shield!",
+      "lines": ["Nothing gets through this.", "Stay away from those banks!", "The red reach is mine!"]
+    }
+  ]
+}
