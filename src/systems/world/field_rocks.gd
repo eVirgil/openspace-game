@@ -293,7 +293,7 @@ static func in_wreck(w: Dictionary, p: Vector3, grow: float = 0.0) -> bool:
 
 
 ## Issue #947: spiral arm `k` of the layer (the landmark's "spiral"): rocks a hop
-## apart along a golden spiral (r grows by e^(growth x angle); growth 0.306 is the
+## apart along a log spiral (r grows by e^(growth x angle); growth 0.306 is the
 ## golden spiral, a quarter turn per golden ratio) from beside the dock out to
 ## out_m, the arms spread evenly round. Their tops follow the layer (the dock's
 ## face) with this arm's rise_m eased in over rise_over of the way out, so a few
