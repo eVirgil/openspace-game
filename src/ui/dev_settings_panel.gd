@@ -1498,12 +1498,16 @@ func _standing_page(page: VBoxContainer) -> void:
 		_individual(page, who.label, who.rel)
 
 
-## Named people the player has a Relationship with. Only the cantina owner so far;
-## add the next one here when an npc gets a Relationship.
+## Named people the player has a Relationship with: every character you can talk
+## to in this town (the bar's TalkSpots: the cantina owner first, then the fence,
+## the mechanic, the ship dealer...), each with a trust of their own.
 func _individuals() -> Array:
 	var out: Array = []
-	if demo != null and demo.bar != null and demo.bar.brain != null:
-		out.append({ "label": str(demo.bar.brain.card.get("name", "Cantina Owner")), "rel": demo.bar.brain.rel })
+	if demo == null or demo.bar == null:
+		return out
+	for s in demo.bar.spots:
+		if s.brain != null:
+			out.append({ "label": str(s.brain.card.get("name", "Someone")), "rel": s.brain.rel })
 	return out
 
 
