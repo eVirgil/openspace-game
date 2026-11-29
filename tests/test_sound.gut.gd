@@ -39,13 +39,16 @@ func test_the_issue_asks_for_these_sounds() -> void:
 	assert_eq(float(cfg.music.battle.start), 30.0, "battle starts 30 s in")
 
 
-## Ships and speeders share one explosion: a few CC0 booms, picked at random.
+## Ships share one explosion: a few CC0 booms, picked at random. Speeders have
+## their own pick of the sharp ones (speeder_boom).
 func test_vehicles_share_an_explosion() -> void:
 	assert_true(cfg.sfx.has("vehicle_boom"), "sfx key: vehicle_boom")
 	assert_gt(cfg.sfx.vehicle_boom.stream.size(), 1, "more than one boom to pick from")
 	assert_false(cfg.sfx.has("ship_boom"), "ships use the shared key")
-	for f in ["res://src/systems/vehicles/speeder_node.gd", "res://src/systems/flight/ship_pilot.gd"]:
-		assert_true(FileAccess.get_file_as_string(f).contains("Sound.play(\"vehicle_boom\""), f + " plays the shared boom")
+	assert_true(FileAccess.get_file_as_string("res://src/systems/flight/ship_pilot.gd").contains("Sound.play(\"vehicle_boom\""), "ships play the shared boom")
+	assert_true(cfg.sfx.has("speeder_boom"), "sfx key: speeder_boom")
+	assert_gt(cfg.sfx.speeder_boom.stream.size(), 1, "more than one speeder boom to pick from")
+	assert_true(FileAccess.get_file_as_string("res://src/systems/vehicles/speeder_node.gd").contains("Sound.play(\"speeder_boom\""), "speeders play their own boom")
 
 
 func test_buses_exist() -> void:

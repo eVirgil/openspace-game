@@ -21,6 +21,19 @@ Plain English, newest on top. One entry per milestone.
   look rugged and points you to the merchant, and the optional quest "Get new
   clothes" ends with the first outfit you buy.
 
+## Explosions: smoke at half hull, no more flips (2026-11-29)
+
+- **Hurt ships and speeders smoke.** From half hull down a trail of smoke
+  streams off them, faint at first and thicker as the hull runs out. It stops
+  once they are patched up. Your ship, parked ships, the Remnant's interceptors,
+  space dogfight ships and every speeder.
+- **They blow up where they are hit.** No more flipping round in the air: the
+  wreck carries on with its momentum, skids along the sand, then splits in two
+  and burns as before.
+- **A new speeder boom.** Speeders now use only the two sharp explosion
+  recordings, not the ones that swell in or rumble on (up close they sounded
+  like a fart).
+
 ## Buy a ranch (2026-11-29)
 
 - **A ranch of your own, 2.5 km west of the port.** It stands wrecked until you
