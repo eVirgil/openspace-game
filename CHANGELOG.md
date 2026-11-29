@@ -2,6 +2,39 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The second system, fixed up (2026-11-29)
+
+Epic #935, one pull request per fix (#961, #963 to #975).
+
+- **The home planet's port:** string lights hang above your head, not across
+  your face (#961).
+- **Each planet its own speeder seller.** Skrugs sells only at the home port;
+  every other planet with speeders has a seller of its own, named for it (#963).
+- **Jobs are for the planet you are on.** No more jobs on the board that send
+  you to another system (#964).
+- **Every roof you can stand on is solid.** No more falling through a
+  building's top (#965).
+- **The water planet:** the sea looks like sea from space and far out on the
+  water (#966), and rolling waves near you lift and drop a speeder, which can
+  jump them (#967).
+- **The red port** grows out from its main street instead of sitting on a grid
+  (#968).
+- **Mathinilyra:** richer markets and bigger villages (#969).
+- **Territory works the same on every planet.** Take the cruiser, then the
+  barracks, then the outposts (#970).
+- **A galaxy view on the map,** and the warp drive picks its system from it
+  (#971).
+- **Warp:** a tunnel of colour outside the canopy, and the cockpit holds its
+  shape while you jump (#972).
+- **AZ-406, the asteroid field:**
+  - its rocks lie in a spiral cluster with one down, toward Mathinilyra, so you
+    can hop the arms (#973);
+  - from open space you see the field you arrive in, and it is drawn before you
+    get close (#974);
+  - its port is a sealed, lit station of its own, round a landing pit, with a
+    salvage hall round a wreck, terraced hydro gardens and a barracks dug into
+    the rock (#975).
+
 ## Explosions: smoke at half hull, no more flips (2026-11-29)
 
 - **Hurt ships and speeders smoke.** From half hull down a trail of smoke
