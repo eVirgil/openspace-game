@@ -82,6 +82,22 @@ static func clean_name(s: String) -> String:
 	return out.strip_edges().left(int(n("name_max", 16)))
 
 
+## A chat line as it goes out: one line, trimmed, at most chat_max letters.
+static func clean_chat(s: String) -> String:
+	var out := ""
+	for ch in s:
+		var c := ch.unicode_at(0)
+		out += " " if c < 32 else ch
+	return out.strip_edges().left(int(n("chat_max", 120)))
+
+
+## The colour of player `slot`'s name in the chat (0 the host, a guest their join
+## slot + 1), from chat_colors: each player in a game has their own.
+static func chat_color(slot: int) -> String:
+	var all: Array = cfg().get("chat_colors", [])
+	return str(all[posmod(slot, all.size())]) if not all.is_empty() else "#ffffff"
+
+
 # ------------------------------------------------------------------ remembered
 
 static func _prefs() -> ConfigFile:
