@@ -2,6 +2,17 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## LAN: packs and the beast go for the nearest player (2026-11-29)
+
+- **A native pack notices, greets and fights whoever is nearest,** the host or a
+  guest. A guest walking up to a camp while the host is far off is waved over by
+  a friendly pack, and a hostile one blows its horn and comes at the guest, and
+  its blows and rocks land on the guest. Its members walk near any player, not
+  only the host.
+- **The beast chases whoever hurt it.** A guest's shot now sets it on them (it
+  chased nobody for it before). It goes after the nearest of those who hurt it
+  and gives up by that player's distance.
+
 ## Bug fix: LAN: a friend's ship or speeder blowing up shows in your game (2026-11-29)
 
 - **A friend's ship shot down, crashing or losing its space fight** now blows up

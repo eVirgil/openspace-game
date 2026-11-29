@@ -43,6 +43,12 @@ extends Node3D
 ## hits to the host's game and kills them when the host's die. Trading, chests and
 ## resting stay this game's own, by the host's pack's mood (net_friendly).
 ##
+## Issue #914: in the host's game a pack goes by the nearest player, the host or a
+## guest (their body, NpcBody.watches_guests' pick): it notices, greets and fights
+## them, and its members walk with physics near any player. Near a guest out of
+## reach of the host's sand collider (it follows the host) they are slid along the
+## ground at the full tick rate instead, still greeting and fighting.
+##
 ## Not built yet: packs fighting each other and the Remnant, packs hiding from
 ## sandstorms (the storms are in, #175: read Sandstorm.state_now() or its
 ## state_changed signal), stealing vehicles (#176).
@@ -81,6 +87,10 @@ var _camp_check := 0.0
 ## Issue #402 (a LAN guest): pack id -> the host's pack turns on you, for a pack
 ## this game saw stealing or tearing its tents (NetWorld sets it).
 var net_provoke: Callable
+## Issue #914 (the LAN host): the guests' bodies up and on foot here, refilled in
+## place every tick. A pack notices, greets and fights whichever player is nearest,
+## you or one of these, and its members walk with physics near any of them.
+var _guests: Array = []
 
 
 func setup(town_demo, n: Dictionary, world_ground: WorldGround, p_gear: GearController) -> void:
@@ -367,6 +377,7 @@ func _make_member(pack: Dictionary, leader: bool, child: bool, thrower: bool, w:
 	npc.nav = null
 	npc.bolt_parent = demo
 	npc.target = player
+	npc.watches_guests = true          # issue #914: the LAN host's guests are seen too
 	npc.target_armed = func(): return demo.player_kit != null and demo.player_kit.weapons.holder.current != ""
 	npc.target_crouched = func(): return false
 	if demo.use_look:
@@ -501,6 +512,7 @@ func _physics_process(dt: float) -> void:
 	if net_copy():
 		_net_tick(dt, ppos)
 		return
+	_gather_guests()
 	var timer_text := ""
 	for p in packs:
 		if not (p is Dictionary) or not p.has("members"):
@@ -630,19 +642,67 @@ func _player_pos() -> Vector3:
 	return player.global_position
 
 
+## Issue #914: the LAN guests' bodies up and on foot here (the host's game only),
+## into _guests in place: a new array only when how many there are changes.
+func _gather_guests() -> void:
+	var n := 0
+	if NetSession.is_host():
+		var bodies: Dictionary = NetSession.link.bodies
+		for id in bodies:
+			var b = bodies[id]
+			if NpcBody._guest_up(b):
+				if n < _guests.size():
+					_guests[n] = b
+				else:
+					_guests.append(b)
+				n += 1
+	if n < _guests.size():
+		_guests.resize(n)
+
+
+## How far `at` is from the nearest player: you at `ppos` and every guest here.
+func _nearest_player_m(at: Vector3, ppos: Vector3) -> float:
+	var best := at.distance_to(ppos) if ppos != Vector3.INF else INF
+	for g in _guests:
+		if is_instance_valid(g):
+			best = minf(best, at.distance_to((g as Node3D).global_position))
+	return best
+
+
 func _tick_pack(p: Dictionary, dt: float, ppos: Vector3) -> void:
 	var a := alive(p)
 	if a.is_empty():
 		return
 	var lead: NpcBody = _lead_entry(p, a).npc
 	p.center = lead.global_position
-	var d := lead.global_position.distance_to(ppos) if ppos != Vector3.INF else INF
-	var near_d := INF                  # the nearest of them (a keeper by its fire counts)
+	# Issue #914: the player nearest any of them (a keeper by its fire counts) is the
+	# one they notice, greet and fight: you at `ppos`, or a LAN guest's body. Each
+	# member keeps how far its own nearest player is (near_m: walk or slide) and how
+	# far you are (host_m: whether your sand collider is coming).
+	var near_d := INF
+	var who: Node3D = null
 	var noticed := false
 	for m in a:
-		noticed = noticed or (m.npc as NpcBody).perception.noticed
-		if ppos != Vector3.INF:
-			near_d = minf(near_d, (m.npc as NpcBody).global_position.distance_to(ppos))
+		var npc: NpcBody = m.npc
+		noticed = noticed or npc.perception.noticed
+		var host_m := npc.global_position.distance_to(ppos) if ppos != Vector3.INF else INF
+		var best := host_m
+		var bw: Node3D = player if ppos != Vector3.INF else null
+		for g in _guests:
+			if is_instance_valid(g):
+				var gm := npc.global_position.distance_to((g as Node3D).global_position)
+				if gm < best:
+					best = gm
+					bw = g
+		m["near_m"] = best
+		m["host_m"] = host_m
+		if best < near_d:
+			near_d = best
+			who = bw
+	p["target"] = who
+	if who != player:
+		ppos = who.global_position if who != null else Vector3.INF
+	var d := lead.global_position.distance_to(ppos) if ppos != Vector3.INF else INF
 	var pk: Dictionary = people.get("pack", {})
 	var rec: Dictionary = p.rec
 	p.gesture_t = maxf(0.0, float(p.gesture_t) - dt)
@@ -689,16 +749,24 @@ func _tick_pack(p: Dictionary, dt: float, ppos: Vector3) -> void:
 func _tick_member(p: Dictionary, m: Dictionary, dt: float, ppos: Vector3) -> void:
 	var npc: NpcBody = m.npc
 	var lod := float(people.get("pack", {}).get("far_lod_m", 90.0))
-	var far := ppos == Vector3.INF or npc.global_position.distance_to(ppos) > lod
+	# Issue #914: far from every player, not only from `ppos` (who they are after).
+	var near_m := float(m.get("near_m", npc.global_position.distance_to(ppos) if ppos != Vector3.INF else INF))
+	var far := near_m > lod
+	var slid := false
 	# Physics only where the sand's collider is under them: it follows the player
 	# and can lag tens of metres behind on the way in (they fell through it).
 	# Issue #704: near you with no collider yet, they stand where they are (no
 	# physics, no sliding in a frozen pose) until it comes.
+	# Issue #914: near only a LAN guest, where your collider never comes, they are
+	# slid along the ground every tick instead (_drive_slid), still greeting and
+	# fighting; the guest's own game walks its copies with physics on its own sand.
 	if not far and not _has_floor(npc.global_position):
 		if npc.process_mode != Node.PROCESS_MODE_DISABLED:
 			npc.process_mode = Node.PROCESS_MODE_DISABLED
 		m["far_acc"] = 0.0
-		return
+		if float(m.get("host_m", 0.0)) <= lod:
+			return
+		slid = true
 	if far:
 		# Out of sight of the player: slid along the ground, no physics (there may
 		# be no collider under them out here).
@@ -721,20 +789,14 @@ func _tick_member(p: Dictionary, m: Dictionary, dt: float, ppos: Vector3) -> voi
 			speed = float(people.get("pack", {}).get("charge_speed", 4.5))     # coming for you
 		if steer != null:
 			far_goal = steer.steer(npc.global_position, far_goal, up_at(npc.global_position))
-		var to := far_goal - npc.global_position
-		var step := to.normalized() * minf(speed * dt, to.length()) if to.length() > 0.5 else Vector3.ZERO
-		var at := _on_ground(npc.global_position + step)
-		npc.global_position = at
-		npc.velocity = Vector3.ZERO
-		if "controller" in npc and npc.controller != null:
-			npc.controller.velocity = Vector3.ZERO
-			npc.controller.body_pos = at
+		_slide(npc, far_goal, speed, dt)
 		return
 	m["far_acc"] = 0.0
 	var goal := _goal_for(p, m, ppos)
-	if npc.process_mode == Node.PROCESS_MODE_DISABLED:
-		npc.process_mode = Node.PROCESS_MODE_INHERIT
-	_keep_up(npc)
+	if not slid:
+		if npc.process_mode == Node.PROCESS_MODE_DISABLED:
+			npc.process_mode = Node.PROCESS_MODE_INHERIT
+		_keep_up(npc)
 	npc.command.crouch = false
 	match str(p.state):
 		"attack":
@@ -761,6 +823,36 @@ func _tick_member(p: Dictionary, m: Dictionary, dt: float, ppos: Vector3) -> voi
 			else:
 				_walk_to(m, goal)
 				npc.clear_face()
+	if slid:
+		_drive_slid(npc, dt)
+
+
+## Slide `npc` toward `goal` along the ground at `speed`, no physics.
+func _slide(npc: NpcBody, goal: Vector3, speed: float, dt: float) -> void:
+	var to := goal - npc.global_position
+	var step := to.normalized() * minf(speed * dt, to.length()) if to.length() > 0.5 else Vector3.ZERO
+	var at := _on_ground(npc.global_position + step)
+	npc.global_position = at
+	npc.velocity = Vector3.ZERO
+	if "controller" in npc and npc.controller != null:
+		npc.controller.velocity = Vector3.ZERO
+		npc.controller.body_pos = at
+
+
+## Issue #914: a member near only a LAN guest, off your sand collider: its body is
+## not stepped (no floor here), so carry out what the tick told it (walk to, face)
+## by hand: slid at a run if sprinting, else at the walk, and turned on the spot.
+func _drive_slid(npc: NpcBody, dt: float) -> void:
+	var goal: Vector3 = npc.command.go_to
+	if goal != Vector3.INF:
+		var pk: Dictionary = people.get("pack", {})
+		_slide(npc, goal, float(pk.get("charge_speed", 4.5) if bool(npc.command.sprint) else pk.get("travel_speed", 1.6)), dt)
+	var look: Vector3 = npc.command.face if npc.command.face != Vector3.INF else goal
+	if look != Vector3.INF:
+		var d: Vector3 = npc.tilt.inverse() * (look - npc.global_position)
+		if Vector2(d.x, d.z).length() > 0.05:
+			npc.facing = atan2(d.x, d.z)
+			npc.rotation.y = npc.facing
 
 
 ## Whether the ground under `p` has a collider to stand on (always, with no
@@ -879,7 +971,7 @@ func _fight(p: Dictionary, m: Dictionary, dt: float, ppos: Vector3) -> void:
 		if m.strike <= 0.0:
 			m.strike = -1.0
 			if d <= float(w.get("reach", 2.0)) + 0.8:
-				_land_blow(npc, w)
+				_land_blow(npc, w, p.get("target"))
 		return
 	if bool(m.thrower) and d >= float(w.get("min_range", 5.0)) and d <= float(w.get("range", 16.0)):
 		npc.stop()
@@ -905,11 +997,14 @@ func _fight(p: Dictionary, m: Dictionary, dt: float, ppos: Vector3) -> void:
 		_yell(npc)
 
 
-func _land_blow(npc: NpcBody, w: Dictionary) -> void:
-	if player != null and player.has_method("apply_damage_from"):
-		player.apply_damage_from(float(w.get("damage", 8)), npc)
-	elif player != null and player.has_method("apply_damage"):
-		player.apply_damage(float(w.get("damage", 8)))
+## The blow lands on `who` (the pack's target: you, or a LAN guest's body, whose
+## RemotePlayer sends it on to their game), else on you.
+func _land_blow(npc: NpcBody, w: Dictionary, who: Node = null) -> void:
+	var t: Node = who if who != null and is_instance_valid(who) else player
+	if t != null and t.has_method("apply_damage_from"):
+		t.apply_damage_from(float(w.get("damage", 8)), npc)
+	elif t != null and t.has_method("apply_damage"):
+		t.apply_damage(float(w.get("damage", 8)))
 	hits += 1
 
 
@@ -1290,7 +1385,7 @@ func _on_camp_wrecked(p: Dictionary) -> void:
 
 
 ## Every couple of seconds: a wrecked camp whose hours are up is put back (only
-## while the player is not standing in it), and emptied chests fill again.
+## while no player is standing in it), and emptied chests fill again.
 func _check_camps(ppos: Vector3) -> void:
 	for p in packs:
 		var camp: NativeCamp = p.get("camp")
@@ -1298,7 +1393,7 @@ func _check_camps(ppos: Vector3) -> void:
 			continue
 		if camp.is_wrecked:
 			var st := WorldState.native_camp(str(p.id))
-			var away := ppos == Vector3.INF or ppos.distance_to(camp.center) > float(camp.cfg.get("rebuild_unseen_m", 60.0))
+			var away := _nearest_player_m(camp.center, ppos) > float(camp.cfg.get("rebuild_unseen_m", 60.0))   # issue #914: nor a guest
 			if away and WorldState.game_hours - float(st.get("wrecked_h", -1.0)) >= float(camp.cfg.get("return_hours", 4.0)):
 				st.wrecked_h = -1.0
 				camp.rebuild()
