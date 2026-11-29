@@ -24,6 +24,8 @@
   "town_kit": {
     "note": "Issue #875: the port city built tall: the shared kit (content/core/planets/town_kit.json) with taller towers, more of them (tower_share) and from a smaller size. Only this planet's town.",
     "tower_share": 0.75,
+    "chaos": 0.8,
+    "chaos_note": "Issue #945: the port city grew, it was not planned: houses of every size in rows that wander out from the main street, on lanes that bend and dog-leg (town_kit.json chaos_note).",
     "towers": [
       {
         "look": "tower_block",
