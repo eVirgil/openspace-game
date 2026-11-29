@@ -736,36 +736,133 @@ func _dome_box(id: String, zone: String, kind: String, c: Vector2, g: Vector2, a
 
 
 ## One more dome off the pit (the planet's "domes": { id, side, fill }), like the
-## first: the same radius, its own tunnel from the pit (a ramp of its own, a door
-## in the liner, a shield at each end) and its own floor. `fill`: "barracks" (the
-## Remnant's metal barracks, kit domes.barracks) or "homes" (the station's gray
-## homes, kit domes.homes). Returns its block for the town's "station".
+## first: its own tunnel from the pit (a ramp of its own, a door in the liner, a
+## shield at each end) and its own floor. `fill`: "barracks" (the Remnant's metal
+## barracks, kit domes.barracks) or "homes" (the station's gray homes, kit
+## domes.homes), both as big as the first; issue #949: or a kind laid out from parts
+## (kit domes.<fill>: salvage_hall, hydro_terraces, dug_barracks), its own radius
+## (x the first's) and glass height, and maybe its own floors. Returns its block
+## for the town's "station".
 func _dome_wing(wd: Dictionary, d: Vector2, pit: Vector2, half: float, pring: float, hall_min: float,
 		rw: float, hw: float, ring_cfg: Dictionary) -> Dictionary:
 	var id := str(wd.get("id", "dome"))
-	var far := half + pring + hall_min
-	var c := pit + d * (far + rw)
+	var fill := str(wd.get("fill", ""))
+	var k: Dictionary = kit.get("domes", {}).get(fill, {})
+	var r := ceilf(rw * float(wd.get("radius", k.get("radius", 1.0))))
+	var far := half + pring + hall_min + float(wd.get("hall_extra", 0.0))   # issue #949: a longer hallway out to a wide bulb
+	var c := pit + d * (far + r)
 	var g := -d
-	_layout_box("dome_%s_ground" % id, "dome_" + id, "floor", [c.x - rw, -0.5, c.y - rw], [c.x + rw, 0, c.y + rw])
-	_zones.append({ "id": "dome_" + id, "min": [c.x - rw, c.y - rw], "max": [c.x + rw, c.y + rw] })
+	if not bool(k.get("own_floor", false)):
+		_layout_box("dome_%s_ground" % id, "dome_" + id, "floor", [c.x - r, -0.5, c.y - r], [c.x + r, 0, c.y + r])
+	_zones.append({ "id": "dome_" + id, "min": [c.x - r, c.y - r], "max": [c.x + r, c.y + r] })
 	var hl := _lane(d, half + pring, far, hw)
 	hl.position += pit
 	_layout_box("hall_%s_floor" % id, "hall_" + id, "floor", [hl.position.x, -0.5, hl.position.y], [hl.end.x, 0, hl.end.y])
 	_zones.append({ "id": "hall_" + id, "min": [hl.position.x, hl.position.y], "max": [hl.end.x, hl.end.y] })
-	var mid := _dl(c, g, rw * 0.5, 0.0)       # half way in from the gate: clear of what fills it
+	var mid := _dl(c, g, r * 0.5, 0.0)        # half way in from the gate: clear of what fills it
 	_marker("dome_" + id, [snappedf(mid.x, 0.5), 0, snappedf(mid.y, 0.5)], "waypoint")
 	var back := Vector2.ZERO
-	match str(wd.get("fill", "")):
+	match fill:
 		"barracks":
-			back = _barracks_dome(id, c, g, rw)
+			back = _barracks_dome(id, c, g, r)
 		"homes":
 			_homes_dome(id, c, g)
-	var out := { "id": id, "fill": str(wd.get("fill", "")), "center": [c.x, 0.0, c.y], "radius": rw,
+		_:
+			_dome_parts(id, c, g, r, k)
+	var out := { "id": id, "fill": fill, "center": [c.x, 0.0, c.y], "radius": r,
 		"gate": [g.x, g.y], "hall": { "dir": [d.x, d.y], "end": 10.0, "rim": half, "far": far, "half": hw,
 			"height": float(ring_cfg.get("hall_height", 5.0)) } }
+	if wd.has("dome_height") or k.has("dome_height"):
+		out["dome_height"] = snappedf(float(wd.get("dome_height", k.get("dome_height", 0.85))) * r, 0.01)   # its glass over its wall
 	if back != Vector2.ZERO:
 		out["back"] = [back.x, back.y]      # the back door's way out (AsteroidWorld)
 	return out
+
+
+## Issue #949: a bulb laid out from its kit's parts (town_kit.json domes
+## "parts_note"): floors and ramps (terraces, catwalks, a walkway over a sunken
+## yard), solids (a wreck section, hydro beds, a barracks hall), homes standing on
+## any floor, crates, locals walking and standing, trooper posts and where a dead
+## trooper comes back. Every point is dome-local (_dl), so a bulb on any side of
+## the pit is the same bulb turned.
+func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) -> void:
+	var zone := "dome_" + id
+	var left := Vector2(-g.y, g.x)
+	var n := 1
+	for f in k.get("floors", []):
+		var top := float(f[4])
+		_dome_box("%s_floor_%d" % [id, n], zone, "floor", c, g, float(f[0]), float(f[1]), float(f[2]), float(f[3]),
+			float(f[5]) if f.size() > 5 else top - 0.5, top)
+		n += 1
+	n = 1
+	for rp in k.get("ramps", []):
+		var up: Vector2 = { "in": -g, "out": g, "left": left, "right": -left }.get(str(rp[6]), -g)
+		_dome_box("%s_ramp_%d" % [id, n], zone, "ramp", c, g, float(rp[0]), float(rp[1]), float(rp[2]), float(rp[3]),
+			float(rp[4]), float(rp[5]), { "rise_toward": _face_of(up) })
+		n += 1
+	var bzone := str(k.get("zone", ""))
+	for sd in k.get("solids", []):
+		var at: Array = sd.at
+		var y: Array = sd.get("y", [0.0, 3.0])
+		var extra := {}
+		for key in ["look", "style", "draw"]:
+			if sd.has(key):
+				extra[key] = str(sd[key])
+		if sd.has("look"):
+			extra["face"] = _face_of(g)
+		var sz := bzone if bzone != "" and str(sd.id) == "hall" else zone
+		_dome_box("%s_%s" % [id, str(sd.id)], sz, "solid", c, g, float(at[0]), float(at[1]), float(at[2]), float(at[3]),
+			float(y[0]), float(y[1]), extra)
+		if sz == bzone:
+			var p0 := _dl(c, g, float(at[0]), float(at[2]))
+			var p1 := _dl(c, g, r, float(at[3]))
+			_zones.append({ "id": bzone, "min": [minf(p0.x, p1.x), minf(p0.y, p1.y)], "max": [maxf(p0.x, p1.x), maxf(p0.y, p1.y)] })
+	n = 1
+	for hm in k.get("homes", []):
+		var a := float(hm.at[0])
+		var b := float(hm.at[1])
+		var s: Array = hm.get("size", [6.0, 6.0])
+		var y0 := float(hm.get("y", 0.0))
+		var extra := { "look": str(hm.get("look", "hut_block")), "face": _face_of(left * (-signf(b))) }
+		if str(extra.look) == "hut_round":
+			extra["shape"] = "round"
+		_dome_box("%s_home_%02d" % [id, n], zone, "solid", c, g, a - float(s[0]) * 0.5, a + float(s[0]) * 0.5,
+			b - float(s[1]) * 0.5, b + float(s[1]) * 0.5, y0, y0 + float(hm.get("h", 4.0)), extra)
+		n += 1
+	n = 1
+	for cr in k.get("crates", []):
+		var y0 := float(cr[2]) if cr.size() > 2 else 0.0
+		_dome_box("%s_crates_%d" % [id, n], zone, "cover", c, g, float(cr[0]) - 0.9, float(cr[0]) + 0.9,
+			float(cr[1]) - 1.1, float(cr[1]) + 1.1, y0, y0 + 1.3, { "look": "crates" })
+		n += 1
+	n = 1
+	for loop in k.get("walks", []):
+		var pts: Array = []
+		for p in loop:
+			var q := _dl(c, g, float(p[0]), float(p[1]))
+			pts.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1)])
+		var rid := "%s_walk_%d" % [id, n]
+		_routes.append({ "id": rid, "points": pts })
+		_markers.append({ "id": "%s_resident_%d" % [id, n], "pos": [pts[0][0], 0, pts[0][1]], "role": "ambient",
+			"soldier": "local_resident", "patrol": rid })
+		n += 1
+	n = 1
+	for p in k.get("standing", []):
+		var q := _dl(c, g, float(p[0]), float(p[1]))
+		var f := _dl(c, g, float(p[2]) if p.size() > 2 else 0.0, float(p[3]) if p.size() > 3 else 0.0)
+		_markers.append({ "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), 0, snappedf(q.y, 0.1)], "role": "ambient",
+			"soldier": "local_resident", "face": [snappedf(f.x, 0.1), 0, snappedf(f.y, 0.1)] })
+		n += 1
+	var gate := _dl(c, g, r, 0.0)
+	for p in k.get("posts", []):
+		var at: Array = p.at
+		var q := _dl(c, g, float(at[0]), float(at[1]))
+		_markers.append({ "id": str(p.id), "pos": [snappedf(q.x, 0.1), float(at[2]) if at.size() > 2 else 0.0, snappedf(q.y, 0.1)],
+			"role": "trooper_post", "soldier": str(p.get("soldier", "yard_trooper")), "face": [snappedf(gate.x, 0.1), 0, snappedf(gate.y, 0.1)] })
+	if k.has("respawn"):
+		var rs: Array = k.respawn
+		var q := _dl(c, g, float(rs[0]), float(rs[1]))
+		_marker(str(k.get("respawn_marker", "remnant_respawn")), [snappedf(q.x, 0.1), float(rs[2]) if rs.size() > 2 else 0.0, snappedf(q.y, 0.1)], "waypoint")
 
 
 ## The Remnant's barracks under a dome (kit domes.barracks): a metal hall at the

@@ -651,11 +651,12 @@ func _build_field() -> void:
 
 
 func _build_platform(ground_kind: String) -> void:
-	if ground_kind == "platform" or (ground_kind == "ball" and bool(planet.get("deck", false))):
-		platform = PlatformWorld.new()      # a gas ball's town floats on a deck too (the ringed giant)
-	elif ground_kind == "ball" and bool(planet.get("type_cfg", {}).get("enclosed", false)) and terrain != null:
-		# Issue #99: the sealed station on the asteroid's ball (dome, hallway, pit liner).
+	if ground_kind == "ball" and bool(planet.get("type_cfg", {}).get("enclosed", false)) and terrain != null:
+		# Issue #99: the sealed station on the asteroid's ball (dome, hallway, pit liner);
+		# issue #949: or on the field's dock rock.
 		platform = AsteroidWorld.new()
+	elif ground_kind == "platform" or (ground_kind == "ball" and bool(planet.get("deck", false))):
+		platform = PlatformWorld.new()      # a gas ball's town floats on a deck too (the ringed giant)
 	if platform != null:
 		platform.setup(self, planet)
 		add_child(platform)

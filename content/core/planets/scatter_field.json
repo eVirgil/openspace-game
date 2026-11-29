@@ -8,7 +8,12 @@
   "seed": 880,
   "near": "red_reach_sun",
   "at": [0, 35000, 30000],
-  "style": "metallic",
+  "style": "salvage_hazard",
+  "domes": [
+    { "id": "salvage", "side": "+x", "fill": "salvage_hall", "note": "Issue #949 (hall_extra: metres more hallway than the pit's own, so a wide bulb stays clear of the town ring): the salvage hall, a tall bulb stacked round a cut-off wreck section, past the pit's east ramp (town_kit.json 'domes')." },
+    { "id": "garden", "side": "+z", "fill": "hydro_terraces", "hall_extra": 26, "note": "The hydro garden: a wide, low bulb of terraces rising to the back, beds under grow lights and homes on the terraces." },
+    { "id": "barracks", "side": "-z", "fill": "dug_barracks", "hall_extra": 26, "note": "The field barracks (Territory 'field', field_barracks): dug into the rock, a walkway from the gate over a sunken yard to the hall." }
+  ],
   "features": [],
   "encounter": "",
   "replaces_sky_painting": true,
