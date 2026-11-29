@@ -450,7 +450,9 @@ func build_plan(staged_build: bool) -> Array:
 			_build_general()
 		return true)
 	add.call("heist_crew", LATER, func():
-		if gear != null and str(planet.get("id", PlanetGen.home_id())) == PlanetGen.home_id():
+		var pid := str(planet.get("id", PlanetGen.home_id()))
+		# Issue #901: and where a career's heists run (heist.json "crew_planets").
+		if gear != null and (pid == PlanetGen.home_id() or (Heist.cfg().get("crew_planets", []) as Array).has(pid)):
 			heist_crew = HeistCrew.new()
 			heist_crew.setup(self, _player, gear)
 			add_child(heist_crew)
@@ -1127,7 +1129,30 @@ func _build_npc(m: Dictionary, by_people := false) -> NpcBody:
 		npc.died.connect(Territory.remnant_guard_died.bind(str(m.id), _remnant_posts(), Territory.here()))
 	if managed:
 		people.track(m, npc)
+	if str(m.get("talk_card", "")) != "":
+		_talker(m, npc)                   # issue #901: the red port's fixer
 	return npc
+
+
+## Issue #901: a marker's talker (PlanetGen.add_talker): an AI character from its
+## card on the town's talk host, in this body. [E] when close. Built before the
+## host, it waits for it (_build_bar).
+var _talk_wait: Array = []
+var talkers: Dictionary = {}               ## marker id -> TalkSpot
+
+
+func _talker(m: Dictionary, npc: NpcBody) -> void:
+	if not FileAccess.file_exists(str(m.talk_card)):
+		return
+	if bar == null:
+		_talk_wait.append([m, npc])
+		return
+	var spot := TalkSpot.new(NpcBrain.new(null, str(m.talk_card)), npc, npc.global_position)
+	spot.radius = float(m.get("reach", 2.6))
+	spot.available = func() -> bool: return is_instance_valid(npc) and not npc.dead
+	npc.display_name = spot.display_name()
+	bar.add_spot(spot)
+	talkers[str(m.id)] = spot
 
 
 ## The town's Remnant trooper posts (the ones with a soldier): every one of them
@@ -1951,6 +1976,10 @@ func _build_bar(scripted = null, save_path = null) -> void:
 	add_child(bar)
 	bar.setup(self, scripted)
 	cantina_owner = bar.npc
+	for w in _talk_wait:
+		if is_instance_valid(w[1]):
+			_talker(w[0], w[1])
+	_talk_wait.clear()
 
 
 ## M13: gear in the town. Pickups and vendors come from content/core; the gear

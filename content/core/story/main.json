@@ -140,6 +140,10 @@
     "button": "Carry on"
   },
   "objectives": {
+    "drop_fly": "Fly to %s: the drop is %s",
+    "sell_fly": "Take the goods back to the fence in %s",
+    "hunt_fly": "Find %s at %s",
+    "collect_fly": "Fly back to %s: the fence pays for %s",
     "note": "The HUD's objective pointer and the job log on I (src/systems/flow/objective.gd). 'chapters' is what each story chapter wants once Oda has told it; until she has, the pointer says 'teller'. 'target' is where the arrow points: npc:<marker> (a live body, else its marker), marker:<town marker>, drop:<area marker> (issue #251: a spot within 15 m of the smuggling drop, the area's marker until it is placed), range, remote (the sparring droid), pad (the pit), outpost:<location id>, fence (the town's contraband buyer), cruiser (issue #193: its bay from outside, its general once aboard), cruiser:bay, cruiser:stairs and cruiser:general (the fleet chapter's steps: the dock pad, the foot of the ramp stack, the general on the bridge), droid_post (issue #212: the nearest desert droid merchant's post). The jobs' lines take the job's own words (%s). Issue #251: a 'general_' line is the smuggling-run line in the general's words, while his run (contraband inside the town, handed to him) is on.",
     "teller": { "text": "Talk to Oda at the cantina", "target": "npc:cantina_owner" },
     "chapters": {
@@ -218,6 +222,7 @@
     "quest_failed":       { "head": "Quest Failed", "sound": "quest_fail" },
     "job_taken":          { "head": "New Job", "sound": "quest_start" },
     "job_done":           { "head": "Job Complete", "sound": "quest_success" },
+    "career_rung":        { "head": "Trusted With More", "sound": "quest_start" },
     "target_new":         { "head": "New Target", "sound": "quest_start" },
     "target_killed":      { "head": "Target Killed", "sound": "quest_success" },
     "target_escaped":     { "head": "Target Escaped", "sound": "quest_fail" },

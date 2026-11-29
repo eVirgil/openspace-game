@@ -72,6 +72,7 @@
       }
     ]
   },
+  "fixer": { "id": "fixer", "soldier": "red_broker", "card": "res://content/core/npcs/red_broker_card.json", "near": "cantina_door", "offset": [-21.5, -10.8], "face": "cantina_door", "reach": 2.6, "note": "Issue #901: the fixer at the far end of the bar, watching the cantina door (PlanetGen.add_talker): [E] to talk; she hands out the red career (board/bar_board.json careers.red_broker)." },
   "locals": {
     "note": "Issue #875: the town's people in the red locals' look (content/look/characters.json 'red_local').",
     "local_resident": "red_local_resident",

@@ -16,6 +16,8 @@
   "cut": 0.2,
   "hack_standing": -3,
   "paid_standing": 3,
+  "crew_planets_note": "Issue #901: the planets besides the home world where a heist's crew meet you (TownDemo builds HeistCrew there): the red system's worlds, where the fixer's heists run.",
+  "crew_planets": ["port_red", "port_tide"],
   "crew": {
     "locals": { "soldier": "heist_crew_local", "droid": "white" },
     "remnant": { "soldier": "heist_crew_remnant", "droid": "remnant" },
@@ -65,6 +67,7 @@
     "objective_rob": "Rob the control room at %s",
     "objective_take": "Take the stash at %s",
     "objective_fence": "Bring the flasks to the fence",
+    "objective_fence_fly": "Bring the flasks back to the fence in %s",
     "objective_general": "Bring the flasks to the general",
     "log_title": "HEIST",
     "log_rob": "Get into the control room at %s with %s, breach the vault with your welder and bring the flasks back. About %d cr after the cut.",

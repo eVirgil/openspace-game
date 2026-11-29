@@ -1,0 +1,39 @@
+{
+  "id": "port_tide_town",
+  "location": "port_tide_town",
+  "place": "the tide port",
+  "pickups": [],
+  "note": "Issue #901: the tide port's drops, for the fixer's run (board/bar_board.json j_red_drop_tide): on the speeder pontoon out in front of the gate (PlanetGen.add_speeder_pad: 34 m out past the deck's front, 40 m across; the gate is 31 m back from that front, so the spots are 48 to 60 m out from the gate, clear of the parked speeders at 41 m and the loaner on the middle line), among the parked speeders, at the deck's level. No ground: the pontoon is a floor, and the sea all round drowns you. marked: a beam of light.",
+  "drops": {
+    "areas": [
+      {
+        "id": "speeder_pontoon",
+        "hint": "on the speeder pontoon out past the gate",
+        "marker": "gate",
+        "marked": true,
+        "spots": [
+          [
+            50,
+            0,
+            -16
+          ],
+          [
+            56,
+            0,
+            12
+          ],
+          [
+            48,
+            0,
+            17
+          ],
+          [
+            60,
+            0,
+            -7
+          ]
+        ]
+      }
+    ]
+  }
+}
