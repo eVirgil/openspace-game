@@ -164,11 +164,12 @@
       }
     },
     "rave_dancer": {
-      "note": "Issue #905: the Rave Dancers in the lava moon's VIP room (soldiers/rave_dancer.json). A stand-in until their own pieces are rendered and fitted (docs/kit/HYPER3D_PROMPTS.md, 'Rave dancers'): the cantina dancer's body (base) in the kit's darkest pieces, a goggle head in violet or teal and the black leather coat over black or slate legs, so they read as club wear next to the sand-coloured crowd. Each picks one of each part. When the renders land, the lists swap to the rave dancer pieces.",
-      "base": "cantina_dancer",
+      "note": "Issues #905 and #907: the Rave Dancers in the lava moon's VIP room (soldiers/rave_dancer*.json). Slim blue-skinned alien women, local sized, on the one skeleton: three crest heads (fin, frond, horn) and three whole bodies (Neon Leather, Stage Whites, Circuit Harness), Hyper3D renders fitted into the kit (docs/kit/HYPER3D_PROMPTS.md, 'Rave dancers'). A body is worn whole ('body', the mesh <piece>_body), so it never mixes with other torsos or legs; any head goes on any body. Each podium's dancer fixes her body (the soldier's outfit) and picks a head. Based on the player (a look's base is merged one level, so the cantina dancer's base, which holds the kit model, would be lost), at the cantina dancer's height; torso and legs are emptied so the player's pieces are not worn.",
+      "base": "player_smuggler",
+      "height": 1.84,
+      "no_local_props": true,
       "model": {
-        "maps": { "cantina_owner_slate": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" } },
-        "parts": { "head": ["goggles:violet", "goggles:teal"], "torso": ["player:black", "player:dusk"], "legs": ["player:black", "cantina_owner:slate"] }
+        "parts": { "head": ["rave_fin", "rave_frond", "rave_horn"], "body": ["rave_leather", "rave_whites", "rave_harness"], "torso": [], "legs": [] }
       }
     },
     "club_band": {

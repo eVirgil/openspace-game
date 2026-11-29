@@ -2,6 +2,18 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The rave dancers get their own look (2026-11-29)
+
+- **Three dancers in the lava moon's VIP room**, each on her own podium in her own
+  outfit: Neon Leather (a black bomber jacket and leather trousers), Stage Whites
+  (a white halter top and short shorts) and Circuit Harness (a black corset vest
+  with glowing magenta seams). Slim blue-skinned alien women, sized like the locals.
+- **Three crest heads** (a swept fin, a crown of glowing fronds, swept horns), with
+  goggles and a white mask. Any head goes on any dancer, picked fresh each time,
+  and they show in the character builder.
+- Still to come: the teal skin and neon colour choices, darker goggle lenses and a
+  neater neckline on two of the outfits.
+
 ## The VIP room at the lava moon's rave (2026-11-29)
 
 - **A VIP back room** at Cinder Station's rave, in the back corner beside the

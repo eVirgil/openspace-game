@@ -515,13 +515,14 @@ func _dome_vip(c: Vector2, k: Dictionary) -> void:
 	var pr := float(pk.get("r", 0.8))
 	var ph := float(pk.get("h", 0.6))
 	var look := mid + open * Vector2(half.x, half.y).dot(open.abs()) * 0.5
+	var who: Array = v.get("dancers", ["rave_dancer"])
 	n = 1
 	for p in v.get("podiums", []):
 		var q := c + _v2(p)
 		_layout_box("vip_podium_%d" % n, "cantina", "cover", [q.x - pr, 0, q.y - pr], [q.x + pr, ph, q.y + pr],
 			{ "shape": "round", "standable": true, "podium": true })
 		_markers.append({ "id": "vip_dancer_%d" % n, "pos": [snappedf(q.x, 0.01), ph, snappedf(q.y, 0.01)], "role": "ambient",
-			"soldier": "rave_dancer", "face": [snappedf(look.x, 0.01), ph, snappedf(look.y, 0.01)] })
+			"soldier": str(who[(n - 1) % who.size()]), "face": [snappedf(look.x, 0.01), ph, snappedf(look.y, 0.01)] })
 		n += 1
 	var bk: Dictionary = k.get("lounge", {}).get("booth", {})
 	n = 1

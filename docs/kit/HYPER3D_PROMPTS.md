@@ -199,7 +199,7 @@ pack styles, member and leader, `25_nomad_packs.json`) and
 `docs/kit/nomad_heads_colors.png` (every shape in every colour, as on the barge,
 `26_nomad_heads_colors.json`).
 
-## Rave dancers (issue #905)
+## Rave dancers (issues #905 and #907)
 
 The Rave Dancers in the lava moon's VIP back room: slim alien women, local sized
 (the one skeleton), blue skin, a crest, wraparound goggles and a white mask, so
@@ -255,11 +255,47 @@ times 6 colourways is 162 looks. `parts.glb` is about 95 MB against GitHub's 100
 MB limit, so the new pieces' textures are shrunk in the fit (`texture_size` 512)
 and the colour count is trimmed first if it does not fit.
 
-| Piece | Generation | Source |
-|---|---|---|
-| rave_leather | (to render) | `rave_leather_full.glb` |
-| rave_whites | (to render) | `rave_whites_full.glb` |
-| rave_harness | (to render) | `rave_harness_full.glb` |
-| rave_fin | (to render) | `rave_fin_head.glb` |
-| rave_frond | (to render) | `rave_frond_head.glb` |
-| rave_horn | (to render) | `rave_horn_head.glb` |
+| Piece | Generation | Rig (human template) | Source |
+|---|---|---|---|
+| rave_leather | 02e3bda9-1e65-4c30-89bb-9c57dc19c5be | 16bc419a-36c7-4ba7-b8cd-9b6ebfd02b5b | `rave_leather_full.glb` |
+| rave_whites | 67fd68f5-d245-4b19-9866-8230dbd7df55 | f252d7aa-2d9f-40f8-a706-668bb0bc609f | `rave_whites_full.glb` |
+| rave_harness | dbfa62eb-5153-442b-b6e4-2fd00358bc05 | 2edc4b8f-aa53-4863-a994-5ad33fe80673 | `rave_harness_full.glb` |
+| rave_fin | 5b036dfe-e113-4ef1-bb82-e7630cbf5b97 | (fitted, base head's weights) | `rave_fin_head.glb` |
+| rave_frond | 049a760b-f6e2-44d2-ba61-cc45af19e7d0 | (fitted) | `rave_frond_head.glb` |
+| rave_horn | c30b68b1-b919-45fb-afa8-1e77bf153b0b | (fitted) | `rave_horn_head.glb` |
+
+## What changed from the plan (issue #907)
+
+- **Prompt only, every piece.** The owner's rule (no reference images) won over
+  the issue's crops; the bodies add "nothing hangs from the head", and no tails
+  came back.
+- **Bodies are worn whole.** For now only the heads mix: each body is one mesh,
+  `<outfit>_body` (`whole` in the fit), worn as the look's `body` part with any of
+  the three heads. The cut at the belt is not used.
+- **Leather took three tries.** The first jacket came to the hips
+  (f10a31fc-43aa-4eab-8817-0b7be0cda46b); the cropped retry
+  (caaadeac-ef49-451c-9d6f-a9b60a04b4ad, rig b8beba14-988e-4227-9fcc-2a0dfa5aab49)
+  grew long black hair down the back that no colour cut could part from the
+  collar; the one used asks for a smooth bald head ("Smooth bald pale-blue head
+  with no hair at all") and its jacket came back to the belt.
+- **Heads took two tries.** The first fin fanned out sideways
+  (436bc86c-ce78-4540-9cd7-fcca20f5b74a), the first frond showed eyes
+  (43fcfc68-39a9-44f2-881e-2941b90e07fc), the first horn had a face and upright
+  horns (255ee333-93d3-433a-a29d-97559c4b6b72). The retries ask for a swept
+  mohawk, horns lying back, opaque mirrored lenses and a featureless mask. The
+  horns still stand up and the masks still have a sculpted face; the owner kept
+  them (the white face reads as a fitted mask).
+- **The fit, heads:** scaled to the body (`scale`, about 0.22 m wide with the
+  goggles), stood on the base head's neck (`neck`: centred on its neck, sunk 2 cm,
+  the neck flared to the body's width, the ragged bottom pressed into a clean
+  ring), fitted after the outfits (`after_dress`) so the kit's older textures keep
+  their names.
+- **One skin.** Every piece is baked to the same pale blue (`recolor`, `#86b2d2`)
+  so head and body match at the seam. The teal skin and the neon colourways are
+  not done yet.
+- **Room in `parts.glb`:** 94.7 MB before, 98.1 MB after, under GitHub's 100 MB.
+  The goggle head's and the cantina owner's legs' textures are shrunk to 1024 px
+  (`texture_size`; their colour variants keep full size) to make room.
+
+Still to do: the leather's white top edge and the harness vest's top edge at the
+neck, opaque goggle lenses, the teal skin and neon colourways.

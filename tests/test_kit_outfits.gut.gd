@@ -4,6 +4,7 @@ extends GutTest
 ## dress). Each part shows one chosen piece (CharacterKit._wear_outfit, "pieces").
 
 const PARTS := ["head", "torso", "legs"]
+const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 
 var kit: CharacterKit
 
@@ -49,3 +50,28 @@ func test_every_listed_piece_exists() -> void:
 				var pc := str(choice).split(":", true, 1)
 				if pc.size() == 2:
 					assert_true(ResourceLoader.exists(str(model.colors) % (pc[0] + "_" + pc[1])), "texture for " + str(choice))
+
+
+## Issue #907: the three VIP room dancers each wear their own whole body (the
+## soldier's outfit) under one of the three crest heads, and nothing else.
+func test_rave_dancers_wear_a_whole_body_under_any_crest() -> void:
+	var cc = CoreContent.new()
+	cc.load_from()
+	var heads := {}
+	for pair in [["rave_dancer", "rave_leather"], ["rave_dancer_whites", "rave_whites"], ["rave_dancer_harness", "rave_harness"]]:
+		var s: Dictionary = cc.get_soldier(pair[0])
+		assert_eq(str(s.get("archetype", "")), "rave_dancer", pair[0] + " is a Rave Dancer")
+		for i in 4:
+			var c := kit.build("rave_dancer", "", s.get("outfit", {}))
+			assert_true(c.has_meta("skin"), pair[0] + " has a kit model")
+			if not c.has_meta("skin"):
+				c.free()
+				continue
+			var m := _meshes(c)
+			assert_eq(m.size(), 2, "%s wears a head and a body only: %s" % [pair[0], m])
+			assert_has(m, pair[1] + "_body", pair[0] + " wears her own body")
+			var head: String = m[0] if m[0].ends_with("_head") else m[1]
+			assert_has(["rave_fin_head", "rave_frond_head", "rave_horn_head"], head, pair[0] + " wears a crest")
+			heads[head] = true
+			c.free()
+	assert_gt(heads.size(), 1, "the heads mix")

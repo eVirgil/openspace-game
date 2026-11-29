@@ -66,12 +66,13 @@
       { "at": [-20.0, -21.5], "face": "+z" },
       { "at": [22.0, 22.5], "face": "-z" }
     ],
-    "vip_room_note": "Issue #905: the VIP back room, only on a planet whose 'club_dome' has 'vip_room': true (the lava moon, cinder_station.json). A roped corner at the back of the dome beside the stage: 'at' its middle and 'size' (x, z) in metres from the ring's centre, the 'open' side (the front, toward the dance floor) roped with a 'gap' metres wide in the middle, the other two sides roped too and a velvet curtain along the back. Rails are 'rail' [thickness, height], the curtain 'curtain_h' tall. A Rave Dancer (soldiers/rave_dancer.json) on each round podium ('podium' r and h, 'podiums' their centres), leather booths along the sides (as the lounge's: 'at' the middle of the seat's back, 'face' the way it looks, 'length'; the lounge's booth sizes), and the bouncer (soldiers/rave_bouncer.json) at 'bouncer', just outside the gap, looking out. Boxes and people: TownGen._dome_vip; drawn in rave colours by ClubDressing._rave_vip.",
+    "vip_room_note": "Issue #905: the VIP back room, only on a planet whose 'club_dome' has 'vip_room': true (the lava moon, cinder_station.json). A roped corner at the back of the dome beside the stage: 'at' its middle and 'size' (x, z) in metres from the ring's centre, the 'open' side (the front, toward the dance floor) roped with a 'gap' metres wide in the middle, the other two sides roped too and a velvet curtain along the back. Rails are 'rail' [thickness, height], the curtain 'curtain_h' tall. A Rave Dancer on each round podium ('podium' r and h, 'podiums' their centres, 'dancers' the soldier on each in turn: soldiers/rave_dancer*.json, one body each), leather booths along the sides (as the lounge's: 'at' the middle of the seat's back, 'face' the way it looks, 'length'; the lounge's booth sizes), and the bouncer (soldiers/rave_bouncer.json) at 'bouncer', just outside the gap, looking out. Boxes and people: TownGen._dome_vip; drawn in rave colours by ClubDressing._rave_vip.",
     "vip_room": {
       "at": [-6.5, -25.0], "size": [13.0, 10.0], "open": "+z", "gap": 2.6,
       "rail": [0.2, 1.0], "curtain_h": 3.2,
       "podium": { "r": 0.8, "h": 0.6 },
       "podiums": [[-10.5, -27.5], [-6.5, -28.2], [-2.5, -27.5]],
+      "dancers": ["rave_dancer", "rave_dancer_whites", "rave_dancer_harness"],
       "booths": [
         { "at": [-12.8, -23.0], "face": "+x", "length": 3.0 },
         { "at": [-0.2, -23.0], "face": "-x", "length": 3.0 }

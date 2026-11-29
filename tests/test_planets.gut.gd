@@ -261,8 +261,12 @@ func test_the_lava_moon_rave_has_a_vip_room() -> void:
 	assert_false(t.get_box("vip_curtain").is_empty(), "a curtain along the back")
 	assert_eq(t.boxes().filter(func(b): return str(b.id).begins_with("vip_rail_")).size(), 4, "rails on three sides, the front split by its gap")
 	assert_eq(t.boxes().filter(func(b): return str(b.id).begins_with("vip_booth_") and not str(b.id).contains("table")).size(), v.booths.size(), "its booths")
-	var dancers := t.markers().filter(func(m): return str(m.get("soldier", "")) == "rave_dancer")
+	var dancers := t.markers().filter(func(m): return str(m.get("soldier", "")).begins_with("rave_dancer"))
 	assert_eq(dancers.size(), v.podiums.size(), "a Rave Dancer for every podium")
+	var bodies := {}
+	for m in dancers:
+		bodies[str(cc.get_soldier(str(m.soldier)).get("outfit", {}).get("body", ""))] = true
+	assert_eq(bodies.size(), 3, "three dancers in three different bodies")
 	for m in dancers:
 		var pod: Dictionary = t.get_box(str(m.id).replace("vip_dancer_", "vip_podium_"))
 		assert_false(pod.is_empty(), "%s has a podium" % m.id)
@@ -271,7 +275,7 @@ func test_the_lava_moon_rave_has_a_vip_room() -> void:
 		assert_between(float(m.pos[2]), float(pod.min[2]), float(pod.max[2]), "%s over it" % m.id)
 	var bouncer: Dictionary = t.get_marker("vip_bouncer")
 	assert_eq(str(bouncer.get("soldier", "")), "rave_bouncer", "a bouncer at the gap")
-	for id in ["rave_dancer", "rave_bouncer"]:
+	for id in ["rave_dancer", "rave_dancer_whites", "rave_dancer_harness", "rave_bouncer"]:
 		assert_false(cc.get_soldier(id).is_empty(), id + " is on the manifest")
 	assert_eq(str(cc.get_soldier("rave_dancer").get("archetype", "")), "rave_dancer")
 	assert_true(bool(cc.get_soldier("rave_dancer").get("ambient", false)), "the dancers never fight")
