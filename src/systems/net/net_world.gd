@@ -305,7 +305,7 @@ func beast_hit(amount: float) -> void:
 	if not _mp().is_server() or b == null or not is_instance_valid(b) or b.dead:
 		return
 	_beast_by = _mp().get_remote_sender_id()
-	b._hurt(clampf(amount, 0.0, 500.0), false)       # it hurts; it chases nobody for it here
+	b._hurt(clampf(amount, 0.0, 500.0), false, _link().bodies.get(_beast_by, null))   # issue #914: and it chases them
 	_beast_by = 0 if not b.dead else _beast_by
 
 

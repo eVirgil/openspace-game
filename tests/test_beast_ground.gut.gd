@@ -82,7 +82,8 @@ func test_a_chase_toward_town_ends_outside_the_wall() -> void:
 	b._place(b.home)
 	var p: Node3D = t._player
 	p.global_position = sp.surface_at(mid.x, mid.y) + b._up(b.home) * 1.0
-	b.chasing = true
+	b._hurt(1.0, true)               # issue #914: it chases whoever hurt it
+	assert_true(b.chasing, "hurt by you: it chases")
 	var inside := 0
 	var closest := INF
 	for i in int(90.0 / DT):

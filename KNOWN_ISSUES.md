@@ -176,6 +176,11 @@ each PR checked and measured, are in the archive under "The per-PR log".
    *(2026-11-04 and 2026-11-25)*
 6. **Nothing LAN has been played on two computers;** every check was a two-process
    loopback on one machine.
+7. **Packs near a guest, off the host's sand:** the host's sand collider follows
+   the host, so in the host's game pack members near only a guest are slid along
+   the ground (no physics, in their last pose). The guest's own game walks its
+   copies on its own sand. A pack goes for whoever is nearest each tick, so two
+   players about as close can swap who it faces. *(#914, 2026-11-29)*
 
 ## 4. Looks or sounds wrong
 
