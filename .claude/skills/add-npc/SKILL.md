@@ -72,6 +72,13 @@ Put the option that reuses the most first, marked "(Recommended)".
 | a boss's private guard | `barge_guard`, `general_guard` |
 | a heist crew member | `heist_crew_local`, `heist_crew_remnant` |
 
+**Dancers.** Any profile can dance where it stands: `"dance_loop": true` is the
+cantina's dance; `"dance_style"` is one of the five slow low-gravity dances in
+`src/systems/anim/float_dances.gd` (`moon_sway`, `body_roll`, `zero_g_turn`,
+`low_grind`, `over_shoulder`), or `"any"` for one picked by where they stand, so
+a crowd does not all dance the same. On the party barge a crowd spot's `"move"`
+takes the same names, or `"float"` for any of the five.
+
 A new profile should usually be four to ten lines:
 
 ```json

@@ -149,6 +149,7 @@ var _sip_wait := 0.0
 const SIP_EVERY := Vector2(6.0, 14.0)
 const HAND_POLES := { "l": Vector3(0.7, -0.6, -0.4), "r": Vector3(-0.7, -0.6, -0.4) }
 var anim = BodyAnimatorT.new()
+var dance_style := ""          ## a FloatDances style from the profile's "dance_style" ("" = none)
 ## Issue #87: the rifle rests low across the body until there is something to aim
 ## at, comes up before the first shot and goes back down a moment after.
 var carry := WeaponCarry.new()
@@ -217,6 +218,17 @@ func setup(soldier: Dictionary, at: Vector3, yaw: float, materials: LookMaterial
 	turn_rate = deg_to_rad(float(soldier.get("turn_rate_deg", 260.0)))
 	faction = str(soldier.get("faction", ""))
 	perform = str(soldier.get("perform", ""))
+	# One of the five low-gravity dances (FloatDances), or "any" for one picked by
+	# the post, so a crowd does not all dance the same; each starts at its own
+	# point in the loop so no two move in step.
+	dance_style = str(soldier.get("dance_style", ""))
+	var key := hash(post_id if post_id != "" else str(at.snapped(Vector3.ONE * 0.1)))
+	if dance_style == "any":
+		dance_style = FloatDances.pick(key)
+	if not FloatDances.is_style(dance_style):
+		dance_style = ""
+	else:
+		anim.dance_time = fposmod(float(posmod(key, 1000)) * 0.0617, BodyAnimatorT.DANCE_LOOP_S)
 	# Health is the player body's (character_body.gd); guards do not regenerate.
 	max_health = int(soldier.get("hp", 60))
 	health = HealthT.new(max_health)
@@ -1253,17 +1265,19 @@ func _animate(dt: float, move: Vector3) -> void:
 	_anim_in["aim_pitch"] = _aim_pitch()
 	_anim_in["ready"] = carry.eased()
 	_anim_in["twist"] = -_blade_deg() * carry.eased()
-	_anim_in["dance"] = bool(profile.get("dance_loop", false))
+	_anim_in["dance"] = dancing()
+	_anim_in["dance_style"] = dance_style
 	_anim_in["perform"] = perform
 	_anim_in["bpm"] = float(profile.get("bpm", 110.0))
 	var out: Dictionary = anim.step(dt, _anim_in)
-	if bool(profile.get("dance_loop", false)):
+	if dancing():
 		rotation.y = post_facing + float(out.get("dance_yaw", 0.0))
 	for jn in out.joints:
 		if joints.has(jn):
 			(joints[jn] as Node3D).rotation_degrees = out.joints[jn]
 	(joints.pelvis as Node3D).position.y = out.pelvis_y
 	(joints.pelvis as Node3D).position.x = out.pelvis_x
+	(joints.pelvis as Node3D).position.z = float(out.get("pelvis_z", 0.0))
 	if _flinch > 0.0:
 		(joints.chest as Node3D).rotation_degrees.x -= 14.0 * _flinch
 	# Hands back on the rifle: shouldered at CharacterKit's "rifle" pose when aiming,
@@ -1283,6 +1297,8 @@ func _animate(dt: float, move: Vector3) -> void:
 			kit.reach(look_body, "l", w.transform * (grips.l as Vector3), Vector3(0.6, -0.7, -0.4))
 	if perform != "":
 		_reach_instrument(out)
+	elif dance_style != "":
+		FloatDances.reach_hands(kit, look_body, joints, out)
 	if action == "" and not hold_pose.is_empty():
 		var hw := hold_pose_weight()
 		for jn in hold_pose:
@@ -1337,7 +1353,13 @@ func _animate(dt: float, move: Vector3) -> void:
 ## Issue #261: the dancer and the band play their loop every frame wherever the
 ## player is, facing where they were put; their heads follow the loop, not the senses.
 func _staged() -> bool:
-	return perform != "" or bool(profile.get("dance_loop", false))
+	return perform != "" or dancing()
+
+
+## Dancing a loop where they stand: the cantina's ("dance_loop") or a FloatDances
+## style ("dance_style").
+func dancing() -> bool:
+	return dance_style != "" or bool(profile.get("dance_loop", false))
 
 
 ## Issue #261: a performer's hands on their instrument. The loop says where each

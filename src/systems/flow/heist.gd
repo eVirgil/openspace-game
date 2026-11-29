@@ -175,7 +175,13 @@ static func holding() -> bool:
 
 ## `to` ("fence" or "general") can pay for the flasks now.
 static func collectable(to: String) -> bool:
-	return holding() and pays_to() == to
+	return holding() and pays_to() == to and (to != "fence" or WorldState.current_town_id() == fence_town())
+
+
+## The town whose fence pays for the heist on (issue #901: a career's own town;
+## the port's otherwise).
+static func fence_town() -> String:
+	return str(WorldState.heist.get("fence", "port_town"))
 
 
 ## The console at outpost `id` was held long enough: the stash is out. False
@@ -207,7 +213,10 @@ static func job_side(j: Dictionary) -> String:
 ## leaves out the outpost a bounty is out on while it has another to pick.
 static func targets(j: Dictionary) -> Array:
 	var want := Territory.REMNANT if job_side(j) == "locals" else Territory.LOCALS
-	var out: Array = Story.OUTPOSTS.filter(func(o): return Territory.owner(str(o)) == want)
+	# Issue #901: a career's heist names its own places ("targets": outposts on any
+	# front, or a station's Remnant deck, "station_<id>"); the port's, its desert's.
+	var pool: Array = j.get("targets", Story.OUTPOSTS)
+	var out: Array = pool.filter(func(o): return Territory.owner(str(o)) == want)
 	var hunted := str(WorldState.bounty_target().get("outpost", ""))
 	if out.size() > 1 and out.has(hunted):
 		out.erase(hunted)
@@ -227,7 +236,12 @@ static func story_retry(j: Dictionary) -> bool:
 ## those): no heist on, the home planet, somewhere to hit and, for the general's,
 ## a free roam save with the general alive.
 static func can_offer(j: Dictionary) -> bool:
-	if on() or GameFlow.current_planet_id() != PlanetGen.home_id():
+	if on():
+		return false
+	if j.has("offer_at"):
+		if str(j.offer_at) != WorldState.current_town_id():
+			return false                   # issue #901: a career's heist, in its giver's town only
+	elif GameFlow.current_planet_id() != PlanetGen.home_id():
 		return false
 	if job_side(j) == "remnant" and (WorldState.story_mode() or WorldState.has_flag("general_dead")):
 		return false
@@ -258,10 +272,12 @@ static func story_first(j: Dictionary) -> bool:
 
 ## What the stash pays `to` ("fence" or "general"), before and after the crew's
 ## cut: { gross, cut, net } for `n` flasks (the whole stash by default).
-static func pay(to: String, n: int = -1) -> Dictionary:
+static func pay(to: String, n: int = -1, town: String = "") -> Dictionary:
 	if n < 0:
 		n = stash_count()
-	var each := maxi(0, Inventory.sell_price(WorldState._item(stash_item()), WorldState._fence("port_town")))
+	if town == "":
+		town = fence_town()
+	var each := maxi(0, Inventory.sell_price(WorldState._item(stash_item()), WorldState._fence(town)))
 	var mult := 1.0
 	if to == "general":
 		for b in WorldState.board():
@@ -277,7 +293,7 @@ static func job_view(j: Dictionary) -> Dictionary:
 	var out := j.duplicate()
 	var where := offer_outpost(j)
 	var to := "general" if job_side(j) == "remnant" else "fence"
-	var net := int(pay(to).net)
+	var net := int(pay(to, -1, WorldState.sold_at(j) if j.has("sell_at") else "port_town").net) + int(j.get("bonus", 0))
 	var crew := str(WorldState.heist.get("crew", "")) if on() and str(WorldState.heist.get("job", "")) == str(j.get("id", "")) else ""
 	out["text"] = str(j.get("text", "%s %s %d")) % [Story.outpost_label(where) if where != "" else "an outpost",
 		crew if crew != "" else ("one of ours" if job_side(j) == "remnant" else "one of my people"), net]
@@ -299,6 +315,8 @@ static func start(j: Dictionary) -> bool:
 		"side": job_side(j), "outpost": where, "hacked": false, "crew": "", "crew_down": false, "droid_down": false,
 		"by": _me(),
 	}
+	if j.has("sell_at"):
+		WorldState.heist["fence"] = WorldState.sold_at(j)    # issue #901: whose fence pays (a career's town)
 	if not was.is_empty():
 		WorldState.heist["handover"] = was      # the last heist's cleared outposts still wait to change hands
 	_offers.erase(str(j.get("id", "")))
@@ -318,10 +336,14 @@ static func collect(to: String) -> Dictionary:
 	for i in n:
 		WorldState.inventory.remove(stash_item())
 	var p := pay(to, n)
+	var job_id := str(WorldState.heist.get("job", ""))
+	var bonus := int(WorldState.job(job_id).get("bonus", 0)) if WorldState.heist.has("fence") else 0
+	p["net"] = int(p.net) + bonus          # issue #901: a career's heist may pay a purse on top
 	WorldState.credits += int(p.net)
 	var friend := "imperial_remnant" if to == "general" else "locals"
 	WorldState.change_standing(friend, int(cfg().get("paid_standing", 3)))
 	WorldState.bump("heists_paid")
+	WorldState.job_standing(job_id)        # issue #901: its career's rung and its flag (the boarding codes)
 	WorldState.log_event(line("log_paid") % [Story.outpost_label(target()), int(p.net)])
 	QuestNews.push("job_done", str(WorldState.job(str(WorldState.heist.get("job", ""))).get("title", "Heist")))
 	end("paid")
@@ -458,7 +480,11 @@ static func log_entry() -> Dictionary:
 
 ## The pointer's { text, target } while a heist is on, or {}.
 static func objective() -> Dictionary:
-	if not on() or GameFlow.current_planet_id() != PlanetGen.home_id():
+	if not on():
+		return {}
+	if WorldState.heist.has("fence"):
+		return _career_objective()
+	if GameFlow.current_planet_id() != PlanetGen.home_id():
 		return {}
 	var where := Story.outpost_label(target())
 	if holding():
@@ -469,6 +495,22 @@ static func objective() -> Dictionary:
 	if hacked():
 		return { "text": line("objective_take") % where, "target": "outpost:" + target() }
 	return { "text": line("objective_rob") % where, "target": "outpost:" + target() }
+
+
+## Issue #901: the pointer on a career's heist, anywhere in its system: the fence
+## in its town, the place you rob when it is on this planet's ground (a station
+## deck gets no arrow: its control room is aboard), else where to fly.
+static func _career_objective() -> Dictionary:
+	var where := Story.outpost_label(target())
+	if holding():
+		if WorldState.current_town_id() == fence_town():
+			var fence := Objective.fence_marker(true)
+			return { "text": line("objective_fence"), "target": "marker:" + fence if fence != "" else "" }
+		return { "text": line("objective_fence_fly") % WorldState.town_label(fence_town()), "target": "" }
+	var key := "objective_take" if hacked() else "objective_rob"
+	var on_ground := not Territory.is_station(target()) \
+		and str(Territory.front(Territory.front_of(target())).get("planet", "")) == GameFlow.current_planet_id()
+	return { "text": line(key) % where, "target": "outpost:" + target() if on_ground else "" }
 
 
 static func crew_name() -> String:

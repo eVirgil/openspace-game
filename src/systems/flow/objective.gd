@@ -141,8 +141,16 @@ static func _bounty() -> Dictionary:
 	if WorldState.bounty_collectable() and here:
 		var fence := fence_marker(true)
 		return { "text": line("collect") % str(b.name), "target": "marker:" + fence if fence != "" else "" }
+	if WorldState.bounty_collectable() and b.has("job"):
+		# Issue #901: a career's hit is paid in its giver's town.
+		return { "text": line("collect_fly") % [WorldState.town_label(WorldState.bounty_town()), str(b.name)], "target": "" }
 	if not WorldState.bounty_target().is_empty():
 		var where := Story.outpost_label(str(b.outpost))
+		if b.has("job") and not Territory.is_station(str(b.outpost)) \
+				and str(Territory.front(Territory.front_of(str(b.outpost))).get("planet", "")) == GameFlow.current_planet_id():
+			here = true                    # issue #901: a career's hit on this planet's outposts, taken elsewhere
+		elif b.has("job"):
+			return { "text": line("hunt_fly") % [str(b.name), where], "target": "" }
 		if not here:
 			return { "text": line("hunt_away") % [str(b.name), where], "target": "" }
 		var close := bounty_dist <= float(Story.bounty_cfg().get("mark_near_m", 200.0))
@@ -154,12 +162,19 @@ static func _smuggle() -> Dictionary:
 	if WorldState.carrying_contraband() and not Heist.holding():     # a heist's flasks are the heist's
 		if for_general():
 			return { "text": line("general_bring"), "target": "npc:general" }
+		var sell := WorldState.sold_at(WorldState.smuggle)
+		if WorldState.smuggle.has("sell_at") and sell != WorldState.current_town_id():
+			# Issue #901: a career's drop is sold back in its giver's town, not here.
+			return { "text": line("sell_fly") % WorldState.town_label(sell), "target": "" }
 		var fence := fence_marker()
 		return { "text": line("sell"), "target": "marker:" + fence if fence != "" else "" }
 	var drop := WorldState.smuggle_drop()
 	if not drop.is_empty() and str(drop.location) == WorldState.current_town_id():
 		var hint := str(WorldState.smuggle.get("hint", ""))
 		return { "text": run_line("drop") % hint, "target": "drop:" + str(drop.marker) }
+	if not drop.is_empty() and str(WorldState.smuggle.get("place", "")) != "":
+		# Issue #901: the drop lies in another town of the system: fly there first.
+		return { "text": line("drop_fly") % [str(WorldState.smuggle.place), str(WorldState.smuggle.get("hint", ""))], "target": "" }
 	return {}
 
 

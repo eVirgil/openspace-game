@@ -512,7 +512,9 @@ static func _station_label(id: String) -> String:
 	var lm_id := id.substr(Territory.STATION.length())
 	var planet := str(Territory.front(Territory.front_of(id)).get("planet", ""))
 	if planet == "":
-		return id
+		# Issue #901: a station on no front (the red system's dark ring station): its
+		# landmark is named for its station's config, so the config names it.
+		return GlobeMap.station_label({ "id": lm_id, "station": lm_id }) if StationHull.for_id(lm_id) != null else id
 	for lm in StationHull.landmarks(PlanetGen.build(planet).get("world", {})):
 		if str(lm.get("id", "")) == lm_id:
 			return GlobeMap.station_label({ "id": lm_id, "station": str(lm.get("station", "")) })

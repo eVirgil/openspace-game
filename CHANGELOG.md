@@ -26,6 +26,61 @@ Plain English, newest on top. One entry per milestone.
 - **A bouncer** stands at the gap in the rope. He lets anyone in, but hurt
   someone and he joins the fight with the rest of the club.
 
+## Five low-gravity dances for any NPC (2026-11-28)
+
+- **Five new dances**, slow and sultry, made for low gravity: arms floating,
+  lifts that drift up, hang and settle, turns done in the air.
+  - **Moon sway:** weight rolling hip to hip, a hand drawn up into the hair,
+    the other trailing down a hip, and twice a loop a float up on pointed toes.
+  - **Body roll:** waves rolling down through chest, waist and hips, turned
+    three-quarters to the room, one hand in the hair and one tracing down
+    their side, swapping halfway.
+  - **Zero-g turn:** hands on the hips, a dip, then a long slow turn in the air
+    with a knee drawn up and the arms opening overhead. Left, then right.
+  - **Low grind:** knees out, sinking into slow hip circles with the hands on
+    the thighs, then a wave rolls them up into a float, hands behind the head.
+  - **Over the shoulder:** beckoning the room, turning away in the air, hips
+    swaying with a look back over each shoulder, then a long stretch onto the toes.
+- **Natural movement.** The feet stay planted (the legs bend to reach them),
+  the weight moves from leg to leg, motion travels through the body, and the
+  hands rest on the dancer's own body (hair, hips, thighs) instead of passing
+  through it.
+- **Any NPC can dance one.** A profile's `"dance_style"` names one, or `"any"`
+  picks one per dancer so a crowd is not in step. Barge crowd spots take the
+  same names in `"move"`. Each loop is 20 seconds.
+
+## Bug fix: LAN outposts and their refineries are the same for everyone (2026-11-29)
+
+- **The outposts' guards were each game's own.** A guest who landed on a planet
+  before the host (on the lava moon, say) got a town of their own: their own
+  guards, while the host's game ran another set. Now a guest's town follows the
+  host. When the host lands on the guest's planet, or flies off it, the guest's
+  town is built again where they stand (after 8 s, once they are on their own
+  feet, not flying or riding): as the host's town, or their own.
+- **Guards slept when the host was far away.** The host's game put an outpost's
+  guards to sleep unless the *host* was within 320 m, so a guest alone at an
+  outpost found frozen guards. Now the nearest player counts, guest or host.
+  The same for the ranches and the mountain towns.
+- **An outpost the host never saw wasn't built in the host's game.** On the lava
+  moon the outposts are kilometres apart, over the horizon. Now the host's game
+  builds an outpost once a guest can see it, too.
+- **The refinery blasts are shared.** A guest's shots on a quantonium refinery
+  land on the host's. When it goes up it goes up in every game on the planet,
+  fireballs and all, and it is built again in every game at the same time. Each
+  player is hurt by the blast once, in their own game.
+- **A guest's game no longer hands an outpost over by itself.** Clearing an
+  outpost and handing it over are the host's game's. Supply runs still work
+  there.
+
+## LAN world chat (2026-11-28)
+
+- **Press Enter and type** to talk to everyone in the LAN game; Enter sends,
+  Esc cancels. While you type, your keys type: you don't walk, jump or shoot.
+- **Bottom left.** Every new line shows the last 3 chat lines for 5 seconds,
+  then they fade out. They stay up while you are typing.
+- **Each player's name has their own colour**, the same on every screen (the
+  host first, then each guest in the order they joined).
+
 ## Bug fix: lifting off in a skimmer outpost's bay stays under its roof (2026-11-29)
 
 - Lifting off from a pad in one of the skimmer outposts' bays, your ship rose
@@ -49,6 +104,22 @@ Plain English, newest on top. One entry per milestone.
 - **Checked on the Mac:** a full storm costs nothing you can measure. In the town
   at your graphics settings, the frame was 31.6 to 32.6 ms with or without a storm,
   the GPU about 7 ms either way, and a storm adds 6 to 100 draws to about 4,700.
+
+## A fixer in the red port, from drops to hits to heists (2026-11-28)
+
+- **Venna Crale** stands at the far end of the red port's cantina bar. [E] to
+  talk; she only hands out red system work, and the red port's fence by the bar
+  pays for all of it.
+- **Drops first:** carry goods in from the rocks past the red port's gate, off
+  the tide port's speeder pontoon or from the field's dock. The pointer tells
+  you which world to fly to. A few hundred credits each.
+- **Three drops and she trusts you with names:** a named Remnant officer at a
+  tide pontoon, a desert outpost or a field rock. About a thousand each.
+- **Two names and she gives you vaults:** breach a red or tide outpost's control
+  room with the crew and the droid, as at home, plus her bonus. A few thousand.
+- **One vault and she gives you the big one:** the dark ring station's control
+  room vault. It pays over 5,000 and the boarding codes for the Remnant cruiser.
+- **The home system's drops, contracts and heists are unchanged.**
 
 ## An asteroid field in the red system (2026-11-28)
 

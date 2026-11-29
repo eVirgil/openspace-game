@@ -61,6 +61,8 @@ var lan_shared := false
 var lan_holder := ""                  ## a LAN guest in the host's town: who holds the barracks in the host's game ("" not heard yet)
 var _lan_painted := ""                ## the holder this guest's town is painted for
 var lan_rebuild_waiting := false      ## issue #549: the session ended while you flew or rode: the town is rebuilt once you stand
+var _lan_decided := false             ## a LAN guest: the brains step has said whether this is the host's town
+var _lan_off_at := -1.0               ## ... when the host's planet stopped matching that (-1: it matches)
 
 var town := TownLayout.new()
 var look: LookEnvironment
@@ -261,11 +263,22 @@ func sight_eye() -> Vector3:
 
 ## Issue #693: could the player see a thing `height` m tall at `at` yet (near
 ## enough, not over the horizon)? Always true when nothing is built by sight.
+## Hosting a LAN game, a guest here seeing it counts too: the host's game runs the
+## outposts' people for everyone, so one the host never saw must still be built
+## when a guest flies out to it alone.
 func could_see(at: Vector3, height := 30.0) -> bool:
 	if sight == null:
 		return true
 	var sp: PlanetSphere = pilot.ground.sphere() if pilot != null and pilot.ground != null else null
-	return sight.could_see(sight_eye(), at, sp.center if sp != null else Vector3.ZERO, sp.radius if sp != null else 0.0, height)
+	var c := sp.center if sp != null else Vector3.ZERO
+	var r := sp.radius if sp != null else 0.0
+	if sight.could_see(sight_eye(), at, c, r, height):
+		return true
+	if NetSession.is_host():
+		for o in NetSession.others():
+			if sight.could_see(o.pos, at, c, r, height):
+				return true
+	return false
 
 
 ## Issue #693: the ship is under `agl` metres over the ground, or nobody is flying.
@@ -437,7 +450,9 @@ func build_plan(staged_build: bool) -> Array:
 			_build_general()
 		return true)
 	add.call("heist_crew", LATER, func():
-		if gear != null and str(planet.get("id", PlanetGen.home_id())) == PlanetGen.home_id():
+		var pid := str(planet.get("id", PlanetGen.home_id()))
+		# Issue #901: and where a career's heists run (heist.json "crew_planets").
+		if gear != null and (pid == PlanetGen.home_id() or (Heist.cfg().get("crew_planets", []) as Array).has(pid)):
 			heist_crew = HeistCrew.new()
 			heist_crew.setup(self, _player, gear)
 			add_child(heist_crew)
@@ -1114,7 +1129,30 @@ func _build_npc(m: Dictionary, by_people := false) -> NpcBody:
 		npc.died.connect(Territory.remnant_guard_died.bind(str(m.id), _remnant_posts(), Territory.here()))
 	if managed:
 		people.track(m, npc)
+	if str(m.get("talk_card", "")) != "":
+		_talker(m, npc)                   # issue #901: the red port's fixer
 	return npc
+
+
+## Issue #901: a marker's talker (PlanetGen.add_talker): an AI character from its
+## card on the town's talk host, in this body. [E] when close. Built before the
+## host, it waits for it (_build_bar).
+var _talk_wait: Array = []
+var talkers: Dictionary = {}               ## marker id -> TalkSpot
+
+
+func _talker(m: Dictionary, npc: NpcBody) -> void:
+	if not FileAccess.file_exists(str(m.talk_card)):
+		return
+	if bar == null:
+		_talk_wait.append([m, npc])
+		return
+	var spot := TalkSpot.new(NpcBrain.new(null, str(m.talk_card)), npc, npc.global_position)
+	spot.radius = float(m.get("reach", 2.6))
+	spot.available = func() -> bool: return is_instance_valid(npc) and not npc.dead
+	npc.display_name = spot.display_name()
+	bar.add_spot(spot)
+	talkers[str(m.id)] = spot
 
 
 ## The town's Remnant trooper posts (the ones with a soldier): every one of them
@@ -1165,10 +1203,34 @@ func on_own_feet() -> bool:
 		and not bool(p.get("is_downed")) and not GameFlow.in_flight and (p as CharacterBody3D).is_on_floor()
 
 
+## A LAN guest's town follows the host. Built before the host landed here, its
+## people are this game's own (the host's game runs another set: the two fight
+## apart); built as the host's town, the host has since flown off this planet and
+## nobody runs its people any more. Once the host's planet has said so for
+## follow_host_s (content/core/flow/lan.json) and you stand on your own feet, the
+## town is built again from this save where you stand (DevSettingsPanel
+## .lan_follow_host), as the host's town or your own.
+func _follow_host() -> void:
+	var host: Dictionary = NetSession.link.states.get(1, {})
+	if host.is_empty() or dev_settings == null:
+		_lan_off_at = -1.0
+		return
+	if (str(host.get("planet", "")) == GameFlow.current_planet_id()) == lan_shared:
+		_lan_off_at = -1.0
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if _lan_off_at < 0.0:
+		_lan_off_at = now
+	elif now - _lan_off_at >= NetSession.n("follow_host_s", 8.0) and on_own_feet():
+		_lan_off_at = -1.0
+		dev_settings.lan_follow_host()
+
+
 ## Then the brains that run them all. Issue #574: `st` (may be null) puts each
 ## garrison on a frame of its own on a handoff (~96 ms for all of them at once).
 func _npc_brains(st: StagedBuild = null) -> void:
 	lan_shared = NetWorld.shared_town(GameFlow.current_planet_id())
+	_lan_decided = true
 	if lan_shared:
 		# The host's game runs the town's people; this one only counts you out when
 		# you are downed (a garrison of nobody), as in a town with no Remnant left.
@@ -1914,6 +1976,10 @@ func _build_bar(scripted = null, save_path = null) -> void:
 	add_child(bar)
 	bar.setup(self, scripted)
 	cantina_owner = bar.npc
+	for w in _talk_wait:
+		if is_instance_valid(w[1]):
+			_talker(w[0], w[1])
+	_talk_wait.clear()
 
 
 ## M13: gear in the town. Pickups and vendors come from content/core; the gear
@@ -1975,6 +2041,8 @@ func _physics_process(dt: float) -> void:
 		_tick_day()
 	if open_space():
 		return                 # issue #573: no town to run out here
+	if slow and _lan_decided and NetSession.is_guest():
+		_follow_host()
 	# A LAN guest in the host's town: the host's game runs the people and says who
 	# holds the barracks; this one only paints the town for them.
 	if lan_shared:

@@ -43,6 +43,8 @@ var tactics: StationTactics          ## cover and routes aboard for both garriso
 var woke := false
 var taken_here := false             ## the last trooper died in this scene
 var holo: Node3D
+var vault: StationVault              ## issue #901: the control room's vault (a heist's)
+var target: NpcBody                  ## issue #901: a career's hit, in the commander's place
 
 var _queue: Array = []
 var _folk                           ## Townsfolk running the locals' guards
@@ -66,6 +68,10 @@ func setup(space_station, town_demo, station_hull: StationHull) -> void:
 	group = "station:" + str(station.id)
 	name = "RemnantDeck"
 	tactics = StationTactics.new(station, hull)
+	if not rooms(hull).filter(func(r): return str(r.use) == "control").is_empty():
+		vault = StationVault.new()        # issue #901: its control room's vault, robbed on a career's heist
+		vault.setup(self)
+		add_child(vault)
 
 
 ## The floor it is on: [tower, floor index], or [] when the config has none.
@@ -253,10 +259,22 @@ func _add_trooper(p: Dictionary) -> void:
 		return
 	var key: String = str({ "commander": "commander", "roof": "roof_trooper" }.get(str(p.soldier), "trooper"))
 	var profile := str(cfg.get(key, cfg.get("trooper", "outpost_trooper")))
+	var name_key := "npc:%s/%s" % [place, str(p.id)]
+	# Issue #901: a contract out on this deck (a career's hit on a field rock) puts its
+	# officer in the commander's place.
+	var b := WorldState.bounty_target()
+	var hit := key == "commander" and str(b.get("outpost", "")) == place and (target == null or not is_instance_valid(target))
+	if hit:
+		profile = "bounty_target"
+		name_key = str(b.key)
 	var g: NpcBody = demo.make_soldier(profile, station.to_world(p.at) + Vector3(0, 0.05, 0), _yaw(p.face),
-		"%s/%s" % [place, str(p.id)], "npc:%s/%s" % [place, str(p.id)], self)
+		"%s/%s" % [place, str(p.id)], name_key, self)
 	if g == null:
 		return
+	if hit:
+		target = g
+		g.set_meta("bounty", int(b.run))
+		g.died.connect(_on_target_died.bind(g))
 	g.align_to_ground()                 # the deck's up from the start: far off they sleep, and a deck over the giant is turned
 	g.set_meta("outpost", place)
 	g.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
@@ -342,6 +360,14 @@ func _sleep(at: Vector3) -> void:
 			continue
 		var awake: bool = g.dead or g.global_position.distance_to(at) <= sleep or now - g.damage_usec < 5000000
 		g.process_mode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
+
+
+## Issue #901: the contract's officer on this deck is dead: the fence in its town pays.
+func _on_target_died(g: NpcBody) -> void:
+	if int(g.get_meta("bounty", -1)) != int(WorldState.bounty.get("run", -2)):
+		return
+	WorldState.on_bounty_killed()
+	_toast(str(Story.bounty_cfg().get("killed_toast", "%s is dead.")) % g.display_name, 5.0)
 
 
 func _on_trooper_died() -> void:

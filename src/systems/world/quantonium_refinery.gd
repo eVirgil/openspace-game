@@ -23,6 +23,11 @@ extends Node3D
 ## The hit body (always built, look or not: render rule 9) takes bolts, blades,
 ## grenades and ship cannon like anything else with apply_damage. Gameplay numbers
 ## are territory.json "outposts" "refinery".
+##
+## LAN: the host's refineries are everyone's (NetWorld). In a guest's town on the
+## host's planet each one is a copy: its hits go to the host's (net_hit), it goes
+## up when the host's does (its fireballs hurt only you here: the host's own blast
+## hurts the host's people) and is built again when the host's is.
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 
@@ -55,6 +60,7 @@ var _top := 16.0                    ## local height of its top (fireballs, the s
 var _mid := 8.0
 var _rng := RandomNumberGenerator.new()
 var _doomed := false                ## a partner went up: this one goes in chain_s, deaf to hits till then
+var net_hit: Callable               ## LAN guest: a copy of the host's; hits go here (NetWorld) instead of hurting it
 
 static var _glow_mat: StandardMaterial3D        ## the quantonium, shared by every refinery
 static var _glow_base := 2.4
@@ -106,6 +112,9 @@ func build(style_id: String, mats: LookMaterials, wall: Material, red: Material,
 func hit(amount: float, shooter: Node) -> void:
 	if not alive or _doomed or amount <= 0.0:
 		return
+	if net_hit.is_valid():
+		net_hit.call(amount, shooter)    # the host's game says when it goes up
+		return
 	if shooter != null:
 		last_shooter = shooter
 	hp -= amount
@@ -149,8 +158,11 @@ func blow() -> void:
 	NoiseEvents.emit(centre, float(cfg.get("noise_radius", 220.0)), "explosion")
 	if player == null and host != null and is_instance_valid(host):
 		player = host.get("_player")
-	if is_inside_tree():
-		Blast.damage(get_world_3d().direct_space_state, centre, cfg, last_shooter, player)
+	if is_inside_tree() and net_hit.is_valid():
+		_hurt_you(centre)                # a LAN guest's copy: the host's blast hurts everyone else
+	elif is_inside_tree():
+		# On LAN the other players are left out: each one's own copy hurts them.
+		Blast.damage(get_world_3d().direct_space_state, centre, cfg, last_shooter, player, true)
 	if _has_look():
 		if _smoke != null:
 			_smoke.queue_free()
@@ -158,6 +170,27 @@ func blow() -> void:
 		_start_smoke(1.0)
 	WorldState.log_event("Someone blew up the quantonium refinery at %s." % label)
 	blown.emit()
+
+
+## A LAN guest's copy going up: only this game's own player, if in reach.
+func _hurt_you(centre: Vector3) -> void:
+	if player is Node3D and is_instance_valid(player) \
+			and (player as Node3D).global_position.distance_to(centre) <= float(cfg.get("blast_radius", 6.0)):
+		Blast.hit(player, centre, cfg, last_shooter, player)
+
+
+## Down already in the host's game when this copy first heard of it (a LAN guest
+## arriving, or the outpost coming into sight): the ruin, smoking, with no blast.
+func ruin_now() -> void:
+	if not alive:
+		return
+	alive = false
+	_doomed = false
+	_show(false)
+	if _has_look():
+		if _smoke != null:
+			_smoke.queue_free()
+		_start_smoke(1.0)
 
 
 func _boom(at: Vector3, size: float) -> void:

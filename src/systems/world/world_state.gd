@@ -78,6 +78,7 @@ static var checkpoint_hooks: Array[Callable] = []
 
 static var _rumors: Array = []
 static var _board: Array = []
+static var _careers: Dictionary = {}       ## issue #901: bar_board.json "careers" (careers())
 static var _cooldowns: Dictionary = {}
 static var _items: Dictionary = {}         ## item id -> its content/core/items entry (cache)
 
@@ -410,7 +411,97 @@ static func board() -> Array:
 		var d = CoreContent.parse_json(BOARD_PATH)
 		if d is Dictionary:
 			_board = d.get("jobs", [])
+			_careers = d.get("careers", {})
 	return _board
+
+
+# ------------------------------------------------------------------ careers (issue #901)
+
+## A giver's career: board jobs in rungs ("career": "<id>", "rung": n on each job),
+## each rung shut until enough jobs on the one below are done. bar_board.json
+## "careers": { "<id>": { town, rungs: [{ id, opens_next, line }] } }: a job done
+## on rung n counts toward "opens_next" of rung n; reaching it opens rung n + 1
+## (its "line" is the toast and the log line). The counts are counters
+## (career_<id>_<n>), saved with the world.
+static func careers() -> Dictionary:
+	board()
+	return _careers
+
+
+static func career_cfg(id: String) -> Dictionary:
+	var c = careers().get(id, {})
+	return c if c is Dictionary else {}
+
+
+## Jobs done on career `id`'s rung `rung`.
+static func career_done(id: String, rung: int) -> int:
+	return count("career_%s_%d" % [id, rung])
+
+
+## Is rung `rung` of career `id` open? The first always is; each after once the
+## one below has its "opens_next" jobs done.
+static func career_rung_open(id: String, rung: int) -> bool:
+	if rung <= 0:
+		return true
+	var rungs: Array = career_cfg(id).get("rungs", [])
+	if rung - 1 >= rungs.size():
+		return false
+	return career_done(id, rung - 1) >= int(rungs[rung - 1].get("opens_next", 1)) and career_rung_open(id, rung - 1)
+
+
+## Board job `j` is on no career, or on an open rung of its own.
+static func career_open(j: Dictionary) -> bool:
+	var c := str(j.get("career", ""))
+	return c == "" or career_rung_open(c, int(j.get("rung", 0)))
+
+
+## The highest rung of career `id` that is open.
+static func career_rung(id: String) -> int:
+	var rungs: Array = career_cfg(id).get("rungs", [])
+	var r := 0
+	while r + 1 < rungs.size() and career_rung_open(id, r + 1):
+		r += 1
+	return r
+
+
+## A town some career is run from (its "town"): its giver hands out the contracts
+## there, so the cantina owner's plain contract (j_bounty) is not on its board.
+static func career_town(town: String) -> bool:
+	for c in careers().values():
+		if c is Dictionary and str(c.get("town", "")) == town:
+			return true
+	return false
+
+
+## Town `town` in words ("the red port"): a career's "town_label", else its drops'
+## file's "place", else its id.
+static func town_label(town: String) -> String:
+	for c in careers().values():
+		if c is Dictionary and str(c.get("town", "")) == town and str(c.get("town_label", "")) != "":
+			return str(c.town_label)
+	var d = CoreContent.parse_json(PICKUP_DIR + "/" + town + ".json")
+	return str(d.get("place", town)) if d is Dictionary else town
+
+
+## Board job `id` was done: count it on its career's rung, and say so when that
+## opens the next one (a banner and a log line); set the flag it names ("sets_flag").
+## Called once per job done, from job_standing.
+static func _career_job_done(b: Dictionary) -> void:
+	if str(b.get("sets_flag", "")) != "":
+		set_flag(str(b.sets_flag))
+	var c := str(b.get("career", ""))
+	if c == "":
+		return
+	var rung := int(b.get("rung", 0))
+	var was := career_rung_open(c, rung + 1)
+	bump("career_%s_%d" % [c, rung])
+	if not was and career_rung_open(c, rung + 1):
+		var rungs: Array = career_cfg(c).get("rungs", [])
+		var next: Dictionary = rungs[rung + 1] if rung + 1 < rungs.size() else {}
+		var line := str(rungs[rung].get("line", "")) if rung < rungs.size() else ""
+		if line != "":
+			log_event(line)
+		QuestNews.push("career_rung", str(next.get("title", "")))
 
 
 ## A job as the cantina owner shows it. A smuggling job comes back with its text
@@ -448,10 +539,16 @@ static func open_jobs(tier: String) -> Array:
 		var kind := str(j.get("kind", ""))
 		if kind == "" and away:
 			continue                       # the plain jobs are the port's (its range, its pad, its droid merchant)
-		if kind == "smuggle" and (not smuggle_ready() or str(j.get("location", "")) != here):
+		if not career_open(j):
+			continue                       # issue #901: a career's rung opens once the one below is done
+		if kind == "smuggle" and (not smuggle_ready() or offered_at(j) != here):
 			continue
-		if kind == "bounty" and not (bounty_ready() and not local_outposts().is_empty() and (away or Story.bounties_open())):
-			continue
+		if kind == "bounty" and j.has("outposts"):
+			if not (bounty_ready() and offered_at(j) == here):
+				continue                   # issue #901: a career's hit, on its own outposts, from its own town
+		elif kind == "bounty" and not (bounty_ready() and not local_outposts().is_empty() and (away or Story.bounties_open()) \
+				and not career_town(here)):
+			continue                       # a career's town: its giver hands out the contracts there
 		# Issue #886: away from the port the supply run is only where the locals' outposts
 		# run on a clock of their own front (the station city's cantina, for the belt's skimmers).
 		if kind == "supply" and ((away and not Territory.clocked_by_barracks(Territory.here())) \
@@ -468,6 +565,19 @@ static func open_jobs(tier: String) -> Array:
 		if _conditions_hold(req, tier):
 			out.append(job(str(j.id)))
 	return out
+
+
+## The town board job `j` is offered in: its "offer_at" (issue #901: a career's
+## drop is taken in its giver's town and lies in another, "location"), else its
+## "location".
+static func offered_at(j: Dictionary) -> String:
+	return str(j.get("offer_at", j.get("location", "")))
+
+
+## The town whose fence buys drop or job `d`'s goods: its "sell_at" (issue #901),
+## else the town it belongs to ("location").
+static func sold_at(d: Dictionary) -> String:
+	return str(d.get("sell_at", d.get("location", "")))
 
 
 ## True off the home planet: there the contract is always on the board (issue
@@ -530,6 +640,7 @@ static func job_standing(id: String) -> void:
 	for b in board():
 		if str(b.get("id", "")) != id:
 			continue
+		_career_job_done(b)                # issue #901: its career's rung, its flag
 		var st: Dictionary = b.get("standing", {})
 		var why := str(st.get("line", ""))
 		for f in st:
@@ -606,7 +717,7 @@ static func carrying_contraband() -> bool:
 ## his menu puts those rows first (GearController.trade_options).
 static func fence_run_open(location: String) -> bool:
 	return bool(smuggle.get("out", false)) and smuggle_to() == "fence" and smuggle_drop().is_empty() \
-			and str(smuggle.get("location", "")) == location and carrying_contraband()
+			and sold_at(smuggle) == location and carrying_contraband()
 
 
 static func _smuggle_job(j: Dictionary) -> Dictionary:
@@ -615,7 +726,7 @@ static func _smuggle_job(j: Dictionary) -> Dictionary:
 		return {}
 	var out := j.duplicate()
 	out["text"] = str(j.get("text", "%s %s")) % [smuggle_goods_text(j, s), str(s.hint)]
-	out["pays"] = roundi(float(j.get("pay_mult", 1.0)) * int(s.count) * maxi(0, Inventory.sell_price(_item(str(s.item)), _fence(str(s.get("location", ""))))))
+	out["pays"] = roundi(float(j.get("pay_mult", 1.0)) * int(s.count) * maxi(0, Inventory.sell_price(_item(str(s.item)), _fence(sold_at(s)))))
 	return out
 
 
@@ -729,6 +840,8 @@ static func _roll_smuggle(j: Dictionary) -> Dictionary:
 		"surface": bool(a.get("surface", false)), "out": false,
 		"marked": bool(a.get("marked", false)),
 		"location": str(j.get("location", "")),    # the town this drop belongs to
+		"sell_at": sold_at(j),                      # issue #901: the town whose fence buys it
+		"place": str(d.get("place", "")) if d is Dictionary else "",   # that town, in words ("the tide port")
 	}
 
 
@@ -974,22 +1087,24 @@ static func collect_bounty() -> int:
 	var pay := int(bounty.pay)
 	credits += pay
 	bump("bounties_paid")
+	var from := str(bounty.get("job", "j_bounty"))
 	bounty = { "run": int(bounty.run), "outpost": str(bounty.outpost), "state": "" }
 	QuestNews.push("bounty_paid", "+%d cr" % pay)
-	job_standing("j_bounty")               # Oda's contract done: the locals hear of it
+	job_standing(from)                     # Oda's contract done: the locals hear of it (issue #901: or a career's hit)
 	Story.event("bounty_paid")
 	return pay
 
 
 static func _bounty_job(j: Dictionary) -> Dictionary:
 	var st := str(bounty.get("state", ""))
-	if st == "" or (st == "rolled" and bounty_town() != current_town_id()):
-		_roll_bounty()                     # one rolled on another planet and not taken: a fresh one here
+	if st == "" or (st == "rolled" and (bounty_town() != current_town_id() or str(bounty.get("job", "j_bounty")) != str(j.get("id", "")))):
+		_roll_bounty(j)                    # one rolled on another planet (or for another job) and not taken: a fresh one here
 	if not bounty.has("name"):
 		return j.duplicate()               # nowhere here to send anyone (open_jobs never offers it)
 	var out := j.duplicate()
 	var cfg := Story.bounty_cfg()
-	out["text"] = str(cfg.get("offer", "%s %s %s %d")) % [str(bounty.name), Story.outpost_label(str(bounty.outpost)),
+	out["text"] = str(j.get("offer", cfg.get("offer", "%s %s %s %d"))) % [     # issue #901: a career's hit in its giver's words
+		str(bounty.name), Story.outpost_label(str(bounty.outpost)),
 		str(bounty.crime), int(bounty.pay)]
 	if bool(bounty.get("runner", false)):
 		out["text"] += " " + str(cfg.get("runner", {}).get("hint", ""))     # issue #614
@@ -1001,17 +1116,39 @@ static func _bounty_job(j: Dictionary) -> Dictionary:
 ## first one is the nearest), and the pay (the story's first bounty pays less).
 ## It remembers its town: its fence pays it. Only the port's run on a speeder or
 ## go on the general.
-static func _roll_bounty() -> void:
+static func _roll_bounty(j: Dictionary = {}) -> void:
 	var cfg := Story.bounty_cfg()
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var run := int(bounty.get("run", 0)) + 1
 	var key := "npc:bounty/%d" % run
 	var crimes: Array = cfg.get("crimes", ["They did something unforgivable."])
-	var span: Array = cfg.get("pay", [1800, 3200])
+	var span: Array = j.get("pay", cfg.get("pay", [1800, 3200]))
 	var first := count("bounties_paid") == 0
 	var last := str(bounty.get("outpost", ""))
 	var mine := local_outposts()
+	if j.has("outposts"):
+		# Issue #901: a career's hit, on its own list of outposts across the system
+		# (their own front's Remnant, wherever they are): the first is the list's first.
+		mine = (j.outposts as Array).filter(func(o): return Territory.owner(str(o)) == Territory.REMNANT)
+		first = career_done(str(j.get("career", "")), int(j.get("rung", 0))) == 0 and mine.has(str(j.outposts[0]))
+		if first:
+			mine.erase(str(j.outposts[0]))
+			mine.push_front(str(j.outposts[0]))
+		if mine.is_empty():
+			return
+		var who_c := NameHooks.person(Story.target_naming(), key)
+		var pick := mine.filter(func(o): return o != last)
+		if pick.is_empty():
+			pick = mine
+		bounty = {
+			"run": run, "key": key, "name": who_c if who_c != "" else "the officer",
+			"crime": str((j.get("crimes", crimes) as Array)[rng.randi() % (j.get("crimes", crimes) as Array).size()]),
+			"outpost": str(mine[0]) if first else str(pick[rng.randi() % pick.size()]),
+			"pay": rng.randi_range(int(span[0]), int(span[1])),
+			"state": "rolled", "town": current_town_id(), "job": str(j.get("id", "")),
+		}
+		return
 	if mine.is_empty():
 		return
 	var town := current_town_id()
