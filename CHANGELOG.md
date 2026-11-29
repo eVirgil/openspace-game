@@ -17,6 +17,9 @@ Plain English, newest on top. One entry per milestone.
   and Races, each a button with its icon and how many are open. Pick one and the
   list shows that type's open quests, then the completed ones.
 - In a story save, a section you can not change says so on its bar.
+- **Standing lists every character you can talk to** in the town, each with their
+  own trust, and no longer shows the Smuggler faction (nothing used it). The F1
+  info drops it too.
 
 ## The rave dancers get their own look (2026-11-29)
 

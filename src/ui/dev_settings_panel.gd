@@ -1475,6 +1475,8 @@ func _show_hour() -> void:
 func _standing_page(page: VBoxContainer) -> void:
 	var v := _group(page, "Factions", "factions", "Hostile -100 to allied 100", true, "Earned in play")
 	for fac in WorldState.FACTIONS:
+		if not StandingNews.shown(fac):
+			continue                    # the smugglers: nothing in the game reads their standing
 		var s: HSlider = _cheat(_slider(-100, 100))
 		var lab := Label.new()
 		lab.custom_minimum_size = Vector2(120, 0)
