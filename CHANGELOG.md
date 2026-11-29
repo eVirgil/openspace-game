@@ -2,6 +2,13 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Bug fix: lifting off in a skimmer outpost's bay stays under its roof (2026-11-29)
+
+- Lifting off from a pad in one of the skimmer outposts' bays, your ship rose
+  straight up through the bay's roof. The bay is 16 m high and a ship lifts to
+  18 m. Now she stops under any roof over her pad and hovers there, ready to fly
+  out of the mouth.
+
 ## An asteroid field in the red system (2026-11-28)
 
 - **The asteroid field**, the red system's third place: a few hundred rocks

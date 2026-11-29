@@ -211,6 +211,40 @@ func test_z_docks_you_in_an_outposts_bay_level_with_it() -> void:
 	assert_true(p.is_on_floor())
 
 
+## The bay is 16 m high and a ship lifts to 18 m: lifting off its pad she stops
+## under the bay's roof and hovers there, not through it (a player's bug report).
+func test_lifting_off_in_an_outposts_bay_stays_under_its_roof() -> void:
+	var t = _host()
+	var s = await _outpost(t, "skimmer_east")
+	assert_not_null(s)
+	if s == null:
+		return
+	var pilot: ShipPilot = t.pilot
+	pilot._seat_arriving()
+	pilot.atmo.place_flying(s.frame * Vector3(-400, 40, 30), Vector3.FORWARD, 0.0, 0.5)
+	pilot._set_hull(true)
+	await wait_physics_frames(2)
+	assert_true(pilot.dock())
+	for i in 60 * 40:
+		if pilot.atmo.state == AtmoFlight.State.PARKED:
+			break
+		await wait_physics_frames(1)
+	assert_eq(pilot.atmo.state, AtmoFlight.State.PARKED, "down on the pad")
+	var roof := float(s.hull.bay.height)
+	assert_lt(roof, float(pilot.atmo.cfg.liftoff_height), "the bay is lower than she lifts")
+	assert_true(pilot.takeoff())
+	for i in 60 * 6:
+		if pilot.atmo.state == AtmoFlight.State.FLYING:
+			break
+		await wait_physics_frames(1)
+	await wait_physics_frames(60)
+	assert_eq(pilot.atmo.state, AtmoFlight.State.FLYING, "lifted off and hovering")
+	var at: Vector3 = s.to_local_point(pilot.atmo.position())
+	assert_lt(at.y + pilot.atmo.body_radius, roof, "under the bay's roof")
+	assert_gt(at.y, 4.0, "well off the pad")
+	assert_true(s.hull.aboard(at), "still inside the bay")
+
+
 # ------------------------------------------------------------------ the roof
 
 ## A solid or floor part of `h` holds the point `p` (its frame's box, a little grown).
