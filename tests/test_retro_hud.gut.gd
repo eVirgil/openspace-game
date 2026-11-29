@@ -105,7 +105,10 @@ func test_banner_footer_and_info() -> void:
 	assert_true(hud.info.visible)
 	var t := hud._info_text.text
 	for f in WorldState.FACTIONS:
-		assert_true(t.contains(str(f).capitalize()), "standing with " + f)
+		if StandingNews.shown(f):
+			assert_true(t.contains(str(f).capitalize()), "standing with " + f)
+		else:
+			assert_false(t.contains(str(f).capitalize()), "nothing reads it, so it is not listed: " + f)
 	assert_true(t.contains("HOSTILE") or t.contains("UNFRIENDLY"), "the Remnant does not like you yet")
 	assert_eq(RetroHud.standing_word(60), "ALLIED")
 	assert_eq(RetroHud.standing_word(0), "NEUTRAL")
