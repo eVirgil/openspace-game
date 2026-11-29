@@ -163,6 +163,14 @@
         "parts": { "head": ["guard:desert"], "torso": ["player:sand"], "legs": ["cantina_owner:slate"] }
       }
     },
+    "rave_dancer": {
+      "note": "Issue #905: the Rave Dancers in the lava moon's VIP room (soldiers/rave_dancer.json). A stand-in until their own pieces are rendered and fitted (docs/kit/HYPER3D_PROMPTS.md, 'Rave dancers'): the cantina dancer's body (base) in the kit's darkest pieces, a goggle head in violet or teal and the black leather coat over black or slate legs, so they read as club wear next to the sand-coloured crowd. Each picks one of each part. When the renders land, the lists swap to the rave dancer pieces.",
+      "base": "cantina_dancer",
+      "model": {
+        "maps": { "cantina_owner_slate": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" } },
+        "parts": { "head": ["goggles:violet", "goggles:teal"], "torso": ["player:black", "player:dusk"], "legs": ["player:black", "cantina_owner:slate"] }
+      }
+    },
     "club_band": {
       "note": "Issue #261: the club performers (#104): full black variations of the player character with the white guard helmet. Pieces of the one kit model (parts.glb) on one skeleton, like the dancer. Only what differs from the player is listed.",
       "base": "player_smuggler",

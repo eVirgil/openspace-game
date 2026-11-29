@@ -2,6 +2,18 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The VIP room at the lava moon's rave (2026-11-29)
+
+- **A VIP back room** at Cinder Station's rave, in the back corner beside the
+  stage: rope rails with a neon line, a velvet curtain, two leather booths and a
+  coloured spot over each of three podiums. Grit Station's rave is unchanged.
+- **Three Rave Dancers,** one on each podium, dancing to the rave's beat. They
+  never fight. For now they wear dark club wear from the kit we have; their own
+  alien look (blue skin, a glowing crest, goggles and a white mask) comes when
+  the renders are done.
+- **A bouncer** stands at the gap in the rope. He lets anyone in, but hurt
+  someone and he joins the fight with the rest of the club.
+
 ## An asteroid field in the red system (2026-11-28)
 
 - **The asteroid field**, the red system's third place: a few hundred rocks

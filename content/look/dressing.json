@@ -155,6 +155,12 @@
       "bar_neon": "#2bd9ff",
       "bar_shade": "#ff2bd6",
       "booth_rave": "#2a1038",
+      "vip_rail": "#141418",
+      "vip_rail_neon": "#2bd9ff",
+      "vip_curtain": "#3a0c2a",
+      "vip_podium": "#141418",
+      "vip_podium_rim": "#ff2bd6",
+      "vip_spots": ["#ff2bd6", "#2bd9ff"],
       "rave_heads": ["#ff2bd6", "#2bd9ff", "#ffffff", "#7aff5a", "#ff2bd6", "#2bd9ff"]
     },
     "market": {
