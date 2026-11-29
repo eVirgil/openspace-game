@@ -185,7 +185,9 @@ func test_its_holo_pins_the_skimmer_outposts_on_the_giant() -> void:
 	var east: Label3D = h.places["station_skimmer_east"].label
 	assert_not_null(east, "each outpost named")
 	assert_string_contains(east.text, "Remnant")
-	Territory.take("station_skimmer_east")
+	# Issue #941: held as in a save from before the chain (the deck still the
+	# Remnant's), so its clock runs.
+	WorldState.control["station_skimmer_east"] = { "owner": Territory.LOCALS, "hold": Territory.n("hold_s", 900.0) }
 	h.refresh_owners()
 	assert_string_contains(station.text, "Outposts: 2 Remnant, 1 Locals")
 	assert_eq(h.owner_color("station_skimmer_east"), Color(str(h.spec.owner_colors.locals)))
@@ -247,7 +249,8 @@ func test_once_taken_the_locals_crew_it_as_the_home_one() -> void:
 
 
 ## The lava moon orbits the giant, so its ground answers to this cruiser: the
-## Remnant there restock while they hold it, and are cut off once the locals do.
+## Remnant there restock while they hold it. Issue #941: once it falls, clearing the
+## lava moon's barracks opens its outposts and cuts the Remnant there off.
 func test_the_lava_moon_answers_to_it() -> void:
 	var out := str(Territory.outposts("lava_moon")[0])
 	var barracks := Territory.barracks_of("lava_moon")
@@ -259,9 +262,13 @@ func test_the_lava_moon_answers_to_it() -> void:
 	assert_eq(Territory.owner(barracks), Territory.REMNANT, "the fleet's defeat does not hand it over")
 	WorldState.set_flag("remnant_fleet_beaten", false)
 	WorldState.set_flag("belt_cruiser_taken")
-	assert_false(Territory.locked(out), "the locals hold it: the outposts can be taken")
+	assert_eq(Territory.owner(barracks), Territory.REMNANT, "the cruiser's fall alone hands nothing over")
+	assert_true(Territory.locked(out), "the outposts wait on the barracks")
+	for p in ["trooper_a", "trooper_b"]:
+		Territory.remnant_guard_died(p, ["trooper_a", "trooper_b"], "lava_moon")
+	assert_eq(Territory.owner(barracks), Territory.LOCALS, "every trooper there dead: the barracks are the locals'")
+	assert_false(Territory.locked(out), "the outposts can be taken")
 	assert_true(Territory.remnant_cut_off("lava_moon"), "and the Remnant there run short")
-	assert_eq(Territory.owner(barracks), Territory.LOCALS, "the barracks are the locals'")
 	assert_false(Territory.remnant_cut_off("moon"), "the home moon is untouched")
 	WorldState.control[out] = { "owner": Territory.LOCALS }
 	assert_true(Territory.locals_locked(out), "the locals restock their outposts while they hold it")

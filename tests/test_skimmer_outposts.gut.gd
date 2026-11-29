@@ -490,6 +490,7 @@ func test_a_cleared_skimmer_changes_hands_only_later_and_far_off() -> void:
 	if s == null or s.remnant == null:
 		return
 	var place := "station_skimmer_east"
+	WorldState.control["station_orbital_station"] = { "owner": Territory.LOCALS }    # issue #941: the deck theirs first
 	await _woke(s)
 	await _kill_all(s.remnant.troopers)
 	assert_eq(Territory.owner(place), Territory.REMNANT, "cleared, not yet taken")
@@ -522,8 +523,8 @@ func test_supplies_are_handed_over_aboard_a_short_skimmer() -> void:
 	if s == null or s.remnant == null:
 		return
 	var place := "station_skimmer_east"
-	Territory.take(place)
-	WorldState.control[place].hold = 60.0
+	# Issue #941: held as in a save from before the chain (the deck the Remnant's), so on a clock.
+	WorldState.control[place] = { "owner": Territory.LOCALS, "hold": 60.0 }
 	assert_true(Territory.start_supply(), "carrying the load")
 	_rules(s, s.to_world(Vector3(0, 0, 400)))
 	assert_eq(s.remnant.supplied, 0, "nothing handed over from out in space")
@@ -602,6 +603,7 @@ func test_the_remnant_interceptor_is_parked_on_each_bays_pad() -> void:
 	if berths.is_empty():
 		return
 	assert_eq(ShipPilot.berth_label(berths[0]), "Kaldor VX-88 Kestrel (Remnant)", "the Remnant's ship")
+	WorldState.control["station_orbital_station"] = { "owner": Territory.LOCALS }    # issue #941: the deck theirs first
 	Territory.take(place)
 	assert_eq(ShipPilot.berth_label(berths[0]), "Kaldor VX-88 Kestrel (Local)", "the locals' once they hold the deck")
 
@@ -622,6 +624,7 @@ func test_the_parked_interceptor_is_repainted_with_the_deck() -> void:
 	var n: Node3D = s.parked[0].node
 	var before := ShipKit.shown(n)
 	assert_ne(before, "", "it has a look")
+	WorldState.control["station_orbital_station"] = { "owner": Territory.LOCALS }    # issue #941: the deck theirs first
 	Territory.take("station_skimmer_east")
 	s.remnant._repaint(Territory.LOCALS)
 	assert_ne(ShipKit.shown(n), before, "the locals' paint")

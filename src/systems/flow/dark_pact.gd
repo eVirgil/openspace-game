@@ -194,7 +194,8 @@ static func on_roof() -> bool:
 		return false
 	if WorldState.story_mode():
 		return joined() and Territory.owner(Territory.BARRACKS) == Territory.REMNANT
-	return Territory.remnant_planet()
+	# Issue #941: in free roam, once the Remnant are back in barracks you cleared.
+	return WorldState.has_flag(str(Territory.front(Territory.HOME).cleared)) and Territory.remnant_planet()
 
 
 ## He is at `where` to fight you on sight (else he only fights back).
