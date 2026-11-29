@@ -383,10 +383,16 @@ func _alive_at(o: Dictionary, side: String) -> int:
 
 ## Outposts sleep their people while the player is far; who holds each one is
 ## checked every frame (three of them: nothing to it).
+## A LAN guest's town on the host's planet only takes supply runs here: clearing an
+## outpost and handing it over are the host's game's (its people are the host's).
 func _tick_control(dt: float, p: Node3D) -> void:
+	var shared := demo != null and bool(demo.get("lan_shared"))
 	for o in outposts:
 		var id := str(o.id)
 		var away: float = p.global_position.distance_to(o.origin) if p != null else INF
+		if shared:
+			_tick_supply(o, away)
+			continue
 		# Cleared during a heist that is over now: it changes hands once you are well
 		# away and cannot see it, the new side moving in at the same moment.
 		if Heist.handover_due(id) and away >= Territory.n("swap_away_m", 1000.0) and not _on_screen(o):
@@ -427,12 +433,7 @@ func _tick_control(dt: float, p: Node3D) -> void:
 					if not bool(o.get("cleared", false)):
 						o.cleared = true            # said once, whichever side you cleared
 						_toast(Territory.line("cleared") % o.label)
-			if o.side == Territory.LOCALS and Territory.can_deliver(id) and away <= Territory.n("supply_reach", 25.0):
-				var pay := Territory.deliver(id)
-				_toast(Territory.line("supplied") % [o.label, pay])
-			elif o.side == Territory.REMNANT and Territory.can_deliver_remnant(id) and away <= Territory.n("supply_reach", 25.0):
-				var pay := Territory.deliver_remnant(id)     # issue #425: a load for the Remnant
-				_toast(Territory.line("remnant_supplied") % [o.label, pay])
+			_tick_supply(o, away)
 			if bool(o.get("restock", false)):
 				o.wait = float(o.wait) + dt
 				if ready_to_swap(float(o.wait), away) and not _on_screen(o):
@@ -445,6 +446,17 @@ func _tick_control(dt: float, p: Node3D) -> void:
 		var now: bool = o.get("swap_now", false) and away >= Territory.n("swap_away_m", 1000.0)
 		if (now or ready_to_swap(float(o.wait), away)) and not _on_screen(o):
 			swap(o, want)
+
+
+## A load for whoever holds outpost `o`, handed over on walking up to it.
+func _tick_supply(o: Dictionary, away: float) -> void:
+	var id := str(o.id)
+	if o.side == Territory.LOCALS and Territory.can_deliver(id) and away <= Territory.n("supply_reach", 25.0):
+		var pay := Territory.deliver(id)
+		_toast(Territory.line("supplied") % [o.label, pay])
+	elif o.side == Territory.REMNANT and Territory.can_deliver_remnant(id) and away <= Territory.n("supply_reach", 25.0):
+		var pay := Territory.deliver_remnant(id)     # issue #425: a load for the Remnant
+		_toast(Territory.line("remnant_supplied") % [o.label, pay])
 
 
 ## Cleared for at least move_in_s and you at least swap_away_m off (territory.json).
@@ -588,9 +600,10 @@ func _physics_process(dt: float) -> void:
 	_tick_refineries(p)
 	_tick_hack(dt, p)
 	_tick_wave(p)
+	var spots := NetSession.players_here(p)      # LAN: every player here, not only the host
 	for g in guards + held_by + ([target] if target != null else []):
 		if is_instance_valid(g) and not g.dead:
-			var far: bool = g.global_position.distance_to(p.global_position) > WAKE_DIST
+			var far: bool = NetSession.nearest_m(g.global_position, spots) > WAKE_DIST
 			g.process_mode = Node.PROCESS_MODE_DISABLED if far else Node.PROCESS_MODE_INHERIT
 	guards = guards.filter(func(g): return is_instance_valid(g))
 	held_by = held_by.filter(func(g): return is_instance_valid(g))
@@ -855,11 +868,16 @@ func refineries(o: Dictionary) -> Array:
 
 ## A blown refinery is built again once the outposts' respawn time has passed,
 ## out of sight: you well away and it off your screen.
+## LAN: every player well away, and a guest's town builds none of its own (the
+## host's game says when, NetWorld).
 func _tick_refineries(p: Node3D) -> void:
+	if demo != null and bool(demo.get("lan_shared")):
+		return
 	var away_m := float(QuantoniumRefinery.game_cfg().get("back_away_m", 120.0))
+	var spots := NetSession.players_here(p)
 	for o in outposts:
 		for ref in refineries(o):
-			if not ref.due() or p.global_position.distance_to(o.origin) < away_m or _seen(ref.global_position, ref.top()):
+			if not ref.due() or NetSession.nearest_m(o.origin, spots) < away_m or _seen(ref.global_position, ref.top()):
 				continue
 			ref.rebuild()
 

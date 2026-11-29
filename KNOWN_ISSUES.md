@@ -148,11 +148,16 @@ each PR checked and measured, are in the archive under "The per-PR log".
    The host's game runs the NPCs, so their storm sight cut follows the storm where
    the *host* stands. A guest indoors while the host is outside is seen at storm
    range, and the other way round. *(#175 V1, 2026-11-28)*
-1. **Jobs, not the world, are shared.** Outposts, resupply and optional quests
-   stay each game's own. If two players change a job in the same quarter second,
-   one change is lost. A guest's own save keeps the host's jobs after they
-   leave, and joining shows the host's jobs as New Job banners. Each player gets
-   their own heist crew. *(LAN jobs, 2026-11-03)*
+1. **Jobs, not the world, are shared.** Who holds each outpost (Territory),
+   resupply and optional quests stay each game's own. On the host's planet the
+   outposts' people and refineries are the host's, but a guest's game does not
+   repaint an outpost for the side holding it in the host's game. A guest's town
+   catching up with the host (landing after them, or the host flying off) is
+   built again, a loading screen. If two players change a job in the same
+   quarter second, one change is lost. A guest's own save keeps the host's jobs
+   after they leave, and joining shows the host's jobs as New Job banners. Each
+   player gets their own heist crew. *(LAN jobs, 2026-11-03; LAN outposts,
+   2026-11-29)*
 2. **A guest who hacks a console gets no wave**, and **killing the general as a
    guest pays the host**. The host's crew only wake aboard once the host's game
    sees the guest. *(2026-11-03 and 2026-11-04)*
