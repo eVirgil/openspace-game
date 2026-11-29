@@ -215,6 +215,15 @@ static func skin(c: Control) -> void:
 		c.add_theme_color_override("font_hover_color", bright)
 		c.add_theme_color_override("font_pressed_color", Color.BLACK)
 		c.add_theme_color_override("font_hover_pressed_color", Color.BLACK)
+		if c.has_meta("retro_icon_tint"):
+			# A white line icon (MenuIcons) follows the text: the phosphor colour,
+			# black on a picked button.
+			for k in ["icon_normal_color", "icon_focus_color"]:
+				c.add_theme_color_override(k, a)
+			c.add_theme_color_override("icon_hover_color", bright)
+			c.add_theme_color_override("icon_pressed_color", Color.BLACK)
+			c.add_theme_color_override("icon_hover_pressed_color", Color.BLACK)
+			c.add_theme_color_override("icon_disabled_color", Color(a, 0.4))
 	elif c is LineEdit or c is TextEdit:
 		c.add_theme_font_override("font", font())
 		c.add_theme_stylebox_override("normal", box(0.92, 1, 8.0))

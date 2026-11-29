@@ -215,6 +215,8 @@ func info_text() -> String:
 	t.append("")
 	t.append("==[ STANDING ]=================")
 	for f in WorldState.FACTIONS:
+		if not StandingNews.shown(f):
+			continue                                    # the smugglers: nothing reads their standing
 		var v := int(WorldState.standing.get(f, 0))
 		t.append("%-17s %s %+4d %s" % [str(f).capitalize(), RetroUI.bar((v + 100) / 200.0, 10), v, standing_word(v)])
 	if Objective.home():

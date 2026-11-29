@@ -723,7 +723,7 @@ static func quests() -> Array:
 			if k.is_empty() or (kind == "next" and below.is_empty()):
 				continue
 			_quests.append({ "id": quest_id(kind, str(cid)), "title": str(k.get("title", kind)).format(words),
-				"text": str(k.get("text", "")).format(words), "target": "crew:" + str(cid) })
+				"text": str(k.get("text", "")).format(words), "target": "crew:" + str(cid), "type": "race" })
 	return _quests
 
 

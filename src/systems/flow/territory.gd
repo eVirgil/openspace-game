@@ -791,11 +791,13 @@ static func quests() -> Array:
 	for id in Story.OUTPOSTS:
 		var label := Story.outpost_label(str(id))
 		out.append({ "id": quest_id(str(id)), "title": str(q.get("title", "%s")) % label,
-			"text": str(q.get("text_supplier" if supplier() else "text", "%s")) % label, "target": "outpost:" + str(id) })
+			"text": str(q.get("text_supplier" if supplier() else "text", "%s")) % label, "target": "outpost:" + str(id),
+			"type": "outpost" })
 	for id in Story.OUTPOSTS:
 		var label := Story.outpost_label(str(id))
 		out.append({ "id": remnant_quest_id(str(id)), "title": str(rq.get("title", "%s")) % label,
-			"text": str(rq.get("text_oath" if DarkPact.joined() else "text", "%s")) % label, "target": "outpost:" + str(id) })
+			"text": str(rq.get("text_oath" if DarkPact.joined() else "text", "%s")) % label, "target": "outpost:" + str(id),
+			"type": "outpost" })
 	return out
 
 

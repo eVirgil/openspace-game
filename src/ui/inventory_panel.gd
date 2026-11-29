@@ -13,9 +13,13 @@ extends HBoxContainer
 ## starts with its silhouette (the item's, ship file's or vehicle file's "icon";
 ## the pistol's is gear.json "fixed_icons"; a missing item icon is the carry case).
 ##
-## Right, the story and your jobs (Objective.log_entries), then the optional quests
-## (Quests.entries, issue #201), then the tally. Every one with somewhere to point
-## has a waypoint button: the one picked is what the HUD's pointer and the Map show
+## Right, the quests by type: a row of buttons, one a type, each with its icon and
+## how many are open (content/look/menu.json "quest_types"); the list under them
+## is the picked type's, the open ones then the completed. The first type is what
+## is on now, the story and your jobs (Objective.log_entries) with the tally; the
+## others are the optional quests (Quests.entries, issue #201) by their "type":
+## side quests, outposts, races. Every one with somewhere to point has a waypoint
+## button: the one picked is what the HUD's pointer and the Map show
 ## (Objective.pin; a quest's is Quests.toggle_waypoint). The card the pointer is on
 ## now is lit, picked or not (unpicked, the pointer takes the most urgent).
 ##
@@ -34,6 +38,8 @@ const ICON_BOX := Vector2(44, 34)  ## the most an item's silhouette takes, left 
 const ICON_FALLBACK := "res://assets/ui/item_icons/item.svg"   ## an item with no "icon" of its own
 const SHIP_FALLBACK := "res://assets/ui/vehicle_icons/interceptor.png"   ## a ship file with no "icon"
 const SPEEDER_FALLBACK := "res://assets/ui/vehicle_icons/speeder.png"    ## a vehicle file with no "icon"
+const MenuIcons := preload("res://src/ui/menu_icons.gd")
+const ACTIVE := "active"          ## the quest type that is the story and your jobs
 const DICE_ICON := "res://assets/ui/menu_icons/dice.svg"   ## issue #835: roll a new name
 
 static var _icons: Dictionary = {}  ## path -> Texture2D, or null when it does not load
@@ -66,7 +72,10 @@ var credits_label: Label
 var seed_label: Label             ## issue #834: this game's name seed, to tell a friend
 var backpack_label: Label
 var list: VBoxContainer           ## the left column under the credits
-var jobs: VBoxContainer           ## the right column under its heading
+var jobs: VBoxContainer           ## the right column under the type buttons
+var types: HFlowContainer         ## the quest types' buttons
+var quest_type := ACTIVE          ## the type whose quests the right column lists
+var type_buttons: Dictionary = {}  ## quest type id -> its button (tests)
 var rows: Array = []              ## the text of each backpack, worn and droid row, for tests
 var row_icons: Array = []         ## the icon path of each backpack and worn row ("" on an empty slot), for tests
 var owned_rows: Array = []        ## the ships and gear upgrades, for tests
@@ -92,6 +101,10 @@ func _ready() -> void:
 	v.add_child(list)
 	var jv := _column(1.0)
 	_text(jv, Objective.line("log_title"), 20, AMBER)
+	types = HFlowContainer.new()
+	types.add_theme_constant_override("h_separation", 6)
+	types.add_theme_constant_override("v_separation", 6)
+	jv.add_child(types)
 	jobs = VBoxContainer.new()
 	jobs.add_theme_constant_override("separation", 10)
 	jv.add_child(jobs)
@@ -237,14 +250,67 @@ func _line(parent: Control, name_text: String, detail: String, color: Color) -> 
 	return h
 
 
-## The job log, from Objective: a card per entry, its title and waypoint button
-## over its line; the optional quests; the tally.
+## The right column: the quest types' buttons, then the picked type's list.
 func _job_log() -> void:
 	job_rows.clear()
 	point_buttons.clear()
+	quest_buttons.clear()
+	type_buttons.clear()
 	for c in jobs.get_children():
 		c.queue_free()
+	for c in types.get_children():
+		c.queue_free()
 	var now := Objective.current_key()
+	var log := Objective.log_entries()
+	var qs := Quests.entries()
+	var shown := ACTIVE
+	for t in MenuIcons.cfg().get("quest_types", []):
+		var id := str(t.get("id", ""))
+		var open_n := 0
+		var all_n := 0
+		if id == ACTIVE:
+			all_n = 1
+			for e in log:
+				if str(e.get("title", "")) != "":
+					open_n += 1
+		else:
+			for q in qs:
+				if str(q.get("type", "")) == id:
+					all_n += 1
+					if not (q.done or q.get("failed", false)):
+						open_n += 1
+		if id == quest_type and all_n > 0:
+			shown = id
+		var b := Button.new()
+		var name_text := Objective.line("quest_type_" + id)
+		b.text = " %s  %d" % [name_text, open_n] if open_n > 0 else " " + name_text
+		b.icon = MenuIcons.tex(str(t.get("icon", "")))
+		b.toggle_mode = true
+		b.disabled = all_n == 0
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 13)
+		b.set_meta("retro_icon_tint", true)
+		b.pressed.connect(pick_quest_type.bind(id))
+		types.add_child(b)
+		type_buttons[id] = b
+	quest_type = shown
+	for id in type_buttons:
+		(type_buttons[id] as Button).set_pressed_no_signal(id == shown)
+	if shown == ACTIVE:
+		_active_log(now, log)
+	else:
+		_quest_log(now, qs.filter(func(q): return str(q.get("type", "")) == shown))
+
+
+## List quest type `id` (menu.json "quest_types") in the right column.
+func pick_quest_type(id: String) -> void:
+	quest_type = id
+	_job_log()
+
+
+## What is on now, from Objective: a card per entry, its title and waypoint button
+## over its line; then the tally.
+func _active_log(now: String, log: Array) -> void:
 	if now == "map":
 		var mark := GlobeMap.waypoint()
 		var card := _card(jobs, true)
@@ -253,7 +319,7 @@ func _job_log() -> void:
 			GlobeMap.clear_waypoint()
 			_changed())
 		_wrap(_text(card, str(mark.get("text", "")), 15, INK))
-	for e in Objective.log_entries():
+	for e in log:
 		var key := str(e.get("key", ""))
 		var lit := key != "" and key == now
 		var card := _card(jobs, lit)
@@ -267,39 +333,48 @@ func _job_log() -> void:
 			point_buttons[key] = b
 		job_rows.append(str(e.text))
 		_wrap(_text(card, str(e.text), 15, INK))
-	_quest_log(now)
 	job_rows.append(Objective.tally())
 	_text(jobs, job_rows[-1], 13, Color(INK, DIM))
 
 
-## Issue #201: the optional quests under their own heading: title and status,
-## the text, and a waypoint toggle while it is open and has somewhere to point.
-func _quest_log(now: String) -> void:
-	quest_buttons.clear()
-	var qs := Quests.entries()
-	if qs.is_empty():
-		return
-	job_rows.append(Objective.line("log_quests"))
-	_heading(jobs, job_rows[-1])
-	# Open quests on top, done or failed below; each half keeps its own order.
+## Issue #201: one type's optional quests: the open ones under their heading, each
+## with its text and a waypoint toggle when it has somewhere to point, then the
+## completed (done or failed) under theirs, dimmed. Each half keeps the data's order.
+func _quest_log(now: String, qs: Array) -> void:
 	var open_qs: Array = []
 	var closed_qs: Array = []
 	for q in qs:
 		(closed_qs if (q.done or q.get("failed", false)) else open_qs).append(q)
-	for q in open_qs + closed_qs:
-		var closed: bool = q.done or q.get("failed", false)
-		var id := str(q.id)
-		var head := "%s   (%s)" % [str(q.title).to_upper(), Objective.line("quest_failed" if q.get("failed", false) else ("quest_done" if q.done else "quest_open"))]
-		job_rows.append(head)
-		var card := _card(jobs, now == "quest:" + id)
-		card.modulate.a = DIM if closed else 1.0
-		var h := _card_head(card, head)
-		if q.can_point:
-			quest_buttons[id] = _point_button(h, q.waypoint, false, func():
-				Quests.toggle_waypoint(id)
-				_changed())
-		job_rows.append(str(q.text))
-		_wrap(_text(card, str(q.text), 15, INK))
+	job_rows.append(Objective.line("quest_list_open"))
+	_heading(jobs, job_rows[-1])
+	if open_qs.is_empty():
+		_text(jobs, Objective.line("quest_list_none"), 13, Color(INK, DIM))
+	for q in open_qs:
+		_quest_card(now, q)
+	if closed_qs.is_empty():
+		return
+	job_rows.append(Objective.line("quest_list_done"))
+	_heading(jobs, job_rows[-1])
+	for q in closed_qs:
+		_quest_card(now, q)
+
+
+func _quest_card(now: String, q: Dictionary) -> void:
+	var closed: bool = q.done or q.get("failed", false)
+	var id := str(q.id)
+	var head := str(q.title).to_upper()
+	if closed:
+		head += "   (%s)" % Objective.line("quest_failed" if q.get("failed", false) else "quest_done")
+	job_rows.append(head)
+	var card := _card(jobs, now == "quest:" + id)
+	card.get_parent().modulate.a = DIM if closed else 1.0
+	var h := _card_head(card, head)
+	if q.can_point:
+		quest_buttons[id] = _point_button(h, q.waypoint, false, func():
+			Quests.toggle_waypoint(id)
+			_changed())
+	job_rows.append(str(q.text))
+	_wrap(_text(card, str(q.text), 15, INK))
 
 
 ## A job's card: a thin rim, lit (thicker, the HUD colour) while the pointer is on
