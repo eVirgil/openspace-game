@@ -8,7 +8,8 @@ extends Node3D
 ##
 ##   the Remnant's   a garrison of troopers and a commander at their posts (and two
 ##                   walking the walkway), built a body a frame once the camera
-##                   comes within wake_within, asleep past sleep_m (the cruiser's
+##                   (or, on the LAN host, any guest here) comes within wake_within,
+##                   asleep past sleep_m from the nearest player (the cruiser's
 ##                   way), run by a garrison of their own like an outpost's
 ##   taken           the last of them dead: Territory.take_station hands the deck to
 ##                   the locals for good (saved with the world), the red is painted
@@ -224,8 +225,10 @@ func _process(dt: float) -> void:
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var at: Vector3 = cam.global_position if cam != null else Vector3.INF
-	var d: float = station.distance(at) if at != Vector3.INF else 0.0
-	if not woke and d <= float(cfg.get("wake_within", 700.0)):
+	# LAN: the host's game runs the deck's people for every player here, so a guest
+	# alone at the station wakes it and keeps its troopers awake (#913).
+	var spots := NetSession.players_here(cam)
+	if not woke and (cam == null or near(spots, float(cfg.get("wake_within", 700.0)))):
 		_wake()
 	if not _queue.is_empty():
 		(_queue.pop_front() as Callable).call()
@@ -233,9 +236,15 @@ func _process(dt: float) -> void:
 		_swap_t -= dt
 		if _swap_t <= 0.0:
 			_locals_move_in()
-	_sleep(at)
+	_sleep(spots)
 	_tick_holo(at)
 	_tick_front_rules(at)
+
+
+## Any of `spots` (NetSession.players_here: you, and on the LAN host every guest
+## here) within `m` of the station.
+func near(spots: Array, m: float) -> bool:
+	return spots.any(func(s): return station.distance(s) <= m)
 
 
 ## Your ship is close: whoever holds the deck takes their posts, a body a frame.
@@ -348,17 +357,17 @@ func _yaw(face: Vector3) -> float:
 	return atan2(f.x, f.z)
 
 
-## Asleep (their process off) past sleep_m, as on the cruiser: awake while dying or
-## just hit, so they fall or answer a shot from far off.
-func _sleep(at: Vector3) -> void:
-	if at == Vector3.INF:
+## Asleep (their process off) past sleep_m from the nearest player (`spots`), as on
+## the cruiser: awake while dying or just hit, so they fall or answer a shot from far off.
+func _sleep(spots: Array) -> void:
+	if spots.is_empty():
 		return
 	var sleep := float(cfg.get("sleep_m", 120.0))
 	var now := Time.get_ticks_usec()
 	for g in troopers + guards:
 		if not is_instance_valid(g):
 			continue
-		var awake: bool = g.dead or g.global_position.distance_to(at) <= sleep or now - g.damage_usec < 5000000
+		var awake: bool = g.dead or NetSession.nearest_m(g.global_position, spots) <= sleep or now - g.damage_usec < 5000000
 		g.process_mode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
 
 
