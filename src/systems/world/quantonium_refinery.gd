@@ -61,6 +61,8 @@ var _mid := 8.0
 var _rng := RandomNumberGenerator.new()
 var _doomed := false                ## a partner went up: this one goes in chain_s, deaf to hits till then
 var net_hit: Callable               ## LAN guest: a copy of the host's; hits go here (NetWorld) instead of hurting it
+var invulnerable := false           ## issue #919: the ranch's own tank: hits stop on it, it never goes up
+var _own_glow: StandardMaterial3D   ## issue #919: its own glow (own_glow), not the shared breathing one
 
 static var _glow_mat: StandardMaterial3D        ## the quantonium, shared by every refinery
 static var _glow_base := 2.4
@@ -110,7 +112,7 @@ func build(style_id: String, mats: LookMaterials, wall: Material, red: Material,
 # ------------------------------------------------------------------ damage
 
 func hit(amount: float, shooter: Node) -> void:
-	if not alive or _doomed or amount <= 0.0:
+	if not alive or _doomed or amount <= 0.0 or invulnerable:
 		return
 	if net_hit.is_valid():
 		net_hit.call(amount, shooter)    # the host's game says when it goes up
@@ -191,6 +193,26 @@ func ruin_now() -> void:
 		if _smoke != null:
 			_smoke.queue_free()
 		_start_smoke(1.0)
+
+
+## Issue #917: the wrecked ranch's tank: the ruin, long cold (no smoke, no blast).
+func cold_ruin() -> void:
+	ruin_now()
+	if _smoke != null:
+		_smoke.queue_free()
+		_smoke = null
+
+
+## Issue #919: this tank's glow on a material of its own (the shared one's kind:
+## no new shader), so it can show how full it is (the caller sets its energy).
+## Its lamp is returned with it: { mat, light } (light may be null with no look).
+func own_glow() -> Dictionary:
+	if _own_glow == null and _glow_mat != null:
+		_own_glow = _glow_mat.duplicate() as StandardMaterial3D
+		for n in _sets.intact + _sets.keep:
+			if n is MeshInstance3D and str((n as MeshInstance3D).name).ends_with("_glow"):
+				(n as MeshInstance3D).material_override = _own_glow
+	return { "mat": _own_glow, "light": _light }
 
 
 func _boom(at: Vector3, size: float) -> void:

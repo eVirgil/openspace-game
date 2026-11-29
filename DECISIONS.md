@@ -2,6 +2,34 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-11-29 — Buy a ranch: one location, a saved layout, its own colliders (issues #917-#921)
+
+- **One location file, the rules pure.** `ranch_home.json` holds the palette, the
+  default yard, the caps and the numbers; `HomeRanch` (static, like Fleet) holds
+  every rule (owning it, the tank, the layout's checks, where the bed, pad and
+  garage are), so the tests run with no town. `RanchHomeSite` only builds what it
+  says. Owning it is one `WorldState` flag; the tank and the plan's layout are
+  `WorldState.ranch`. The location file is the layout of a new world.
+- **The ranch's boxes are its own.** Its colliders and its boxes in the ship's
+  ground change when the plan is closed, so they are marked `own`: WorldScenery
+  leaves them out of its one landmark body, and the site builds its own body and
+  swaps its boxes in `WorldGround` (`HomeRanch.add_to_ground`). Rebuilding
+  WorldScenery's body for one place was the alternative; it is every landmark's
+  at once.
+- **Pieces turn a quarter turn at a time.** A turned box stays square to the
+  ranch, so every piece is still a plain box in the ranch's frame (the town data
+  format's kind of box), and the house's room shell (`OutpostRoom.shell`) turns
+  with it. Free rotation would need leaning boxes in the ground and the nav.
+- **The station's studio is shared, not copied.** `StudioHome` is the homes
+  floor's dressing moved out of `StationFill` part for part (the station hands it
+  its own parts, finishes and wedge-shaped room width), so the ranch's house and
+  the station's homes stay the same rooms.
+- **Dorrin's yard stays put:** the hoodoo run starts beside it and the yard crew
+  hangs out there, so the ranch gets another cousin's stall (Harrin, data only).
+  The Ridgeback droid relay did move: nothing pinned it.
+- **The refinery fills on `WorldState.tick`** (play time, any planet), so it never
+  fills while the game is closed and needs no clock of its own.
+
 ## 2026-11-28 — Sandstorm V1: the host's clock, a saved clock, a sight multiplier
 
 - **LAN: share the clock, not the look.** The host sends its storm's state, ramp

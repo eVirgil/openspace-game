@@ -558,6 +558,10 @@ func _add_landmark(lm: Dictionary, content) -> void:
 		"location":
 			var loc: Dictionary = content.get_location(str(lm.get("location", ""))) if content != null else {}
 			var yaw := deg_to_rad(float(lm.get("yaw_deg", 0.0)))
+			if bool(loc.get("home", false)):
+				# Issues #917-#920: the ranch you can buy: its boxes from the saved layout.
+				HomeRanch.add_to_ground(self, Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, base, at.z)))
+				return
 			for b in pieces(loc):
 				var s := _v3(b.get("size", [4, 4, 4]))
 				var p := _v3(b.get("position", [0, 0, 0])).rotated(Vector3.UP, yaw)
@@ -590,6 +594,9 @@ func _add_landmark_on_ball(lm: Dictionary, content, at: Vector3) -> void:
 		"location":
 			var loc: Dictionary = content.get_location(str(lm.get("location", ""))) if content != null else {}
 			var xf := Transform3D(PlanetSphere.tilt_to(up) * Basis(Vector3.UP, yaw), base)
+			if bool(loc.get("home", false)):
+				HomeRanch.add_to_ground(self, xf)      # issues #917-#920: from the saved layout (HomeRanch)
+				return
 			for b in pieces(loc):
 				var s := _v3(b.get("size", [4, 4, 4]))
 				var c := _v3(b.get("position", [0, 0, 0]))

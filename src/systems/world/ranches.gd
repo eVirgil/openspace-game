@@ -71,6 +71,10 @@ var _pending: Array = []
 var _whole := false
 var late := false
 var _late_ids: Array = []
+## Issues #917-#920: the ranch you can buy ("home" in its location file): its own
+## node builds it (RanchHomeSite), in this queue like the others.
+var home_site: RanchHomeSite
+var brains_on := false                 ## start_brains has run (a rebuilt ranch makes its own director then)
 
 
 func setup(town_demo, world_ground: WorldGround) -> void:
@@ -157,6 +161,7 @@ func _start_late() -> void:
 		var mine: Array = people.filter(func(g): return is_instance_valid(g) and str(g.get_meta("ranch", "")) == str(r.id))
 		if demo.npc_brains and not mine.is_empty():
 			folks[str(r.id)] = demo.make_townsfolk("Ranch_" + str(r.id), mine, str(r.label))
+			_brains_started(str(r.id))
 	_late_ids.clear()
 	_give_vendors()
 	var droids = demo.get("droids")
@@ -189,6 +194,12 @@ func _place(lm: Dictionary, loc: Dictionary) -> void:
 		"xf": Transform3D(basis, origin), "origin": origin, "root": root }
 	root.global_transform = r.xf
 	ranches.append(r)
+	if bool(loc.get("home", false)):
+		home_site = RanchHomeSite.new()
+		home_site.setup(self, r)
+		add_child(home_site)
+		_queue = home_site.parts() + _queue
+		return
 	var parts: Array = []
 	if demo.use_look:
 		parts.append(_dress.bind(r))
@@ -256,10 +267,12 @@ func _person(r: Dictionary, soldier: String, here: Vector3, face: Vector3, post:
 ## The ranches' own directors, once everyone stands (the town's _npc_brains), and
 ## the stands' open/shut rule round the gear's.
 func start_brains() -> void:
+	brains_on = true
 	for r in ranches:
 		var mine: Array = people.filter(func(g): return is_instance_valid(g) and str(g.get_meta("ranch", "")) == str(r.id))
 		if not mine.is_empty():
 			folks[str(r.id)] = demo.make_townsfolk("Ranch_" + str(r.id), mine, str(r.label))
+			_brains_started(str(r.id))
 	_give_vendors()
 	var gear = demo.get("gear")
 	if gear == null:
@@ -275,6 +288,50 @@ func start_brains() -> void:
 		if f != null:
 			return f.closed_line(marker)
 		return str(town_line.call(marker)) if town_line.is_valid() else ""
+
+
+## The home ranch's people get their loops once its director is up.
+func _brains_started(id: String) -> void:
+	if home_site != null and is_instance_valid(home_site) and id == str(home_site.r.get("id", "")):
+		home_site.brains_started(folks.get(id, null))
+
+
+## Issue #920: the stands built so far handed out (the gear's vendors, the droid
+## merchants), after a ranch was rebuilt.
+func give_out() -> void:
+	_give_vendors()
+	var droids = demo.get("droids") if demo != null else null
+	if droids != null and is_instance_valid(droids) and "vendor_sites" in droids:
+		for site in droid_sites:
+			if not droids.vendor_sites.has(site):
+				droids.vendor_sites.append(site)
+
+
+## Issue #920: the stands at `posts` are gone (a ranch rebuilt): off the gear's
+## list and the droid merchants'.
+func drop_posts(posts: Array) -> void:
+	if posts.is_empty():
+		return
+	var gear = demo.get("gear") if demo != null else null
+	var gone := vendors.filter(func(v): return posts.has(str(v.cfg.get("marker", ""))))
+	for v in gone:
+		vendors.erase(v)
+		if gear != null:
+			gear.vendors.erase(v)
+	if gear != null:
+		_vendors_given = vendors.filter(func(v): return gear.vendors.has(v)).size()
+		# Anything handed out after a stand that went must not be handed out twice.
+		var given := vendors.filter(func(v): return gear.vendors.has(v))
+		var left := vendors.filter(func(v): return not gear.vendors.has(v))
+		vendors = given + left
+	else:
+		_vendors_given = mini(_vendors_given, vendors.size())
+	var droids = demo.get("droids") if demo != null else null
+	var sites := droid_sites.filter(func(d): return posts.has(str(d.get("id", ""))))
+	for d in sites:
+		droid_sites.erase(d)
+		if droids != null and is_instance_valid(droids) and "vendor_sites" in droids:
+			droids.vendor_sites.erase(d)
 
 
 ## True while the stand at `post` will trade: its keeper is alive and the ranch

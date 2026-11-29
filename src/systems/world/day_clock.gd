@@ -127,6 +127,29 @@ static func set_by_hand(preset: String) -> bool:
 	return true
 
 
+## Issue #918: you slept in your bed at the ranch: the day starts again at
+## `morning` (the ranch's "sleep" preset, the first of day_order's), and the next
+## step waits a full day_min_seconds. Returns the preset to put on now ("" when
+## it is morning already). False-y ("") too while the story holds the time:
+## asleep or not, the chapter's time stands (can_sleep says so first).
+static func sleep(morning: String) -> String:
+	if not can_sleep() or morning == "":
+		return ""
+	if WorldState.day_pick != AUTO:
+		WorldState.day_pick = morning           # a held time is held at morning now
+	var was := WorldState.time_of_day
+	WorldState.time_of_day = morning
+	var i := order().find(morning)
+	WorldState.day_step = maxi(i, 0)
+	WorldState.day_moved_at = WorldState.clock
+	return morning if was != morning else ""
+
+
+## Sleeping moves the time on: not while a story chapter sets it.
+static func can_sleep() -> bool:
+	return not locked()
+
+
 ## `preset`, written to the world, if it differs from the time it is; else "".
 static func _to(preset: String) -> String:
 	if preset == "" or preset == WorldState.time_of_day:

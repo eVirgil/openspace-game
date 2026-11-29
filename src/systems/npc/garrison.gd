@@ -1103,6 +1103,13 @@ func _wake_in_pit() -> void:
 	# Issue #902: somewhere else to wake (by your ship in the red cruiser's bay, downed
 	# in its bridge fight) when wake_at says so; else the pit.
 	var spot: Vector3 = wake_at.call() if wake_at.is_valid() else Vector3.INF
+	# Issue #918: your ranch, once you own it (the home planet): beside your bed.
+	var at_ranch := false
+	if spot == Vector3.INF and HomeRanch.wakes_here():
+		var pl0 = demo.get("pilot") if demo != null else null
+		var sp: PlanetSphere = pl0.ground.sphere() if pl0 != null and is_instance_valid(pl0) and pl0.ground != null else null
+		spot = HomeRanch.wake_world(sp)
+		at_ranch = spot != Vector3.INF
 	player.global_position = (spot if spot != Vector3.INF else town.spawn_pos()) + Vector3(0, 0.05, 0)
 	if player.has_method("align_to_ground"):
 		player.call("align_to_ground", true)
@@ -1133,7 +1140,10 @@ func _wake_in_pit() -> void:
 	var dr = demo.get("droids")
 	if dr != null and is_instance_valid(dr):
 		dr.forgive_player()
-	hud.toast("You wake up in the pit. They took %d cr." % taken, 4.0)
+	if at_ranch:
+		hud.toast(str(RanchDroid.config().get("labels", {}).get("wake", "You wake up at your ranch. They took %d cr.")) % taken, 4.0)
+	else:
+		hud.toast("You wake up in the pit. They took %d cr." % taken, 4.0)
 	var pl = demo.get("pilot")
 	if pl != null and is_instance_valid(pl):
 		pl.woke_in_pit()                 # issue #368: your primary ship is on the pad

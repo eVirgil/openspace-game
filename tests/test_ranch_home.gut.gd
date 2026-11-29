@@ -1,0 +1,197 @@
+extends GutTest
+## Issues #917-#920: the ranch you can buy from T-52, live in and lay out. The
+## headless checks each issue asks for, on the pure rules (HomeRanch), the ship's
+## ground and T-52's plan (RanchPlanView), with no town built.
+
+const CoreContent := preload("res://src/systems/dataload/core_content.gd")
+
+
+var _was_sphere: PlanetSphere
+
+
+func before_each() -> void:
+	WorldState.reset()
+	GameFlow.planet_id = ""
+	_was_sphere = PlanetSphere.current
+	PlanetSphere.current = PlanetSphere.new(5000.0)      # the home planet's ball, as the town makes it
+
+
+func after_each() -> void:
+	PlanetSphere.current = _was_sphere
+
+
+func after_all() -> void:
+	WorldState.reset()
+
+
+func _ground(l: Dictionary = {}) -> WorldGround:
+	var world: Dictionary = CoreContent.shared().world_for_town("port_town")
+	var g := WorldGround.new()
+	g.setup({ "terrain": world.get("terrain", {}), "landmarks": [HomeRanch.landmark()] }, null, CoreContent.shared())
+	if not l.is_empty():
+		HomeRanch.add_to_ground(g, HomeRanch.frame(g), l, false)
+	return g
+
+
+# ------------------------------------------------------------------ #917
+
+func test_a_fresh_world_has_the_ranch_unowned_and_wrecked() -> void:
+	assert_false(HomeRanch.landmark().is_empty(), "the ranch stands in the home world")
+	assert_false(HomeRanch.owned(), "nobody owns it in a new world")
+	assert_true(bool(HomeRanch.check(HomeRanch.layout()).ok), "its default yard keeps every rule")
+	var g := _ground()
+	assert_true(g.boxes.any(func(b): return str(b.id) == HomeRanch.GROUND_PREFIX + "gate_bar"), "its gate is barred")
+	assert_true(g.boxes.any(func(b): return str(b.id) == HomeRanch.GROUND_PREFIX + "home_door"), "its house is shut")
+	var lm := HomeRanch.landmark()
+	var d := Vector2(float(lm.at[0]), float(lm.at[2])).length()
+	assert_between(d, 2000.0, 3000.0, "a few km out from the port")
+
+
+func test_buying_needs_the_whole_price() -> void:
+	assert_eq(HomeRanch.price(), 30000)
+	WorldState.credits = 29999
+	assert_false(HomeRanch.buy(), "a credit short: no sale")
+	assert_eq(WorldState.credits, 29999, "and the money is kept")
+	assert_false(HomeRanch.owned())
+	WorldState.credits = 30000
+	assert_true(HomeRanch.buy())
+	assert_eq(WorldState.credits, 0, "the whole price is paid")
+	assert_true(HomeRanch.owned())
+	var save := WorldState.to_save()
+	WorldState.reset()
+	assert_false(HomeRanch.owned())
+	WorldState.from_save(save)
+	assert_true(HomeRanch.owned(), "a save and load keeps it yours")
+
+
+# ------------------------------------------------------------------ #918
+
+func test_owned_you_wake_beside_your_bed() -> void:
+	assert_false(HomeRanch.wakes_here(), "not yours: the pit, as before")
+	WorldState.set_flag(HomeRanch.OWNED)
+	assert_true(HomeRanch.wakes_here(), "yours, on the home planet: the ranch")
+	var g := _ground()
+	var at := HomeRanch.wake_world(g.sphere())
+	assert_ne(at, Vector3.INF)
+	var local := HomeRanch.frame(g).affine_inverse() * at
+	var home: Dictionary = HomeRanch.pieces_of(HomeRanch.layout(), "home")[0]
+	assert_true(HomeRanch.foot_of(home).has_point(Vector2(local.x, local.z)), "inside the house")
+	var bed := HomeRanch.bed_local()
+	assert_lt(Vector2(local.x - bed.x, local.z - bed.z).length(), 2.2, "beside the bed, within [E] reach of it")
+	GameFlow.planet_id = "port_red"
+	assert_false(HomeRanch.wakes_here(), "on another planet you wake where you always did")
+
+
+func test_sleeping_at_night_wakes_you_in_the_morning() -> void:
+	WorldState.time_of_day = "dusk"
+	var morning := str(HomeRanch.cfg().get("sleep", {}).get("morning", "golden"))
+	assert_eq(DayClock.sleep(morning), morning, "the light to put on")
+	assert_eq(WorldState.time_of_day, morning)
+	assert_eq(WorldState.day_step, DayClock.order().find(morning))
+	WorldState.new_game(WorldState.STORY)
+	WorldState.time_of_day = "dusk"
+	assert_eq(DayClock.sleep(morning), "", "a story chapter holds the time")
+
+
+func test_the_station_still_builds_its_studio_through_the_shared_builder() -> void:
+	var src: String = (load("res://src/systems/world/station_fill.gd") as GDScript).source_code
+	assert_true(src.contains("studio(half).dress("), "the station's homes are the shared StudioHome")
+
+
+# ------------------------------------------------------------------ #919
+
+func test_the_refinery_fills_while_you_play_and_empties_into_your_pack() -> void:
+	HomeRanch.tick(600.0)
+	assert_eq(HomeRanch.tank(), 0, "not yours: it makes nothing")
+	WorldState.set_flag(HomeRanch.OWNED)
+	HomeRanch.state()["next_s"] = HomeRanch.rate_s()
+	WorldState.tick(540.0)
+	assert_eq(HomeRanch.tank(), 10, "540 s of play: ten units")
+	for i in 30:
+		WorldState.tick(102.0)
+	assert_eq(HomeRanch.tank(), 60, "a full tank stops at its cap")
+	WorldState.tick(500.0)
+	assert_eq(HomeRanch.tank(), 60)
+	var before := WorldState.inventory.count("refined_quantonium")
+	assert_eq(HomeRanch.empty_tank(), 60)
+	assert_eq(WorldState.inventory.count("refined_quantonium") - before, 60, "everything into your inventory")
+	assert_eq(HomeRanch.tank(), 0, "and it starts again")
+	var save := WorldState.to_save()
+	WorldState.tick(54.0 * 3.0)
+	var n := HomeRanch.tank()
+	WorldState.from_save(save)
+	assert_eq(HomeRanch.tank(), 0, "the tank's count is saved")
+	assert_eq(n, 3)
+
+
+func test_owned_your_ship_and_speeder_have_their_spots() -> void:
+	WorldState.set_flag(HomeRanch.OWNED)
+	var g := _ground()
+	var pad := HomeRanch.pad_spot(g)
+	assert_eq(pad.size(), 2, "the pad's spot")
+	var local := HomeRanch.frame(g).affine_inverse() * (pad[0] as Vector3)
+	var p: Dictionary = HomeRanch.pieces_of(HomeRanch.layout(), "pad")[0]
+	assert_true(HomeRanch.foot_of(p).has_point(Vector2(local.x, local.z)), "the ship stands on the pad")
+	var gs := HomeRanch.garage_spot(g)
+	var gl := HomeRanch.frame(g).affine_inverse() * (gs[0] as Vector3)
+	var gp: Dictionary = HomeRanch.pieces_of(HomeRanch.layout(), "garage")[0]
+	assert_true(HomeRanch.foot_of(gp).has_point(Vector2(gl.x, gl.z)), "the speeder waits in the garage")
+
+
+# ------------------------------------------------------------------ #920
+
+func test_the_plan_moves_adds_deletes_and_resizes() -> void:
+	WorldState.set_flag(HomeRanch.OWNED)
+	var plan := RanchPlanView.new()
+	add_child_autofree(plan)
+	var saved := []
+	plan.open(HomeRanch.layout(), func(l): saved.append(l); return HomeRanch.set_layout(l), func(): pass)
+	var old_garage: Vector3 = HomeRanch.spot_local("garage")[0]
+	assert_true(plan.move_piece("garage", -12, 22), "the garage moves")
+	assert_ne(plan.add_piece("stall_fence", 2, -8), "", "a stall goes in")
+	assert_ne(plan.add_piece("stall_droid", 2, 8), "", "and another")
+	var rancher := plan.add_piece("rancher", 10, 0)
+	assert_ne(rancher, "", "and an armed rancher")
+	assert_true(plan.delete_piece("house_a"), "a house comes out")
+	assert_false(plan.delete_piece("pad"), "the pad can never be deleted")
+	assert_false(plan.move_piece("garage", 30, 0), "nothing in the gate's lane")
+	assert_false(plan.move_piece("garage", -20, -21), "nothing on another piece")
+	assert_true(plan.set_size(80), "the walls grow")
+	assert_true(plan.save())
+	assert_eq(saved.size(), 1)
+	var l := HomeRanch.layout()
+	assert_eq(float(l.size), 80.0, "the new walls are kept")
+	assert_true(HomeRanch.piece(l, "house_a").is_empty())
+	var r := HomeRanch.piece(l, rancher)
+	assert_true(HomeRanch.inner_rect(80).encloses(HomeRanch.foot_of(r)), "the rancher stands inside")
+	# The ship's ground has the garage where it is now, not where it was.
+	var g := _ground(l)
+	var xf := HomeRanch.frame(g)
+	var roof := HomeRanch.size_of("garage").y - 0.15
+	var now := xf * Vector3(-12, roof, 22)          # (the bare test ball has no level pad: the ranch's frame)
+	var was := xf * Vector3(old_garage.x, roof, old_garage.z)
+	assert_eq(g.hit(now, 0.1), HomeRanch.GROUND_PREFIX + "garage_roof", "ships hit the garage at its new spot")
+	assert_eq(g.hit(was, 0.1), "", "and not the old one")
+	assert_false(g.boxes.any(func(b): return str(b.id) == HomeRanch.GROUND_PREFIX + "gate_bar"), "yours: the gate is open")
+	var save := WorldState.to_save()
+	WorldState.reset()
+	WorldState.from_save(save)
+	assert_eq(HomeRanch.layout(), l, "a save and load keeps the layout")
+
+
+func test_the_rules_refuse_a_broken_layout() -> void:
+	var l := HomeRanch.layout()
+	var no_pad := l.duplicate(true)
+	no_pad.pieces = (no_pad.pieces as Array).filter(func(p): return str(p.kind) != "pad")
+	assert_eq(str(HomeRanch.check(no_pad).why), "keep")
+	var small := l.duplicate(true)
+	small.size = 48.0
+	assert_eq(str(HomeRanch.check(small).why), "outside", "a yard too small for what is in it")
+	var big := l.duplicate(true)
+	big.size = 120.0
+	assert_eq(str(HomeRanch.check(big).why), "size")
+	var crowd := l.duplicate(true)
+	for i in 20:
+		(crowd.pieces as Array).append({ "id": "x%d" % i, "kind": "local", "at": [-30 + i * 1.5, 28], "turn": 0 })
+	assert_eq(str(HomeRanch.check(crowd).why), "cap_npcs", "at most 16 people")
+	assert_false(HomeRanch.set_layout(small), "a broken plan is never kept")

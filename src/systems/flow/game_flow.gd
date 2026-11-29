@@ -46,6 +46,9 @@ static var flown_key := ""                ## issue #368: which of your ships tha
 ## the spot (resume_pos, taken once by the town's spawn). Once per run.
 static var resumed := false
 static var resume_pos := Vector3.INF
+## Issue #918: a save just opened on the home planet: once, the town's spawn wakes
+## you beside your bed at the ranch if you own it (take_wake_home).
+static var wake_home := false
 
 static var _data: Dictionary = {}
 
@@ -188,9 +191,17 @@ static func resume_from_save(path: String) -> bool:
 	if id == "" or not PlanetGen.is_planet(id) or PlanetGen.build(id).is_empty():
 		return false           # issue #573: open space is never where a save puts you
 	planet_id = "" if id == PlanetGen.home_id() else id
+	wake_home = planet_id == ""
 	var p = w.get("pos", null)
 	resume_pos = Vector3(float(p[0]), float(p[1]), float(p[2])) if p is Array and (p as Array).size() == 3 else Vector3.INF
 	return true
+
+
+## Issue #918: whether this spawn is a save just opened on the home planet, taken once.
+static func take_wake_home() -> bool:
+	var w := wake_home
+	wake_home = false
+	return w
 
 
 ## The spot to stand on after a resume (INF = none), taken once.

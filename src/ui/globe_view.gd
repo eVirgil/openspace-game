@@ -91,7 +91,7 @@ const CELL := 24.0                      ## px: the layout grid's cells
 ## The order icons claim their room in (lower first), after you, the other
 ## players, the waypoint's pin and the goal marker: the vehicles, then the places
 ## out in the world, then a town's or a ranch's stops, then the rock.
-const PLACE_ORDER := ["port", "station", "remnant_outpost", "village", "outpost", "barge", "droid_merchant_outpost",
+const PLACE_ORDER := ["port", "station", "home_ranch", "remnant_outpost", "village", "outpost", "barge", "droid_merchant_outpost",
 	"mechanic", "speeder_stall", "post", "race", "wreck", "camp", "bay", "barracks", "homes", "dome", "speeders"]
 const STOP_ORDER := ["cantina", "cantina_owner", "barracks", "ship_dealer", "droids", "food", "gear", "fence", "keeper", "free_stall"]
 

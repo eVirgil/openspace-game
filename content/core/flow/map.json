@@ -63,6 +63,7 @@
     "port": { "label": "Port", "arrive": 60 },
     "remnant_outpost": { "label": "Remnant outpost", "legend": "Remnant outpost", "arrive": 35 },
     "village": { "label": "Village", "legend": "Village", "arrive": 50 },
+    "home_ranch": { "label": "Ranch", "legend": "Ranch", "arrive": 50 },
     "outpost": { "label": "Racers' outpost", "legend": "Racers' outpost", "arrive": 35 },
     "droid_merchant_outpost": { "label": "Droid relay", "legend": "Droid station", "arrive": 25 },
     "race": { "label": "Speeder race", "legend": "Speeder race", "arrive": 40 },
@@ -103,10 +104,10 @@
     "skrugs_post": "Speeder stall",
     "mechanic_yard": "Speeder mechanic"
   },
-  "location_kinds": { "mechanic_yard": "mechanic", "skrugs_post": "speeder_stall", "skrugs_post_round": "speeder_stall" },
+  "location_kinds": { "ranch_home": "home_ranch", "mechanic_yard": "mechanic", "skrugs_post": "speeder_stall", "skrugs_post_round": "speeder_stall" },
   "legend_groups": [
     { "title": "You and vehicles", "rows": ["@you", "@goal", "@spot", "ship_yours", "speeder_yours", "ship_enemy", "speeder_enemy", "@racers"] },
-    { "title": "Settlements", "rows": ["port", "station", "village", "remnant_outpost", "outpost", "barracks", "cantina", "cantina_owner", "@held", "@short", "@hold"] },
+    { "title": "Settlements", "rows": ["port", "station", "home_ranch", "village", "remnant_outpost", "outpost", "barracks", "cantina", "cantina_owner", "@held", "@short", "@hold"] },
     { "title": "Explore", "rows": ["barge", "wreck", "camp", "@hostile_camp", "@terrain"] },
     { "title": "Merchants", "rows": ["mechanic", "speeder_stall", "post", "droid_merchant_outpost", "ship_dealer", "droids", "food", "gear", "fence", "free_stall", "keeper"] }
   ],
