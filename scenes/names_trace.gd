@@ -80,7 +80,6 @@ func _run() -> void:
 	out("GUARDS_UNIQUE", _unique(g))
 	out("TOWN_NAME", demo.town_name)
 	out("PLANET_NAME", demo.planet_name)
-	out("PLACE_CARD", demo.place_card.text if demo.place_card != null else "")
 	out("VESSEL_NAME", demo.pilot.vessel_name)
 	out("BOARD_PROMPT", demo.pilot._foot_prompt.text)
 	out("HUD_SHOWS_VESSEL", demo.pilot.hud.vessel_name == demo.pilot.vessel_name)

@@ -135,7 +135,7 @@ func refresh() -> void:
 	if planet == "" and town == "" and _last_place != "":
 		_place.text = _last_place     # a handoff's scene names its places a moment later: keep the old ones till then
 	else:
-		_place.text = "> %s // %s" % [(planet if planet != "" else "UNCHARTED").to_upper(),
+		_place.text = "%s // %s" % [(planet if planet != "" else "UNCHARTED").to_upper(),
 			(town if town != "" else "OUTPOST").to_upper()]
 		_last_place = _place.text
 	_money.text = "CR %d" % WorldState.credits

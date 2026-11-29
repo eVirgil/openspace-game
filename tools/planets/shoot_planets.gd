@@ -68,8 +68,6 @@ func _run() -> void:
 			(layer as CanvasLayer).visible = false   # review stills: no HUD, dialogue or prompts
 		if demo.retro_hud != null:
 			demo.retro_hud.visible = false
-		if demo.place_card != null:
-			demo.place_card.visible = false
 		if demo.pilot != null:
 			demo.pilot.process_mode = Node.PROCESS_MODE_DISABLED
 			demo.pilot._foot_prompt.visible = false
