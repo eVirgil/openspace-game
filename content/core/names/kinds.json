@@ -83,6 +83,25 @@
    "min_len": 5,
    "max_len": 30
   },
+  "person_trader": {
+   "note": "Issue #940: a trader known by one word, like the home port's speeder seller (a generated planet's speeder seller): a made-up word, now and then a given name or a nickname.",
+   "patterns": [
+    [
+     "{~drift:cap}",
+     6
+    ],
+    [
+     "{drift_given}",
+     2
+    ],
+    [
+     "{nickname}",
+     1
+    ]
+   ],
+   "min_len": 4,
+   "max_len": 12
+  },
   "callsign": {
    "note": "A pilot's callsign. A number is added when the word alone is taken.",
    "patterns": [
