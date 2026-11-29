@@ -34,6 +34,10 @@ extends StaticBody3D
 ## host's (net_copy): its head goes where the host's goes (net_hear) and its body
 ## follows the trail as ever; touching it still kills you in your own game. Hits
 ## from you go to the host's (net_hit) and it dies when the host's does (net_die).
+##
+## Issue #914: in the host's game a guest's hit (NetWorld.beast_hit, with their
+## body) sets it chasing too. It goes after the nearest of those who hurt it (you
+## or a guest), gives up by that one's distance, and drops each who goes down.
 
 signal killed_player
 signal farted
@@ -112,6 +116,8 @@ var net_hit: Callable                 ## (amount) -> your hit on the copy, for t
 var _net_at := Vector3.INF            ## where the host's head is on the ground
 var _net_vel := Vector3.ZERO
 var _net_t := 0.0
+## Issue #914: who it chases: the player and (LAN host) guests' bodies that hurt it.
+var chasers: Array = []
 
 
 static func defaults() -> Dictionary:
@@ -806,17 +812,44 @@ func _unstick(at: Vector3) -> void:
 	unstuck.emit()
 
 
-## After the player: steer at them; give up once they are far enough away (or dead).
+## After whoever hurt it: steer at the nearest of them; give up once they are far
+## enough away (or every one is dead).
 func _chase(at: Vector3) -> void:
-	if player == null or not is_instance_valid(player) or bool(player.get("is_downed")):
+	var who := quarry(at)
+	if who == null:
 		_calm()
 		return
-	var to := _flat(player.global_position - at, at)
+	var to := _flat(who.global_position - at, at)
 	if to.length() > float(cfg.get("chase_give_up_m", 1000.0)) or _by_town(at):
 		_calm()
 		_toast(line("gave_up"))
 		return
 	_curve = _toward(at, to)
+
+
+## Issue #914: the nearest of its chasers still up (you, or a LAN guest's body),
+## or null; those gone or down are dropped from the list.
+func quarry(at: Vector3) -> Node3D:
+	var best: Node3D = null
+	var bd := INF
+	for i in range(chasers.size() - 1, -1, -1):
+		var c = chasers[i]
+		if not _chaser_up(c):
+			chasers.remove_at(i)
+			continue
+		var d := at.distance_squared_to((c as Node3D).global_position)
+		if d < bd:
+			bd = d
+			best = c
+	return best
+
+
+func _chaser_up(c) -> bool:
+	if c == null or not is_instance_valid(c) or not (c is Node3D):
+		return false
+	if c == player:
+		return not bool(player.get("is_downed"))
+	return NpcBody._guest_up(c)
 
 
 ## Issue #700: a few times a second (look_ahead_hz) one look down its way, half a
@@ -858,6 +891,7 @@ func _by_town(at: Vector3) -> bool:
 
 
 func _calm() -> void:
+	chasers.clear()
 	if not chasing:
 		return
 	chasing = false
@@ -920,7 +954,8 @@ func _place(ground_point: Vector3) -> void:
 # ------------------------------------------------------------------ hurt, dead
 
 ## Bolts call this (bolt.gd). Only the player (on foot, or in what they ride)
-## sets it chasing; a stray bolt from anyone else just hurts.
+## sets it chasing; a stray bolt from anyone else just hurts. A LAN guest's hit
+## comes by NetWorld.beast_hit, with their body (issue #914).
 func apply_damage_from(amount: float, shooter: Node) -> void:
 	_hurt(amount, _is_player(shooter))
 
@@ -943,7 +978,8 @@ func _is_player(shooter: Node) -> bool:
 	return v is Node and is_instance_valid(v) and (shooter == v or (v as Node).is_ancestor_of(shooter))
 
 
-func _hurt(amount: float, by_player: bool) -> void:
+## `by`: a LAN guest's body here whose hit this is (issue #914), else null.
+func _hurt(amount: float, by_player: bool, by: Node3D = null) -> void:
 	if dead or amount <= 0.0:
 		return
 	if net_copy:
@@ -957,9 +993,15 @@ func _hurt(amount: float, by_player: bool) -> void:
 	if hp <= 0.0:
 		_die()
 		return
-	if by_player and not chasing:
+	var who: Node3D = player if by_player else by
+	if who == null or (who != player and not NpcBody._guest_up(who)):
+		return
+	if not chasers.has(who):
+		chasers.append(who)
+	if not chasing:
 		chasing = true
-		_toast(line("provoked"))
+		if by_player:
+			_toast(line("provoked"))
 		provoked.emit()
 
 
@@ -1047,7 +1089,9 @@ func _kill() -> void:
 	player.apply_damage_from(float(player.health.hp) + 9999.0, self)
 	_toast(line("killed"))
 	_wake_left = 4.0
-	_calm()
+	chasers.erase(player)              # issue #914: a guest who hurt it is still chased
+	if chasers.is_empty():
+		_calm()
 	killed_player.emit()
 
 

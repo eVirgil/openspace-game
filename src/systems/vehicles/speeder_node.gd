@@ -1104,6 +1104,8 @@ func _player_collision(on: bool) -> void:
 func _burst() -> void:
 	var at := model.position
 	if riding:
+		if NetSession.active() and NetSession.link != null:
+			NetSession.link.ride_wrecked(self)   # issue #916: the others see it blow up too
 		dismount()
 	_throw_riders_clear()
 	if not _crash():
