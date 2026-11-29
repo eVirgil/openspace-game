@@ -162,37 +162,89 @@ func _draw_tape(c: Vector2, value: float, step: float, label_every: int, ppu: fl
 	draw_string(font, Vector2(cap_x, c.y - half - 8.0), caption, HORIZONTAL_ALIGNMENT_CENTER, 70, fs - 3, ink(0.7))
 
 
-## Throttle and the Shift ability's meter (lit while it runs) as upright bars, hull
-## and shield as flat ones beside them.
+## The ship's meters are the footer's ticked bars (VitalBars), in the footer's colours:
+## hull green, shield blue, boost yellow (content/look/ui.json "vitals": hp, sta,
+## fuel), any of them red at or under its `low`. Throttle stays the HUD colour.
+const METER_KEY := { "hull": "hp", "shield": "sta", "boost": "fuel" }
+const METER_TICKS := 24
+
+
+## The colour of the ship meter `meter` (hull, shield, boost) at `frac`. Hull and
+## shield turn the low colour when nearly gone; boost is a fuel, so it stays yellow.
+static func meter_color(meter: String, frac: float) -> Color:
+	return VitalBars.tick_color(str(METER_KEY.get(meter, "hp")), 1.0 if meter == "boost" else frac)
+
+
+## How many of `n` ticks are lit at `frac`: anything above nothing keeps one.
+static func lit_ticks(frac: float, n: int) -> int:
+	return clampi(ceili(clampf(frac, 0.0, 1.0) * n - 0.001), 0, n)
+
+
+## A bar of separate ticks in rect `r`, filled from the left (or from the bottom when
+## `vertical`), unlit ticks dim. One triangle batch, whatever the length.
+static func tick_bar(ci: CanvasItem, r: Rect2, frac: float, col: Color, vertical: bool, n: int = METER_TICKS) -> void:
+	var on := lit_ticks(frac, n)
+	var dim := Color(col, float(VitalBars.cfg().get("empty", 0.2)))
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var step := (r.size.y if vertical else r.size.x) / float(n)
+	var gap := clampf(step * 0.3, 1.0, 3.0)
+	for i in n:
+		var rr: Rect2
+		if vertical:
+			rr = Rect2(r.position.x, r.end.y - step * float(i + 1) + gap, r.size.x, step - gap)
+		else:
+			rr = Rect2(r.position.x + step * float(i), r.position.y, step - gap, r.size.y)
+		var tc := col if i < on else dim
+		for p in [rr.position, Vector2(rr.end.x, rr.position.y), rr.end,
+				rr.position, rr.end, Vector2(rr.position.x, rr.end.y)]:
+			pts.append(p)
+			cols.append(tc)
+	CockpitDash.tris(ci, pts, cols)
+
+
+## Throttle and boost as upright bars, hull and shield as ticked ones beside them,
+## every one named in full with its reading, clear of the footer under them.
 func _draw_bars(vp: Vector2, font: Font, fs: int) -> void:
-	var base := Vector2(30.0, vp.y - 48.0)
 	var h := 120.0
-	_vbar(base, h, _v("throttle"), "THR", ink(0.9), font, fs)
+	var base := Vector2(34.0, vp.y - 104.0)
 	var on := bool(values.get("ability_on", false))
 	var ab := str(values.get("ability", "boost")).to_upper()
-	_vbar(base + Vector2(46, 0), h, _v("boost"), ab.substr(0, 5), ink(1.0) if on else ink(0.55), font, fs)
-	var hx := base + Vector2(110, -h)
+	_vbar(base, h, _v("throttle"), "THROTTLE", "%d%%" % int(round(_v("throttle") * 100.0)), ink(0.9), false, font, fs)
+	_vbar(base + Vector2(92, 0), h, _v("boost"), ab, "%d%%" % int(round(_v("boost") * 100.0)),
+		meter_color("boost", 1.0), true, font, fs, on)
+	var hx := base + Vector2(190, -h)
 	var hull_max := maxf(1.0, _v("hull_max", 1.0))
-	_hbar(hx, 180.0, _v("hull") / hull_max, "HULL  %d" % int(_v("hull")), font, fs)
+	var hf := _v("hull") / hull_max
+	_hbar(hx, 220.0, hf, "HULL", str(int(_v("hull"))), meter_color("hull", hf), font, fs)
 	var smax := _v("shield_max")
 	if smax > 0.0:
-		_hbar(hx + Vector2(0, fs + 22), 180.0, _v("shield") / smax, "SHLD  %d" % int(_v("shield")), font, fs)
+		var sf := _v("shield") / smax
+		_hbar(hx + Vector2(0, fs + 30), 220.0, sf, "SHIELD", str(int(_v("shield"))), meter_color("shield", sf), font, fs)
 
 
-func _vbar(bottom_left: Vector2, h: float, frac: float, label: String, fill: Color, font: Font, fs: int) -> void:
-	var r := Rect2(bottom_left + Vector2(0, -h), Vector2(14, h))
+## An upright bar with its name and reading under it. `ticked` draws it as ticks
+## (boost); `lit` brightens the name while the ability runs.
+func _vbar(bottom_left: Vector2, h: float, frac: float, label: String, reading: String, fill: Color,
+		ticked: bool, font: Font, fs: int, lit: bool = false) -> void:
+	var r := Rect2(bottom_left + Vector2(0, -h), Vector2(16, h))
 	draw_rect(r, Color(0, 0, 0, 0.45))
-	var f := h * clampf(frac, 0.0, 1.0)
-	draw_rect(Rect2(bottom_left + Vector2(0, -f), Vector2(14, f)), fill)
-	draw_rect(r, ink(0.6), false, 1.0)
-	draw_string(font, bottom_left + Vector2(-12, fs + 2), label, HORIZONTAL_ALIGNMENT_CENTER, 38, fs - 5, ink(0.75))
+	if ticked:
+		tick_bar(self, r, frac, fill, true, 16)
+	else:
+		var f := h * clampf(frac, 0.0, 1.0)
+		draw_rect(Rect2(bottom_left + Vector2(0, -f), Vector2(16, f)), fill)
+		draw_rect(r, ink(0.6), false, 1.0)
+	var mid := bottom_left.x + 8.0
+	draw_string(font, Vector2(mid - 40.0, bottom_left.y + fs), label, HORIZONTAL_ALIGNMENT_CENTER, 80, fs - 4,
+		ink(1.0) if lit else ink(0.8))
+	draw_string(font, Vector2(mid - 40.0, bottom_left.y + fs * 2.0), reading, HORIZONTAL_ALIGNMENT_CENTER, 80, fs - 4, ink(0.65))
 
 
-func _hbar(top_left: Vector2, w: float, frac: float, label: String, font: Font, fs: int) -> void:
-	draw_string(font, top_left + Vector2(0, fs - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 4, ink(0.8))
-	var r := Rect2(top_left + Vector2(0, fs), Vector2(w, 6))
-	draw_rect(r, Color(0, 0, 0, 0.45))
-	var f := clampf(frac, 0.0, 1.0)
-	var col := ink(0.9) if f > 0.3 else Color(1.0, 0.35, 0.25, 0.95)
-	draw_rect(Rect2(r.position, Vector2(w * f, 6)), col)
-	draw_rect(r, ink(0.6), false, 1.0)
+## A ticked bar with its name on the left of the line above it and its reading on
+## the right.
+func _hbar(top_left: Vector2, w: float, frac: float, label: String, reading: String, col: Color, font: Font, fs: int) -> void:
+	draw_string(font, top_left + Vector2(0, fs - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 3, ink(0.85))
+	draw_string(font, top_left + Vector2(0, fs - 4), reading, HORIZONTAL_ALIGNMENT_RIGHT, w, fs - 3, col)
+	var r := Rect2(top_left + Vector2(0, fs), Vector2(w, 12))
+	tick_bar(self, r, frac, col, false, METER_TICKS)
