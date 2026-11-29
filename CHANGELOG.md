@@ -2,6 +2,29 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Five low-gravity dances for any NPC (2026-11-28)
+
+- **Five new dances**, slow and sultry, made for low gravity: arms floating,
+  lifts that drift up, hang and settle, turns done in the air.
+  - **Moon sway:** weight rolling hip to hip, a hand drawn up into the hair,
+    the other trailing down a hip, and twice a loop a float up on pointed toes.
+  - **Body roll:** waves rolling down through chest, waist and hips, turned
+    three-quarters to the room, one hand in the hair and one tracing down
+    their side, swapping halfway.
+  - **Zero-g turn:** hands on the hips, a dip, then a long slow turn in the air
+    with a knee drawn up and the arms opening overhead. Left, then right.
+  - **Low grind:** knees out, sinking into slow hip circles with the hands on
+    the thighs, then a wave rolls them up into a float, hands behind the head.
+  - **Over the shoulder:** beckoning the room, turning away in the air, hips
+    swaying with a look back over each shoulder, then a long stretch onto the toes.
+- **Natural movement.** The feet stay planted (the legs bend to reach them),
+  the weight moves from leg to leg, motion travels through the body, and the
+  hands rest on the dancer's own body (hair, hips, thighs) instead of passing
+  through it.
+- **Any NPC can dance one.** A profile's `"dance_style"` names one, or `"any"`
+  picks one per dancer so a crowd is not in step. Barge crowd spots take the
+  same names in `"move"`. Each loop is 20 seconds.
+
 ## Bug fix: LAN outposts and their refineries are the same for everyone (2026-11-29)
 
 - **The outposts' guards were each game's own.** A guest who landed on a planet

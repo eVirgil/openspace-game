@@ -110,7 +110,7 @@ static func pose(style: String, seconds: float) -> Dictionary:
 
 ## Moon sway: the slow one. Weight rolling hip to hip in a lazy figure eight, a
 ## hand drawn up the neck into the hair, the other trailing down a hip, and twice
-## a loop she drifts up off the floor on pointed toes and settles back.
+## a loop they drift up off the floor on pointed toes and settle back.
 static func _moon_sway(p: Dictionary, t: float) -> void:
 	var j: Dictionary = p.joints
 	var b := _beat(t)
@@ -242,7 +242,7 @@ static func _zero_g_turn(p: Dictionary, t: float) -> void:
 
 ## Low grind: a wide stance, sinking low into slow hip circles with the hands on
 ## the thighs, chest still and eyes up; then the hands slide up the thighs as a
-## wave rolls her up off the floor into a float, arms up behind the head for a
+## wave rolls them up off the floor into a float, arms up behind the head for a
 ## standing circle, and the arms drift back down.
 static func _low_grind(p: Dictionary, t: float) -> void:
 	var j: Dictionary = p.joints
@@ -323,7 +323,7 @@ static func _over_shoulder(p: Dictionary, t: float) -> void:
 	j.head += Vector3(6.0, 34.0 * look, -8.0 * look)
 	_hand(p, "r", "r_hip", _mx(BACK_HIP, "r") - Vector3(0.0, 0.04 * (0.5 + 0.5 * sin(b * 0.5)), 0.0), back, POLE_DOWN)
 	_hand(p, "l", "head", IN_HAIR, back, POLE_UP)
-	# Facing the room: the right hand out, curling her in on the beat, the left on
+	# Facing the room: the right hand out, curling the watcher in on the beat, the left on
 	# the hip, head tipped.
 	var curl := pow(maxf(0.0, sin(b)), 2.0)
 	j.r_shoulder = j.r_shoulder.lerp(Vector3(-58.0, 8.0, -14.0), beckon)
