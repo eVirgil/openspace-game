@@ -2,6 +2,15 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Bug fix: LAN station Remnant wake for every player (2026-11-29)
+
+- **A station's Remnant troopers only woke for the host.** The host's game built
+  a station deck's troopers (the ring station's and the skimmer outposts') only
+  once the *host* came within 700 m, and put them to sleep unless the host was
+  within 120 m. A guest alone at a station found it empty or frozen. Now any
+  player on the planet wakes the deck, guest or host, and the troopers sleep by
+  the nearest player, the same as the outposts and the cruiser.
+
 ## Speeders behind the moon barracks (2026-11-29)
 
 - **A shield door in the back wall of the barracks dome** on both moons (the
