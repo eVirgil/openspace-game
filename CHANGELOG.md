@@ -2,6 +2,13 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Bug fix: lifting off in a skimmer outpost's bay stays under its roof (2026-11-29)
+
+- Lifting off from a pad in one of the skimmer outposts' bays, your ship rose
+  straight up through the bay's roof. The bay is 16 m high and a ship lifts to
+  18 m. Now she stops under any roof over her pad and hovers there, ready to fly
+  out of the mouth.
+
 ## Sandstorms, V1: shared over LAN, saved, and the guards can't see you in them (2026-11-28)
 
 - **The guards and locals see less in a storm.** At full strength they spot you

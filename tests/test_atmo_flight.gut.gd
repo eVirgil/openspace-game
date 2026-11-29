@@ -70,6 +70,27 @@ func test_liftoff_rises_to_its_height_then_hovers() -> void:
 	assert_almost_eq(a.speed(), 0.0, 0.001, "zero throttle hovers in place")
 
 
+## A roof over the pad lower than her liftoff height (a skimmer outpost's bay is
+## 16 m high, she lifts to 18 m): she stops under it and hovers, not through it.
+func test_liftoff_stops_under_a_low_roof() -> void:
+	a.park(Vector3(40, 0, 0), 0.0)
+	var u: Vector3 = a.up()
+	var belly: Vector3 = a.position() - u * a.clearance
+	var roof := 16.0
+	assert_lt(roof, float(a.cfg.liftoff_height), "the roof is lower than she lifts")
+	ground.add_box("test_roof", "solid", Vector3(-30, roof, -30), Vector3(30, roof + 1.0, 30), "", true,
+		Transform3D(PlanetSphere.tilt_to(u), belly))
+	assert_true(a.takeoff())
+	var ev := _run(6.0)
+	assert_true(_types(ev).has("airborne"), "airborne under the roof")
+	assert_eq(a.state, AtmoFlight.State.FLYING)
+	var top: float = a.agl() + a.clearance + a.body_radius
+	assert_lt(top, roof, "her body stays under the roof")
+	assert_gt(a.agl(), roof * 0.5, "she still rose a fair way off the pad")
+	_run(2.0, { "throttle": 0.0 })
+	assert_lt(a.agl() + a.clearance + a.body_radius, roof, "and hovers there")
+
+
 func test_thin_air_is_faster_and_climbing_is_slower() -> void:
 	a.place_flying(Vector3(40, 300, 0), Vector3.FORWARD, 0.0, 1.0)
 	assert_almost_eq(a.air_scale(), 1.0, 0.001, "thick air near the ground")
