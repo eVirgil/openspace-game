@@ -807,8 +807,9 @@ func _barracks_dome(id: String, c: Vector2, g: Vector2, rw: float) -> Vector2:
 
 ## Outside the barracks dome's back door (kit domes.barracks.back_door): a floor
 ## box for the apron (so the ground under it is levelled with the station's floor,
-## PlanetSphere.configure_site) and a "vehicle" marker for each speeder on it,
-## nose out, painted for whoever holds the barracks when the town parks them.
+## PlanetSphere.configure_site), a "vehicle" marker for each speeder on it, nose
+## out, painted for whoever holds the barracks when the town parks them, and a
+## "vehicle_chase" marker for the holder's chase speeder (GateChase).
 func _barracks_back_door(id: String, c: Vector2, g: Vector2, rw: float, bd: Dictionary) -> void:
 	var ap: Array = bd.get("apron", [20.0, 16.0])
 	var zone := "dome_%s_apron" % id
@@ -823,6 +824,13 @@ func _barracks_back_door(id: String, c: Vector2, g: Vector2, rw: float, bd: Dict
 		_markers.append({ "id": "%s_speeder_%d" % [id, n], "pos": [snappedf(at.x, 0.1), 0, snappedf(at.y, 0.1)],
 			"role": "vehicle", "yaw_deg": yaw, "paint": "remnant" })
 		n += 1
+	# The holder's chase speeder and its two guards (GateChase): steal one of the
+	# above and they ride after you.
+	var ch: Array = bd.get("chase", [])
+	if ch.size() >= 2:
+		var at := _dl(c, g, -rw - float(ch[0]), float(ch[1]))
+		_markers.append({ "id": "%s_chase_speeder" % id, "pos": [snappedf(at.x, 0.1), 0, snappedf(at.y, 0.1)],
+			"role": "vehicle_chase", "yaw_deg": yaw })
 
 
 ## Homes under a dome (kit domes.homes): the station's gray homes either side of a

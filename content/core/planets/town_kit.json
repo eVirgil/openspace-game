@@ -96,9 +96,10 @@
       "respawn": [-22, 0],
       "respawn_marker": "remnant_respawn",
       "back_door": {
-        "note": "A shield door in the dome's back wall, behind the hall (straight across from the tunnel's gate), the gate's size (the station's gate_half either side, as tall as the tunnels), that you walk through out onto the moon's rock. Outside it a metal apron, 'apron' [metres out from the wall, half its width across], flat with the station's floor, and the barracks' speeders parked on it: 'speeders' [metres out from the wall, b across], noses out. They are 'vehicle' markers, so whoever holds the barracks parks them in their paint, and they can be ridden (TownDemo._park_gate_speeders, GateChase.holder). No air out there: armour on.",
+        "note": "A shield door in the dome's back wall, behind the hall (straight across from the tunnel's gate), the gate's size (the station's gate_half either side, as tall as the tunnels), that you walk through out onto the moon's rock. Outside it a metal apron, 'apron' [metres out from the wall, half its width across], flat with the station's floor, and the barracks' speeders parked on it: 'speeders' [metres out from the wall, b across], noses out. They are 'vehicle' markers, so whoever holds the barracks parks them in their paint, and they can be ridden (TownDemo._park_gate_speeders, GateChase.holder). 'chase' [out, b]: the holder's chase speeder (a 'vehicle_chase' marker) with two guards by it, the port gate's chase (content/core/flow/gate_chase.json): climb on one of the barracks' speeders and the holder's alarm goes up, and while it is up and you ride a speeder the two come after you. No air out there: armour on.",
         "apron": [20.0, 16.0],
-        "speeders": [[9, -7], [9, 0], [9, 7]]
+        "speeders": [[9, -7], [9, 0], [9, 7]],
+        "chase": [15, -10]
       }
     },
     "homes": {
