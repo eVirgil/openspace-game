@@ -165,6 +165,7 @@ func setup(town_demo, all: Array) -> void:
 	checkpoint = Checkpoint.new(profile.get("checkpoint", {}))
 	var gcfg: Dictionary = town.data.get("garrison", {}) if town.data is Dictionary else {}
 	alarm = TownAlarm.new(gcfg.get("alarm", {}))
+	add_to_group(Minimap.ALARM_GROUP)    # the minimap pulses red while this alarm is up near you
 	lines = CoreContent.read_json(LINES_PATH).get("lines", {})
 	gate_pos = town.marker_pos("gate")
 	for spec in zone_specs:

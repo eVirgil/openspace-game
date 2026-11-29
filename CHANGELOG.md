@@ -2,6 +2,23 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## A cleaner HUD and a minimap (2026-11-29)
+
+- **The top bar is just where you are and your credits.** The clock in the middle,
+  the `>` before the planet and the `[F1] INFO` hint are gone (F1 still opens the info screen, which has the
+  time). The bottom bar no longer says `MODE: ON FOOT`, and its hint reads
+  `[M] SETTINGS`. The card naming the town and planet on arrival is gone too: the
+  top bar already says it.
+- **Health, stamina and fuel are rows of thin ticks**: 30 for health, 20 each for
+  stamina and fuel. Health is green, stamina blue, fuel yellow; at a quarter or
+  less a bar turns red.
+- **A minimap, bottom left** (the LAN chat sits over it). It turns with your view,
+  with N, E, S and W on the rim. People near you are dots, speeders and parked
+  ships are squares, LAN players are blue and the objective is a diamond. Anyone
+  fighting you is a red dot. It grows and sees farther when you sprint, and
+  farther still on a speeder. While an alarm is up near you a red ring pulses
+  round it, until the alarm stops or you get far enough away.
+
 ## The rave dancers get their own look (2026-11-29)
 
 - **Three dancers in the lava moon's VIP room**, each on her own podium in her own
