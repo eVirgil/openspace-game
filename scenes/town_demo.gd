@@ -61,6 +61,8 @@ var lan_shared := false
 var lan_holder := ""                  ## a LAN guest in the host's town: who holds the barracks in the host's game ("" not heard yet)
 var _lan_painted := ""                ## the holder this guest's town is painted for
 var lan_rebuild_waiting := false      ## issue #549: the session ended while you flew or rode: the town is rebuilt once you stand
+var _lan_decided := false             ## a LAN guest: the brains step has said whether this is the host's town
+var _lan_off_at := -1.0               ## ... when the host's planet stopped matching that (-1: it matches)
 
 var town := TownLayout.new()
 var look: LookEnvironment
@@ -261,11 +263,22 @@ func sight_eye() -> Vector3:
 
 ## Issue #693: could the player see a thing `height` m tall at `at` yet (near
 ## enough, not over the horizon)? Always true when nothing is built by sight.
+## Hosting a LAN game, a guest here seeing it counts too: the host's game runs the
+## outposts' people for everyone, so one the host never saw must still be built
+## when a guest flies out to it alone.
 func could_see(at: Vector3, height := 30.0) -> bool:
 	if sight == null:
 		return true
 	var sp: PlanetSphere = pilot.ground.sphere() if pilot != null and pilot.ground != null else null
-	return sight.could_see(sight_eye(), at, sp.center if sp != null else Vector3.ZERO, sp.radius if sp != null else 0.0, height)
+	var c := sp.center if sp != null else Vector3.ZERO
+	var r := sp.radius if sp != null else 0.0
+	if sight.could_see(sight_eye(), at, c, r, height):
+		return true
+	if NetSession.is_host():
+		for o in NetSession.others():
+			if sight.could_see(o.pos, at, c, r, height):
+				return true
+	return false
 
 
 ## Issue #693: the ship is under `agl` metres over the ground, or nobody is flying.
@@ -1190,10 +1203,34 @@ func on_own_feet() -> bool:
 		and not bool(p.get("is_downed")) and not GameFlow.in_flight and (p as CharacterBody3D).is_on_floor()
 
 
+## A LAN guest's town follows the host. Built before the host landed here, its
+## people are this game's own (the host's game runs another set: the two fight
+## apart); built as the host's town, the host has since flown off this planet and
+## nobody runs its people any more. Once the host's planet has said so for
+## follow_host_s (content/core/flow/lan.json) and you stand on your own feet, the
+## town is built again from this save where you stand (DevSettingsPanel
+## .lan_follow_host), as the host's town or your own.
+func _follow_host() -> void:
+	var host: Dictionary = NetSession.link.states.get(1, {})
+	if host.is_empty() or dev_settings == null:
+		_lan_off_at = -1.0
+		return
+	if (str(host.get("planet", "")) == GameFlow.current_planet_id()) == lan_shared:
+		_lan_off_at = -1.0
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if _lan_off_at < 0.0:
+		_lan_off_at = now
+	elif now - _lan_off_at >= NetSession.n("follow_host_s", 8.0) and on_own_feet():
+		_lan_off_at = -1.0
+		dev_settings.lan_follow_host()
+
+
 ## Then the brains that run them all. Issue #574: `st` (may be null) puts each
 ## garrison on a frame of its own on a handoff (~96 ms for all of them at once).
 func _npc_brains(st: StagedBuild = null) -> void:
 	lan_shared = NetWorld.shared_town(GameFlow.current_planet_id())
+	_lan_decided = true
 	if lan_shared:
 		# The host's game runs the town's people; this one only counts you out when
 		# you are downed (a garrison of nobody), as in a town with no Remnant left.
@@ -2004,6 +2041,8 @@ func _physics_process(dt: float) -> void:
 		_tick_day()
 	if open_space():
 		return                 # issue #573: no town to run out here
+	if slow and _lan_decided and NetSession.is_guest():
+		_follow_host()
 	# A LAN guest in the host's town: the host's game runs the people and says who
 	# holds the barracks; this one only paints the town for them.
 	if lan_shared:
@@ -2239,7 +2278,8 @@ func _add_storm() -> void:
 	if c.is_empty():
 		return
 	storm = Sandstorm.new()
-	storm.setup(c)
+	storm.setup(c, 0, GameFlow.current_planet_id())
+	storm.restore(WorldState.storm)       # a saved or reloaded town carries on its storm
 	add_child(storm)
 	var sand: ShaderMaterial = terrain.material if _desert_dressed and terrain != null and terrain.material is ShaderMaterial else null
 	storm.attach(look if use_look else null, dust, sand)

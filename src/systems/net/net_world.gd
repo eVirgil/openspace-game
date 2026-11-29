@@ -35,6 +35,17 @@ extends Node
 ## have go. The copies keep their looks, animator, ragdoll and health bar; NpcBody
 ## .net_hit sends their hits here instead of hurting them.
 ##
+## The outposts' quantonium refineries the same way: refinery_snap (host -> guests:
+## each one's name, standing or not and how many times it went up; every far round,
+## and at once when one goes up), refinery_hit (a guest's shot on its copy). A copy
+## goes up when the host's count passes the one it last heard (a fireball here too);
+## one first heard down is a ruin with no blast (it went up before you came).
+##
+## The sandstorm (#175): the host's storm is everyone's on its planet. storm_snap
+## (host -> guests: its state, ramp and time in state, a few times a second, and at
+## once on a change); a guest that hears it follows and starts none of its own.
+## storm_ask (guest -> host): the guest's F11 "start / end" buttons.
+##
 ## Ids are the host's. A guest asks for what it does not know, so a town reload or
 ## a late joiner just asks again.
 
@@ -171,6 +182,8 @@ func _host_tick(dt: float) -> void:
 	_send_droids(ctl, near, far_m, far_every)
 	if _round % far_every == 0:
 		_send_raves(scene)
+		_send_storm(scene)
+		_send_refineries(scene, [])
 
 
 ## Everyone's feet here: the host's and every guest's on this planet.
@@ -376,6 +389,7 @@ func _enter(scene: Node) -> void:
 	_natives_built = -1.0
 	_dunits.clear()
 	_dheard.clear()
+	_ref_heard.clear()
 
 
 ## Host -> a guest: what it asked about.
@@ -549,6 +563,8 @@ func _guest_tick() -> void:
 	if scene == null or not bool(scene.get("lan_shared")):
 		return
 	_hook_natives(scene)
+	_hook_storm(scene)
+	_hook_refineries(scene)
 	if _scene != scene or _first_snap < 0.0:
 		return
 	# Once the host's people are all here, this town's own that copy none of them go.
@@ -1170,3 +1186,164 @@ func pal_fire(planet: String, uid: int, aim: Vector3) -> void:
 	if p == null or planet != GameFlow.current_planet_id() or aim == Vector3.INF or not is_instance_valid(p.u) or bool(p.dead):
 		return
 	p.u.ctl.net_fire(p.u, aim, DroidRoster.kind_cfg(p.u.kind).get("gun", {}))
+
+
+# ------------------------------------------------------------------ the sandstorm (#175)
+
+## Host: its storm's clock to every guest on this planet (and at once on a change).
+func _send_storm(scene: Node) -> void:
+	var st = scene.get("storm")
+	if st == null or not is_instance_valid(st):
+		return
+	if not st.has_meta("net_hooked"):
+		st.set_meta("net_hooked", true)
+		st.state_changed.connect(func(_s): if _live() and _mp().is_server(): _snap_storm(st, true))
+	_snap_storm(st, false)
+
+
+func _snap_storm(st: Node, now: bool) -> void:
+	if now:
+		storm_now.rpc(GameFlow.current_planet_id(), str(st.state), float(st.ramp), float(st.in_state_s))
+	else:
+		storm_snap.rpc(GameFlow.current_planet_id(), str(st.state), float(st.ramp), float(st.in_state_s))
+
+
+## Host -> guests: where its storm is (a few times a second).
+@rpc("authority", "call_remote", "unreliable_ordered")
+func storm_snap(planet: String, state: String, ramp: float, t: float) -> void:
+	_apply_storm(planet, state, ramp, t)
+
+
+## Host -> guests: its storm just changed state (reliable, so a short one is never missed).
+@rpc("authority", "call_remote", "reliable")
+func storm_now(planet: String, state: String, ramp: float, t: float) -> void:
+	_apply_storm(planet, state, ramp, t)
+
+
+func _apply_storm(planet: String, state: String, ramp: float, t: float) -> void:
+	var scene := _town()
+	if scene == null or planet != GameFlow.current_planet_id() or not bool(scene.get("lan_shared")):
+		return
+	var st = scene.get("storm")
+	if st != null and is_instance_valid(st):
+		st.net_apply(state, ramp, t)
+
+
+## Guest: this town's storm asks the host when its F11 buttons are pressed.
+func _hook_storm(scene: Node) -> void:
+	var st = scene.get("storm")
+	if st == null or not is_instance_valid(st) or st.net_request.is_valid():
+		return
+	st.net_request = func(start: bool) -> void:
+		if _live() and not _mp().is_server():
+			storm_ask.rpc_id(1, GameFlow.current_planet_id(), start)
+
+
+## Guest -> host: start (or end) the storm on this planet.
+@rpc("any_peer", "call_remote", "reliable")
+func storm_ask(planet: String, start: bool) -> void:
+	if not _mp().is_server() or planet != GameFlow.current_planet_id():
+		return
+	var scene := _town()
+	var st = scene.get("storm") if scene != null else null
+	if st == null or not is_instance_valid(st):
+		return
+	if start:
+		st.start_now()
+	else:
+		st.stop_now()
+
+
+# ------------------------------------------------------------------ the outposts' refineries
+
+var _ref_heard: Dictionary = {}    ## guest: refinery instance id -> the host's blows last heard
+
+
+## The town's refineries: every built outpost's (RemnantOutposts), by node name
+## ("Refinery_<outpost>_<style>": the same in every game).
+static func refineries(scene: Node) -> Array:
+	var ro = scene.get("outposts") if scene != null else null
+	if ro == null or not is_instance_valid(ro) or not ro.has_method("refineries"):
+		return []
+	var out: Array = []
+	for o in ro.outposts:
+		out.append_array(ro.refineries(o))
+	return out
+
+
+## Host -> guests: [name, standing, blows] for each (`only`: just these, else all).
+## The host's own go up straight away to the guests too (hooked on blown).
+func _send_refineries(scene: Node, only: Array) -> void:
+	var rows: Array = []
+	for ref in (only if not only.is_empty() else refineries(scene)):
+		var r := ref as QuantoniumRefinery
+		if not r.has_meta("net_hooked"):
+			r.set_meta("net_hooked", true)
+			r.blown.connect(_on_refinery_blown.bind(r))
+		rows.append([str(r.name), r.alive, r.blows])
+	if not rows.is_empty():
+		refinery_snap.rpc(GameFlow.current_planet_id(), rows)
+
+
+## Host: one of its own went up: the guests hear now, not on the next round.
+func _on_refinery_blown(r: QuantoniumRefinery) -> void:
+	var scene := _town()
+	if scene != null and is_instance_valid(r) and _live() and _mp().is_server() and _link().roster.size() > 1:
+		_send_refineries(scene, [r])
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func refinery_snap(planet: String, rows: Array) -> void:
+	var scene := _town()
+	if scene == null or planet != GameFlow.current_planet_id() or not bool(scene.get("lan_shared")):
+		return
+	var ro = scene.get("outposts")
+	if ro == null or not is_instance_valid(ro):
+		return
+	for row in rows:
+		if not (row is Array) or (row as Array).size() < 3:
+			continue
+		var ref = ro.get_node_or_null(NodePath(str(row[0])))
+		if not (ref is QuantoniumRefinery):
+			continue                     # that outpost is not built here yet: the next snap says
+		var r := ref as QuantoniumRefinery
+		var standing := bool(row[1])
+		var blows := int(row[2])
+		var k := r.get_instance_id()
+		var first := not _ref_heard.has(k)
+		if standing and not r.alive:
+			r.rebuild()
+		elif not standing and r.alive:
+			if first or blows <= int(_ref_heard[k]):
+				r.ruin_now()                 # down before you heard of it: no blast now
+			else:
+				r.blow()                     # it went up just now in the host's game
+		_ref_heard[k] = blows
+
+
+## A guest's town: each refinery here is a copy of the host's.
+func _hook_refineries(scene: Node) -> void:
+	for ref in refineries(scene):
+		var r := ref as QuantoniumRefinery
+		if not r.net_hit.is_valid():
+			r.net_hit = _on_refinery_copy_hit.bind(r)
+
+
+## Your shot on a copy: sent to the host's (a stray in this game is not one there).
+func _on_refinery_copy_hit(amount: float, shooter: Node, r: QuantoniumRefinery) -> void:
+	if not _yours(shooter) or amount <= 0.0 or not r.alive:
+		return
+	hits_sent += 1
+	refinery_hit.rpc_id(1, str(r.name), amount)
+
+
+## Guest -> host: my shot landed on your refinery `key`.
+@rpc("any_peer", "call_remote", "reliable")
+func refinery_hit(key: String, amount: float) -> void:
+	if not _mp().is_server():
+		return
+	var scene := _town()
+	var ro = scene.get("outposts") if scene != null else null
+	var ref = ro.get_node_or_null(NodePath(key)) if ro != null and is_instance_valid(ro) else null
+	if ref is QuantoniumRefinery:
+		(ref as QuantoniumRefinery).hit(clampf(amount, 0.0, 5000.0), _link().bodies.get(_mp().get_remote_sender_id(), null))

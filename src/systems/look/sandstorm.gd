@@ -18,6 +18,15 @@ extends Node
 ##
 ## Numbers: content/look/world.json "storm"; a planet type may change any of it in
 ## types.json (types.<type>.storm). Only the types in on_types get storms.
+##
+## V1 follow-ups (#175):
+##   NPCs see less: Perception.weather_sight, from the storm where the player is
+##     (npc.sight_mult at full strength; under a roof or flown up, much less).
+##   Saved: the clock (state, ramp, time in state, next storm) rides WorldState.storm
+##     for the planet you are on, so a reload or a town reload carries on the storm.
+##   LAN: the host's storm is everyone's on its planet (NetWorld storm_snap). A
+##     guest that hears the host follows it and starts none of its own; its F11
+##     buttons ask the host (net_request). With no host on the planet, its own runs.
 
 signal state_changed(state: String)
 
@@ -49,6 +58,13 @@ var _shelter_want := 0.0
 var _drawn := -1.0           ## the `seen` last pushed to the look
 var _sand_base := 1.0
 var _rng := RandomNumberGenerator.new()
+var planet_id := ""          ## the planet this storm blows on (its save is kept for this one only)
+var net_follow := 0.0        ## LAN guest: seconds left following the host's storm (refreshed by each snap)
+var net_request: Callable = Callable()   ## LAN guest: (start: bool) -> void, asks the host instead
+var _save_left := 0.0
+
+const SAVE_EVERY_S := 1.0
+const NET_FOLLOW_S := 3.0    ## a guest follows the host this long after its last snap
 
 
 ## The storm settings for a planet type (world.json "storm" with the type's own
@@ -82,10 +98,46 @@ func _init() -> void:
 	name = "Sandstorm"
 
 
-func setup(c: Dictionary, seed_value: int = 0) -> void:
+func setup(c: Dictionary, seed_value: int = 0, planet: String = "") -> void:
 	cfg = c
+	planet_id = planet
 	_rng.seed = seed_value if seed_value != 0 else int(Time.get_ticks_usec())
 	next_s = _pick("first_s", 300.0)
+
+
+## Carry on from a saved clock (WorldState.storm), when it is this planet's.
+func restore(d: Dictionary) -> bool:
+	if d.is_empty() or str(d.get("planet", "")) != planet_id:
+		return false
+	var s := str(d.get("state", CLEAR))
+	if not [CLEAR, BUILDING, FULL, FADING].has(s):
+		return false
+	state = s
+	ramp = clampf(float(d.get("ramp", 0.0)), 0.0, 1.0)
+	in_state_s = maxf(0.0, float(d.get("t", 0.0)))
+	next_s = maxf(0.0, float(d.get("next", next_s)))
+	level = smoothstep(0.0, 1.0, ramp)
+	return true
+
+
+func to_save() -> Dictionary:
+	return { "planet": planet_id, "state": state, "ramp": snappedf(ramp, 0.001),
+		"t": snappedf(in_state_s, 0.01), "next": snappedf(next_s, 0.01) }
+
+
+## LAN guest: the host's storm, as its snapshot says. Followed (and none of this
+## game's own started) for NET_FOLLOW_S after the last one.
+func net_apply(s: String, r: float, t: float) -> void:
+	net_follow = NET_FOLLOW_S
+	if not [CLEAR, BUILDING, FULL, FADING].has(s):
+		return
+	ramp = clampf(r, 0.0, 1.0)
+	_set_state(s)
+	in_state_s = maxf(0.0, t)
+
+
+func following_host() -> bool:
+	return net_follow > 0.0
 
 
 ## What the storm draws on (any may be null): the look, the dust, the ground's sand.
@@ -107,6 +159,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+		Perception.weather_sight = 1.0
 	if look != null and is_instance_valid(look):
 		look.set_storm(0.0, {})
 
@@ -114,12 +167,18 @@ func _exit_tree() -> void:
 ## Start a storm now (F11 > Game), from wherever it is: clear builds from nothing,
 ## a fading storm builds back up from where it got to, a storm already up carries on.
 func start_now() -> void:
+	if net_request.is_valid() and following_host():    # a LAN guest asks the host's storm
+		net_request.call(true)
+		return
 	if state == CLEAR or state == FADING:
 		_set_state(BUILDING)
 
 
 ## End it now: fade out from wherever it is.
 func stop_now() -> void:
+	if net_request.is_valid() and following_host():    # a LAN guest asks the host's storm
+		net_request.call(false)
+		return
 	if state == BUILDING or state == FULL:
 		_set_state(FADING)
 
@@ -133,8 +192,9 @@ func step(dt: float) -> void:
 	in_state_s += dt
 	match state:
 		CLEAR:
-			next_s -= dt
-			if next_s <= 0.0:
+			if net_follow <= 0.0:        # a LAN guest following the host starts none of its own
+				next_s -= dt
+			if next_s <= 0.0 and net_follow <= 0.0:
 				_set_state(BUILDING)
 		BUILDING:
 			ramp = minf(1.0, ramp + dt / maxf(0.1, float(cfg.get("build_s", 50.0))))
@@ -151,7 +211,20 @@ func step(dt: float) -> void:
 	level = smoothstep(0.0, 1.0, ramp)
 	_step_shelter(dt)
 	seen = level * height_share() * (1.0 - _sheltered * (1.0 - float(cfg.get("indoors", 0.15))))
+	net_follow = maxf(0.0, net_follow - dt)
+	if current == self:
+		Perception.weather_sight = sight_mult()
+	_save_left -= dt
+	if _save_left <= 0.0:
+		_save_left = SAVE_EVERY_S
+		WorldState.storm = to_save()
 	_draw()
+
+
+## How far NPCs see now, as a share of their usual range: the storm where the
+## player is (seen: so less under a roof, none flown up), npc.sight_mult at full.
+func sight_mult() -> float:
+	return lerpf(1.0, float(cfg.get("npc", {}).get("sight_mult", 1.0)), seen)
 
 
 ## 1 on the ground, 0 once flown up past altitude_gone_m (or on the way to space).
@@ -195,6 +268,8 @@ func _set_state(s: String) -> void:
 	state = s
 	in_state_s = 0.0
 	changes += 1
+	WorldState.storm = to_save()
+	_save_left = SAVE_EVERY_S
 	state_changed.emit(s)
 
 

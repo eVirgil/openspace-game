@@ -293,9 +293,10 @@ func _physics_process(_dt: float) -> void:
 	var p: Node3D = demo._player if demo != null else null
 	if p == null:
 		return
+	var spots := NetSession.players_here(p)      # LAN: every player here, not only the host
 	for g in people:
 		if is_instance_valid(g) and not g.dead:
-			var far: bool = g.global_position.distance_to(p.global_position) > WAKE_DIST
+			var far: bool = NetSession.nearest_m(g.global_position, spots) > WAKE_DIST
 			g.process_mode = Node.PROCESS_MODE_DISABLED if far else Node.PROCESS_MODE_INHERIT
 	people = people.filter(func(g): return is_instance_valid(g))
 

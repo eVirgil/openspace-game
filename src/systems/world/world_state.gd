@@ -68,6 +68,7 @@ static var heist: Dictionary = {}          ## issue #306: the heist on: { run, s
 static var control: Dictionary = {}        ## issue #187: who holds each outpost, and the supply run out (Territory)
 static var map_waypoint: Dictionary = {}   ## the F11 map's waypoint: { id, label, target, planet, arrive } (GlobeMap)
 static var objective_pin := ""             ## the job the player made the waypoint in the Ledger ("" = most urgent; Objective.pin)
+static var storm: Dictionary = {}          ## issue #175: the sandstorm's clock on the planet you are on (Sandstorm.to_save); {} = none yet
 static var loads := 0                      ## how many times the world was reset or loaded (a LAN guest then waits for the host's jobs, NetJobs)
 
 ## Issue #303: called (with a reason) whenever the game must be saved right now: the
@@ -99,6 +100,7 @@ static func reset() -> void:
 	day_moved_at = 0.0
 	jobs_taken = {}
 	clock = 0.0
+	storm = {}
 	_cooldowns = {}
 	inventory = Inventory.new()
 	names = NameBook.new()
@@ -1309,6 +1311,7 @@ static func to_save() -> Dictionary:
 		"heist": heist.duplicate(true),
 		"map_waypoint": map_waypoint.duplicate(),
 		"objective_pin": objective_pin,
+		"storm": storm.duplicate(),
 	}
 
 
@@ -1323,6 +1326,7 @@ static func from_save(d: Dictionary) -> void:
 	day_pick = str(d.get("day_pick", "auto"))          # issue #381: older saves are on Auto
 	day_step = int(d.get("day_step", 0))
 	day_moved_at = float(d.get("day_moved_at", 0.0))
+	storm = d.get("storm", {}).duplicate() if d.get("storm", {}) is Dictionary else {}
 	jobs_taken = d.get("jobs_taken", {}).duplicate()
 	clock = float(d.get("clock", 0.0))
 	inventory = Inventory.new()
