@@ -2210,7 +2210,8 @@ func _add_storm() -> void:
 	if c.is_empty():
 		return
 	storm = Sandstorm.new()
-	storm.setup(c)
+	storm.setup(c, 0, GameFlow.current_planet_id())
+	storm.restore(WorldState.storm)       # a saved or reloaded town carries on its storm
 	add_child(storm)
 	var sand: ShaderMaterial = terrain.material if _desert_dressed and terrain != null and terrain.material is ShaderMaterial else null
 	storm.attach(look if use_look else null, dust, sand)

@@ -2,6 +2,23 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Sandstorms, V1: shared over LAN, saved, and the guards can't see you in them (2026-11-28)
+
+- **The guards and locals see less in a storm.** At full strength they spot you
+  at under half their usual range: a gate guard who sees you at 32 m sees you at
+  about 14 m. A speeder or ship is seen at 90 m instead of 200 m. Under a roof or
+  flown up out of the storm, they see you as they always do.
+- **LAN: one storm for everyone.** On a planet the host is on, the host's storm
+  is everyone's, building, blowing and fading together. A guest's "Start a
+  sandstorm now" / "End it" buttons work the host's storm. On a planet the host
+  isn't on, a guest gets their own.
+- **Saved.** Quitting mid-storm and loading back in carries on the same storm,
+  and the countdown to the next one carries on too (it used to start clear, 5 to
+  12 minutes off, every load).
+- **Checked on the Mac:** a full storm costs nothing you can measure. In the town
+  at your graphics settings, the frame was 31.6 to 32.6 ms with or without a storm,
+  the GPU about 7 ms either way, and a storm adds 6 to 100 draws to about 4,700.
+
 ## An asteroid field in the red system (2026-11-28)
 
 - **The asteroid field**, the red system's third place: a few hundred rocks
