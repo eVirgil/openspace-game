@@ -80,6 +80,7 @@ var land_time := 0.18
 var smoothing := 14.0          ## per second; higher = snappier joints
 var pelvis_y := PELVIS_Y
 var pelvis_x := 0.0            ## issue #87: side-to-side hip shift (metres, + = model's left)
+var pelvis_z := 0.0            ## the hips forward / back (metres, + = forward): FloatDances only
 ## Sprint slide (issue #65): 0 = not sliding, 1 = full slide pose. It ramps (on top
 ## of the joint smoothing) so sprint -> slide -> sprint never pops.
 var slide_w := 0.0
@@ -107,8 +108,10 @@ var states_seen := {}          ## for tests/traces: every state name entered
 ##   aim_pitch:   radians, + is up (aim modes bend the chest toward it)
 ##   twist:       degrees of chest yaw the caller adds (sword swings)
 ##   perform:     issue #261: a performer's set ("dj", "drum", "bass"; ClubMoves), at `bpm`
-## Returns { joints: {name: Vector3 deg}, pelvis_y: float, pelvis_x: float, state: String,
-##   hands / reach: a performer's hands on their instrument (ClubMoves) }
+##   dance_style: with `dance`, one of FloatDances.STYLES (else the cantina dance)
+## Returns { joints: {name: Vector3 deg}, pelvis_y: float, pelvis_x: float, pelvis_z: float,
+##   state: String, hands / reach: a performer's hands on their instrument (ClubMoves)
+##   or a dancer's on their own body (FloatDances) }
 ## Issue #540: with `share_out` step returns the same dictionary every call and its
 ## `joints` is the animator's own (no copy of every joint per step): for a caller
 ## that reads them at once and changes nothing (NpcBody). Else new ones, as before.
@@ -189,10 +192,12 @@ func step(dt: float, inp: Dictionary) -> Dictionary:
 		_cur[j] = (_cur.get(j, v) as Vector3).lerp(v, kl if LEG_JOINTS.has(j) else k)
 	pelvis_y = lerpf(pelvis_y, target.pelvis_y, kl)
 	pelvis_x = lerpf(pelvis_x, target.pelvis_x, k)
+	pelvis_z = lerpf(pelvis_z, float(target.get("pelvis_z", 0.0)), k)
 	var out := _out if share_out else {}
 	out["joints"] = _cur if share_out else _cur.duplicate()
 	out["pelvis_y"] = pelvis_y
 	out["pelvis_x"] = pelvis_x
+	out["pelvis_z"] = pelvis_z
 	out["state"] = "DANCE" if dancing else ("PERFORM" if performing != "" else ("CLIMB" if climb_w > 0.5 else state_name()))
 	out["dance_yaw"] = float(target.get("yaw", 0.0))
 	out["hands"] = target.get("hands", {})
@@ -401,7 +406,11 @@ static func sit_pose() -> Dictionary:
 	return { "joints": j, "pelvis_y": ANKLE_ABOVE_SOLE + THIGH * cos(h) + SHIN * cos(shin) - HIP_Y }
 
 
-static func dance_pose(seconds: float) -> Dictionary:
+## The cantina dance at `seconds`, or with `style` one of FloatDances.STYLES, that
+## low-gravity dance (same 20 s loop; it adds pelvis_z, hands and reach).
+static func dance_pose(seconds: float, style: String = "") -> Dictionary:
+	if style != "" and FloatDances.is_style(style):
+		return FloatDances.pose(style, seconds)
 	var t := fposmod(seconds, DANCE_LOOP_S)
 	var i := int(t / DANCE_SEG_S) % DANCE_MOVES
 	var u := t - float(i) * DANCE_SEG_S
@@ -541,7 +550,7 @@ static func _smooth01(x: float) -> float:
 
 func _target(inp: Dictionary, speed: float, crouch: bool, vy: float) -> Dictionary:
 	if bool(inp.get("dance", false)):
-		return dance_pose(dance_time)
+		return dance_pose(dance_time, str(inp.get("dance_style", "")))
 	if str(inp.get("perform", "")) != "":
 		return ClubMoves.pose(str(inp.perform), perform_time, float(inp.get("bpm", 110.0)))
 	var j := {}

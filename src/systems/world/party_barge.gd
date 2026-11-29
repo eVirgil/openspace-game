@@ -71,7 +71,7 @@ var home := Vector3.ZERO
 var travelled := 0.0
 var boss_hp := 400.0
 var party_frames := 0                 ## frames the crowd and band were animated (traces)
-var people: Array = []                ## { node, body, look, hit, deck, kind, perform, spot, yaw, off, hp, dead, back_at, fall, ragdoll, fighter, armed, groove }
+var people: Array = []                ## { node, body, look, hit, deck, kind, perform, spot, yaw, off, hp, dead, back_at, fall, ragdoll, fighter, armed, groove, style (a FloatDances dance, or "") }
 var band: Array = []                  ## the performers: the band on top, the DJ below
 var boss: Node3D
 var console_spot := Vector3.ZERO      ## local: where you stand at the panel
@@ -674,15 +674,16 @@ func _plan_people() -> void:
 	# keep dancing when a fight starts (_provoke).
 	var share := clampf(float(cfg.get("armed_share", 1.0)), 0.0, 1.0)
 	var dancers := [0]
-	var add := func(look_id: String, at: Vector3, deck: String, kind: String, yaw: float, perform: String, groove := false) -> void:
+	var add := func(look_id: String, at: Vector3, deck: String, kind: String, yaw: float, perform: String, groove := false, style := "") -> void:
 		var armed := true
 		if kind == "dancer":
 			armed = floori((dancers[0] + 1) * share) > floori(dancers[0] * share)
 			dancers[0] += 1
-		_pending.append({ "look": look_id, "at": at, "deck": deck, "kind": kind, "yaw": yaw, "perform": perform, "armed": armed, "groove": groove })
+		_pending.append({ "look": look_id, "at": at, "deck": deck, "kind": kind, "yaw": yaw, "perform": perform, "armed": armed, "groove": groove, "style": style })
 	# The crowd stands where 'crowd_spots' puts them (on both dance floors, round
 	# every table, at the bow), each facing what it names; "groove" ones dance in
-	# place like the guards, the rest dance the cantina's dance. Without spots, a
+	# place like the guards, a FloatDances style (or "float", one picked by the
+	# spot) dances that low-gravity dance, the rest the cantina's. Without spots, a
 	# count a deck at random clear spots ('crowd').
 	var spots: Array = cfg.get("crowd_spots", [])
 	for i in spots.size():
@@ -695,7 +696,9 @@ func _plan_people() -> void:
 		if s.has("face"):
 			var f: Array = s.face
 			yaw = atan2(float(f[0]) - at.x, float(f[1]) - at.z)
-		add.call(str(looks[i % looks.size()]), at, deck, "dancer", yaw, "", str(s.get("move", "dance")) == "groove")
+		var move := str(s.get("move", "dance"))
+		var style := FloatDances.pick(i * 7 + 3) if move == "float" else (move if FloatDances.is_style(move) else "")
+		add.call(str(looks[i % looks.size()]), at, deck, "dancer", yaw, "", move == "groove", style)
 	if spots.is_empty():
 		for i in int(crowd.get("top", 12)):
 			add.call(looks[i % looks.size()], _free_spot("top"), "top", "dancer", INF, "")
@@ -729,6 +732,7 @@ func _build_party() -> void:
 	var p := _add_person(s.look, s.at, s.deck, s.kind, s.yaw)
 	p.armed = s.armed
 	p.groove = s.groove
+	p.style = str(s.get("style", ""))
 	if s.perform != "":
 		p.perform = s.perform
 		band.append(p)
@@ -783,7 +787,7 @@ func _add_person(look_id: String, at: Vector3, deck: String, kind: String, yaw :
 		holder.add_child(body)
 	var p := { "node": holder, "body": body, "look": look_id, "deck": deck, "kind": kind, "perform": "", "off": _rng.randf() * 30.0,
 		"spot": at, "yaw": holder.rotation.y, "beat": 0.0, "hp": float(cfg.get("person_hp", 60)), "dead": false,
-		"back_at": 0.0, "fall": 0.0, "rest": body.transform, "ragdoll": null, "fighter": null, "armed": true, "groove": false }
+		"back_at": 0.0, "fall": 0.0, "rest": body.transform, "ragdoll": null, "fighter": null, "armed": true, "groove": false, "style": "" }
 	p.hit = _hit_for(p)
 	people.append(p)
 	return p
@@ -918,14 +922,17 @@ func _animate(dt: float) -> void:
 				(joints.pelvis as Node3D).position = Vector3(0.0, float(cp.pelvis_y), 0.0)
 			body.rotation.y = 0.0
 		elif p.kind == "dancer" and not p.groove:
-			var pose: Dictionary = BodyAnimatorT.dance_pose(t)
+			var pose: Dictionary = BodyAnimatorT.dance_pose(t, str(p.style))
 			for jn in pose.joints:
 				if joints.has(jn):
 					(joints[jn] as Node3D).rotation_degrees = pose.joints[jn]
 			if joints.has("pelvis"):
 				(joints.pelvis as Node3D).position.y = float(pose.pelvis_y)
 				(joints.pelvis as Node3D).position.x = float(pose.pelvis_x)
+				(joints.pelvis as Node3D).position.z = float(pose.get("pelvis_z", 0.0))
 			body.rotation.y = float(pose.yaw)
+			if str(p.style) != "":
+				FloatDances.reach_hands(kit, body, joints, pose)
 		elif p.kind == "band" and p.perform != "":
 			_perform(p, joints, _t, bpm, kit)
 		else:
