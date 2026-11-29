@@ -60,9 +60,11 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "AI and NPC voice settings"
 	title.add_theme_font_size_override("font_size", 18)
+	title.name = "Title"
 	v.add_child(title)
 	_ai_on = CheckButton.new()
-	_ai_on.text = "AI characters (off: written lines and a topic menu)"
+	_ai_on.text = "AI characters"
+	_ai_on.tooltip_text = "Off: written lines and a topic menu."
 	_ai_on.toggled.connect(set_ai_enabled)
 	v.add_child(_ai_on)
 	_mode = OptionButton.new()
@@ -112,6 +114,7 @@ func _ready() -> void:
 		var btn := Button.new()
 		btn.text = b[0]
 		btn.pressed.connect(b[1])
+		btn.name = b[0]
 		h.add_child(btn)
 	_result = Label.new()
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -175,6 +178,11 @@ func embed_into(parent: Control, settings_panel) -> void:
 	_content.get_parent().remove_child(_content)
 	parent.add_child(_content)
 	host = settings_panel
+	# The menu has the section's name on its bar and its own way out.
+	for n in ["Title", "Close"]:
+		var c := _content.find_child(n, true, false) as Control
+		if c != null:
+			c.visible = false
 	visible = false
 	_load()
 

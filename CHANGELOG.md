@@ -2,6 +2,22 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## A new pause menu (2026-11-29)
+
+- **A rail of buttons down the left edge** replaces the row of tabs: Map, Ledger,
+  Game, Player, Standing and Options, each with its icon, then Save and Resume at
+  the foot. F11 opens the rail alone with the game dimmed behind it; picking a
+  button slides that menu out beside it, and picking it again folds it back. M
+  and I still open straight on the Map and the Ledger.
+- **Every menu is a short list of sections,** each a bar with an icon and a few
+  words on what is inside. A click opens one, and only one is open at a time.
+  The long notes are gone: one short line where it matters, the rest when you
+  hover a row.
+- **The Ledger's quests are sorted by type:** Story & jobs, Side quests, Outposts
+  and Races, each a button with its icon and how many are open. Pick one and the
+  list shows that type's open quests, then the completed ones.
+- In a story save, a section you can not change says so on its bar.
+
 ## The rave dancers get their own look (2026-11-29)
 
 - **Three dancers in the lava moon's VIP room**, each on her own podium in her own

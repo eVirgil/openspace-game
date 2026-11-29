@@ -1,22 +1,30 @@
 class_name DevSettingsPanel
 extends CanvasLayer
-## F11 in the town: the game's settings. Opening it pauses the game and frees
-## the mouse; closing it resumes and saves (when the bar saves). Six pages:
+## F11 in the town: the game's menu. Opening it pauses the game, dims it and frees
+## the mouse; closing it resumes and saves (when the bar saves).
+##
+## A rail of buttons runs down the left edge, one a page, each with an icon
+## (content/look/menu.json: the pages, their icons and every size). Picking one
+## slides that page's panel out beside the rail; picking it again folds it back.
+## F11 opens the rail alone; M and I open straight on the Map and the Ledger. Save
+## and Resume sit at the rail's foot. A page is a short list of sections, each a
+## bar with an icon that opens to its rows, one open at a time (_group):
 ##   Map       a globe of the planet with every place that stays put, you and the
 ##             waypoint, click one for a waypoint; the places off planet beside it
 ##             (GlobeMap; M opens it)
 ##   Ledger    what you own on the left, the story and your jobs on the right, each
 ##             with a waypoint button (InventoryPanel; I opens it)
-##   Game      respawn (back where you started), the main story's chapter (issue
-##             #64), time of day, a sandstorm now (#175), game speed, credits, the space fight switch, the
-##             home town's layout, new game
+##   Game      respawn (back where you started), play with friends, the two saves,
+##             the main story's chapter (issue #64), time of day and a sandstorm
+##             now (#175), the dev tools (game speed, credits, the space fight
+##             switch, the home town's layout), new game
 ##   Player    the outfit from the kit pieces (CharacterBuilder, issue #48), then
-##             god mode, heal, jetpack, teleport and guard debug
+##             the cheats: god mode, heal, jetpack, teleport and guard debug
 ##   Standing  faction standing, each individual's trust / mood / tab, and every
 ##             world flag the content reads
 ##   Options   the HUD's colour (issue #52) and text size (issue #71), volume
-##             (issue #16), indirect light, the AI characters' brain (issue #80)
-##             and every key
+##             (issue #16), graphics, the AI characters' brain (issue #80) and
+##             every key
 ##
 ## Everything writes to the same places the game does (WorldState, the npc's
 ## Relationship, the look), so the cantina owner, rumors and checkpoint react as if
@@ -24,18 +32,31 @@ extends CanvasLayer
 ##
 ## A story save earns what free roam hands out: there the controls that would give
 ## it (credits, the space fight switch, standing and trust, god mode, heal, the
-## jetpack, endless fuel, teleport, guard senses, flags) are greyed out, each page
-## saying why. Game speed, the look, HUD, sound, the AI brain and the smuggler's
-## own outfit stay the player's. A stuck player may still skip ahead a chapter,
-## after a warning that points them at the characters first.
+## jetpack, endless fuel, teleport, guard senses, flags) are greyed out, their
+## section's bar saying so. Game speed, the look, HUD, sound, the AI brain and the
+## smuggler's own outfit stay the player's. A stuck player may still skip ahead a
+## chapter, after a warning that points them at the characters first.
 
+signal section_opened                 ## a section's rows came into view (the outfit preview waits for its own)
+
+const MenuIcons := preload("res://src/ui/menu_icons.gd")
 const MOODS := ["wary", "warm", "amused", "irritated"]
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0]
 const TownLayoutScript := preload("res://src/systems/world/town_layout.gd")
 
 var demo                              ## town_demo.gd
-var _panel: PanelContainer
-var tabs: TabContainer               ## issue #80: open_tab() picks one by title
+var _panel: PanelContainer            ## the page's panel, right of the rail
+var tabs: TabContainer               ## the pages (its own tab bar is hidden: the rail picks); open_tab() picks one by title
+var _shade: ColorRect                 ## the game, dimmed
+var _rail: PanelContainer             ## the buttons down the left edge
+var _rail_buttons: Array[Button] = []  ## one a page, in the pages' order
+var _slot: Control                    ## clips the page's panel while it slides out
+var _head_icon: TextureRect           ## the open page's icon, title and key
+var _head_title: Label
+var _head_key: Label
+var _collapsed := false               ## only the rail shows (F11 opens like this)
+var _slide: Tween
+var _groups: Array = []               ## every section: { head, body, hint, lock, box }
 var _was_mouse := Input.MOUSE_MODE_VISIBLE
 var _refreshers: Array[Callable] = []  ## each puts the live value back into its control
 var _hour: HSlider
@@ -88,35 +109,178 @@ const STUCK_WARNING := "If you are stuck, ask the interactive NPCs for advice, t
 func _ready() -> void:
 	layer = 9
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var edge := MenuIcons.n("edge", 10.0)
+	_shade = ColorRect.new()
+	_shade.color = Color(0, 0, 0, MenuIcons.n("shade", 0.6))
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_shade)
+	# The rail: the pages, then Save and Resume at its foot.
+	_rail = PanelContainer.new()
+	_rail.anchor_bottom = 1.0
+	_rail.offset_left = edge
+	_rail.offset_top = edge
+	_rail.offset_bottom = -edge
+	_rail.add_theme_stylebox_override("panel", _glass(8))
+	add_child(_rail)
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 4)
+	_rail.add_child(rv)
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.add_theme_font_size_override("font_size", 18)
+	rv.add_child(title)
+	rv.add_child(HSeparator.new())
+	var pages: Array = MenuIcons.cfg().get("pages", [])
+	for i in pages.size():
+		var pg: Dictionary = pages[i]
+		var b := _rail_button(str(pg.get("title", "")), str(pg.get("icon", "")))
+		b.toggle_mode = true
+		if str(pg.get("key", "")) != "":
+			b.tooltip_text = "[%s]" % str(pg.key)
+		b.pressed.connect(_rail_pick.bind(i))
+		rv.add_child(b)
+		_rail_buttons.append(b)
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(gap)
+	rv.add_child(HSeparator.new())
+	var save := _rail_button("Save", str(MenuIcons.cfg().get("save", "save")))
+	save.pressed.connect(_save)
+	rv.add_child(save)
+	var resume := _rail_button("Resume", str(MenuIcons.cfg().get("resume", "resume")))
+	resume.tooltip_text = "[F11] or [Esc]"
+	resume.pressed.connect(close)
+	rv.add_child(resume)
+	# The page: clipped by its slot, which widens to slide it out.
+	_slot = Control.new()
+	_slot.clip_contents = true
+	_slot.anchor_bottom = 1.0
+	_slot.offset_top = 0.0
+	_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slot.visible = false
+	add_child(_slot)
 	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.anchor_bottom = 1.0
+	_panel.offset_top = edge
+	_panel.offset_bottom = -edge
+	_panel.add_theme_stylebox_override("panel", _glass(14))
+	_slot.add_child(_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_panel.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	v.add_child(head)
+	_head_icon = TextureRect.new()
+	_head_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	head.add_child(_head_icon)
+	_head_title = Label.new()
+	_head_title.add_theme_font_size_override("font_size", 20)
+	_head_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_head_title)
+	_head_key = Label.new()
+	_head_key.modulate.a = 0.6
+	head.add_child(_head_key)
+	v.add_child(HSeparator.new())
+	tabs = TabContainer.new()
+	tabs.tabs_visible = false
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.set_meta("retro_off", true)         # no box of its own inside the page's
+	tabs.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	tabs.tab_changed.connect(func(_i): _sync_page())
+	v.add_child(tabs)
 	_fit()
+	visible = false
+
+
+## Dark glass for the rail and the page (RetroSkin gives it the glowing rim).
+func _glass(pad: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.07, 0.06, 0.06, 0.96)
 	sb.border_color = Color("#b08e50")
 	sb.set_border_width_all(1)
-	for side in ["left", "right", "top", "bottom"]:
-		sb.set("content_margin_" + side, 14)
-	_panel.add_theme_stylebox_override("panel", sb)
-	add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	_panel.add_child(v)
-	var title := Label.new()
-	title.text = "Settings  [F11]"
-	title.add_theme_font_size_override("font_size", 18)
-	v.add_child(title)
-	tabs = TabContainer.new()
-	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(tabs)
-	var h := HBoxContainer.new()
-	v.add_child(h)
-	for b in [["Save now", _save], ["Close", close]]:
-		var btn := Button.new()
-		btn.text = b[0]
-		btn.pressed.connect(b[1])
-		h.add_child(btn)
-	visible = false
+	sb.set_content_margin_all(pad)
+	return sb
+
+
+## One of the rail's buttons: its icon, then its name.
+func _rail_button(text: String, icon: String) -> Button:
+	var b := Button.new()
+	b.text = " " + text
+	b.icon = MenuIcons.tex(icon)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, MenuIcons.n("button_h", 36.0))
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("retro_icon_tint", true)
+	return b
+
+
+## A rail button was clicked: its page slides out, or folds back when it is the
+## one showing.
+func _rail_pick(i: int) -> void:
+	if not _collapsed and tabs.current_tab == i:
+		collapse()
+	else:
+		show_page(i)
+
+
+## Show page `i` beside the rail.
+func show_page(i: int) -> void:
+	if i < 0 or i >= tabs.get_tab_count():
+		_sync_page()
+		return
+	_collapsed = false
+	if tabs.current_tab != i:
+		tabs.current_tab = i            # tab_changed syncs
+	else:
+		_sync_page()
+
+
+## Fold the page back: the rail alone.
+func collapse() -> void:
+	_collapsed = true
+	_sync_page()
+
+
+## A page's line in menu.json, by its title ({} when it has none).
+func _page_cfg(title: String) -> Dictionary:
+	for pg in MenuIcons.cfg().get("pages", []):
+		if str(pg.get("title", "")) == title:
+			return pg
+	return {}
+
+
+## The rail's lit button, the page's heading and the slot's width, from the page
+## that is open (or none: collapsed).
+func _sync_page() -> void:
+	var at := tabs.current_tab if tabs != null else -1
+	var showing := not _collapsed and at >= 0
+	for i in _rail_buttons.size():
+		_rail_buttons[i].set_pressed_no_signal(showing and i == at)
+	if showing:
+		var title := tabs.get_tab_title(at)
+		var pg := _page_cfg(title)
+		_head_title.text = title
+		_head_icon.texture = MenuIcons.tex(str(pg.get("icon", "")))
+		_head_icon.modulate = RetroUI.accent
+		_head_key.text = "[%s]" % str(pg.key) if str(pg.get("key", "")) != "" else ""
+	_fit()
+	if not is_inside_tree():
+		return
+	var to := _slot.offset_left + (_panel.offset_right + MenuIcons.n("edge", 10.0) if showing else 0.0)
+	if _slide != null and _slide.is_valid():
+		_slide.kill()
+	if not visible or DisplayServer.get_name() == "headless":
+		_slot.offset_right = to
+		_slot.visible = showing
+		return
+	if showing:
+		_slot.visible = true
+	_slide = create_tween()
+	_slide.tween_property(_slot, "offset_right", to, MenuIcons.n("slide_s", 0.14)) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if not showing:
+		_slide.tween_callback(func(): _slot.visible = false)
 
 
 ## The pages themselves, made the first time the panel opens (issue #121: they cost
@@ -136,6 +300,7 @@ func _build_tabs() -> void:
 	_saves_page(game)
 	_story_page(game)
 	_world_page(game)
+	_tools_page(game)
 	_new_game_page(game)
 	tabs.add_child(game.get_parent())
 	var player := _tab("Player")
@@ -179,7 +344,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		page = "Ledger"
 	if page == "":
 		return
-	if visible and tabs.get_tab_title(tabs.current_tab) == page:
+	if visible and not _collapsed and tabs.get_tab_title(tabs.current_tab) == page:
 		close()
 	else:
 		open_tab(page)
@@ -232,7 +397,7 @@ func _watch_cruiser(dt: float) -> void:
 
 
 func _map_open() -> bool:
-	return visible and tabs != null and _map_page != null and tabs.get_current_tab_control() == _map_page
+	return visible and not _collapsed and tabs != null and _map_page != null and tabs.get_current_tab_control() == _map_page
 
 
 ## How white the cruiser's row is right now (0 = its own colour), pulsing twice a
@@ -269,28 +434,29 @@ func toggle() -> void:
 
 
 ## Issue #80: open on a page by its title, or on the page holding a section
-## anchored by that name ("LLM": F10 lands on Options, scrolled to the AI brain).
+## anchored by that name ("LLM": F10 lands on Options, with the AI brain's
+## section open).
 func open_tab(title: String) -> void:
 	open()
 	var at: Control = _anchors.get(title, null)
 	for i in tabs.get_tab_count():
 		var page := tabs.get_tab_control(i)
 		if tabs.get_tab_title(i) == title or (at != null and page.is_ancestor_of(at)):
-			tabs.current_tab = i
-			if at != null and page is ScrollContainer:
-				var scroll := page as ScrollContainer
-				(func():
-					if is_instance_valid(scroll) and is_instance_valid(at):
-						scroll.ensure_control_visible(at)).call_deferred()
+			show_page(i)
+			if at != null:
+				_open_group(_group_of(at), true)
 			return
 
 
+## F11: the rail alone, the game paused behind it. A page comes out when its
+## button (or open_tab) picks it.
 func open() -> void:
 	if visible:
 		return
 	_build_tabs()
-	_fit()
+	_collapsed = true
 	visible = true
+	_sync_page()
 	_was_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
@@ -306,18 +472,30 @@ func close() -> void:
 	_save()
 
 
-## The panel's size: SIZE, or the window less a margin when that is smaller (a
-## big text size on a small window), so the tabs and the buttons stay on screen.
+## The widest a page's panel is when its menu.json line gives no width.
 const SIZE := Vector2(760, 620)
 
 
+## Place the rail and the page: the rail rail_width wide, the page its own width
+## (menu.json), or what the window leaves when that is less (a big text size on a
+## small window).
 func _fit() -> void:
-	var vp := get_viewport().get_visible_rect().size if is_inside_tree() else SIZE
-	var half := Vector2(minf(SIZE.x, vp.x - 24.0), minf(SIZE.y, vp.y - 24.0)) * 0.5
-	_panel.offset_left = -half.x
-	_panel.offset_right = half.x
-	_panel.offset_top = -half.y
-	_panel.offset_bottom = half.y
+	var vp := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1200, 675)
+	var edge := MenuIcons.n("edge", 10.0)
+	var rail_w := minf(MenuIcons.n("rail_width", 172.0), vp.x * 0.4)
+	_rail.offset_right = edge + rail_w
+	# The slot starts at the rail's edge and the page sits `gap` into it, so the
+	# page's glow is not clipped on its left.
+	var gap := MenuIcons.n("gap", 8.0)
+	var left := edge + rail_w
+	var grow := _slot.offset_right - _slot.offset_left
+	_slot.offset_left = left
+	_slot.offset_right = left + grow
+	var want := SIZE.x
+	if tabs != null and tabs.current_tab >= 0:
+		want = float(_page_cfg(tabs.get_tab_title(tabs.current_tab)).get("width", SIZE.x))
+	_panel.offset_left = gap
+	_panel.offset_right = gap + maxf(120.0, minf(want, vp.x - left - gap - edge))
 
 
 ## Pull every control back from the live game (it changes while the panel is shut).
@@ -330,8 +508,8 @@ func refresh() -> void:
 	_lock_for_story()
 
 
-## Grey out every control a story save has to earn in play, and show each page's
-## note saying so; free roam gets them all back.
+## Grey out every control a story save has to earn in play, and show each
+## section's lock saying so; free roam gets them all back.
 func _lock_for_story() -> void:
 	var locked := WorldState.story_mode()
 	for c in _cheats:
@@ -341,6 +519,8 @@ func _lock_for_story() -> void:
 			c.set("editable", not locked)   # sliders, spin boxes, line edits
 	for n in _story_notes:
 		n.visible = locked
+	for g in _groups:
+		_paint_group(g)
 
 
 ## Register a control _lock_for_story greys out in a story save. Returns it.
@@ -349,14 +529,10 @@ func _cheat(c: Control) -> Control:
 	return c
 
 
-## A page's line on what a story save keeps for play, hidden in free roam.
-func _story_note(v: VBoxContainer, text: String) -> void:
-	var l := Label.new()
-	l.text = "Story save: " + text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+## A line only a story save shows (hidden in free roam), small and dim.
+func _story_note(v: Control, text: String) -> void:
+	var l := _note(v, text)
 	l.visible = false
-	v.add_child(l)
 	_story_notes.append(l)
 
 
@@ -485,7 +661,7 @@ func _map_tab() -> Control:
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
 	side_scroll.add_child(side)
-	_section(side, GlobeMap.line("off_planet"))
+	_heading(side, GlobeMap.line("off_planet"))
 	_off_box = VBoxContainer.new()
 	side.add_child(_off_box)
 	# The legend in its groups (map.json "legend_groups": you and the vehicles,
@@ -493,7 +669,7 @@ func _map_tab() -> Control:
 	# place of its kind, centred, as the waypoint.
 	_legend = []
 	for g in GlobeMap.cfg().get("legend_groups", []):
-		_section(side, str(g.get("title", "")))
+		_heading(side, str(g.get("title", "")))
 		for row in g.get("rows", []):
 			_legend_row(side, str(row))
 	var gap := Control.new()
@@ -1146,10 +1322,11 @@ func map_pick(pin: Dictionary) -> void:
 
 # ------------------------------------------------------------------ world
 
-func _world_page(v: VBoxContainer) -> void:
-	_section(v, "Time of day")
+func _world_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Time and weather", "time", "Time of day, sandstorms")
 	# LAN: the host sets the time of day for everyone; a guest sees a line instead.
 	var tod := VBoxContainer.new()
+	tod.add_theme_constant_override("separation", 6)
 	v.add_child(tod)
 	var hosts := Label.new()
 	hosts.text = NetSession.label("lighting_host")
@@ -1161,7 +1338,8 @@ func _world_page(v: VBoxContainer) -> void:
 	_hour.min_value = 0.0
 	_hour.max_value = 24.0
 	_hour.step = 0.25
-	_hour.custom_minimum_size = Vector2(380, 0)
+	_hour.custom_minimum_size = Vector2(280, 0)
+	_hour.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hour_label = Label.new()
 	_hour_label.custom_minimum_size = Vector2(110, 0)
 	# Issue #381: Auto moves the day on by itself (DayClock); a preset fixes it.
@@ -1197,12 +1375,8 @@ func _world_page(v: VBoxContainer) -> void:
 			refresh())
 		presets.add_child(btn)
 		buttons.append(btn)
-	_row(tod, "Preset", presets)
-	var day_note := Label.new()
-	day_note.text = "Story save: the chapters set the time of day; it is yours to pick once the cruiser is won."
-	day_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	day_note.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	tod.add_child(day_note)
+	_row(tod, "Jump to", presets)
+	var day_note := _note(tod, "The story sets the time of day until the cruiser is won.")
 	_refreshers.append(func():
 		var h: float = demo.look.hour if demo.look != null and demo.look.hour >= 0.0 else \
 			(demo.look.hour_of(demo.preset) if demo.look != null else 0.0)
@@ -1217,10 +1391,9 @@ func _world_page(v: VBoxContainer) -> void:
 		day_note.visible = locked)
 
 	# Issue #175: a sandstorm now, so it can be checked without waiting for one.
-	_section(v, "Weather")
 	var weather := HBoxContainer.new()
 	var storm_go := Button.new()
-	storm_go.text = "Start a sandstorm now"
+	storm_go.text = "Start"
 	storm_go.pressed.connect(func():
 		var st = demo.get("storm") if demo != null else null
 		if st != null:
@@ -1228,7 +1401,7 @@ func _world_page(v: VBoxContainer) -> void:
 		refresh())
 	weather.add_child(storm_go)
 	var storm_end := Button.new()
-	storm_end.text = "End it"
+	storm_end.text = "End"
 	storm_end.pressed.connect(func():
 		var st = demo.get("storm") if demo != null else null
 		if st != null:
@@ -1242,10 +1415,13 @@ func _world_page(v: VBoxContainer) -> void:
 		var st = demo.get("storm") if demo != null else null
 		storm_go.disabled = st == null
 		storm_end.disabled = st == null or str(st.state) == "clear" or str(st.state) == "fading"
-		storm_line.text = "  no storms on this planet" if st == null else "  %s (%d%%)" % [str(st.state), roundi(float(st.level) * 100.0)])
+		storm_line.text = "  none on this planet" if st == null else "  %s (%d%%)" % [str(st.state), roundi(float(st.level) * 100.0)])
 
-	_section(v, "Game")
-	_story_note(v, "credits are earned and the Remnant fleet always meets you in orbit.")
+
+## Game speed, credits, the space fight switch and the home town's layout.
+func _tools_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Dev tools", "tools", "Speed, credits, town layout")
+	_story_note(v, "Credits are earned, and the Remnant fleet always meets you in orbit.")
 	var speed := OptionButton.new()
 	for s in SPEEDS:
 		speed.add_item("%sx" % str(s))
@@ -1260,19 +1436,17 @@ func _world_page(v: VBoxContainer) -> void:
 	_refreshers.append(func(): credits.set_value_no_signal(WorldState.credits))
 	# Issue #46: whether flying out of the atmosphere starts the pad's space fight.
 	var dogfight: CheckBox = _cheat(CheckBox.new())
-	dogfight.text = "Flying to space starts a dogfight"
 	dogfight.toggled.connect(func(on): GameFlow.set_space_dogfight(on))
-	_row(v, "", dogfight)
+	_row(v, "Space dogfight", dogfight, "Flying to space starts a dogfight.")
 	_refreshers.append(func(): dogfight.set_pressed_no_signal(GameFlow.space_dogfight()))
 	# Issue #237: which saved layout the home town is built to (this run only).
-	_section(v, "Town")
 	var layout := OptionButton.new()
 	var ids: Array = PlanetGen.layouts()
 	ids.sort()
 	for id in ids:
 		layout.add_item(str(id))
 	layout.item_selected.connect(func(i): set_town_layout(str(ids[i])))
-	_row(v, "Home town layout", layout)
+	_row(v, "Home town layout", layout, "Builds the home town to this layout, for this run. The town reloads.")
 	_refreshers.append(func():
 		var here := str(demo.planet.get("town", {}).get("layout", "")) if demo != null and "planet" in demo else ""
 		layout.select(ids.find(here))
@@ -1298,9 +1472,8 @@ func _show_hour() -> void:
 
 # ------------------------------------------------------------------ standing
 
-func _standing_page(v: VBoxContainer) -> void:
-	_section(v, "Factions  (-100 hostile .. 100 allied)")
-	_story_note(v, "where you stand with each faction and person is earned in play. Shown here, not set.")
+func _standing_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Factions", "factions", "Hostile -100 to allied 100", true, "Earned in play")
 	for fac in WorldState.FACTIONS:
 		var s: HSlider = _cheat(_slider(-100, 100))
 		var lab := Label.new()
@@ -1322,7 +1495,7 @@ func _standing_page(v: VBoxContainer) -> void:
 	_row(v, "", reset)
 
 	for who in _individuals():
-		_individual(v, who.label, who.rel)
+		_individual(page, who.label, who.rel)
 
 
 ## Named people the player has a Relationship with. Only the cantina owner so far;
@@ -1334,8 +1507,8 @@ func _individuals() -> Array:
 	return out
 
 
-func _individual(v: VBoxContainer, label: String, rel: Relationship) -> void:
-	_section(v, label + "  (trust 0 .. 100)")
+func _individual(page: VBoxContainer, label: String, rel: Relationship) -> void:
+	var v := _group(page, label, "player", "Trust, mood, tab", false, "Earned in play")
 	var trust: HSlider = _cheat(_slider(0, 100))
 	var lab := Label.new()
 	lab.custom_minimum_size = Vector2(120, 0)
@@ -1374,36 +1547,29 @@ func _faction_label(id: String) -> String:
 
 # ------------------------------------------------------------------ player
 
-func _player_page(v: VBoxContainer) -> void:
-	_section(v, "Body")
-	_story_note(v, "no god mode, free gear, teleports or guard x-ray; you live by your wits.")
+func _player_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Cheats", "cheats", "God mode, jetpack, teleport", false, "Free roam only")
 	var god: CheckBox = _cheat(CheckBox.new())
-	god.text = "God mode (no damage)"
 	god.toggled.connect(func(on):
 		_god = on
 		var p = _player()
 		if p != null and not on:
 			p.invulnerable_left = 0.0)
-	v.add_child(god)
+	_row(v, "God mode", god, "No damage.")
 	var heal: Button = _cheat(Button.new())
 	heal.text = "Heal / revive"
 	heal.pressed.connect(func():
 		var p = _player()
 		if p != null:
 			p.revive(0.0))
-	_row(v, "", heal)
-
-	_section(v, "Jetpack")
+	_row(v, "Health", heal)
 	var give: Button = _cheat(Button.new())
-	give.text = "Give and wear jetpack"
+	give.text = "Give and wear"
 	give.pressed.connect(_give_jetpack)
-	_row(v, "", give)
+	_row(v, "Jetpack", give)
 	var fuel: CheckBox = _cheat(CheckBox.new())
-	fuel.text = "Endless fuel"
 	fuel.toggled.connect(func(on): _endless_fuel = on)
-	v.add_child(fuel)
-
-	_section(v, "Teleport")
+	_row(v, "Endless fuel", fuel)
 	var where: OptionButton = _cheat(OptionButton.new())
 	var ids: Array = []
 	if demo != null:
@@ -1416,13 +1582,10 @@ func _player_page(v: VBoxContainer) -> void:
 	go.pressed.connect(func():
 		if where.selected >= 0:
 			teleport(ids[where.selected]))
-	_row(v, "Marker", where).add_child(go)
-
-	_section(v, "Debug")
+	_row(v, "Teleport", where).add_child(go)
 	var npc_dbg: CheckBox = _cheat(CheckBox.new())
-	npc_dbg.text = "Guard senses [F4]"
 	npc_dbg.toggled.connect(func(on): NpcBody.show_debug = on)
-	v.add_child(npc_dbg)
+	_row(v, "Guard senses", npc_dbg, "What each guard sees and hears. [F4]")
 	_refreshers.append(func():
 		god.set_pressed_no_signal(_god)
 		fuel.set_pressed_no_signal(_endless_fuel)
@@ -1436,9 +1599,8 @@ func _player():
 # ------------------------------------------------------------------ character
 
 ## The builder saves each pick itself; the player's body wears it at once.
-func _character_page(v: VBoxContainer) -> void:
-	_section(v, "Outfit")
-	_story_note(v, "you play the smuggler; every piece and colour of their own kit is yours to pick.")
+func _character_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Outfit", "outfit", "Every piece and colour", true)
 	# Issue #545: the outfit's turntable is a whole character (about 2.3 s to build),
 	# so it is built the first time the Player page shows, not when the panel first
 	# opens: I, M and F11 open at once. Issue #696: and not on the frame the page
@@ -1462,6 +1624,7 @@ func _character_page(v: VBoxContainer) -> void:
 		if builder == null and _builder_in < 0 and holder.is_visible_in_tree():
 			_builder_in = CharacterBuilder.BUILD_AFTER_FRAMES
 	tabs.tab_changed.connect(func(_i): later.call())
+	section_opened.connect(later)
 	_refreshers.append(func():
 		if builder == null:
 			later.call()
@@ -1515,24 +1678,24 @@ func teleport(marker_id: String) -> bool:
 
 ## The Game page's first section: one button that puts you back where you started.
 ## Greyed out (and saying why) while you are seated or down; story saves keep it.
-func _respawn_page(v: VBoxContainer) -> void:
-	_section(v, "Respawn")
-	var note := Label.new()
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(note)
+func _respawn_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Respawn", "respawn", "Stuck? Back to the pit")
 	var b := Button.new()
-	b.text = "Respawn where you started"
+	b.text = "Respawn at the pit"
 	b.pressed.connect(func():
 		if respawn():
 			close())
-	_row(v, "", b)
+	var h := HBoxContainer.new()
+	h.add_child(b)
+	v.add_child(h)
+	var note := _note(v, "")
 	_refreshers.append(func():
 		var why := respawn_blocked()
 		b.disabled = why != ""
 		note.text = why if why != "" else RESPAWN_NOTE)
 
 
-const RESPAWN_NOTE := "Stuck? Back to where the game started you: the pit, beside your ship. Nothing is lost or reset."
+const RESPAWN_NOTE := "Puts you back beside your ship. Nothing is lost."
 
 
 ## Why respawn() would refuse right now, "" when it would not.
@@ -1569,13 +1732,8 @@ func respawn() -> bool:
 
 # ------------------------------------------------------------------ flags
 
-func _flags_page(v: VBoxContainer) -> void:
-	_section(v, "World flags")
-	var note := Label.new()
-	note.text = "World flags the content reads (rumors, jobs, moods). Changes apply at once."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(note)
-	_story_note(v, "the story sets these as you play. Shown here, not set.")
+func _flags_page(page: VBoxContainer) -> void:
+	var v := _group(page, "World flags", "flags", "What rumors and jobs read", false, "Set by the story")
 	_flags_box = VBoxContainer.new()
 	v.add_child(_flags_box)
 	_flag_new = _cheat(LineEdit.new())
@@ -1628,8 +1786,8 @@ func known_flags() -> Array:
 
 # ------------------------------------------------------------------ story (issue #64)
 
-func _story_page(v: VBoxContainer) -> void:
-	_section(v, "Main story")
+func _story_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Story", "story", "Chapter, skip ahead")
 	var now := Label.new()
 	now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(now)
@@ -1641,7 +1799,7 @@ func _story_page(v: VBoxContainer) -> void:
 		if pick.selected >= 0:
 			skip_chapter(str(Story.chapter_ids()[pick.selected])))
 	_row(v, "Chapter", pick).add_child(go)
-	_story_note(v, "chapters are there to be played, but if you are truly stuck you can skip ahead (never back).")
+	_story_note(v, "Truly stuck? You can skip ahead, never back.")
 	skip_confirm = ConfirmationDialog.new()
 	skip_confirm.title = "Skip ahead?"
 	skip_confirm.dialog_text = STUCK_WARNING
@@ -1658,7 +1816,7 @@ func _story_page(v: VBoxContainer) -> void:
 	v.add_child(skip_confirm)
 	_refreshers.append(func():
 		var b := WorldState.bounty
-		now.text = "Now: %s save, %s%s" % ["story" if WorldState.story_mode() else "free roam", Story.chapter().replace("_", " "),
+		now.text = "%s save, chapter: %s%s" % ["Story" if WorldState.story_mode() else "Free roam", Story.chapter().replace("_", " "),
 			("   ·   bounty on %s (%s)" % [b.name, b.state]) if str(b.get("state", "")) in ["out", "dead"] else ""]
 		var at := Story.index(Story.chapter())
 		pick.select(maxi(0, at))
@@ -1670,8 +1828,8 @@ func _story_page(v: VBoxContainer) -> void:
 ## The story save and the free roam save, side by side (SaveSlots): the one being
 ## played, and Play on the other (from where it was left, or a new game when it
 ## has none).
-func _saves_page(v: VBoxContainer) -> void:
-	_section(v, "Saves")
+func _saves_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Saves", "save", "Story and free roam")
 	for m in [[WorldState.STORY, "Story"], [WorldState.FREEPLAY, "Free roam"]]:
 		var row := HBoxContainer.new()
 		var about := Label.new()
@@ -1692,10 +1850,7 @@ func _saves_page(v: VBoxContainer) -> void:
 				about.text = "None yet: Play starts one"
 			play.text = "Playing" if here else "Play"
 			play.disabled = here)
-	var note := Label.new()
-	note.text = "Each save keeps its own world, gear, ships, standing, names and outfit. This one is saved before the other opens; the town reloads."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(note)
+	_note(v, "Each save keeps its own world. This one is saved before the other opens.")
 
 
 # ------------------------------------------------------------------ LAN (issue #401)
@@ -1706,35 +1861,34 @@ var _lan_refresh: Callable = Callable()
 ## Play with friends on the same wifi: your name (remembered), Host, or the host's
 ## address and Join, Leave, and who is here. Free roam only: hosting from a story
 ## save opens the free roam save first.
-func _lan_page(v: VBoxContainer) -> void:
-	_anchors["LAN"] = _section(v, "Play with friends (LAN)")
+func _lan_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Play with friends", "friends", "On the same wifi")
+	_anchors["LAN"] = v
 	var name_box := LineEdit.new()
 	name_box.text = NetSession.saved_name()
-	name_box.placeholder_text = "Your name over your head"
+	name_box.placeholder_text = "Shown over your head"
 	name_box.max_length = int(NetSession.n("name_max", 16))
-	name_box.custom_minimum_size = Vector2(260, 0)
+	name_box.custom_minimum_size = Vector2(240, 0)
 	name_box.text_changed.connect(func(t): NetSession.save_name(t))
 	_row(v, "Your name", name_box)
-	var host := Button.new()
-	host.text = "Host a game"
-	_row(v, "", host)
 	var addr := LineEdit.new()
 	addr.text = NetSession.saved_address()
-	addr.placeholder_text = "Host's address, e.g. 192.168.1.20"
-	addr.custom_minimum_size = Vector2(260, 0)
+	addr.placeholder_text = "e.g. 192.168.1.20"
+	addr.custom_minimum_size = Vector2(240, 0)
 	var join := Button.new()
 	join.text = "Join"
-	var join_row := HBoxContainer.new()
-	join_row.add_child(addr)
-	join_row.add_child(join)
-	_row(v, "Join a friend", join_row)
+	_row(v, "Host's address", addr).add_child(join)
+	var host := Button.new()
+	host.text = "Host a game"
 	var leave := Button.new()
 	leave.text = "Leave"
-	_row(v, "", leave)
-	var status := Label.new()
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var acts := HBoxContainer.new()
+	acts.add_theme_constant_override("separation", 8)
+	acts.add_child(host)
+	acts.add_child(leave)
+	_row(v, "", acts)
+	var status := _note(v, "")
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(status)
 	var said := [""]                 # a refusal or a "type your name" stays until the next click
 	host.pressed.connect(func():
 		said[0] = lan_host(name_box.text)
@@ -1850,19 +2004,19 @@ func _rebuild_here(reload: bool) -> void:
 
 
 ## Issue #64: start again, as a story or as free roam.
-func _new_game_page(v: VBoxContainer) -> void:
-	_section(v, "New game")
-	var note := Label.new()
-	note.text = "Starts that save again as on a first play: credits, gear, droids, ships, every flag, faction standing and what each character thinks of you. Its names are kept. The other save is not touched. The town reloads.\nStory: the story from the start, every faction neutral, the pistol only, locked to the smuggler.\nFree roam: drops and bounties on repeat, any character."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(note)
+func _new_game_page(page: VBoxContainer) -> void:
+	var v := _group(page, "New game", "new", "Start a save over")
 	var row := HBoxContainer.new()
-	for m in [[WorldState.STORY, "New story game"], [WorldState.FREEPLAY, "New free roam game"]]:
+	row.add_theme_constant_override("separation", 8)
+	for m in [[WorldState.STORY, "New story game", "The story from the start, as the smuggler, with the pistol only."],
+			[WorldState.FREEPLAY, "New free roam game", "Drops and bounties on repeat, as any character."]]:
 		var b := Button.new()
 		b.text = m[1]
+		b.tooltip_text = m[2]
 		b.pressed.connect(func(): new_game(m[0]))
 		row.add_child(b)
-	_row(v, "", row)
+	v.add_child(row)
+	_note(v, "Starts that save again from nothing, at once. The other save is not touched.")
 
 
 ## Move the main story to chapter `id`. Free roam: at once, any chapter. A story
@@ -1954,8 +2108,9 @@ func _save() -> void:
 
 ## The AI brain settings (they were a separate F10 panel): where the cantina
 ## owner's brain runs, its URLs, models and key, Test and Save.
-func _llm_page(v: VBoxContainer) -> void:
-	_anchors["LLM"] = _section(v, "AI characters' brain  (F10 jumps here)")
+func _llm_page(page: VBoxContainer) -> void:
+	var v := _group(page, "AI characters", "ai", "Their brain and voice  [F10]")
+	_anchors["LLM"] = v
 	var bar = demo.bar if demo != null and "bar" in demo else null
 	if bar != null and bar.settings != null:
 		bar.settings.embed_into(v, self)
@@ -2012,8 +2167,8 @@ const KEYS := [
 		["[F1]", "Info: planet, town, time, credits, standing"],
 		["[F3]", "AI debug overlay"],
 		["[F4]", "Guard debug (what each guard sees and hears; free roam only)"],
-		["[F10]", "AI model settings: the AI brain under Options here ([Shift]+[F10]: next model)"],
-		["[F11]", "These settings"],
+		["[F10]", "AI characters, under Options ([Shift]+[F10]: next model)"],
+		["[F11]", "This menu"],
 		["[M]", "The map: click a place for a waypoint"],
 		["[Enter]", "LAN chat: type, [Enter] sends to everyone in the game"],
 		["[L]", "Cycle the lighting"],
@@ -2022,17 +2177,17 @@ const KEYS := [
 ]
 
 
-func _hud_page(v: VBoxContainer) -> void:
-	_section(v, "HUD colour")
+func _hud_page(page: VBoxContainer) -> void:
+	var v := _group(page, "HUD", "hud", "Colour and text size")
 	var grid := GridContainer.new()
 	grid.columns = 3
 	for name in RetroUI.PRESETS:
 		var b := Button.new()
 		b.text = name
-		b.custom_minimum_size = Vector2(190, 0)
+		b.custom_minimum_size = Vector2(150, 0)
 		b.pressed.connect(func(): _set_hud_color(RetroUI.PRESETS[name]))
 		grid.add_child(b)
-	v.add_child(grid)
+	_row(v, "Colour", grid)
 	var pick := ColorPickerButton.new()
 	pick.custom_minimum_size = Vector2(120, 30)
 	pick.edit_alpha = false
@@ -2041,7 +2196,6 @@ func _hud_page(v: VBoxContainer) -> void:
 	_row(v, "Your own", pick)
 	_refreshers.append(func(): pick.color = RetroUI.accent)
 	# Issue #71: one number sizes every UI element; saved per machine.
-	_section(v, "Text size")
 	RetroUI.load_settings()
 	var ui := RetroUI.ui()
 	var size := _slider(int(round(float(ui.get("min", 0.75)) * 100.0)), int(round(float(ui.get("max", 2.0)) * 100.0)))
@@ -2054,7 +2208,7 @@ func _hud_page(v: VBoxContainer) -> void:
 		shown.text = "%d%%" % int(x)
 		if not size.has_focus():
 			RetroUI.set_text_scale(get_tree(), x / 100.0))
-	var row := _row(v, "Size", size)
+	var row := _row(v, "Text size", size)
 	row.add_child(shown)
 	var reset := Button.new()
 	reset.text = "Default"
@@ -2063,27 +2217,30 @@ func _hud_page(v: VBoxContainer) -> void:
 	_refreshers.append(func(): size.set_value_no_signal(roundf(RetroUI.text_scale * 100.0)); shown.text = "%d%%" % int(size.value))
 
 
-func _keys_page(v: VBoxContainer) -> void:
-	_section(v, "Controls")
+func _keys_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Controls", "controls", "Every key")
 	for group in KEYS:
-		var head := Label.new()
-		head.text = group[0]
-		head.add_theme_color_override("font_color", Color("#d8b878"))
-		v.add_child(head)
+		_heading(v, group[0])
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 14)
+		grid.add_theme_constant_override("v_separation", 4)
+		v.add_child(grid)
 		for k in group[1]:
 			var l := Label.new()
 			l.text = k[0]
-			l.custom_minimum_size = Vector2(150, 0)
-			var h := _row(v, "", l)
-			h.get_child(0).custom_minimum_size = Vector2(0, 0)
+			l.custom_minimum_size = Vector2(MenuIcons.n("label_w", 150.0), 0)
+			grid.add_child(l)
 			var what := Label.new()
 			what.text = k[1]
-			h.add_child(what)
+			what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(what)
 
 
 ## Issue #16: the music and the effects each get a volume, saved per machine.
-func _sound_page(v: VBoxContainer) -> void:
-	_section(v, "Volume  (0 .. 100)")
+func _sound_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Sound", "sound", "Music and effects volume")
 	for bus in [[Sound.MUSIC_BUS, "Music"], [Sound.SFX_BUS, "Effects"]]:
 		var s := _slider(0, 100)
 		s.value = roundf(Sound.volume(bus[0]) * 100.0)
@@ -2094,8 +2251,8 @@ func _sound_page(v: VBoxContainer) -> void:
 
 ## Lower it if near things (the hands in first person, a ship's interior) look far
 ## too bright: some Windows GPUs overdo the bounce light (LookEnvironment.indirect_level).
-func _graphics_page(v: VBoxContainer) -> void:
-	_section(v, "Graphics")
+func _graphics_page(page: VBoxContainer) -> void:
+	var v := _group(page, "Graphics", "graphics", "Light, anti-aliasing, low graphics")
 	var s := _slider(0, 100)
 	s.value = roundf(LookEnvironment.indirect_level() * 100.0)
 	s.value_changed.connect(func(x):
@@ -2104,11 +2261,7 @@ func _graphics_page(v: VBoxContainer) -> void:
 		else:
 			LookEnvironment.save_indirect_level(x / 100.0)
 		SavePrefs.save_soon(get_tree()))
-	_row(v, "Indirect light", s)
-	var note := Label.new()
-	note.text = "How strong the bounce light and the sky's fill are."
-	note.add_theme_font_size_override("font_size", 12)
-	v.add_child(note)
+	_row(v, "Indirect light", s, "How strong the bounce light and the sky's fill are.")
 	_refreshers.append(func(): s.set_value_no_signal(roundf(LookEnvironment.indirect_level() * 100.0)))
 	# Issue #534: the temporal upscaler is the anti-aliasing; off falls back to FXAA
 	# at full size, for a machine where it smears fast things.
@@ -2120,11 +2273,7 @@ func _graphics_page(v: VBoxContainer) -> void:
 		else:
 			LookEnvironment.save_taa(on)
 		SavePrefs.save_soon(get_tree()))
-	_row(v, "Temporal anti-aliasing", taa)
-	var taa_note := Label.new()
-	taa_note.text = "Smooth edges and a faster frame. Turn off if bolts or the sword leave trails."
-	taa_note.add_theme_font_size_override("font_size", 12)
-	v.add_child(taa_note)
+	_row(v, "Anti-aliasing", taa, "Temporal: smooth edges and a faster frame. Turn off if bolts or the sword leave trails.")
 	_refreshers.append(func(): taa.set_pressed_no_signal(LookEnvironment.taa()))
 	# For slower PCs (LookEnvironment.low_graphics): what it turns off is in time_of_day.json.
 	# Its pieces have a checkbox each, folded under "Advanced graphics settings" (a
@@ -2147,11 +2296,7 @@ func _graphics_page(v: VBoxContainer) -> void:
 		show_now.call()
 		sync.call()
 		SavePrefs.save_soon(get_tree()))
-	_row(v, "Low graphics", low)
-	var low_note := Label.new()
-	low_note.text = "Faster on slower PCs."
-	low_note.add_theme_font_size_override("font_size", 12)
-	v.add_child(low_note)
+	_row(v, "Low graphics", low, "Faster on slower PCs.")
 	var fold := Button.new()
 	fold.name = "AdvancedGraphics"
 	fold.flat = true
@@ -2161,12 +2306,9 @@ func _graphics_page(v: VBoxContainer) -> void:
 	advanced.name = "AdvancedGraphicsList"
 	advanced.add_theme_constant_override("separation", 6)
 	v.add_child(advanced)
-	var adv_note := Label.new()
-	adv_note.text = "Low graphics one piece at a time (to find what causes a glare):"
-	adv_note.add_theme_font_size_override("font_size", 12)
-	advanced.add_child(adv_note)
+	_note(advanced, "Low graphics, one piece at a time.")
 	var show_fold := func(open: bool):
-		fold.text = ("[-] " if open else "[+] ") + "Advanced graphics settings"
+		fold.text = ("[-] " if open else "[+] ") + "Advanced"
 		advanced.visible = open
 	fold.pressed.connect(func(): show_fold.call(not advanced.visible))
 	show_fold.call(false)
@@ -2180,7 +2322,7 @@ func _graphics_page(v: VBoxContainer) -> void:
 			sync.call()
 			SavePrefs.save_soon(get_tree()))
 		boxes[id] = b
-		_row(advanced, "    " + str(p.get("label", id)), b)
+		_row(advanced, str(p.get("label", id)), b)
 	sync.call()
 	_refreshers.append(sync)
 
@@ -2191,6 +2333,7 @@ func _set_hud_color(c: Color) -> void:
 	else:
 		RetroUI.accent = c
 		RetroUI.save_settings()
+	_head_icon.modulate = RetroUI.accent
 
 
 # ------------------------------------------------------------------ layout
@@ -2199,7 +2342,6 @@ func _set_hud_color(c: Color) -> void:
 func _tab(title: String) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = title
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 6)
@@ -2207,8 +2349,95 @@ func _tab(title: String) -> VBoxContainer:
 	return v
 
 
-## A section's heading (upper case, gold). Returns it (open_tab can scroll to it).
-func _section(v: VBoxContainer, text: String) -> Label:
+## A section of a page: a bar with its icon and name that opens to its rows (the
+## column returned), one open at a time on a page. `hint` is a few words on the
+## right of a closed bar. `lock`: what the bar says instead in a story save, for a
+## section whose rows that save can not change ("" for none).
+func _group(v: VBoxContainer, title: String, icon: String, hint := "", open := false, lock := "") -> VBoxContainer:
+	var head := Button.new()
+	head.toggle_mode = true
+	head.text = " " + title.to_upper()
+	head.icon = MenuIcons.tex(icon)
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.custom_minimum_size = Vector2(0, MenuIcons.n("section_h", 32.0))
+	head.focus_mode = Control.FOCUS_NONE
+	head.set_meta("retro_icon_tint", true)
+	v.add_child(head)
+	var side := HBoxContainer.new()
+	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	side.offset_right = -10.0
+	side.alignment = BoxContainer.ALIGNMENT_END
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(side)
+	var hint_l := Label.new()
+	hint_l.text = hint
+	hint_l.add_theme_font_size_override("font_size", 12)
+	hint_l.modulate.a = 0.6
+	side.add_child(hint_l)
+	var lock_l := Label.new()
+	lock_l.text = lock.to_upper()
+	lock_l.add_theme_font_size_override("font_size", 12)
+	lock_l.visible = false
+	side.add_child(lock_l)
+	if lock != "":
+		_story_notes.append(lock_l)
+	var box := MarginContainer.new()
+	box.add_theme_constant_override("margin_left", int(MenuIcons.n("indent", 14.0)))
+	box.add_theme_constant_override("margin_top", 4)
+	box.add_theme_constant_override("margin_bottom", 8)
+	v.add_child(box)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 6)
+	box.add_child(body)
+	var g := { "head": head, "body": body, "box": box, "hint": hint_l, "lock": lock_l, "column": v }
+	_groups.append(g)
+	head.set_pressed_no_signal(open)
+	head.toggled.connect(func(on): _open_group(g, on))
+	_paint_group(g)
+	return body
+
+
+## The section holding `c` (its column, or anything in it); {} when it is in none.
+func _group_of(c: Control) -> Dictionary:
+	for g in _groups:
+		if g.body == c or (g.body as Control).is_ancestor_of(c):
+			return g
+	return {}
+
+
+## Open or shut a section. Opening one shuts the others on its page and scrolls
+## its bar into view.
+func _open_group(g: Dictionary, on: bool) -> void:
+	if g.is_empty():
+		return
+	if on:
+		for o in _groups:
+			if o != g and o.column == g.column and (o.head as Button).button_pressed:
+				(o.head as Button).set_pressed_no_signal(false)
+				_paint_group(o)
+	(g.head as Button).set_pressed_no_signal(on)
+	_paint_group(g)
+	if not on:
+		return
+	section_opened.emit()
+	var scroll := (g.column as Control).get_parent() as ScrollContainer
+	var head: Control = g.head
+	if scroll != null:
+		(func():
+			if is_instance_valid(scroll) and is_instance_valid(head):
+				scroll.ensure_control_visible(head)).call_deferred()
+
+
+## A section's rows show while its bar is pressed; a closed bar shows its hint,
+## or its lock in a story save.
+func _paint_group(g: Dictionary) -> void:
+	var open: bool = (g.head as Button).button_pressed
+	(g.box as Control).visible = open
+	(g.hint as Control).visible = not open and not (g.lock as Control).visible
+
+
+## A small heading inside a page (upper case, gold): the Map's lists. Returns it.
+func _heading(v: Control, text: String) -> Label:
 	var l := Label.new()
 	l.text = text.to_upper()
 	l.add_theme_color_override("font_color", Color("#d8b878"))
@@ -2216,13 +2445,31 @@ func _section(v: VBoxContainer, text: String) -> Label:
 	return l
 
 
-func _row(v: VBoxContainer, label: String, c: Control) -> HBoxContainer:
+## A small dim line under a row: the one thing worth saying about it.
+func _note(v: Control, text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 12)
+	l.modulate.a = 0.65
+	v.add_child(l)
+	return l
+
+
+## A row: its label on the left (label_w wide), its control beside it. `tip` is
+## what hovering the row says.
+func _row(v: Control, label: String, c: Control, tip := "") -> HBoxContainer:
 	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
 	var l := Label.new()
 	l.text = label
-	l.custom_minimum_size = Vector2(160, 0)
+	l.custom_minimum_size = Vector2(MenuIcons.n("label_w", 150.0), 0)
 	h.add_child(l)
 	h.add_child(c)
+	if tip != "":
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.tooltip_text = tip
+		c.tooltip_text = tip
 	v.add_child(h)
 	return h
 
@@ -2232,7 +2479,7 @@ func _slider(lo: float, hi: float) -> HSlider:
 	s.min_value = lo
 	s.max_value = hi
 	s.step = 1
-	s.custom_minimum_size = Vector2(300, 0)
+	s.custom_minimum_size = Vector2(280, 0)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return s
 

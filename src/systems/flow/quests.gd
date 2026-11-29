@@ -108,7 +108,9 @@ static func waypoint() -> Dictionary:
 	return {}
 
 
-## Every quest offered, in the data's order: [{ id, title, text, done, waypoint, can_point }].
+## Every quest offered, in the data's order: [{ id, title, text, type, done,
+## waypoint, can_point }]. `type` is what the Ledger files it under: the quest's
+## own "type" ("outpost" from Territory, "race" from RaceCrew), else "side".
 static func entries() -> Array:
 	var out: Array = []
 	for q in all():
@@ -116,6 +118,7 @@ static func entries() -> Array:
 		if state(id) == "":
 			continue
 		out.append({ "id": id, "title": str(q.get("title", id)), "text": DarkPact.fill(str(q.get("text", ""))),
+			"type": str(q.get("type", "side")),
 			"done": state(id) == "done", "failed": state(id) == "failed", "waypoint": bool(WorldState.quests[id].get("waypoint", false)),
 			"can_point": can_point(id) })
 	return out
