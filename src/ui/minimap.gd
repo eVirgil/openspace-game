@@ -1,0 +1,315 @@
+class_name Minimap
+extends Control
+## The minimap: a circle bottom left, over the footer and under the LAN chat. You
+## are the mark in the middle and it turns with your view: N, E, S and W ride the
+## rim. It shows who and what is nearest (people, speeders, parked ships, LAN
+## players, the objective); anyone fighting you is a red dot, kept on the rim when
+## just out of range. It grows, and sees farther, when you sprint or ride a speeder.
+## While an alarm is up near you a red ring pulses out from the rim, until the
+## alarm stops or you are far enough away.
+##
+## It only reads: the player, the camera, the "npc_bodies" / speeder / hull groups,
+## the alarm keepers (Garrison, Townsfolk) and ObjectiveHud's target. Hidden in a
+## ship (the flight HUD has that corner) and while you talk. Numbers and colours:
+## content/look/ui.json "minimap". Render rules: the dots are one batch, redrawn
+## every refresh_s on a card that only turns in between.
+
+const NPC_GROUP := "npc_bodies"
+const ALARM_GROUP := "alarm_keepers"
+const FOOTER := 40.0                  ## RetroHud's footer
+const LETTERS := ["N", "E", "S", "W"]
+const SEGS := 48
+
+var hud                               ## RetroHud
+var radius := 58.0                    ## px now (it grows and shrinks)
+var range_m := 50.0                   ## metres from the middle to the rim now
+var heading := 0.0                    ## radians, clockwise from north: where the view looks
+var alarm_on := false
+var dots: Array = []                  ## [{ at (px, north up), kind, col }] as last read
+var _card: Control                    ## ticks and dots, north up; turned by -heading
+var _letters: Array = []              ## Label per LETTERS
+var _left := 0.0
+var _pulse := 0.0
+var _speed := 0.0
+var _drawn_at := Vector2.INF
+
+
+static func cfg() -> Dictionary:
+	return RetroUI.ui().get("minimap", {})
+
+
+static func n(key: String, fallback: float) -> float:
+	return float(cfg().get(key, fallback))
+
+
+## Where `rel` (metres from you, in the ground's frame: +X east, -Z north) lands
+## on a north-up map `radius` px across `reach` metres. `on_rim` keeps something
+## farther than that on the rim instead of dropping it (Vector2.INF).
+static func to_map(rel: Vector3, reach: float, radius_px: float, on_rim := false) -> Vector2:
+	var p := Vector2(rel.x, rel.z) * (radius_px / maxf(reach, 1.0))
+	if p.length() <= radius_px - 3.0:
+		return p
+	return p.normalized() * (radius_px - 3.0) if on_rim else Vector2.INF
+
+
+## [radius px, range m] wanted on foot at `speed` m/s, or on a speeder.
+static func size_for(speed: float, on_speeder: bool) -> Array:
+	if on_speeder:
+		return [n("radius_fast", 78.0), n("range_vehicle_m", 260.0)]
+	if speed > n("fast_mps", 5.5):
+		return [n("radius_fast", 78.0), n("range_fast_m", 90.0)]
+	return [n("radius", 58.0), n("range_m", 50.0)]
+
+
+## The view's heading in the ground's frame `tilt` (up +Y, north -Z), radians
+## clockwise from north.
+static func heading_of(view_forward: Vector3, tilt: Basis) -> float:
+	var f := tilt.inverse() * view_forward
+	return atan2(f.x, -f.z) if Vector2(f.x, f.z).length() > 0.0001 else 0.0
+
+
+## How far up from the screen's bottom the LAN chat must start to clear the map.
+static func top_px() -> float:
+	return FOOTER + n("margin", 14.0) * 2.0 + n("radius_fast", 78.0) * 2.0
+
+
+func _init() -> void:
+	name = "Minimap"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _ready() -> void:
+	radius = n("radius", 58.0)
+	range_m = n("range_m", 50.0)
+	_card = Control.new()
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.draw.connect(_draw_card)
+	add_child(_card)
+	for i in LETTERS.size():
+		var l := Label.new()
+		l.text = LETTERS[i]
+		l.add_theme_font_size_override("font_size", 14 if i == 0 else 12)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size = Vector2(20, 20)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(l)
+		_letters.append(l)
+	_place()
+
+
+func _demo():
+	return hud.demo if hud != null else null
+
+
+func _player():
+	var d = _demo()
+	return d._player if d != null and d._player != null and is_instance_valid(d._player) else null
+
+
+## The middle of the map on screen: it grows up and right out of the bottom left
+## corner, over the footer.
+func center() -> Vector2:
+	var m := n("margin", 14.0)
+	return Vector2(m + radius, get_viewport_rect().size.y - FOOTER - m - radius)
+
+
+func _process(dt: float) -> void:
+	var p = _player()
+	var d = _demo()
+	var cam := get_viewport().get_camera_3d()
+	var in_ship: bool = p != null and p.piloting and not (p.vehicle is SpeederNode)
+	var talking: bool = d != null and d.bar != null and d.bar.is_talking()
+	visible = p != null and cam != null and not in_ship and not talking and not bool(p.is_downed)
+	if not visible:
+		return
+	var here := _here(p)
+	var up := _tilt(here).y
+	var vel: Vector3 = (p as CharacterBody3D).velocity
+	_speed = (vel - up * vel.dot(up)).length()        # over the ground: a fall is not a sprint
+	var want := size_for(_speed, p.vehicle is SpeederNode)
+	var k := minf(1.0, dt / maxf(n("grow_s", 0.35), 0.01) * 3.0)
+	var was := radius
+	radius = lerpf(radius, float(want[0]), k)
+	range_m = lerpf(range_m, float(want[1]), k)
+	heading = heading_of(-cam.global_transform.basis.z, _tilt(here))
+	_left -= dt
+	if _left <= 0.0:
+		_left = n("refresh_s", 0.1)
+		_read(p, here)
+		_card.queue_redraw()
+	if absf(radius - was) > 0.01:
+		_card.queue_redraw()
+		queue_redraw()
+	if alarm_on:
+		_pulse = fposmod(_pulse + dt / maxf(n("alarm_pulse_s", 1.1), 0.1), 1.0)
+		queue_redraw()
+	if c_moved():
+		queue_redraw()
+	_place()
+
+
+## The window changed size: the glass moves with the corner.
+func c_moved() -> bool:
+	var c := center()
+	var moved := not c.is_equal_approx(_drawn_at)
+	_drawn_at = c
+	return moved
+
+
+func _here(p) -> Vector3:
+	if p.vehicle is Node3D:
+		return (p.vehicle as Node3D).global_position
+	return (p as Node3D).global_position
+
+
+func _tilt(at: Vector3) -> Basis:
+	return PlanetSphere.current.tilt_at(at) if PlanetSphere.current != null else Basis.IDENTITY
+
+
+## Turn the card and put the letters round the rim, upright.
+func _place() -> void:
+	var c := center()
+	_card.position = c
+	_card.rotation = -heading
+	for i in _letters.size():
+		var l: Label = _letters[i]
+		var a := float(i) * PI * 0.5 - heading - PI * 0.5
+		l.position = c + Vector2.from_angle(a) * (radius - 11.0) - l.size * 0.5
+
+
+## Who and what is near, as dots on the north-up card.
+func _read(p, here: Vector3) -> void:
+	dots.clear()
+	var inv := _tilt(here).inverse()
+	var red := Color(str(cfg().get("hostile", "#ff3b30")))
+	var plain := Color(RetroUI.accent, 0.85)
+	var people: Array = []
+	for b in get_tree().get_nodes_in_group(NPC_GROUP):
+		var body := b as NpcBody
+		if body == null or body.dead or not body.is_visible_in_tree():
+			continue
+		var rel := inv * (body.global_position - here)
+		var chasing := body.hostile and Vector2(rel.x, rel.z).length() <= range_m * n("rim_ranges", 3.0)
+		var at := to_map(rel, range_m, radius, chasing)       # a fight just past the edge shows on the rim
+		if at != Vector2.INF:
+			people.append({ "at": at, "kind": "hostile" if body.hostile else "dot", "col": red if body.hostile else plain })
+	if people.size() > int(n("max_dots", 40.0)):
+		people.sort_custom(func(a, b): return (a.kind == "hostile" and b.kind != "hostile") \
+			or (a.kind == b.kind and a.at.length_squared() < b.at.length_squared()))
+		people.resize(int(n("max_dots", 40.0)))
+	for group in [SpeederNode.GROUP, ShipHull.GROUP]:
+		for v in get_tree().get_nodes_in_group(group):
+			var node := v as Node3D
+			if node == null or node == p.vehicle or not node.is_visible_in_tree():
+				continue
+			var at := to_map(inv * (node.global_position - here), range_m, radius)
+			if at != Vector2.INF:
+				dots.append({ "at": at, "kind": "box", "col": plain })
+	dots.append_array(people)
+	for o in NetSession.others():
+		var at := to_map(inv * ((o.pos as Vector3) - here), range_m, radius, true)
+		dots.append({ "at": at, "kind": "dot", "col": NetSession.mark_color() })
+	var d = _demo()
+	var goal: Vector3 = d.objective_hud.target_pos if d != null and d.get("objective_hud") != null else Vector3.INF
+	if goal != Vector3.INF:
+		dots.append({ "at": to_map(inv * (goal - here), range_m, radius, true), "kind": "goal",
+			"col": Color(str(cfg().get("goal", "#e0a050"))) })
+	var was := alarm_on
+	alarm_on = _alarm_near(here)
+	if was != alarm_on:
+		_pulse = 0.0
+		queue_redraw()
+
+
+## An alarm is up and it is about here: where it last saw you, or its nearest
+## living fighter, is within alarm_far_m.
+func _alarm_near(here: Vector3) -> bool:
+	var far := n("alarm_far_m", 220.0)
+	for k in get_tree().get_nodes_in_group(ALARM_GROUP):
+		var alarm = k.get("alarm")
+		if alarm == null or not alarm.active():
+			continue
+		if alarm.last_known != Vector3.INF and here.distance_to(alarm.last_known) <= far:
+			return true
+		for g in k.members:
+			if is_instance_valid(g) and not g.dead and here.distance_to(g.global_position) <= far:
+				return true
+	return false
+
+
+# ------------------------------------------------------------------ drawing
+
+## The glass, the rim and the alarm's ring: one batch.
+func _draw() -> void:
+	var c := center()
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var red := Color(str(cfg().get("hostile", "#ff3b30")))
+	var rim := red if alarm_on else RetroUI.accent
+	_disc(pts, cols, c, radius, Color(RetroUI.accent.darkened(0.92), 0.72))
+	_ring(pts, cols, c, radius * 0.5, 1.0, Color(RetroUI.accent, 0.22))
+	_ring(pts, cols, c, radius, 2.0, rim)
+	if alarm_on:
+		_ring(pts, cols, c, radius + 3.0 + _pulse * 14.0, 3.0, Color(red, 1.0 - _pulse))
+		_ring(pts, cols, c, radius + 3.0, 2.0, Color(red, 0.55))
+	# You: a chevron pointing up (the way you look).
+	for q in [[Vector2(0, -6), Vector2(4.5, 5), Vector2(0, 2.5)], [Vector2(0, -6), Vector2(0, 2.5), Vector2(-4.5, 5)]]:
+		for v in q:
+			pts.append(c + v)
+			cols.append(RetroUI.accent.lightened(0.5))
+	CockpitDash.tris(self, pts, cols)
+
+
+## The compass ticks and every dot, north up, about this Control's origin.
+func _draw_card() -> void:
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var tick := Color(RetroUI.accent, 0.75)
+	for i in 24:
+		if i % 6 == 0:
+			continue                  # a letter sits there
+		var dir := Vector2.from_angle(TAU * float(i) / 24.0)
+		var side := dir.orthogonal() * 0.6
+		var a := dir * (radius - (7.0 if i % 3 == 0 else 4.0))
+		var b := dir * (radius - 1.0)
+		_quad(pts, cols, a - side, a + side, b + side, b - side, tick)
+	for d in dots:
+		var at: Vector2 = d.at
+		match str(d.kind):
+			"hostile":
+				_diamond(pts, cols, at, 4.0, d.col)
+			"box":
+				_quad(pts, cols, at + Vector2(-2.5, -2.5), at + Vector2(2.5, -2.5), at + Vector2(2.5, 2.5), at + Vector2(-2.5, 2.5), Color(d.col, 0.55))
+			"goal":
+				_diamond(pts, cols, at, 5.5, d.col)
+				_diamond(pts, cols, at, 2.5, Color(0, 0, 0, 0.9))
+			_:
+				_diamond(pts, cols, at, 2.6, d.col)
+	CockpitDash.tris(_card, pts, cols)
+
+
+static func _quad(pts: PackedVector2Array, cols: PackedColorArray, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
+	for v in [a, b, c, a, c, d]:
+		pts.append(v)
+		cols.append(col)
+
+
+static func _diamond(pts: PackedVector2Array, cols: PackedColorArray, at: Vector2, r: float, col: Color) -> void:
+	_quad(pts, cols, at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0), col)
+
+
+static func _disc(pts: PackedVector2Array, cols: PackedColorArray, c: Vector2, r: float, col: Color) -> void:
+	for i in SEGS:
+		pts.append(c)
+		pts.append(c + Vector2.from_angle(TAU * float(i) / SEGS) * r)
+		pts.append(c + Vector2.from_angle(TAU * float(i + 1) / SEGS) * r)
+		for _j in 3:
+			cols.append(col)
+
+
+static func _ring(pts: PackedVector2Array, cols: PackedColorArray, c: Vector2, r: float, w: float, col: Color) -> void:
+	for i in SEGS:
+		var d0 := Vector2.from_angle(TAU * float(i) / SEGS)
+		var d1 := Vector2.from_angle(TAU * float(i + 1) / SEGS)
+		_quad(pts, cols, c + d0 * (r - w * 0.5), c + d0 * (r + w * 0.5), c + d1 * (r + w * 0.5), c + d1 * (r - w * 0.5), col)
