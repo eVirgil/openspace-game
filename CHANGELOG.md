@@ -14,6 +14,11 @@ Plain English, newest on top. One entry per milestone.
   two guards by their chase speeder on the apron climb on and ride after you.
   Get far enough away and they give up and drive home.
 
+## New version is 1.7.7 (2026-11-29)
+
+- Share builds are now **OpenSpace V1.7.7**. Everything below, down to "New
+  version is 1.7.6", is in it.
+
 ## A new pause menu (2026-11-29)
 
 - **A rail of buttons down the left edge** replaces the row of tabs: Map, Ledger,
