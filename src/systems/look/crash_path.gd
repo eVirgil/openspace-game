@@ -4,8 +4,10 @@ extends RefCounted
 ## wreck node, CrashWreck, only plays it). From a start pose it keeps its speed
 ## along the ground (bleeding off with `drag`), pops up by `hop_m_s` and falls
 ## with `gravity`, rolls round its nose at `spin_deg_s` and drops its nose at
-## `pitch_deg_s` (to 60 degrees). It stops where it meets the sand: the pose at
-## and after impact sits exactly on the ground, and no pose is ever below it.
+## `pitch_deg_s` (to 60 degrees). `nose_follow` (per second, 0 = off) turns its
+## nose onto the way it is going, so a wreck carried on by its momentum dives
+## along its arc instead of tumbling. It stops where it meets the sand: the pose
+## at and after impact sits exactly on the ground, and no pose is ever below it.
 ##
 ## start: { pos: Vector3, basis: Basis, vel: Vector3, up: Vector3 }
 ## ground: Callable(p: Vector3) -> Vector3, the sand point under p (along up).
@@ -47,7 +49,29 @@ static func free_pose(start: Dictionary, t: float, cfg: Dictionary) -> Transform
 	var pitch := minf(MAX_PITCH, deg_to_rad(float(cfg.get("pitch_deg_s", 0.0))) * t)
 	b = Basis(b.x.normalized(), -pitch) * b
 	b = Basis(nose.normalized(), roll) * b
+	var follow := float(cfg.get("nose_follow", 0.0))
+	if follow > 0.0:
+		var v := velocity(start, t, cfg)
+		if v.length_squared() > 0.25:
+			var fwd := (-b.z).normalized()
+			var to := v.normalized()
+			if fwd.dot(to) < 0.0:
+				to = -to                   # going backwards: the tail leads, it does not flip round
+			var axis := fwd.cross(to)
+			if axis.length_squared() > 1e-8:
+				var ang := fwd.angle_to(to) * clampf(follow * t, 0.0, 1.0)
+				b = Basis(axis.normalized(), ang) * b
 	return Transform3D(b, pos)
+
+
+## How fast and which way it is going at `t` seconds (the ground not there).
+static func velocity(start: Dictionary, t: float, cfg: Dictionary) -> Vector3:
+	var up: Vector3 = (start.get("up", Vector3.UP) as Vector3).normalized()
+	var vel: Vector3 = start.get("vel", Vector3.ZERO)
+	var v_up := vel.dot(up)
+	var v_flat := vel - up * v_up
+	var drag := maxf(0.001, float(cfg.get("drag", 0.35)))
+	return v_flat * exp(-drag * t) + up * (v_up + float(cfg.get("hop_m_s", 0.0)) - float(cfg.get("gravity", 14.0)) * t)
 
 
 ## Height over the sand of a point (negative = under it).
