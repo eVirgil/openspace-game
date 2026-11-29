@@ -288,14 +288,31 @@ func _step_liftoff(dt: float) -> void:
 	var left := p("liftoff_height", 18.0) - agl()
 	var rise := minf(left, maxf(1.5, minf(p("liftoff_speed", 7.0), left * 1.5)) * dt)
 	var u := up()
-	flight.position += u * rise
+	# A roof over her pad lower than her liftoff height (a skimmer outpost's bay is
+	# 16 m high, she lifts to 18 m): she stops under it and hovers there instead of
+	# rising through it.
+	var roofed := rise > 0.0 and roof_over(flight.position, u, rise)
+	if not roofed:
+		flight.position += u * rise
 	flight.basis = _level(flight.basis, dt * 3.0, u)
-	if left <= 0.05:
+	if left <= 0.05 or roofed:
 		state = State.FLYING
 		flight.speed = 0.0
 		flight.throttle = 0.0
 		_command.throttle = 0.0
 		events.append({ "type": "airborne" })
+
+
+## Liftoff from `at`: true when rising `rise` metres along `u` would bring her body
+## (body_radius round her) within `liftoff_headroom` of something solid overhead
+## that she is clear of now (a bay's roof). Floors are never hit (WorldGround.hit),
+## and something she already touches on the pad (a wall beside it) never stops her.
+func roof_over(at: Vector3, u: Vector3, rise: float) -> bool:
+	if ground == null:
+		return false
+	var room := p("liftoff_headroom", 1.0)
+	return ground.hit(at + u * (rise + room), body_radius) != "" \
+		and ground.hit(at + u * room, body_radius) == ""
 
 
 func _step_flying(dt: float) -> void:
