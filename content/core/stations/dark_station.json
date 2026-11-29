@@ -607,7 +607,7 @@
       "bridge"
     ]
   },
-  "remnant_note": "Issue #314: the Remnant's deck (src/systems/world/station_remnant.gd; its look is the fill's use 'remnant'). One whole floor ('tower', 'floor') whose rooms are by turn 'rooms': control (the cruiser's control room with the planet map over its holo table), bunks, armoury, command, mess; its walkway in their colours with a barricade and a checkpoint at its tunnel. Their troopers ('trooper', the commander 'commander') take their posts once the camera is within wake_within metres and sleep past sleep_m. Kill every one and the locals hold the deck for good (Territory place 'station_<landmark id>', saved with the world): the red is painted over in the locals' colours and, locals_after_s seconds later, guard_share of the posts get the locals' guards ('guard').",
+  "remnant_note": "Issue #314: the Remnant's deck (src/systems/world/station_remnant.gd; its look is the fill's use 'remnant'). One whole floor ('tower', 'floor') whose rooms are by turn 'rooms': control (the cruiser's control room with the planet map over its holo table), bunks, armoury, command, mess; its walkway in their colours with a barricade and a checkpoint at its tunnel. Their troopers ('trooper', the commander 'commander') take their posts once the camera (or, on the LAN host, any guest there) is within wake_within metres and sleep past sleep_m from the nearest player. Kill every one and the locals hold the deck for good (Territory place 'station_<landmark id>', saved with the world): the red is painted over in the locals' colours and, locals_after_s seconds later, guard_share of the posts get the locals' guards ('guard').",
   "remnant": {
     "tower": "second",
     "floor": "outpost",
