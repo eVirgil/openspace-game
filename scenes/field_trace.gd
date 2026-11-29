@@ -53,6 +53,7 @@ func _run() -> void:
 	WorldState.system = "red_reach"
 	GameFlow.planet_id = "scatter_field"
 	GameFlow.arrival = {}
+	var pre := FieldRocks.layout_for("scatter_field")     # issue #948: as open space lays it out, from its data
 	demo = load("res://scenes/town_demo.gd").new()
 	demo.use_look = false
 	get_root().add_child(demo)
@@ -95,6 +96,9 @@ func _run() -> void:
 	out("FIELD_ROCK_RADIUS_M", "%d..%d" % [int(smallest), int(biggest)])
 	out("FIELD_ROCK_COLLIDERS", colliders)
 	out("FIELD_GRAVITY_BODIES", sp.gravity_bodies.size())
+	# Issue #948: the scene takes the layout open space made (the same deck, from the town's data).
+	out("FIELD_DECK_IS_TOWNS", FieldRocks.deck_of(ground).is_equal_approx(FieldRocks.deck_of_town(demo.planet.town)))
+	out("FIELD_LAYOUT_KEPT", is_same(L, pre))
 	# Issue #947: one down everywhere, the deck to the furthest rock of the layer.
 	var far: Dictionary = L.home
 	for rk in L.rocks:

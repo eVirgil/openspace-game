@@ -36,6 +36,7 @@ const LUMP := 0.55                 ## how lumpy (the noise's swing, x its radius
 
 static var _units: Array = []      ## per variant: { tris, points, box }
 static var _cache := {}            ## planet id -> layout
+static var _tasks := {}            ## planet id -> { task, out }: a layout being worked out on a worker (issue #948)
 
 
 ## The field landmark of a world's settings, or {}.
@@ -234,12 +235,17 @@ static func layout(world: Dictionary, sp: PlanetSphere, deck: Rect2) -> Dictiona
 	return out
 
 
-## The layout for the ground's world, made once per planet.
+## The layout for the ground's world, made once per planet. Issue #948: the one
+## open space already worked out (layout_for) when it is for the same deck and the
+## same landmark, so arriving does not lay the field out again.
 static func for_ground(ground: WorldGround) -> Dictionary:
 	var pid := str(ground.world.get("planet", ""))
-	if _cache.has(pid):
+	var deck := deck_of(ground)
+	if _tasks.has(pid):
+		_finish(pid)
+	if _cache.has(pid) and _fits(_cache[pid], ground.world, deck):
 		return _cache[pid]
-	var L := layout(ground.world, ground.sphere(), deck_of(ground))
+	var L := layout(ground.world, ground.sphere(), deck)
 	_cache[pid] = L
 	return L
 
@@ -247,6 +253,105 @@ static func for_ground(ground: WorldGround) -> Dictionary:
 ## The layout already made for a planet ({} before the ground was set up).
 static func cached(planet_id: String) -> Dictionary:
 	return _cache.get(planet_id, {})
+
+
+## Issue #948: lay planet `pid`'s field out on a worker thread, from its planet
+## data alone (no ground), long before anything draws it: open space starts it as
+## it loads (SpaceTravel), so the field you see from far off is ready in a moment
+## and the scene you arrive in takes the same layout (for_ground). False when it is
+## already made, under way, or not a field.
+static func prepare(pid: String) -> bool:
+	if _cache.has(pid) or _tasks.has(pid):
+		return false
+	var a := _inputs(pid)
+	if a.is_empty():
+		return false
+	for slm in (a.world as Dictionary).get("landmarks", []):
+		if str((slm as Dictionary).get("side", "")) == "far":
+			_cache[pid] = layout(a.world, a.sp, a.deck)   # its frame asks PlanetGen: not off the main thread
+			return false
+	var out := [null]
+	var world: Dictionary = a.world
+	var sp: PlanetSphere = a.sp
+	var deck: Rect2 = a.deck
+	var task := WorkerThreadPool.add_task(func(): out[0] = layout(world, sp, deck), false, "field layout")
+	_tasks[pid] = { "task": task, "out": out }
+	return true
+
+
+## Issue #948: planet `pid`'s layout is made (prepare()'s worker has finished).
+static func is_ready(pid: String) -> bool:
+	if _cache.has(pid):
+		return true
+	if not _tasks.has(pid) or not WorkerThreadPool.is_task_completed(int(_tasks[pid].task)):
+		return false
+	_finish(pid)
+	return _cache.has(pid)
+
+
+## Issue #948: planet `pid`'s layout from its planet data alone (open space draws
+## it so): prepare()'s, waiting for the worker if it is still going, else made now.
+static func layout_for(pid: String) -> Dictionary:
+	if _tasks.has(pid):
+		_finish(pid)
+	if not _cache.has(pid):
+		var a := _inputs(pid)
+		if a.is_empty():
+			return {}
+		_cache[pid] = layout(a.world, a.sp, a.deck)
+	return _cache[pid]
+
+
+## Forget planet `pid`'s layout (tests: lay it out again from scratch).
+static func forget(pid: String) -> void:
+	if _tasks.has(pid):
+		WorkerThreadPool.wait_for_task_completion(int(_tasks[pid].task))
+		_tasks.erase(pid)
+	_cache.erase(pid)
+
+
+static func _finish(pid: String) -> void:
+	var t: Dictionary = _tasks[pid]
+	_tasks.erase(pid)
+	WorkerThreadPool.wait_for_task_completion(int(t.task))
+	if (t.out as Array)[0] is Dictionary and not _cache.has(pid):
+		_cache[pid] = t.out[0]
+
+
+## A layout made for this landmark and this deck.
+static func _fits(L: Dictionary, world: Dictionary, deck: Rect2) -> bool:
+	return (L.deck as Rect2).is_equal_approx(deck) and str(L.cfg) == str(cfg_of(world))
+
+
+## What layout() needs for planet `pid` from its data: its world (a copy, so the
+## worker reads nothing the game may change), its ball and the town's deck. The
+## stations its outposts hang from are read here, on the main thread, so the
+## worker only reads them. {} if `pid` is not a field.
+static func _inputs(pid: String) -> Dictionary:
+	var planet := PlanetGen.build(pid)
+	var world: Dictionary = planet.get("world", {})
+	if cfg_of(world).is_empty():
+		return {}
+	for slm in world.get("landmarks", []):
+		if str((slm as Dictionary).get("kind", "")) == StationHull.LANDMARK_KIND:
+			StationHull.for_id(str(slm.get("station", "")))
+	var r := float(world.get("terrain", {}).get("sphere_radius", 0.0))
+	return { "world": world.duplicate(true), "deck": deck_of_town(planet.get("town", {})),
+		"sp": FieldSphere.new(r, planet.get("type_cfg", {}).get("surface", {})) }
+
+
+## The town's floors (xz) from its own boxes, as deck_of() reads them off the
+## ground (issue #948: open space has the town's data, not its ground).
+static func deck_of_town(town: Dictionary) -> Rect2:
+	var r := Rect2()
+	var any := false
+	for b in town.get("boxes", []):
+		if str(b.kind) != "floor" or str(b.id).contains("/"):
+			continue
+		var br := Rect2(float(b.min[0]), float(b.min[2]), float(b.max[0]) - float(b.min[0]), float(b.max[2]) - float(b.min[2]))
+		r = br if not any else r.merge(br)
+		any = true
+	return r if any else Rect2(-40, -40, 80, 80)
 
 
 ## The town's floors (xz) from the ground's own boxes (no "/": not a landmark's).
@@ -392,21 +497,39 @@ static func reaches(rocks: Array, seen: Dictionary, t: Dictionary, reach: float)
 
 
 ## Issue #947: the rocks you can get to from `from`, hopping no more than `reach`
-## metres face to face (their indexes in rocks, as keys).
+## metres face to face (their indexes in rocks, as keys). Issue #948: rocks are
+## binned in cells as wide as the longest possible hop (centre to centre), so a
+## rock is only checked against its own cell and the 26 round it, not every rock.
 static func _hops_from(rocks: Array, from: Dictionary, reach: float) -> Dictionary:
+	var maxr := 0.0
+	for rk in rocks:
+		maxr = maxf(maxr, float(rk.r))
+	var cell := 2.0 * maxr + reach
+	var grid := {}
+	for i in rocks.size():
+		var k := Vector3i(((rocks[i].c as Vector3) / cell).floor())
+		if not grid.has(k):
+			grid[k] = []
+		grid[k].append(i)
 	var start := rocks.find(from)
 	var seen := { start: true }
 	var todo := [start]
 	while not todo.is_empty():
 		var i: int = todo.pop_back()
 		var a: Dictionary = rocks[i]
-		for j in rocks.size():
-			if seen.has(j):
-				continue
-			var b: Dictionary = rocks[j]
-			if (a.c as Vector3).distance_to(b.c) - float(a.r) - float(b.r) <= reach:
-				seen[j] = true
-				todo.append(j)
+		var ac: Vector3 = a.c
+		var ar := float(a.r)
+		var ak := Vector3i((ac / cell).floor())
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				for dz in range(-1, 2):
+					for j in grid.get(ak + Vector3i(dx, dy, dz), []):
+						if seen.has(j):
+							continue
+						var b: Dictionary = rocks[j]
+						if ac.distance_to(b.c) - ar - float(b.r) <= reach:
+							seen[j] = true
+							todo.append(j)
 	return seen
 
 
@@ -518,7 +641,6 @@ static func add_to_ground(ground: WorldGround, _lm: Dictionary) -> void:
 	var sp := ground.sphere()
 	if sp == null:
 		return
-	_cache.erase(str(ground.world.get("planet", "")))
 	var L := for_ground(ground)
 	for rock in L.rocks:
 		var r := float(rock.r)
@@ -577,10 +699,52 @@ static func add_gravity(sp: PlanetSphere, L: Dictionary) -> void:
 	sp.add_gravity_zone(Transform3D(Basis.IDENTITY, mid), AABB(-size * 0.5, size))
 
 
-## The big rocks and the small ones, drawn: a MultiMesh a variant for each, in the
-## field's rock colours. `small_out` gets the small ones' MultiMesh instances (so
-## FieldWorld can tumble them).
+## The big rocks and the small ones, drawn: a MultiMesh a variant for the big
+## ones, in the field's rock colours. Issue #948: the small ones in chunks
+## (look's small_chunk_m square), each drawn only within small_far_m of the
+## camera (render rules: draw by distance), a chunk one variant's shape. `small_out`
+## gets the small ones' MultiMesh instances (so FieldWorld can tumble them).
 static func build_look(parent: Node3D, L: Dictionary, mats: LookMaterials, small_out: Array = []) -> void:
+	var look: Dictionary = (L.cfg as Dictionary).get("look", {})
+	var mat := rock_material(L, mats)
+	var root := Node3D.new()
+	root.name = "FieldRocks"
+	parent.add_child(root)
+	for v in VARIANTS:
+		var mi := _big_rocks(L, v, mat)
+		if mi != null:
+			root.add_child(mi)
+	var chunk := float(look.get("small_chunk_m", 750.0))
+	var far := float(look.get("small_far_m", 900.0))
+	var chunks := {}
+	for s in L.small:
+		var k := Vector2i(floori((s.c as Vector3).x / chunk), floori((s.c as Vector3).z / chunk))
+		if not chunks.has(k):
+			chunks[k] = []
+		chunks[k].append(s)
+	for k in chunks:
+		var small: Array = chunks[k]
+		var sm := MultiMesh.new()
+		sm.transform_format = MultiMesh.TRANSFORM_3D
+		sm.mesh = unit_mesh(posmod(k.x * 7 + k.y * 3, VARIANTS))
+		sm.instance_count = small.size()
+		for i in small.size():
+			var s: Dictionary = small[i]
+			sm.set_instance_transform(i, Transform3D(s.basis * Basis.from_scale(Vector3.ONE * float(s.r)), s.c))
+		var smi := MultiMeshInstance3D.new()
+		smi.name = "Small_%d_%d" % [k.x, k.y]
+		smi.multimesh = sm
+		smi.material_override = mat
+		smi.visibility_range_end = far
+		smi.visibility_range_end_margin = far * 0.1
+		smi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		root.add_child(smi)
+		small_out.append({ "mm": sm, "list": small })
+
+
+## The field's rock material, in the landmark's look colours (the same here and
+## from open space, issue #948).
+static func rock_material(L: Dictionary, mats: LookMaterials) -> ShaderMaterial:
 	var look: Dictionary = (L.cfg as Dictionary).get("look", {})
 	var mat := mats.rock(-400.0, 0.05)
 	var a := Color(str(look.get("rock", "#6e5a50")))
@@ -588,37 +752,112 @@ static func build_look(parent: Node3D, L: Dictionary, mats: LookMaterials, small
 	mat.set_shader_parameter("rock_b", a.lightened(0.15))
 	mat.set_shader_parameter("rock_dark", Color(str(look.get("rock_dark", "#2a2220"))))
 	mat.set_shader_parameter("dust", Color(str(look.get("dust", "#a27c64"))))
-	var root := Node3D.new()
-	root.name = "FieldRocks"
-	parent.add_child(root)
+	return mat
+
+
+## Variant `v`'s big rocks as one MultiMesh, or null if it has none.
+static func _big_rocks(L: Dictionary, v: int, mat: Material) -> MultiMeshInstance3D:
+	var big: Array = (L.rocks as Array).filter(func(r): return int(r.v) == v)
+	if big.is_empty():
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = unit_mesh(v)
+	mm.instance_count = big.size()
+	var xs: Array = []
+	for i in big.size():
+		var rk: Dictionary = big[i]
+		xs.append(Transform3D(rk.basis * Basis.from_scale(Vector3.ONE * float(rk.r)), rk.c))
+		mm.set_instance_transform(i, xs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Big%d" % v
+	mi.multimesh = mm
+	mi.material_override = mat
+	mi.set_meta("xforms", xs)        # what it draws, readable headless (the dummy renderer keeps no instances)
+	return mi
+
+
+## Issue #948: the field as open space draws it, from the very layout its own scene
+## builds (so nothing moves at the handoff): every big rock in its own material,
+## each wreck's hull plates (its shape, not its decks), the town's deck and its
+## lamps glowing. As steps, one a frame (SpaceTravel), each a MultiMesh or two:
+## `root` is the field's root there (its dock at the origin, as in its own scene).
+static func far_steps(root: Node3D, L: Dictionary, mats: LookMaterials) -> Array:
+	var steps: Array = []
+	var mat := rock_material(L, mats)
 	for v in VARIANTS:
-		var mesh := unit_mesh(v)
-		var big: Array = (L.rocks as Array).filter(func(r): return int(r.v) == v)
-		if not big.is_empty():
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = mesh
-			mm.instance_count = big.size()
-			for i in big.size():
-				var rk: Dictionary = big[i]
-				mm.set_instance_transform(i, Transform3D(rk.basis * Basis.from_scale(Vector3.ONE * float(rk.r)), rk.c))
-			var mi := MultiMeshInstance3D.new()
-			mi.name = "Big%d" % v
-			mi.multimesh = mm
-			mi.material_override = mat
-			root.add_child(mi)
-		var small: Array = (L.small as Array).filter(func(r): return int(r.v) == v)
-		if not small.is_empty():
-			var sm := MultiMesh.new()
-			sm.transform_format = MultiMesh.TRANSFORM_3D
-			sm.mesh = mesh
-			sm.instance_count = small.size()
-			for i in small.size():
-				var s: Dictionary = small[i]
-				sm.set_instance_transform(i, Transform3D(s.basis * Basis.from_scale(Vector3.ONE * float(s.r)), s.c))
-			var smi := MultiMeshInstance3D.new()
-			smi.name = "Small%d" % v
-			smi.multimesh = sm
-			smi.material_override = mat
-			root.add_child(smi)
-			small_out.append({ "mm": sm, "list": small })
+		steps.append(func():
+			var mi := _big_rocks(L, v, mat)
+			if mi != null:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(mi))
+	if not (L.wrecks as Array).is_empty():
+		steps.append(func(): root.add_child(_far_wrecks(L, mats)))
+	steps.append(func(): root.add_child(_far_town(L, mats)))
+	return steps
+
+
+## Every wreck's hull plates (StarcruiserWreck's facets, less the breach) as one
+## MultiMesh of boxes in the hull material.
+static func _far_wrecks(L: Dictionary, mats: LookMaterials) -> MultiMeshInstance3D:
+	var xs: Array = []
+	for w in L.wrecks:
+		var plates: Array = []
+		for section in 20:
+			var z := -285.0 + section * 30.0
+			for facet in 8:
+				if z >= -90.0 and z <= 90.0 and facet in [0, 7]:
+					continue
+				StarcruiserWreck._facet(plates, "plate", StarcruiserWreck._hull_rx(z), 38.0, facet, z, 29.8, 2.0, "hull")
+		for p in plates:
+			var pxf: Transform3D = p.xf
+			xs.append((w.xf as Transform3D) * Transform3D(pxf.basis * Basis.from_scale(p.size), pxf.origin))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	mm.mesh = box
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Wrecks"
+	mi.multimesh = mm
+	mi.material_override = mats.hull(-100000.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## The town as a slab the deck's size with a lamp glowing at each corner.
+static func _far_town(L: Dictionary, mats: LookMaterials) -> Node3D:
+	var deck: Rect2 = L.deck
+	var look: Dictionary = (L.cfg as Dictionary).get("look", {})
+	var town := Node3D.new()
+	town.name = "Town"
+	var slab := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(deck.size.x, 6.0, deck.size.y)
+	slab.mesh = bm
+	slab.position = Vector3(deck.get_center().x, -3.0, deck.get_center().y)
+	slab.material_override = mats.hull(-100000.0)
+	town.add_child(slab)
+	var lamps := MultiMesh.new()
+	lamps.transform_format = MultiMesh.TRANSFORM_3D
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 8
+	ball.rings = 4
+	lamps.mesh = ball
+	var r := float(look.get("far_lamp_m", 5.0))
+	var corners := [deck.position, Vector2(deck.end.x, deck.position.y), deck.end, Vector2(deck.position.x, deck.end.y)]
+	lamps.instance_count = corners.size()
+	for i in corners.size():
+		lamps.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), Vector3(corners[i].x, r, corners[i].y)))
+	var lmi := MultiMeshInstance3D.new()
+	lmi.name = "Lamps"
+	lmi.multimesh = lamps
+	lmi.material_override = mats.glow(Color(str(look.get("far_lamp", "#ffcf8a"))))
+	lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	town.add_child(lmi)
+	return town

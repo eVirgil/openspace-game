@@ -44,6 +44,8 @@ func test_a_few_hundred_rocks() -> void:
 	assert_eq(_n("FIELD_ROCK_COLLIDERS"), _n("FIELD_ROCKS"), "every big rock is solid")
 	assert_eq(_n("FIELD_GRAVITY_BODIES"), 0.0, "issue #947: no rock pulls you onto itself")
 	_true("FIELD_ONE_DOWN", "issue #947: one down, the deck to the furthest rock")
+	_true("FIELD_DECK_IS_TOWNS", "issue #948: open space reads the same deck off the town's data")
+	_true("FIELD_LAYOUT_KEPT", "issue #948: arriving takes the layout open space made, not a new one")
 	assert_eq(t.get("FIELD_BAD_BOXES", "x"), "", "no inside-out collision boxes")
 	_true("FIELD_DECK_ON_ROCK", "the dock town sits on the biggest rock")
 	_true("FIELD_SPAWN_HELD", "you wake standing on the deck")
