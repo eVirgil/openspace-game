@@ -88,7 +88,7 @@ func exterior_steps(station: Dictionary, mats: LookMaterials) -> Array:
 		var dm: Dictionary = domes[i]
 		steps.append(func():
 			_mesh(_nm("RingWall", i), _cylinder(dm.c, dm.r, 0.0, wall_h, RING_SEG / 2, 1, _ring_gap.bind(dm)), metal, true)
-			_panelled_wall(_nm("RingWallExteriorPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, [dm.g], panel, trim, dark, status, 1)
+			_panelled_wall(_nm("RingWallExteriorPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, dm.doors, panel, trim, dark, status, 1)
 			var dome := _mesh(_nm("Dome", i), _dome_triangles(dm), _glass(), true)
 			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_dome_ribs(dm, metal))
@@ -118,14 +118,17 @@ func _read_station(station: Dictionary) -> void:
 	halls = []
 	if st.is_empty():
 		return
-	domes.append({ "id": "town", "c": rc, "r": rw, "g": Vector2.RIGHT })
+	domes.append({ "id": "town", "c": rc, "r": rw, "g": Vector2.RIGHT, "back": Vector2.ZERO, "doors": [Vector2.RIGHT] })
 	if not hall.is_empty():
 		halls.append({ "id": "", "d": Vector2.LEFT, "s_end": pit_c.x - float(hall.end), "s_rim": pit_c.x - float(hall.rim),
 			"s_far": pit_c.x - float(hall.x0), "hw": float(hall.half), "h": float(hall.height) })
 	for w in st.get("domes", []):
 		var hb: Dictionary = w.get("hall", {})
 		var g := Vector2(float(w.gate[0]), float(w.gate[1])).normalized()
-		domes.append({ "id": str(w.id), "c": _v(w.center), "r": float(w.radius), "g": g })
+		# A barracks dome's back door ("back": its way out onto the rock), as well as its gate.
+		var back := Vector2(float(w.back[0]), float(w.back[1])).normalized() if w.has("back") else Vector2.ZERO
+		domes.append({ "id": str(w.id), "c": _v(w.center), "r": float(w.radius), "g": g, "back": back,
+			"doors": [g] if back == Vector2.ZERO else [g, back] })
 		halls.append({ "id": str(w.id), "d": Vector2(float(hb.dir[0]), float(hb.dir[1])).normalized(), "s_end": float(hb.end),
 			"s_rim": float(hb.rim), "s_far": float(hb.far), "hw": float(hb.half), "h": float(hb.height) })
 
@@ -176,9 +179,9 @@ static func _v(a) -> Vector3:
 
 # ------------------------------------------------------------------ shapes
 
-## Is dome `dm`'s ring wall quad at angle a, height y (its middle) its gate?
+## Is dome `dm`'s ring wall quad at angle a, height y (its middle) its gate (or its back door)?
 func _ring_gap(a: float, y: float, dm: Dictionary) -> bool:
-	return _in_door(a, dm.g, float(dm.r), gate_half) and y < float(hall.get("height", 5.0)) + 0.3
+	return y < float(hall.get("height", 5.0)) + 0.3 and (dm.doors as Array).any(func(dv): return _in_door(a, dv, float(dm.r), gate_half))
 
 
 ## The liner's doors, one where each tunnel comes in.
@@ -293,6 +296,37 @@ func _gate_frame_boxes(hl: Dictionary) -> Array:
 	return out
 
 
+## A barracks dome's back door frame: like a gate's (_gate_frame_boxes), a jamb
+## either side and a lintel over the opening, deep enough to bury the wall's curve,
+## leaving a gate-sized opening (gate_half either side, the tunnels' height) that
+## its shield fills. [centre, size] each; none for a dome with no back door.
+func _back_door_boxes(dm: Dictionary) -> Array:
+	var u: Vector2 = dm.back
+	if u == Vector2.ZERO:
+		return []
+	var h := float(hall.get("height", 5.0))
+	var outer := gate_half + 2.2
+	var s0 := float(dm.r) - 1.0          # inside the dome
+	var s1 := float(dm.r) + 0.4          # a little outside
+	var out: Array = []
+	for sg in [-1.0, 1.0]:
+		out.append([_dp(dm, (s0 + s1) * 0.5, h * 0.5, sg * (gate_half + outer) * 0.5), _dsize(u, s1 - s0, h, outer - gate_half)])
+	out.append([_dp(dm, (s0 + s1) * 0.5, (h + wall_h) * 0.5, 0.0), _dsize(u, s1 - s0, wall_h - h, outer * 2.0)])
+	return out
+
+
+## A point in dome `dm`'s back door frame: `s` metres out from its middle toward
+## the back door, `y` up, `t` across.
+static func _dp(dm: Dictionary, s: float, y: float, t: float) -> Vector3:
+	var u: Vector2 = dm.back
+	return (dm.c as Vector3) + Vector3(u.x * s - u.y * t, y, u.y * s + u.x * t)
+
+
+## A box `ls` long along `u`, `lt` across, in the town's axes (doors face along x or z).
+static func _dsize(u: Vector2, ls: float, ly: float, lt: float) -> Vector3:
+	return Vector3(ls, ly, lt) if absf(u.x) > 0.5 else Vector3(lt, ly, ls)
+
+
 func _build_colliders() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Station"
@@ -306,12 +340,10 @@ func _build_colliders() -> void:
 	_add_trimesh(body, _cylinder(pit_c, pit_r, 0.0, liner_h, LINER_SEG, 6, _liner_gap))
 	for hl in halls:
 		for b in _hall_boxes(hl) + _gate_frame_boxes(hl):
-			var cs := CollisionShape3D.new()
-			var shape := BoxShape3D.new()
-			shape.size = b[1]
-			cs.shape = shape
-			cs.position = b[0]
-			body.add_child(cs)
+			_add_box(body, b)
+	for dm in domes:
+		for b in _back_door_boxes(dm):
+			_add_box(body, b)
 	var rocks := StaticBody3D.new()
 	rocks.name = "Boulders"
 	add_child(rocks)
@@ -324,6 +356,16 @@ func _build_colliders() -> void:
 		cs.shape = shape
 		cs.transform = Transform3D((b.xform as Transform3D).basis.orthonormalized(), (b.xform as Transform3D).origin)
 		rocks.add_child(cs)
+
+
+## A box collider: b is [centre, size].
+static func _add_box(body: StaticBody3D, b: Array) -> void:
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = b[1]
+	cs.shape = shape
+	cs.position = b[0]
+	body.add_child(cs)
 
 
 static func _add_trimesh(body: StaticBody3D, tris: PackedVector3Array) -> void:
@@ -457,7 +499,7 @@ func dress_outside(env: LookEnvironment, mats: LookMaterials) -> void:
 		var dm: Dictionary = domes[i]
 		_mesh(_nm("RingWall", i), _cylinder(dm.c, dm.r, 0.0, wall_h, RING_SEG, 4, _ring_gap.bind(dm)), metal, true)
 		_mesh(_nm("RingCap", i), _cylinder(dm.c, float(dm.r) + 0.01, wall_h - 0.25, wall_h + 0.15, RING_SEG, 1, Callable()), metal, true)
-		_panelled_wall(_nm("RingWallExteriorPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, [dm.g], panel, trim, dark, status, 1)
+		_panelled_wall(_nm("RingWallExteriorPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, dm.doors, panel, trim, dark, status, 1)
 		# Issue #261: a club dome is smoked glass that keeps the sun off the dance floor.
 		var club := i == 0 and club_dim() < 1.0
 		var dome := _mesh(_nm("Dome", i), _dome_triangles(dm), _club_glass() if club else glass, true)
@@ -467,6 +509,7 @@ func dress_outside(env: LookEnvironment, mats: LookMaterials) -> void:
 		var h := float(hall.get("height", 5.0))
 		_shield(_nm("GateShield", i), (dm.c as Vector3) + Vector3(g.x, 0.0, g.y) * float(dm.r) + Vector3(0, h * 0.5, 0),
 			Vector3(0.08, h, gate_half * 2.0), _turn_to(g))
+		_dress_back_door(dm, metal, trim)
 	_mesh("Liner", _cylinder(pit_c, pit_r, 0.0, liner_h, LINER_SEG, 6, _liner_gap), metal, true)
 	_mesh("LinerCap", _cylinder(pit_c, pit_r + 0.02, liner_h - 0.3, liner_h + 0.2, LINER_SEG, 1, Callable()), metal, true)
 	_panelled_wall("LinerExteriorPanels", pit_c, pit_r, liner_h, LINER_SEG / 2, _liner_doors(), panel, trim, dark, status, 1)
@@ -477,6 +520,36 @@ func dress_outside(env: LookEnvironment, mats: LookMaterials) -> void:
 	var haze = surface.get("haze", {})
 	if sphere is AsteroidSphere and (sphere as AsteroidSphere).has_lava() and haze is Dictionary and not haze.is_empty():
 		add_child(LavaHaze.new().setup(sphere as AsteroidSphere, haze))
+
+
+## A barracks dome's back door: its frame (the colliders' boxes, one mesh), a trim
+## reveal round the opening on both faces, and the shield you walk through out
+## onto the rock.
+func _dress_back_door(dm: Dictionary, metal: Material, trim: Material) -> void:
+	var boxes := _back_door_boxes(dm)
+	if boxes.is_empty():
+		return
+	var u: Vector2 = dm.back
+	var h := float(hall.get("height", 5.0))
+	var pb := PrimBatch.new()
+	for b in boxes:
+		pb.add_box(b[1], Transform3D(Basis.IDENTITY, b[0]))
+	var frame := MeshInstance3D.new()
+	frame.name = "BackDoorFrame_%s" % dm.id
+	frame.mesh = pb.commit()
+	frame.material_override = metal
+	add_child(frame)
+	var tb := PrimBatch.new()
+	for fs in [float(dm.r) + 0.43, float(dm.r) - 1.03]:
+		for sg in [-1.0, 1.0]:
+			tb.add_box(_dsize(u, 0.06, h + 0.24, 0.24), Transform3D(Basis.IDENTITY, _dp(dm, fs, (h + 0.24) * 0.5, sg * (gate_half + 0.12))))
+		tb.add_box(_dsize(u, 0.06, 0.24, gate_half * 2.0 + 0.48), Transform3D(Basis.IDENTITY, _dp(dm, fs, h + 0.12, 0.0)))
+	var reveal := MeshInstance3D.new()
+	reveal.name = "BackDoorTrim_%s" % dm.id
+	reveal.mesh = tb.commit()
+	reveal.material_override = trim
+	add_child(reveal)
+	_shield("BackShield_%s" % dm.id, _dp(dm, float(dm.r), h * 0.5, 0.0), Vector3(0.08, h, gate_half * 2.0), _turn_to(u))
 
 
 ## The basis that turns a thing facing +x to face along `v` (x, z).
@@ -494,7 +567,7 @@ func dress_inside() -> void:
 	_floors(d.mats)
 	for i in domes.size():
 		var dm: Dictionary = domes[i]
-		_panelled_wall(_nm("RingWallPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, [dm.g], d.panel, d.trim, d.dark, d.status, -1)
+		_panelled_wall(_nm("RingWallPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, dm.doors, d.panel, d.trim, d.dark, d.status, -1)
 	_panelled_wall("LinerPanels", pit_c, pit_r, liner_h, LINER_SEG / 2, _liner_doors(), d.panel, d.trim, d.dark, d.status, -1)
 	_station_lighting(d.env, d.status, d.trim)
 	_dress_boulders()
@@ -588,7 +661,7 @@ func _station_lighting(env: LookEnvironment, status: StandardMaterial3D, cable: 
 	for i in domes.size():
 		var dm: Dictionary = domes[i]
 		var dim := club_dim() if i == 0 else 1.0
-		_add_wall_lamps(dm.c, dm.r, wall_h, 8, [dm.g], status, 1.45 * dim, 15.0, _nm("StationLamps_%d" % int(dm.r), i))
+		_add_wall_lamps(dm.c, dm.r, wall_h, 8, dm.doors, status, 1.45 * dim, 15.0, _nm("StationLamps_%d" % int(dm.r), i))
 		_town_floods(dm, dim, status, cable, _nm("TownFloods", i))
 	_add_wall_lamps(pit_c, pit_r, liner_h, 8, _liner_doors(), status, 1.6, 22.0, "StationLamps_%d" % int(pit_r))
 	_pit_floor_lights(status)
@@ -801,6 +874,8 @@ func _floors(mats: LookMaterials) -> void:
 	var ids := ["hall_floor", "bay_ground_n", "bay_ground_s", "bay_ground_w", "bay_ground_e"]
 	for i in range(1, domes.size()):
 		ids.append("hall_%s_floor" % domes[i].id)
+		if domes[i].back != Vector2.ZERO:
+			ids.append("dome_%s_apron" % domes[i].id)      # the speeders' apron outside its back door
 	for id in ids:
 		var mi := demo.get_node_or_null("Town/%s/Mesh" % id) as MeshInstance3D
 		if mi != null:

@@ -13,6 +13,41 @@ Plain English, newest on top. One entry per milestone.
   chased nobody for it before). It goes after the nearest of those who hurt it
   and gives up by that player's distance.
 
+## Bug fix: LAN: a friend's ship or speeder blowing up shows in your game (2026-11-29)
+
+- **A friend's ship shot down, crashing or losing its space fight** now blows up
+  in your game where you see it, then goes. So does their parked ship when it is
+  shot to pieces, and the speeder they ride when it blows up. Before, it just
+  vanished a moment later.
+- Put away, or flown off to space, it still just goes, with no explosion.
+- The wreck that burns on the ground stays in their game only.
+
+## Bug fix: LAN station Remnant wake for every player (2026-11-29)
+
+- **A station's Remnant troopers only woke for the host.** The host's game built
+  a station deck's troopers (the ring station's and the skimmer outposts') only
+  once the *host* came within 700 m, and put them to sleep unless the host was
+  within 120 m. A guest alone at a station found it empty or frozen. Now any
+  player on the planet wakes the deck, guest or host, and the troopers sleep by
+  the nearest player, the same as the outposts and the cruiser.
+
+## Speeders behind the moon barracks (2026-11-29)
+
+- **A shield door in the back wall of the barracks dome** on both moons (the
+  moon and the lava moon), behind the hall. Walk through it and you are out on
+  the rock (armour on: there is no air out there).
+- **Three speeders parked on a metal apron outside it,** noses out, in the paint
+  of whoever holds that barracks: the Remnant's black and red, the locals' once
+  they take it. Climb on and ride off across the moon.
+- **Stealing one sets off the alarm,** as at the port's front gate: the holder's
+  two guards by their chase speeder on the apron climb on and ride after you.
+  Get far enough away and they give up and drive home.
+
+## New version is 1.7.7 (2026-11-29)
+
+- Share builds are now **OpenSpace V1.7.7**. Everything below, down to "New
+  version is 1.7.6", is in it.
+
 ## A new pause menu (2026-11-29)
 
 - **A rail of buttons down the left edge** replaces the row of tabs: Map, Ledger,
