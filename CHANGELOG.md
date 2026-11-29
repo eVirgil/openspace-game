@@ -2,6 +2,34 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The rave dancers get their own look (2026-11-29)
+
+- **Three dancers in the lava moon's VIP room**, each on her own podium in her own
+  outfit: Neon Leather (a black bomber jacket and leather trousers, bald, with
+  goggles and a white mask), Stage Whites (a white halter top and short shorts)
+  and Circuit Harness (a black corset vest with glowing magenta seams). Slim
+  blue-skinned alien women, sized like the locals.
+- **Three crest heads** (a swept fin, a crown of glowing fronds, swept horns) for
+  the Stage Whites and Circuit Harness dancers, picked fresh each time, and they
+  show in the character builder.
+- **They dance the five new low-gravity dances in turn**, a 20-second loop each,
+  easing from one dance into the next, and the three start on different dances,
+  so they are never doing the same one.
+- Still to come: the teal skin and neon colour choices, darker goggle lenses and a
+  neater neckline on the harness.
+
+## The VIP room at the lava moon's rave (2026-11-29)
+
+- **A VIP back room** at Cinder Station's rave, in the back corner beside the
+  stage: rope rails with a neon line, a velvet curtain, two leather booths and a
+  coloured spot over each of three podiums. Grit Station's rave is unchanged.
+- **Three Rave Dancers,** one on each podium, dancing to the rave's beat. They
+  never fight. For now they wear dark club wear from the kit we have; their own
+  alien look (blue skin, a glowing crest, goggles and a white mask) comes when
+  the renders are done.
+- **A bouncer** stands at the gap in the rope. He lets anyone in, but hurt
+  someone and he joins the fight with the rest of the club.
+
 ## Five low-gravity dances for any NPC (2026-11-28)
 
 - **Five new dances**, slow and sultry, made for low gravity: arms floating,

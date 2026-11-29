@@ -1,0 +1,14 @@
+{
+  "id": "rave_bouncer",
+  "base": "local_patron",
+  "label": "Bouncer",
+  "archetype": "barge_guard",
+  "note": "Issue #905: the bouncer at the gap in the VIP room's rope, standing his post and looking out over the floor (marker vip_bouncer). A patron (base: shares the town's brain, fights back with a holdout pistol when the club does) with no bottle, in the barge guard's armour, tougher. He lets anyone in. Only what differs from local_patron.json is listed.",
+  "drinks": false,
+  "hp": 90,
+  "patrol": {
+    "pause_s": 14.0,
+    "look_around_deg": 70.0,
+    "look_every_s": 4.0
+  }
+}

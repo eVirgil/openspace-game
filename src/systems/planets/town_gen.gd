@@ -52,8 +52,10 @@ func _init(kit_data: Dictionary = {}) -> void:
 ##                                   pit must start (the asteroid's dome)
 ##   club_dome                    -- issue #261 (a round station only): no cantina
 ##                                   building, the whole dome is the club, a rave
-##                                   ({ style, bpm, dim } becomes the town's "club")
-##   domes                        -- a round station with a pit only: more domes, each
+##                                   ({ style, bpm, dim } becomes the town's "club");
+##                                   droid_merchant: the droid stall (#392), vip_room:
+##                                   the VIP back room with its dancers (#905)
+##   domes                       -- a round station with a pit only: more domes, each
 ##                                   at the end of its own tunnel out of the pit:
 ##                                   [{ id, side ("+x", "+z", "-z"), fill ("barracks",
 ##                                   "homes") }] (kit "domes"; station.domes)
@@ -376,6 +378,8 @@ func _club_dome(dome: Rect2, opts: Dictionary = {}) -> void:
 		w += 1
 	_dome_bar(c, k, floor_mid, opts)
 	_dome_lounge(c, k)
+	if bool(opts.get("club_dome", {}).get("vip_room", false)):
+		_dome_vip(c, k)
 	_dome_stalls(c, k, bool(opts.get("club_dome", {}).get("droid_merchant", false)))
 
 
@@ -417,18 +421,9 @@ func _dome_lounge(c: Vector2, k: Dictionary) -> void:
 	var n := 1
 	var people := 0
 	for b in l.get("booths", []):
-		var at := c + _v2(b.at)
 		var face := _face(str(b.get("face", "-z")))
-		var across := Vector2(-face.y, face.x)
-		var hl := float(b.get("length", 3.0)) * 0.5
-		var a := at - across * hl
-		var e := at + across * hl + face * float(bk.get("depth", 0.7))
-		_layout_box("lounge_booth_%d" % n, "cantina", "cover", [minf(a.x, e.x), 0, minf(a.y, e.y)], [maxf(a.x, e.x), float(bk.get("height", 1.2)), maxf(a.y, e.y)],
-			{ "face": str(b.get("face", "-z")), "back": [at.x, at.y] })
-		var t := at + face * float(bk.get("table_at", 1.15))
-		var tr := float(bk.get("table_r", 0.38))
-		_layout_box("lounge_booth_table_%d" % n, "cantina", "cover", [t.x - tr, 0, t.y - tr], [t.x + tr, float(bk.get("table_h", 0.72)), t.y + tr],
-			{ "shape": "round" })
+		var t := _dome_booth("lounge_booth_%d" % n, "lounge_booth_table_%d" % n, c + _v2(b.at), str(b.get("face", "-z")),
+			float(b.get("length", 3.0)), bk)
 		# Its people stand on the open side, either side of the way the seat looks.
 		var ang := face.angle()
 		for i in int(b.get("people", 0)):
@@ -446,6 +441,99 @@ func _dome_lounge(c: Vector2, k: Dictionary) -> void:
 			people += 1
 			_lounge_patron(people, t + Vector2.from_angle(deg_to_rad(float(tb.get("turn", 0.0))) + TAU * i / maxf(count, 1)) * stand, t)
 		n += 1
+
+
+## A leather booth (box `id`, its seat's back on `at`, looking `face`, `length`
+## along the back) with its low round table in front (box `table_id`); `bk` is the
+## lounge's booth sizes. Returns the table's middle.
+func _dome_booth(id: String, table_id: String, at: Vector2, face_s: String, length: float, bk: Dictionary) -> Vector2:
+	var face := _face(face_s)
+	var across := Vector2(-face.y, face.x)
+	var hl := length * 0.5
+	var a := at - across * hl
+	var e := at + across * hl + face * float(bk.get("depth", 0.7))
+	_layout_box(id, "cantina", "cover", [minf(a.x, e.x), 0, minf(a.y, e.y)], [maxf(a.x, e.x), float(bk.get("height", 1.2)), maxf(a.y, e.y)],
+		{ "face": face_s, "back": [at.x, at.y] })
+	var t := at + face * float(bk.get("table_at", 1.15))
+	var tr := float(bk.get("table_r", 0.38))
+	_layout_box(table_id, "cantina", "cover", [t.x - tr, 0, t.y - tr], [t.x + tr, float(bk.get("table_h", 0.72)), t.y + tr],
+		{ "shape": "round" })
+	return t
+
+
+## Issue #905: the VIP back room (the kit's "club_dome.vip_room"), on a planet whose
+## club_dome has "vip_room": true. Rails round a corner of the dome with a gap in
+## the front, a velvet curtain along the back, a Rave Dancer on each round podium,
+## booths along the sides and the bouncer outside the gap. Boxes are vip_*, drawn
+## by ClubDressing._rave_vip (and the booths by _rave_lounge).
+func _dome_vip(c: Vector2, k: Dictionary) -> void:
+	var v: Dictionary = k.get("vip_room", {})
+	if v.is_empty():
+		return
+	var mid := c + _v2(v.get("at", [0.0, 0.0]))
+	var half := _v2(v.get("size", [12.0, 10.0])) * 0.5
+	var rail: Array = v.get("rail", [0.2, 1.0])
+	var t := float(rail[0])
+	var rh := float(rail[1])
+	var open := _face(str(v.get("open", "+z")))
+	var gap := float(v.get("gap", 2.6)) * 0.5
+	var x0 := mid.x - half.x
+	var x1 := mid.x + half.x
+	var z0 := mid.y - half.y
+	var z1 := mid.y + half.y
+	# The four sides as [from, to] corners, inside the room's edge; the open side
+	# is split round its gap, the side opposite it is the curtain.
+	var sides := {
+		"+z": [Vector2(x0, z1 - t), Vector2(x1, z1)], "-z": [Vector2(x0, z0), Vector2(x1, z0 + t)],
+		"+x": [Vector2(x1 - t, z0 + t), Vector2(x1, z1 - t)], "-x": [Vector2(x0, z0 + t), Vector2(x0 + t, z1 - t)],
+	}
+	var open_s := str(v.get("open", "+z"))
+	var back_s := str({ "+z": "-z", "-z": "+z", "+x": "-x", "-x": "+x" }.get(open_s, "-z"))
+	var n := 1
+	for s in sides:
+		var a: Vector2 = sides[s][0]
+		var b: Vector2 = sides[s][1]
+		if s == back_s:
+			_layout_box("vip_curtain", "cantina", "cover", [a.x, 0, a.y], [b.x, float(v.get("curtain_h", 3.2)), b.y],
+				{ "note": "Issue #905: the VIP room's back curtain." })
+			continue
+		if s == open_s:
+			# Two rails either side of the gap in the middle of the open side.
+			if absf(open.y) > 0.5:
+				for r in [[a.x, mid.x - gap], [mid.x + gap, b.x]]:
+					_layout_box("vip_rail_%d" % n, "cantina", "cover", [float(r[0]), 0, a.y], [float(r[1]), rh, b.y], { "rail": true })
+					n += 1
+			else:
+				for r in [[a.y, mid.y - gap], [mid.y + gap, b.y]]:
+					_layout_box("vip_rail_%d" % n, "cantina", "cover", [a.x, 0, float(r[0])], [b.x, rh, float(r[1])], { "rail": true })
+					n += 1
+			continue
+		_layout_box("vip_rail_%d" % n, "cantina", "cover", [a.x, 0, a.y], [b.x, rh, b.y], { "rail": true })
+		n += 1
+	# Podiums, a Rave Dancer on each, facing the room's open side.
+	var pk: Dictionary = v.get("podium", {})
+	var pr := float(pk.get("r", 0.8))
+	var ph := float(pk.get("h", 0.6))
+	var look := mid + open * Vector2(half.x, half.y).dot(open.abs()) * 0.5
+	var who: Array = v.get("dancers", ["rave_dancer"])
+	n = 1
+	for p in v.get("podiums", []):
+		var q := c + _v2(p)
+		_layout_box("vip_podium_%d" % n, "cantina", "cover", [q.x - pr, 0, q.y - pr], [q.x + pr, ph, q.y + pr],
+			{ "shape": "round", "standable": true, "podium": true })
+		_markers.append({ "id": "vip_dancer_%d" % n, "pos": [snappedf(q.x, 0.01), ph, snappedf(q.y, 0.01)], "role": "ambient",
+			"soldier": str(who[(n - 1) % who.size()]), "face": [snappedf(look.x, 0.01), ph, snappedf(look.y, 0.01)] })
+		n += 1
+	var bk: Dictionary = k.get("lounge", {}).get("booth", {})
+	n = 1
+	for b in v.get("booths", []):
+		_dome_booth("vip_booth_%d" % n, "vip_booth_table_%d" % n, c + _v2(b.at), str(b.get("face", "+x")), float(b.get("length", 3.0)), bk)
+		n += 1
+	if v.has("bouncer"):
+		var bq := c + _v2(v.bouncer)
+		var out := bq + open * 4.0
+		_markers.append({ "id": "vip_bouncer", "pos": [snappedf(bq.x, 0.01), 0, snappedf(bq.y, 0.01)], "role": "ambient",
+			"soldier": "rave_bouncer", "face": [snappedf(out.x, 0.01), 0, snappedf(out.y, 0.01)] })
 
 
 func _lounge_patron(n: int, at: Vector2, table: Vector2) -> void:

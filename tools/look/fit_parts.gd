@@ -20,12 +20,22 @@ extends SceneTree
 ##              stood up straight (a piece generated mid-stride),
 ##            align_top: share of the height whose middle is matched to the
 ##              reference's (a waistband onto the hips) instead of the bounds',
+##            neck: { sink, flare, widen, flat, drop } stands a head on the reference head's neck after
+##              the scale: the bottom of its neck centred on the reference's and
+##              `sink` metres below it (a crest pushes a centred head forward);
+##              flare widens the bottom of the neck to the reference's (times
+##              widen) over that many metres; flat presses the ragged bottom
+##              `flat` metres into a clean ring `drop` metres lower,
 ##            recolor: as a dress's, bakes a new base colour into the piece (the
 ##              nomad heads came back grey and brass and are baked to sand and bone),
 ##            texture_size: largest side of the piece's textures in pixels (keeps
-##              parts.glb under GitHub's 100 MB file limit) } }
+##              parts.glb under GitHub's 100 MB file limit),
+##            after_dress: true fits the piece after the outfits, so a new piece's
+##              textures go on the end and the extracted files keep their names } }
 ##   dress: { outfit name: { source: raw .glb of a whole dressed character, decimate,
-##            uniform, axis, scale, own_weights: true keeps a rigged source's own
+##            uniform, axis, scale, texture_size (as a part's), whole: true keeps the
+##            pieces not skipped as one mesh, <outfit>_body (a body worn whole, under
+##            any head), own_weights: true keeps a rigged source's own
 ##            weights (bones matched by name) instead of the copied ones, recolor: { swaps: { "#from": "#to" }, tol, min_l } bakes
 ##            a new base colour into the outfit's texture, move: [{ from, to, hue, min_sv,
 ##            above }] hands triangles of one colour to another piece, trim_top: { part: share of its height cut off the
@@ -72,29 +82,23 @@ func _init() -> void:
 	var refs := {}                     ## reference meshes, before any swap
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		refs[String(mi.name)] = mi.mesh
-	for part in parts:
-		var from := str(parts[part].get("from", part))
-		var ref := scene.find_child(from, true, false) as MeshInstance3D
-		if ref == null or ref.skin == null or not refs.has(from):
-			push_error("fit: no skinned part '%s' in %s" % [from, cfg.out])
-			quit(1)
-			return
-		var target := ref
-		if from != part:
-			target = MeshInstance3D.new()
-			target.name = part
-			target.skin = ref.skin
-			target.transform = ref.transform
-			ref.get_parent().add_child(target)
-			target.owner = scene
-			target.skeleton = target.get_path_to(ref.get_node(ref.skeleton))
-		_fit(target, refs[from], parts[part])
-	var bases: Array = []
-	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-		if refs.has(String(mi.name)) and mi.skin != null:
-			bases.append(mi)
-	for outfit in cfg.fit.get("dress", {}):
-		_dress(outfit, cfg.fit.dress[outfit], bases, refs)
+	## Pieces marked after_dress are fitted after the outfits, so their nodes and
+	## textures come last in the file: the textures already there keep their numbers
+	## (parts_model_normal11.png and the rest, which the data names).
+	for late in [false, true]:
+		if late:
+			var bases: Array = []
+			for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+				if refs.has(String(mi.name)) and mi.skin != null:
+					bases.append(mi)
+			for outfit in cfg.fit.get("dress", {}):
+				_dress(outfit, cfg.fit.dress[outfit], bases, refs)
+		for part in parts:
+			if bool(parts[part].get("after_dress", false)) != late:
+				continue
+			if not _fit_part(scene, refs, part, parts[part], str(cfg.out)):
+				quit(1)
+				return
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	doc.append_from_scene(scene, state)
@@ -106,6 +110,25 @@ func _init() -> void:
 	print("fit: wrote ", out)
 	scene.free()
 	quit()
+
+
+func _fit_part(scene: Node, refs: Dictionary, part: String, pc: Dictionary, out: String) -> bool:
+	var from := str(pc.get("from", part))
+	var ref := scene.find_child(from, true, false) as MeshInstance3D
+	if ref == null or ref.skin == null or not refs.has(from):
+		push_error("fit: no skinned part '%s' in %s" % [from, out])
+		return false
+	var target := ref
+	if from != part:
+		target = MeshInstance3D.new()
+		target.name = part
+		target.skin = ref.skin
+		target.transform = ref.transform
+		ref.get_parent().add_child(target)
+		target.owner = scene
+		target.skeleton = target.get_path_to(ref.get_node(ref.skeleton))
+	_fit(target, refs[from], pc)
+	return true
 
 
 static func _load(path: String) -> Node:
@@ -136,6 +159,8 @@ func _fit(target: MeshInstance3D, ref_mesh: Mesh, pc: Dictionary) -> void:
 		arr = _trim_top(arr, float(pc.trim_top))
 	var k := _place(arr, to, pc)
 	var ref_arr := ref_mesh.surface_get_arrays(0)
+	if pc.has("neck"):
+		_on_neck(arr, ref_arr[Mesh.ARRAY_VERTEX], pc.neck)
 	if float(pc.get("align_top", 0.0)) > 0.0:
 		_align_top(arr, ref_arr[Mesh.ARRAY_VERTEX], float(pc.align_top))
 	if float(pc.get("straighten", 0.0)) > 0.0:
@@ -144,6 +169,60 @@ func _fit(target: MeshInstance3D, ref_mesh: Mesh, pc: Dictionary) -> void:
 	_skin_from(arr, ref_arr, per)
 	target.mesh = _mesh(arr, src[1], per)
 	print("fit: %s  %d triangles, scale %s" % [target.name, (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, k])
+
+
+## Stands a head on the reference head's neck: the middle of the piece's lowest
+## NECK_SLICE metres goes over the middle of the reference's, and its bottom
+## `sink` metres below the reference's, so it covers the torso's cut. A crest or
+## horns make a head's bounds deep at the back, and centring the bounds pushed the
+## face forward and the neck stump down into the chest. With `flare` (metres), the
+## neck is widened at the bottom to the reference neck's width and eased back to
+## its own over that height: a head scaled down to the body's proportions keeps a
+## neck as wide as the body's (times `widen`, so it reaches over the body's cut).
+## With `flat` (metres), the ragged bottom of a generated neck is pressed into one
+## clean ring `drop` metres under where it stood, so the neckline covers the body's
+## cut with a clean edge; the head itself stays where the unpressed neck put it.
+const NECK_SLICE := 0.03
+
+
+static func _on_neck(arr: Array, ref: PackedVector3Array, nk: Dictionary) -> void:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var have := _neck_ring(v)
+	var want := _neck_ring(ref)
+	var shift := Vector3(want.get_center().x - have.get_center().x, want.position.y - float(nk.get("sink", 0.0)) - have.position.y, want.get_center().z - have.get_center().z)
+	var lo := have.position.y + shift.y
+	var c := have.get_center() + shift
+	var flat := float(nk.get("flat", 0.0))
+	var drop := float(nk.get("drop", 0.0))
+	var flare := float(nk.get("flare", 0.0))
+	var wide := Vector2(want.size.x / maxf(have.size.x, 0.001), want.size.z / maxf(have.size.z, 0.001)) * float(nk.get("widen", 1.0))
+	for i in v.size():
+		var p := v[i] + shift
+		if flat > 0.0 and p.y < lo + flat:
+			p.y = lo - drop               ## the ragged teeth pressed into one clean ring
+		if flare > 0.0 and p.y < lo + flare:
+			var t := smoothstep(0.0, 1.0, (p.y - (lo - drop)) / (flare + drop))
+			p.x = c.x + (p.x - c.x) * lerpf(wide.x, 1.0, t)
+			p.z = c.z + (p.z - c.z) * lerpf(wide.y, 1.0, t)
+		v[i] = p
+	arr[Mesh.ARRAY_VERTEX] = v
+	print("fit: stood on the neck, moved %s, neck widened %s" % [shift, wide if flare > 0.0 else Vector2.ONE])
+
+
+## The lowest NECK_SLICE metres of `v`: its bounds, whose bottom is the lowest point.
+static func _neck_ring(v: PackedVector3Array) -> AABB:
+	var lo := INF
+	for p in v:
+		lo = minf(lo, p.y)
+	var box := AABB()
+	var first := true
+	for p in v:
+		if p.y < lo + NECK_SLICE:
+			if first:
+				box = AABB(p, Vector3.ZERO)
+				first = false
+			box = box.expand(p)
+	return box
 
 
 ## Turns the arrays about the vertical axis (a piece the generator stood at an angle).
@@ -279,6 +358,8 @@ func _dress(outfit: String, pc: Dictionary, bases: Array, refs: Dictionary) -> v
 	var src := _source(pc, base_skel if pc.get("rigged", false) else null)
 	if src.is_empty():
 		return
+	if pc.has("texture_size"):
+		src[1] = _shrunk(src[1], int(pc.texture_size))
 	if pc.has("recolor"):
 		src[1] = _recolored(src[1], pc.recolor)
 	var arr: Array = src[0]
@@ -330,6 +411,7 @@ func _dress(outfit: String, pc: Dictionary, bases: Array, refs: Dictionary) -> v
 	for mv: Dictionary in pc.get("move", []):
 		_move_by_colour(arr, src[1], tris, bases, mv)
 	var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var whole_tris := PackedInt32Array()     ## "whole": the pieces kept, as one mesh
 	for i in bases.size():
 		var ref: MeshInstance3D = bases[i]
 		if (pc.get("skip", []) as Array).has(String(ref.name)):
@@ -350,18 +432,31 @@ func _dress(outfit: String, pc: Dictionary, bases: Array, refs: Dictionary) -> v
 		if (pc.get("trim_below", {}) as Dictionary).has(String(ref.name)):
 			var tb: Array = pc.trim_below[String(ref.name)]
 			tris[i] = _trim_below(arr, tris[i], float(tb[0]), float(tb[1]))
-		var mi := MeshInstance3D.new()
-		mi.name = "%s_%s" % [outfit, ref.name]
-		mi.skin = ref.skin
-		mi.transform = ref.transform
-		ref.get_parent().add_child(mi)
-		mi.owner = ref.owner
-		mi.skeleton = mi.get_path_to(ref.get_node(ref.skeleton))
 		var part_arr := arr
 		if String(ref.name) == "legs":
 			part_arr = _off_the_arms(arr, copied, tris[i], ref.skin, base_skel, per, outfit)
-		mi.mesh = _mesh(_subset(part_arr, tris[i]), src[1], per)
-		print("fit: %s  %d triangles, scale %s" % [mi.name, tris[i].size() / 3, k])
+		if pc.get("whole", false):
+			if String(ref.name) == "legs":
+				arr = part_arr        ## the legs' weights, kept off the arms, go in the one mesh
+			whole_tris.append_array(tris[i])
+			continue
+		_add_piece(ref, "%s_%s" % [outfit, ref.name], _subset(part_arr, tris[i]), src[1], per)
+		print("fit: %s_%s  %d triangles, scale %s" % [outfit, ref.name, tris[i].size() / 3, k])
+	if pc.get("whole", false):
+		_add_piece(bases[0], "%s_body" % outfit, _subset(arr, whole_tris), src[1], per)
+		print("fit: %s_body  %d triangles, scale %s" % [outfit, whole_tris.size() / 3, k])
+
+
+## A new mesh beside `ref`, on its skin and skeleton.
+static func _add_piece(ref: MeshInstance3D, name: String, arr: Array, mat: Material, per: int) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.skin = ref.skin
+	mi.transform = ref.transform
+	ref.get_parent().add_child(mi)
+	mi.owner = ref.owner
+	mi.skeleton = mi.get_path_to(ref.get_node(ref.skeleton))
+	mi.mesh = _mesh(arr, mat, per)
 
 
 ## The legs piece never follows the arms. A rigged source's own weights tie loose
@@ -483,6 +578,8 @@ static func _shrunk(mat: Material, size: int) -> Material:
 			if k < 1.0:
 				img.resize(int(img.get_width() * k), int(img.get_height() * k), Image.INTERPOLATE_LANCZOS)
 			done[tex] = ImageTexture.create_from_image(img)
+			## keeps its name, so the exported image keeps its number in the file
+			(done[tex] as Texture2D).resource_name = tex.resource_name
 		m.set(prop, done[tex])
 	return m
 

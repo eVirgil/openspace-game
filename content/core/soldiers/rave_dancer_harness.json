@@ -1,0 +1,10 @@
+{
+  "id": "rave_dancer_harness",
+  "base": "rave_dancer",
+  "label": "Rave Dancer",
+  "note": "Issue #907: the second and third VIP podium dancers. A Rave Dancer (rave_dancer.json) in the Circuit Harness body (outfit); the head is still any of the three crests. Only what differs from rave_dancer.json is listed.",
+  "outfit": {
+    "body": "rave_harness"
+  },
+  "dance_offset": 4
+}

@@ -218,16 +218,23 @@ func setup(soldier: Dictionary, at: Vector3, yaw: float, materials: LookMaterial
 	turn_rate = deg_to_rad(float(soldier.get("turn_rate_deg", 260.0)))
 	faction = str(soldier.get("faction", ""))
 	perform = str(soldier.get("perform", ""))
-	# One of the five low-gravity dances (FloatDances), or "any" for one picked by
-	# the post, so a crowd does not all dance the same; each starts at its own
-	# point in the loop so no two move in step.
+	# One of the five low-gravity dances (FloatDances), "any" for one picked by
+	# the post, so a crowd does not all dance the same, or "cycle" for all five in
+	# turn; each starts at its own point in the loop so no two move in step.
 	dance_style = str(soldier.get("dance_style", ""))
 	var key := hash(post_id if post_id != "" else str(at.snapped(Vector3.ONE * 0.1)))
 	if dance_style == "any":
 		dance_style = FloatDances.pick(key)
-	if not FloatDances.is_style(dance_style):
+	if not FloatDances.is_dance(dance_style):
 		dance_style = ""
+	elif dance_style == "cycle" and soldier.has("dance_offset"):
+		# "cycle" (every dance in turn) from the profile's own place in the round:
+		# dancers that start a different number of dances apart change together, so
+		# they never dance the same one (the VIP room's three podiums).
+		anim.dance_round = int(soldier.dance_offset)
+		anim.dance_time = 0.0
 	else:
+		anim.dance_round = posmod(key, FloatDances.STYLES.size())
 		anim.dance_time = fposmod(float(posmod(key, 1000)) * 0.0617, BodyAnimatorT.DANCE_LOOP_S)
 	# Health is the player body's (character_body.gd); guards do not regenerate.
 	max_health = int(soldier.get("hp", 60))

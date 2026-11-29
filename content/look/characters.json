@@ -165,6 +165,15 @@
         "parts": { "head": ["guard:desert"], "torso": ["player:sand"], "legs": ["cantina_owner:slate"] }
       }
     },
+    "rave_dancer": {
+      "note": "Issues #905 and #907: the Rave Dancers in the lava moon's VIP room (soldiers/rave_dancer*.json). Slim blue-skinned alien women, local sized, on the one skeleton: three crest heads (fin, frond, horn) and three whole bodies (Neon Leather, Stage Whites, Circuit Harness), Hyper3D renders fitted into the kit (docs/kit/HYPER3D_PROMPTS.md, 'Rave dancers'). A body is worn whole ('body', the mesh <piece>_body), so it never mixes with other torsos or legs; any head goes on Stage Whites or Circuit Harness. Neon Leather is worn whole with its own bald head (the soldier's outfit, no crest), so it is not in the random list. Each podium's dancer fixes her body (the soldier's outfit) and picks a head. Based on the player (a look's base is merged one level, so the cantina dancer's base, which holds the kit model, would be lost), at the cantina dancer's height; torso and legs are emptied so the player's pieces are not worn.",
+      "base": "player_smuggler",
+      "height": 1.84,
+      "no_local_props": true,
+      "model": {
+        "parts": { "head": ["rave_fin", "rave_frond", "rave_horn"], "body": ["rave_whites", "rave_harness"], "torso": [], "legs": [] }
+      }
+    },
     "club_band": {
       "note": "Issue #261: the club performers (#104): full black variations of the player character with the white guard helmet. Pieces of the one kit model (parts.glb) on one skeleton, like the dancer. Only what differs from the player is listed.",
       "base": "player_smuggler",

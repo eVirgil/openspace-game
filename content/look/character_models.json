@@ -364,12 +364,49 @@
           "axis": "y",
           "rigged": true,
           "own_weights": true
+        },
+        "rave_leather": {
+          "source": "res://assets/characters/kit/source/rave_leather_full.glb",
+          "decimate": 20000,
+          "texture_size": 1024,
+          "uniform": true,
+          "axis": "y",
+          "rigged": true,
+          "whole": true,
+          "own_weights": true
+        },
+        "rave_whites": {
+          "source": "res://assets/characters/kit/source/rave_whites_full.glb",
+          "decimate": 20000,
+          "recolor": {"swaps": {"#7ba6c7": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "texture_size": 1024,
+          "uniform": true,
+          "axis": "y",
+          "rigged": true,
+          "skip": ["head"],
+          "whole": true,
+          "trim_top": {"torso": 0.043},
+          "own_weights": true
+        },
+        "rave_harness": {
+          "source": "res://assets/characters/kit/source/rave_harness_full.glb",
+          "decimate": 20000,
+          "recolor": {"swaps": {"#7c95c3": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "texture_size": 1024,
+          "uniform": true,
+          "axis": "y",
+          "rigged": true,
+          "skip": ["head"],
+          "whole": true,
+          "trim_top": {"torso": 0.034},
+          "own_weights": true
         }
       },
       "parts": {
         "goggles_head": {
           "source": "res://assets/characters/kit/source/goggles_head.glb",
           "from": "head",
+          "texture_size": 1024,
           "decimate": 10000,
           "uniform": true,
           "box": {
@@ -388,6 +425,7 @@
         "cantina_owner_legs": {
           "source": "res://assets/characters/kit/source/cantina_owner_legs.glb",
           "from": "legs",
+          "texture_size": 1024,
           "decimate": 12000,
           "uniform": true,
           "axis": "y",
@@ -473,6 +511,42 @@
               0.278
             ]
           }
+        },
+        "rave_fin_head": {
+          "source": "res://assets/characters/kit/source/rave_fin_head.glb",
+          "after_dress": true,
+          "recolor": {"swaps": {"#326699": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "texture_size": 512,
+          "from": "head",
+          "decimate": 8000,
+          "uniform": true,
+          "box": {"min": [-0.242, 0.505, -0.211], "max": [0.262, 0.95, 0.278]},
+          "scale": 0.73,
+          "neck": {"sink": 0.02, "flare": 0.08, "widen": 1.12, "flat": 0.015, "drop": 0.015}
+        },
+        "rave_frond_head": {
+          "source": "res://assets/characters/kit/source/rave_frond_head.glb",
+          "after_dress": true,
+          "recolor": {"swaps": {"#2f5d94": "#86b2d2", "#1e4c91": "#86b2d2"}, "tol": 0.3, "min_l": 0.04},
+          "texture_size": 512,
+          "from": "head",
+          "decimate": 8000,
+          "uniform": true,
+          "box": {"min": [-0.242, 0.505, -0.211], "max": [0.262, 0.95, 0.278]},
+          "scale": 0.82,
+          "neck": {"sink": 0.02, "flare": 0.08, "widen": 1.12, "flat": 0.015, "drop": 0.015}
+        },
+        "rave_horn_head": {
+          "source": "res://assets/characters/kit/source/rave_horn_head.glb",
+          "after_dress": true,
+          "recolor": {"swaps": {"#476ea5": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "texture_size": 512,
+          "from": "head",
+          "decimate": 8000,
+          "uniform": true,
+          "box": {"min": [-0.242, 0.505, -0.211], "max": [0.262, 0.95, 0.278]},
+          "scale": 0.74,
+          "neck": {"sink": 0.02, "flare": 0.08, "widen": 1.12, "flat": 0.015, "drop": 0.015}
         }
       }
     },

@@ -1,0 +1,11 @@
+{
+  "id": "rave_dancer_leather",
+  "base": "rave_dancer",
+  "label": "Rave Dancer",
+  "note": "Issue #907: the first VIP podium dancer. A Rave Dancer (rave_dancer.json) in the Neon Leather model, worn whole with its own bald head straight from the render (outfit: body rave_leather; head names no piece, so no crest goes on top).",
+  "outfit": {
+    "head": "",
+    "body": "rave_leather"
+  },
+  "dance_offset": 0
+}

@@ -80,6 +80,43 @@ static func pick(key: int) -> String:
 	return STYLES[posmod(key, STYLES.size())]
 
 
+## "cycle": every dance in turn, one loop each, so a dancer never repeats for
+## long. Loop `loop_n` dances STYLES[loop_n]; the last CYCLE_BLEND_S of each loop
+## blends into the next dance (whose loop ends where it begins), so the change
+## never snaps. A hand on the body lets go before the blend's middle and the next
+## dance's hand takes over after it.
+const CYCLE_BLEND_S := 1.5
+
+
+static func is_dance(style: String) -> bool:
+	return style == "cycle" or is_style(style)
+
+
+static func cycle_pose(loop_n: int, seconds: float) -> Dictionary:
+	var t := fposmod(seconds, LOOP_S)
+	var a := pose(STYLES[posmod(loop_n, STYLES.size())], t)
+	var w := smoothstep(LOOP_S - CYCLE_BLEND_S, LOOP_S, t)
+	if w <= 0.0:
+		return a
+	var b := pose(STYLES[posmod(loop_n + 1, STYLES.size())], t)
+	var joints := {}
+	for jn in a.joints:
+		joints[jn] = (a.joints[jn] as Vector3).lerp(b.joints.get(jn, a.joints[jn]), w)
+	var hands := {}
+	var reach := {}
+	for side in ["l", "r"]:
+		var first := w < 0.5
+		var from: Dictionary = a if first else b
+		hands[side] = from.hands.get(side)
+		reach[side] = float(from.reach.get(side, 0.0)) * (1.0 - 2.0 * w if first else 2.0 * w - 1.0)
+	return {
+		"joints": joints,
+		"pelvis_y": lerpf(a.pelvis_y, b.pelvis_y, w), "pelvis_x": lerpf(a.pelvis_x, b.pelvis_x, w),
+		"pelvis_z": lerpf(a.pelvis_z, b.pelvis_z, w), "yaw": lerp_angle(a.yaw, b.yaw, w),
+		"hands": hands, "reach": reach,
+	}
+
+
 ## The pose of `style` at `seconds`:
 ## { joints: {name: Vector3 deg}, pelvis_y, pelvis_x, pelvis_z, yaw (radians),
 ##   hands: {"l"/"r": null or {on: joint, at: Vector3 in that joint's space, pole}},
