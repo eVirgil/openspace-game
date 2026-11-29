@@ -11,6 +11,18 @@ Plain English, newest on top. One entry per milestone.
   player on the planet wakes the deck, guest or host, and the troopers sleep by
   the nearest player, the same as the outposts and the cruiser.
 
+## Speeders behind the moon barracks (2026-11-29)
+
+- **A shield door in the back wall of the barracks dome** on both moons (the
+  moon and the lava moon), behind the hall. Walk through it and you are out on
+  the rock (armour on: there is no air out there).
+- **Three speeders parked on a metal apron outside it,** noses out, in the paint
+  of whoever holds that barracks: the Remnant's black and red, the locals' once
+  they take it. Climb on and ride off across the moon.
+- **Stealing one sets off the alarm,** as at the port's front gate: the holder's
+  two guards by their chase speeder on the apron climb on and ride after you.
+  Get far enough away and they give up and drive home.
+
 ## New version is 1.7.7 (2026-11-29)
 
 - Share builds are now **OpenSpace V1.7.7**. Everything below, down to "New

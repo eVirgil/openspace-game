@@ -425,6 +425,8 @@ func build_plan(staged_build: bool) -> Array:
 			await _build_speeder_post(st)
 			await StagedBuild.slice_of(st)
 			await _park_gate_speeders(st)
+		elif with_speeders and pilot != null and not town.markers_with_role("vehicle").is_empty():
+			await _park_gate_speeders(st)     # a moon's barracks speeders: no speeder post there
 	add.call("speeders", LATER, speeders_step, "sliced")
 	var droids_step := func(st: StagedBuild) -> void:
 		if use_look and with_droids and gear != null:
@@ -1622,7 +1624,9 @@ func _build_speeder_post(st: StagedBuild = null) -> void:
 
 ## Issue #82: the Remnant's black and red Sand-boxers (the town's "vehicle"
 ## markers), parked outside the front gate while the garrison holds it. Not
-## rideable: they are the Remnant's.
+## rideable: they are the Remnant's. On a moon, the barracks dome's speeders on
+## the apron outside its back door (TownGen._barracks_back_door), in the paint of
+## whoever holds that barracks.
 func _park_gate_speeders(st: StagedBuild = null) -> void:
 	# Issue #879: the tide town's loaner on its speeder pad, anyone's to take (no
 	# holder, no alarm): on the sea a speeder is the only way about.
