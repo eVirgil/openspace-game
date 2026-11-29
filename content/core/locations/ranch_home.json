@@ -1,0 +1,82 @@
+{
+  "id": "ranch_home",
+  "kind": "ranch",
+  "label": "Ranch",
+  "home": true,
+  "note": "Issues #917-#921: the ranch you can buy, live in and lay out, a few km out from the port (the ranch_home landmark in content/core/worlds/port_desert.json). No Remnant outpost. Built by src/systems/world/home_ranch.gd (the rules and the layout: pure) and src/systems/world/ranch_home_site.gd (the place: walls, pieces, people, T-52), which Ranches (src/systems/world/ranches.gd) makes for this location. Local frame: +x faces the port, through the gate in the +x wall. 'yard': the square walled yard, 'size' metres a side by default (a new world), 'min' to 'max' in 'step's in T-52's plan; 'gate_w' the gap between the gate posts, 'lane' how deep the clear way in from the gate is (nothing may stand in it), 'margin' how far a piece keeps off the walls. 'sale': what T-52 asks for it. 'caps': at most this many pieces and people in the yard. 'keep': the pieces every ranch has (moved and turned, never deleted). 'refinery': one unit of 'item' every 'rate_s' seconds of play while you own it, up to 'cap'; 'style' its shape (content/look/refinery.json). 'sleep': the time of day (content/look/time_of_day.json presets) the bed wakes you to. 'palette': every piece T-52's plan can put in the yard, each a 'size' ([deep along its local x, high, wide along z]; its door or counter faces +x), a 'look' (the town's building kit, or the ranch's own: home, garage, pad, refinery, camp, stall) and a plan 'foot' ([x, z]) when it needs more room than its box (a stall's keeper and customer). A stall carries its 'vendor' (the port's, content/core/vendors) or 'droid', and its 'keeper' (a soldier profile). 'npc' pieces are people: 'soldier' is their profile, 'role' guard (stands and fights on the alarm) or wander (walks a small loop). 'layout': the yard a new world starts with ('at' [x, z], 'turn' quarter turns). 'outside': what stands outside the walls, fixed, open whether you own it or not: the market row ('buildings' and 'stalls', as a ranch village's), the speeder stall (a cousin of Dorrin's: content/core/vehicles/speeder_upgrades.json 'shops') and where T-52 stands ('t52': metres out from the gate post and across from the gate's middle). 'pad_half' / 'pad_blend': the level ground under all of it, the biggest yard and the row (PlanetTerrain.outpost_flat_sites). The droid merchant is the Ridgeback relay (droid_post_ridge), moved beside the gate.",
+  "pad_half": 78.0,
+  "pad_blend": 30.0,
+  "gate_droid": "t52",
+  "sale": { "price": 30000 },
+  "yard": { "size": 64, "min": 48, "max": 96, "step": 2, "wall_h": 3.2, "wall_t": 0.8, "gate_w": 12.0, "lane": 8.0, "margin": 0.6, "grid": 1.0 },
+  "caps": { "pieces": 40, "npcs": 16 },
+  "keep": ["home", "garage", "pad"],
+  "refinery": { "rate_s": 54.0, "cap": 60, "item": "refined_quantonium", "style": "core", "reach": 7.5 },
+  "ship": { "call_reach_m": 220.0 },
+  "sleep": { "morning": "golden", "fade_s": 1.2, "reach": 2.2 },
+  "palette": {
+    "home": { "icon": "house", "label": "Home", "group": "keep", "look": "home", "size": [14.6, 3.8, 8.0],
+      "room": { "wall": 0.3, "door": 1.8, "door_h": 2.5 },
+      "floors": { "lounge": ["carpet", "#7a5b46"], "kitchen": ["tile", "#c9c2b4"], "bedroom": ["velvet", "#4a3042"] },
+      "studio": { "lounge_at": 0.15, "kitchen_at": 0.36, "partition_from_window": 5.8, "bed_from_window": 2.4 } },
+    "garage": { "icon": "speeder", "label": "Speeder garage", "group": "keep", "look": "garage", "size": [8.0, 3.6, 6.0] },
+    "pad": { "icon": "pad", "label": "Landing pad", "group": "keep", "look": "pad", "size": [16.0, 0.22, 16.0] },
+    "refinery": { "icon": "dome", "label": "Refinery", "group": "buildings", "look": "refinery", "size": [11.2, 16.0, 11.2], "max": 1 },
+    "house_tall": { "icon": "barracks", "label": "Tall house", "group": "buildings", "look": "tower_block", "size": [6.0, 10.5, 6.0] },
+    "house_block": { "icon": "house", "label": "Hut", "group": "buildings", "look": "hut_block", "size": [7.0, 4.0, 6.0] },
+    "house_round": { "icon": "house", "label": "Round hut", "group": "buildings", "look": "hut_round", "size": [6.0, 3.6, 6.0] },
+    "house_stepped": { "icon": "house", "label": "Stepped hut", "group": "buildings", "look": "hut_stepped", "size": [7.0, 4.2, 6.0] },
+    "house_long": { "icon": "house", "label": "Long hut", "group": "buildings", "look": "hut_long", "size": [5.0, 3.6, 9.0] },
+    "stall_gear": { "icon": "rifle", "label": "Gear stall", "group": "stalls", "look": "stall", "size": [1.0, 1.0, 2.6], "foot": [4.4, 3.2], "vendor": "gear_trader", "keeper": "local_merchant" },
+    "stall_food": { "icon": "bowl", "label": "Food stall", "group": "stalls", "look": "stall", "size": [1.0, 1.0, 2.6], "foot": [4.4, 3.2], "vendor": "food_stall", "keeper": "local_merchant" },
+    "stall_fence": { "icon": "bag", "label": "Fence", "group": "stalls", "look": "stall", "size": [1.0, 1.0, 2.6], "foot": [4.4, 3.2], "vendor": "fence", "keeper": "local_fence" },
+    "stall_droid": { "icon": "droid", "label": "Droid stall", "group": "stalls", "look": "stall", "size": [1.0, 1.0, 2.6], "foot": [4.4, 3.2], "droid": true, "keeper": "local_merchant" },
+    "droid_post": { "icon": "droid", "label": "Droid post hut", "group": "stalls", "look": "droid_post", "size": [5.0, 3.4, 5.0], "foot": [8.4, 5.0], "droid": true, "keeper": "local_merchant" },
+    "camp": { "icon": "tent", "label": "Campsite", "group": "decor", "look": "camp", "size": [6.4, 0.5, 6.4] },
+    "lamp": { "icon": "sun", "label": "Lamp", "group": "decor", "look": "street_lamp", "size": [0.6, 4.2, 0.6] },
+    "banner": { "icon": "flag", "label": "Banner", "group": "decor", "look": "banner", "size": [0.5, 4.0, 1.6] },
+    "crates": { "icon": "stall", "label": "Crates", "group": "decor", "look": "crates", "size": [2.2, 1.6, 1.4] },
+    "boulder": { "icon": "boulder", "label": "Boulder", "group": "decor", "look": "boulder", "size": [2.4, 1.6, 2.4] },
+    "rancher": { "icon": "helmet", "label": "Rancher (armed)", "group": "people", "npc": true, "soldier": "ranch_local", "role": "guard", "size": [1.0, 1.8, 1.0] },
+    "local": { "icon": "person", "label": "Local", "group": "people", "npc": true, "soldier": "local_resident", "role": "wander", "size": [1.0, 1.8, 1.0] }
+  },
+  "groups": [
+    { "id": "keep", "label": "Must keep" },
+    { "id": "buildings", "label": "Buildings" },
+    { "id": "stalls", "label": "Market" },
+    { "id": "decor", "label": "Camp and decor" },
+    { "id": "people", "label": "People" }
+  ],
+  "layout": [
+    { "id": "home", "kind": "home", "at": [-20, -21], "turn": 0 },
+    { "id": "garage", "kind": "garage", "at": [-22, 20], "turn": 0 },
+    { "id": "pad", "kind": "pad", "at": [8, -19], "turn": 0 },
+    { "id": "refinery", "kind": "refinery", "at": [9, 20], "turn": 0 },
+    { "id": "house_a", "kind": "house_block", "at": [-25, 0], "turn": 0 },
+    { "id": "camp", "kind": "camp", "at": [-8, 2], "turn": 0 },
+    { "id": "stall_gear", "kind": "stall_gear", "at": [19, -7], "turn": 3 },
+    { "id": "stall_food", "kind": "stall_food", "at": [19, 7], "turn": 1 },
+    { "id": "lamp_n", "kind": "lamp", "at": [26, -9], "turn": 0 },
+    { "id": "lamp_s", "kind": "lamp", "at": [26, 9], "turn": 0 },
+    { "id": "crates_a", "kind": "crates", "at": [-29, 12], "turn": 0 },
+    { "id": "rancher_a", "kind": "rancher", "at": [24, 12], "turn": 0 },
+    { "id": "rancher_b", "kind": "rancher", "at": [-3, -2], "turn": 0 },
+    { "id": "local_a", "kind": "local", "at": [-9, 7], "turn": 0 }
+  ],
+  "buildings": [],
+  "outside": {
+    "t52": [3.2, 9.4],
+    "buildings": [
+      { "id": "out_gear", "shape": "box", "size": [2.6, 1.0, 1.0], "position": [58, 0, -11], "visual": false, "look": "stall", "face": "+z" },
+      { "id": "out_food", "shape": "box", "size": [2.6, 1.0, 1.0], "position": [65, 0, -11], "visual": false, "look": "stall", "face": "+z" },
+      { "id": "out_fence", "shape": "box", "size": [2.6, 1.0, 1.0], "position": [58, 0, 11], "visual": false, "look": "stall", "face": "-z" },
+      { "id": "out_lamp", "shape": "box", "size": [0.6, 4.2, 0.6], "position": [62, 0, -14], "visual": false, "look": "street_lamp", "face": "+x" }
+    ],
+    "stalls": {
+      "out_gear": { "vendor": "gear_trader", "keeper": "local_merchant" },
+      "out_food": { "vendor": "food_stall", "keeper": "local_merchant" },
+      "out_fence": { "vendor": "fence", "keeper": "local_fence" }
+    },
+    "speeder_stall": { "shop": "harrin", "at": [64, 0, -26], "yaw_deg": -90 }
+  }
+}

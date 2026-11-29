@@ -136,6 +136,7 @@ static func fresh_launch() -> void:
 	GameFlow.reset()
 	GameFlow.resumed = false
 	GameFlow.resume_pos = Vector3.INF
+	GameFlow.wake_home = false
 	PlanetGen.layout_override = {}
 	NpcBody.show_debug = false
 	ShipSalesman.greeted = false

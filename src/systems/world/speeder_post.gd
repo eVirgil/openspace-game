@@ -567,6 +567,11 @@ func _spot(spot_cfg: Dictionary) -> Array:
 ## player's is NetSession.my_slot, so everyone has one), the next one on for each
 ## more you own. His garage when the town has no row.
 func line_spot(i: int = 0) -> Array:
+	# Issue #919: your first speeder waits in your ranch's garage once the ranch is yours.
+	if i == 0 and HomeRanch.wakes_here() and not NetSession.is_guest():
+		var g := HomeRanch.garage_spot(ground)
+		if not g.is_empty():
+			return g
 	var town = demo.get("town")
 	var row: Array = town.markers_with_role("speeder_spot") if town != null else []
 	if row.is_empty():

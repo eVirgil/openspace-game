@@ -69,6 +69,7 @@ static var control: Dictionary = {}        ## issue #187: who holds each outpost
 static var map_waypoint: Dictionary = {}   ## the F11 map's waypoint: { id, label, target, planet, arrive } (GlobeMap)
 static var objective_pin := ""             ## the job the player made the waypoint in the Ledger ("" = most urgent; Objective.pin)
 static var storm: Dictionary = {}          ## issue #175: the sandstorm's clock on the planet you are on (Sandstorm.to_save); {} = none yet
+static var ranch: Dictionary = {}          ## issues #917-#920: the ranch's refinery { tank, next_s } and the plan's { layout } (HomeRanch); owning it is the flag HomeRanch.OWNED
 static var loads := 0                      ## how many times the world was reset or loaded (a LAN guest then waits for the host's jobs, NetJobs)
 
 ## Issue #303: called (with a reason) whenever the game must be saved right now: the
@@ -131,6 +132,7 @@ static func reset() -> void:
 	ship_spots = {}
 	primary_ship = ""
 	gear_fits = []
+	ranch = {}
 
 
 ## Issue #200: a new save in STORY or FREEPLAY mode. Story starts at the first
@@ -252,6 +254,7 @@ static func cooldown_ok(key: String, seconds: float) -> bool:
 static func tick(dt: float) -> void:
 	clock += dt
 	Territory.tick(dt)          # issue #187: the locals' hold on each outpost runs down
+	HomeRanch.tick(dt)          # issue #919: the ranch's refinery fills while you play, on any planet
 
 
 # ------------------------------------------------------------------ things that happen
@@ -1312,6 +1315,7 @@ static func to_save() -> Dictionary:
 		"map_waypoint": map_waypoint.duplicate(),
 		"objective_pin": objective_pin,
 		"storm": storm.duplicate(),
+		"ranch": ranch.duplicate(true),
 	}
 
 
@@ -1365,6 +1369,7 @@ static func from_save(d: Dictionary) -> void:
 	heist = d.get("heist", {}).duplicate(true)
 	map_waypoint = d.get("map_waypoint", {}).duplicate()
 	objective_pin = str(d.get("objective_pin", ""))
+	ranch = d.get("ranch", {}).duplicate(true) if d.get("ranch", {}) is Dictionary else {}
 	if mode == FREEPLAY and str(story.get("chapter", "")) == "free" and not has_flag(FREE_SHIP_GONE):
 		set_flag(FREE_SHIP)    # a free roam save from before its interceptor was yours (Fleet.FREE)
 	if story.has("chapter"):

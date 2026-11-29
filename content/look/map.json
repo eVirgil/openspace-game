@@ -40,6 +40,7 @@
     "port": { "shape": "port", "role": "service" },
     "remnant_outpost": { "shape": "bunker", "role": "hostile" },
     "village": { "shape": "village", "role": "hostile" },
+    "home_ranch": { "shape": "house", "role": "friendly" },
     "outpost": { "shape": "village", "role": "race" },
     "droid_merchant_outpost": { "shape": "droid", "role": "droid" },
     "race": { "shape": "flag", "role": "race" },
@@ -101,5 +102,18 @@
   "terrain_marks": {
     "note": "Mountains, spires and boulders on the map (GlobeMap.terrain_marks: DesertLandforms' own spots, so each sits on the rock you can walk to). A mountain shows from the start, sized by how wide it is on screen between 'mountain_px' [min, max]; spires once a metre is 'spire_px_per_m' pixels, boulders once it is 'boulder_px_per_m', drawn 'boulder_px' (by its size, up to twice that).",
     "mountain_px": [6.0, 16.0], "spire_px_per_m": 0.12, "spire_px": 5.0, "boulder_px_per_m": 0.35, "boulder_px": 3.5
+  },
+  "ranch_plan": {
+    "note": "Issue #920: T-52's plan of the ranch's yard (src/ui/ranch_plan_view.gd): the colours of the sand, the yard, the walls and the clear lane in from the gate, the 1 m grid, each palette group's pieces (content/core/locations/ranch_home.json 'groups'), a piece breaking a rule ('bad'), the picked one ('pick'), the wall corners you drag ('handle'), and the people's dots.",
+    "sand": "#3a2f22",
+    "yard": "#8a7656",
+    "wall": "#e6d3ae",
+    "lane": "#c9b07a55",
+    "grid": "#00000022",
+    "bad": "#ff4a3a",
+    "pick": "#fff2c0",
+    "handle": "#ffcf6a",
+    "gate": "#58e6d4",
+    "groups": { "keep": "#6fb7d8", "buildings": "#c9a46a", "stalls": "#d8805a", "decor": "#9aa86a", "people": "#e8e0c8" }
   }
 }

@@ -141,6 +141,7 @@ var barracks_locals: Dictionary = {}  ## issue #303: barracks post id -> the loc
 @export var with_outposts := true     ## issue #64: the Remnant's three desert outposts (needs with_ship: they share the ship's ground)
 var outposts: RemnantOutposts
 var ranches: Ranches                  ## the ranch villages round three far outposts (their houses, stands and locals)
+var woke_at_ranch := false            ## issue #918: this town opened with you waking at your ranch (a save opened)
 var settlements: Settlements          ## issue #877: the mountain towns on their peaks (a planet's "settlements")
 @export var with_cruiser := true      ## issue #193: the Remnant's star cruiser in orbit (needs with_ship and the home ball)
 var cruiser: RemnantCruiser
@@ -442,6 +443,8 @@ func build_plan(staged_build: bool) -> Array:
 	add.call("fleet", LATER, func():
 		if pilot != null:
 			pilot.place_fleet()          # issue #368: your other ships where you left them
+			if woke_at_ranch:
+				pilot.bring_primary_to_pit()   # issue #919: your primary on the ranch's pad (home_pad)
 		return true)
 	add.call("end_card", LATER, func():
 		add_child(EndCard.new())          # issue #214: shows itself when the story ends
@@ -974,6 +977,12 @@ func _spawn_player() -> void:
 			yaw = atan2(t89.x - _player.position.x, t89.z - _player.position.z)
 	elif _arrival.is_empty():
 		var at := GameFlow.take_resume_pos()        # issue #113: where the save left you
+		# Issue #918: a save opened on the home planet with the ranch yours: beside your bed.
+		if GameFlow.take_wake_home() and HomeRanch.wakes_here() and terrain is PlanetTerrain:
+			var home := HomeRanch.wake_world((terrain as PlanetTerrain).sphere)
+			if home != Vector3.INF:
+				at = home
+				woke_at_ranch = true
 		if at != Vector3.INF:
 			_player.position = at + Vector3(0, 0.05, 0)
 	add_child(_player)

@@ -263,11 +263,21 @@
       "clear": 28
     },
     {
+      "id": "ranch_home",
+      "kind": "location",
+      "location": "ranch_home",
+      "note": "Issues #917-#921: the ranch you can buy from T-52 at its gate (content/core/locations/ranch_home.json), 2.5 km out west of the port on open ground (the nearest rock tower 0.7 km off, the hoodoo run's westmost gate 0.8 km), between Dorrin's yard and the Saltpan and Windbreak villages. Turned so its gate (+x) faces the port. No Remnant outpost. 'clear' keeps the boulders off its yard, its market row and the droid relay beside it.",
+      "at": [-2450, 0, -500],
+      "yaw_deg": -11.5,
+      "clear": 110
+    },
+    {
       "id": "droid_post_ridge",
       "kind": "location",
       "location": "droid_post_ridge",
-      "at": [-4822.1, 0, -1660.4],
-      "yaw_deg": -19.0,
+      "note": "Issue #917: moved from the far west ridge (4.8 km out) to stand beside the ranch's gate (ranch_home), its customer side facing the ranch's road, so the ranch has its droid merchant outside the walls. On the ranch's level ground.",
+      "at": [-2390.3, 0, -462.4],
+      "yaw_deg": 168.5,
       "clear": 28
     },
     {

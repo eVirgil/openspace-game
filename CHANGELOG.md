@@ -2,6 +2,31 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Buy a ranch (2026-11-29)
+
+- **A ranch of your own, 2.5 km west of the port.** It stands wrecked until you
+  buy it: dirty walls, the gate boarded up, the house shut, the stalls empty and
+  the refinery a cold ruin. T-52, a droid on the ship salesmen's frame, waits at
+  the gate and sells it for 30,000 cr. Buy it and it is cleaned up on the spot.
+- **Outside the gate:** a market row (gear, food, the fence), the Ridgeback droid
+  relay (moved here from the far ridge) and Harrin's speeder stall, a cousin of
+  Dorrin's. All open whether or not the ranch is yours. It shows on the map as
+  "Ranch".
+- **Your home:** a house you walk into, with a lounge, a kitchen and a bedroom
+  furnished like the space station's homes. Once the ranch is yours you wake
+  beside your bed when you are downed or load a save on the home planet, and
+  [E] at the bed sleeps you through to morning.
+- **The pad, the garage and the refinery:** your primary ship lives on the pad
+  (you wake with it there, a lost ship is towed home there, and calling it near
+  the ranch lands it there), your speeder waits in the garage, and the refinery
+  makes a unit of refined quantonium every 54 s of play, up to 60. Its glow shows
+  how full it is; [E] at the tank empties it into your pack. Sell it to the fence
+  outside the gate.
+- **Lay it out yourself:** T-52's "Customize" opens a top-down plan of the yard.
+  Drag in houses, stalls, a droid hut, the campsite, lamps, banners, crates,
+  boulders, armed ranchers and locals; drag pieces about, R turns one, Delete
+  removes it, and dragging a corner makes the walls 48 to 96 m a side. Save and
+  the ranch is rebuilt the way you laid it out. Free, any time.
 ## The rave dancers hold their shape when they dance (2026-11-29)
 
 - **Their bodies no longer twist out of shape.** Arms bent in the wrong place,

@@ -144,6 +144,11 @@ each PR checked and measured, are in the archive under "The per-PR log".
 
 ## 3. LAN
 
+1. **A guest does not see the host's ranch.** Owning it, its layout and its tank
+   live in each game's own `WorldState`, so a guest sees the ranch as their own
+   save has it, and only a guest's own game wakes them there. T-52 does refuse a
+   guest's buy and plan. Syncing it needs the ranch's state in the host's world
+   snapshot. *(#917-#920, 2026-11-29)*
 1. **A storm hides you from the host's guards by the host's shelter, not yours.**
    The host's game runs the NPCs, so their storm sight cut follows the storm where
    the *host* stands. A guest indoors while the host is outside is seen at storm
@@ -248,6 +253,9 @@ each PR checked and measured, are in the archive under "The per-PR log".
 
 Checked by bots, headless runs and stills only; the numbers are first guesses.
 
+- **The ranch (#917-#920):** checked by a headless test and rendered stills, not
+  played through by hand. The house's furniture collides only with the look on
+  (as the station's homes). The refinery's 54 s a unit is the issue's number.
 - **Sandstorms on LAN and the guards' storm sight:** the storm sync was checked by
   a headless script, never on two machines; the 0.45 sight cut is a first guess.
   Frame cost measured on the Mac only, not on a Windows share build.

@@ -160,6 +160,30 @@
         "event_bought": "Someone had a %s fitted at Kerrin's stall by the leap crew.",
         "event_scrapped": "Someone sold a speeder for scrap at Kerrin's stall by the leap crew."
       }
+    },
+    "harrin": {
+      "name": "Harrin Vask",
+      "bay_radius": 9.0,
+      "outfit": {
+        "head": "local:worn_lighter",
+        "torso": "local:worn_blue",
+        "legs": "local:worn_darker"
+      },
+      "lines": {
+        "hello": "Out here past the port, a speeder is a lifeline. Park her on the pad and I'll keep her running.",
+        "no_speeder": "Nothing on my pad. Park her on the lift for parts, or buy one off me.",
+        "speeders_hello": "Every model Skrugs sells, same price. Cousin Dorrin taught me to tune them. Which one?",
+        "sold_speeder": "She's yours. She'll wait in the row outside the town's back gate, or in your garage if the ranch is yours.",
+        "have_one": "You've got one of those already. One of each, same as everyone.",
+        "bought": "Done. She'll feel it on the next lap.",
+        "too_poor": "Come back when your credits can pay for it.",
+        "scrapped": "Pleasure doing business. She'll keep the crew in spares."
+      },
+      "labels": {
+        "event_sold_speeder": "Someone bought a %s at Harrin's stall by the old ranch.",
+        "event_bought": "Someone had a %s fitted at Harrin's stall by the old ranch.",
+        "event_scrapped": "Someone sold a speeder for scrap at Harrin's stall by the old ranch."
+      }
     }
   },
   "shared_groups": ["performance", "race", "lifter"],

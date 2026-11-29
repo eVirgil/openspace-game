@@ -87,7 +87,8 @@ func build_visuals(mats: LookMaterials = null, sand: Material = null, st: Staged
 ## The location landmarks' boxes (ids "<landmark>/<building>"); town boxes collide
 ## in the town already.
 func landmark_boxes() -> Array:
-	return ground.boxes.filter(func(b): return str(b.id).contains("/"))
+	# Issue #920: a place that changes (the ranch you lay out) builds its own ("own").
+	return ground.boxes.filter(func(b): return str(b.id).contains("/") and not bool(b.get("own", false)))
 
 
 func _build_landmark_colliders() -> void:

@@ -1971,7 +1971,23 @@ func wreck_respawn() -> void:
 	_tow_home(false)
 
 
+## Issue #919: the ranch's landing pad, while the ranch is yours and on this
+## planet: [foot on the pad's top, yaw], else [].
+func home_pad() -> Array:
+	if not HomeRanch.wakes_here() or ground == null:
+		return []
+	return HomeRanch.pad_spot(ground)
+
+
 func _tow_home(wake := true) -> void:
+	# Issue #919: your primary goes home to the ranch's pad once the ranch is yours.
+	var hp := home_pad() if Fleet.primary() != "" and str(berths[berth].get("key", "")) == Fleet.primary() else []
+	if not hp.is_empty():
+		var u := ground.up_at(hp[0])
+		home = (hp[0] as Vector3) + u * float(berths[berth].clearance)
+		home_yaw = float(hp[1])
+		berths[berth].home = home
+		berths[berth].home_yaw = home_yaw
 	if berths[berth].has("hijacked_from"):
 		# Taken from another player and crashed: wrecked in their game too (borrowed: lost here).
 		hijack_let_go.emit(int(berths[berth].hijacked_from), atmo.transform(), true)
@@ -2539,12 +2555,16 @@ func bring_primary_to_pit() -> void:
 		return
 	var foot := _pad_foot()
 	var yaw := float(berths[0].home_yaw)
+	var hp := home_pad()           # issue #919: your ranch's pad, once the ranch is yours
+	if not hp.is_empty():
+		foot = hp[0]
+		yaw = float(hp[1])
 	var i := berth_of(key, true)
 	if i < 0:
 		i = _spawn_owned(key, Transform3D(Basis.IDENTITY, foot))
 		if i < 0:
 			return
-	var big := _big_pad(i)         # issue #703: too big for the pit: the big pad outside it
+	var big := _big_pad(i) if hp.is_empty() else []   # issue #703: too big for the pit: the big pad outside it
 	if not big.is_empty():
 		foot = big[0]
 		yaw = big[1]
@@ -2554,7 +2574,7 @@ func bring_primary_to_pit() -> void:
 		crash_left = -1.0
 		atmo.park(foot, yaw)
 	for j in berths.size():
-		if j != i and big.is_empty() and _on_pad(j):
+		if j != i and big.is_empty() and hp.is_empty() and _on_pad(j):
 			_move_aside(j)
 	var u := ground.up_at(foot)
 	berths[i].home = foot + u * float(berths[i].clearance)
@@ -2593,6 +2613,10 @@ func call_ship() -> String:
 			and (i != berth or atmo.state == AtmoFlight.State.PARKED):
 		return "call_here"            # already down in its bay
 	var foot: Vector3 = st.dock_point() if st != null else clear_spot(at, 0.0, -1.0, i)
+	# Issue #919: called anywhere near your ranch, she lands on its pad.
+	var hp := home_pad() if st == null else []
+	if not hp.is_empty() and HomeRanch.near(ground, at, float(HomeRanch.cfg().get("ship", {}).get("call_reach_m", 220.0))):
+		foot = hp[0]
 	if foot == Vector3.INF:
 		return "call_nowhere"
 	if i >= 0 and (bool(berths[i].get("destroyed", false)) or WorldState.has_flag(Fleet.WRECKED)):

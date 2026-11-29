@@ -365,8 +365,8 @@ static func outpost_flat_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
 			var bs := WorldGround._v3(b.get("size", [0, 0, 0]))
 			var bp := WorldGround._v3(b.get("position", [0, 0, 0]))
 			half = maxf(half, Vector2(bp.x, bp.z).length() + Vector2(bs.x, bs.z).length() * 0.5)
-		if half <= 0.0:
-			continue
+		if half <= 0.0 and not loc.has("pad_half"):
+			continue             # the ranch you can buy has no fixed buildings: its "pad_half" alone (issue #917)
 		# Ranch villages: their walled yard, a set size ("pad_half", "pad_blend").
 		half = float(loc.get("pad_half", half + OUTPOST_PAD_MARGIN))
 		var blend := float(loc.get("pad_blend", OUTPOST_PAD_BLEND))
