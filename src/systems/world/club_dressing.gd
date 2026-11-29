@@ -457,6 +457,7 @@ func _rave(town, scene: Node, sb: StagedBuild = null) -> void:
 		return wall_h + sqrt(maxf(0.0, 1.0 - pow(d / radius, 2.0))) * dome_h
 	props.mirror_ball(floor_mid + Vector3(0, 9.0, 0), ceil_at.call(floor_mid), 0.6)
 	_rave_lounge(town, scene)
+	_rave_vip(town, scene)
 
 
 ## The stage: a black deck with a diamond-plate top, a lit rim that cycles through
@@ -678,14 +679,15 @@ func _rave_lounge(town, scene: Node) -> void:
 	var k := 0
 	for b in town.boxes():
 		var id := str(b.id)
-		if not id.begins_with("lounge_"):
+		if not (id.begins_with("lounge_") or id.begins_with("vip_booth_")):   # issue #905: the VIP room's booths too
 			continue
 		_hide_box(scene, id)
 		var mn := Vector3(float(b.min[0]), float(b.min[1]), float(b.min[2]))
 		var mx := Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))
 		var hue := Color.from_hsv(fposmod(0.83 + k * 0.29, 1.0), 0.85, 1.0)
 		k += 1
-		if id.begins_with("lounge_booth_") and not id.begins_with("lounge_booth_table_"):
+		if (id.begins_with("lounge_booth_") and not id.begins_with("lounge_booth_table_")) \
+				or (id.begins_with("vip_booth_") and not id.begins_with("vip_booth_table_")):
 			var face := str(b.get("face", "-z"))
 			var dir: Vector3 = { "+x": Vector3.RIGHT, "-x": Vector3.LEFT, "+z": Vector3.BACK, "-z": Vector3.FORWARD }.get(face, Vector3.FORWARD)
 			var back: Array = b.get("back", [(mn.x + mx.x) * 0.5, (mn.z + mx.z) * 0.5])
@@ -710,6 +712,41 @@ func _rave_lounge(town, scene: Node) -> void:
 		under.shadow_enabled = false
 		under.position = c + Vector3(0, mx.y - 0.25, 0)
 		props.add_child(under)
+
+
+## Issue #905: the VIP back room (TownGen._dome_vip, on a planet whose club_dome
+## has "vip_room"): dark rails with a neon line along the top, a velvet curtain
+## along the back, each podium a dark drum with a lit rim, and a coloured spot
+## over each podium. Its booths are drawn with the lounge's (_rave_lounge).
+func _rave_vip(town, scene: Node) -> void:
+	var rail_mat := ClubTextures.brushed(Dressing.c("club", "vip_rail", "#141418"), 0.6)
+	var drum := ClubTextures.brushed(Dressing.c("club", "vip_podium", "#141418"), 0.6)
+	var spots := Dressing.list("club", "vip_spots", "#ff2bd6", 2)
+	var podiums: Array = []
+	for b in town.boxes():
+		var id := str(b.id)
+		if not id.begins_with("vip_") or id.begins_with("vip_booth"):
+			continue
+		_hide_box(scene, id)
+		var mn := Vector3(float(b.min[0]), float(b.min[1]), float(b.min[2]))
+		var mx := Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))
+		var size := mx - mn
+		var c := Vector3((mn.x + mx.x) * 0.5, size.y * 0.5, (mn.z + mx.z) * 0.5)
+		if id == "vip_curtain":
+			_slab(size, c, ClubTextures.velvet(Dressing.c("club", "vip_curtain", "#3a0c2a")))
+		elif bool(b.get("rail", false)):
+			_slab(size, c, rail_mat)
+			var along := Vector3(size.x * 0.5, 0, 0) if size.x >= size.z else Vector3(0, 0, size.z * 0.5)
+			var top := Vector3(c.x, mx.y + 0.01, c.z)
+			props.neon(PackedVector3Array([top - along, top + along]), Dressing.c("club", "vip_rail_neon", "#2bd9ff"), false, 0.014, 4.0)
+		elif bool(b.get("podium", false)):
+			var r := size.x * 0.5
+			props._cone(props, r, r, size.y, c, drum)
+			props.neon(_circle(Vector3(c.x, mx.y - 0.03, c.z), r - 0.01, 20), Dressing.c("club", "vip_podium_rim", "#ff2bd6"), true, 0.014, 4.0)
+			podiums.append(Vector3(c.x, mx.y, c.z))
+	for i in podiums.size():
+		var p: Vector3 = podiums[i]
+		props.spot(p + Vector3(0, 4.5, 2.5), p + Vector3(0, 1.0, 0), spots[i % spots.size()], 5.0, 0.0, false)
 
 
 static func _circle(c: Vector3, r: float, n: int) -> PackedVector3Array:

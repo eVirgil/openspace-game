@@ -7,7 +7,7 @@
   "stage_dancer": true,
   "seed": 272,
   "style": "metallic",
-  "club": "salvage_rave", "club_dome": { "style": "rave", "bpm": 126, "dim": 0.25 },
+  "club": "salvage_rave", "club_dome": { "style": "rave", "bpm": 126, "dim": 0.25, "vip_room": true },
   "domes": [
     { "id": "barracks", "side": "+z", "fill": "barracks", "note": "As on the moon (grit_station.json): the Remnant's metal barracks down a second tunnel out of the landing pit, taken like the port's barracks (territory.json 'fronts' 'lava_moon')." },
     { "id": "homes", "side": "-z", "fill": "homes", "note": "The locals' gray homes, down a third tunnel." }

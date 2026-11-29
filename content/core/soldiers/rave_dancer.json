@@ -1,0 +1,8 @@
+{
+  "id": "rave_dancer",
+  "base": "cantina_dancer",
+  "label": "Rave Dancer",
+  "archetype": "rave_dancer",
+  "note": "Issue #905: a dancer in the VIP back room of the lava moon's rave (TownGen._dome_vip, town_kit.json club_dome.vip_room). The cantina dancer (base: non-combat, damageable, dances on the spot and never walks) on a podium, dancing at the rave's tempo. Only what differs from cantina_dancer.json is listed.",
+  "bpm": 126.0
+}

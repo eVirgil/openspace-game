@@ -198,3 +198,68 @@ nomad's body, `24_nomad_heads_body.json`), `docs/kit/nomad_packs.png` (the four
 pack styles, member and leader, `25_nomad_packs.json`) and
 `docs/kit/nomad_heads_colors.png` (every shape in every colour, as on the barge,
 `26_nomad_heads_colors.json`).
+
+## Rave dancers (issue #905)
+
+The Rave Dancers in the lava moon's VIP back room: slim alien women, local sized
+(the one skeleton), blue skin, a crest, wraparound goggles and a white mask, so
+the face is covered like everyone else's. Three bodies and three heads, each
+fitted and cut like the costumes above, so any head goes on any torso and any
+legs. Until they are fitted the dancers wear a stand-in (`rave_dancer` in
+`content/look/characters.json`).
+
+**No hanging head tails.** The concept art had two long tails hanging from the
+head. They read as a well known franchise species (`docs/ART_DIRECTION.md`, rule
+6), and the fitter would cut them off at the neck ring. Every crest here stops
+at the nape.
+
+Settings: bodies as above (Gen-2.5-High, Raw, `quality_override` 60000, glb);
+heads Gen-2.5-High, Raw, `quality_override` 30000. **References:** the bodies
+take the owner's concept images cropped from the neck down (no head, or the
+tails come back); the heads are prompt only, like the nomad heads, because
+references win over the prompt. Every full prompt is under Rodin's 1024
+character limit (bodies 940, 830 and 889; heads 711, 701 and 699).
+
+Body tail, after each body prompt:
+
+> Full-body game character in a relaxed A-pose, arms angled down and away from the body with clear space under the arms, legs straight and apart, feet pointing forward, empty hands. Slim athletic alien woman, normal human height. A distinct choker collar ring at the base of the neck and a thick belt at the waist give clean breaks between head, upper body and lower body. Stylised painterly realism, simple bold shapes, matte and satin materials, no greebles, no text, no logos. Original design. Single character, centred, neutral background.
+
+Bodies:
+
+- `rave_leather` (A, Neon Leather): A cropped black satin bomber jacket, open at the front, over a white high-neck crop top, bare blue midriff. Thin glowing cyan neon strips run down the sleeves, across the chest pockets and down the outer legs. High-waisted glossy black leather trousers, a thick black belt with a silver buckle, white knee-high platform boots. Smooth matte pale-blue skin, white mask and blue goggles over the face.
+- `rave_whites` (B, Stage Whites): A white satin halter top with thin straps, bare blue arms, shoulders and midriff. White short shorts with a thin glowing cyan stripe down each side, a thick white belt, bare blue legs, white knee-high platform boots. Smooth matte pale-blue skin, white mask and blue goggles over the face.
+- `rave_harness` (C, Circuit Harness): A sleeveless glossy black leather corset vest with glowing magenta lines along every seam, black fingerless gloves to the elbow, bare blue shoulders. Black leather short shorts over sheer dark tights, a thick black belt, black platform ankle boots with glowing magenta soles. Smooth matte pale-blue skin, white mask and blue goggles over the face.
+
+Heads share this opening:
+
+> A single game character head piece: an alien club dancer's head.
+
+and this tail:
+
+> Smooth matte blue skin. Wide wraparound goggles with tinted blue lenses, opaque, no eyes visible, and a smooth white fitted mask over the nose, mouth and chin; no face showing. Everything stays above the base of the neck: nothing hangs down onto the shoulders. One solid closed shape. Only the head and neck, cut off cleanly at the base of the neck, no shoulders, no body. Stylised painterly realism, no text. Single object, centred, facing straight forward, neutral background.
+
+Variations (the middle of the prompt):
+
+- `rave_fin`: A smooth swept-back crest of three tall rounded fins grows from the brow over the top of the skull to the nape, thin and slightly translucent, with glowing cyan edges.
+- `rave_frond`: A short dense crown of soft rounded fronds, like a sea anemone, covers the top and back of the skull and stops at the nape, each frond tip glowing pale cyan.
+- `rave_horn`: Two smooth curved crest-horns sweep back from the temples close along the skull like a crown, glossy darker blue, with a thin glowing cyan line along each.
+
+**Order:** A, B and `rave_fin` first; if one comes back wrong it is the cheapest
+to redo. B is the likeliest retry: thin straps and bare skin are the hardest for
+the fitter to split cleanly.
+
+**After the fit:** colours are recolours, not renders (`kit.part_colors`): two
+skin tones and three neon colours (cyan, magenta, lime), `matched` across head,
+torso and legs like the nomads, so skin and neon agree on one body. 27 shapes
+times 6 colourways is 162 looks. `parts.glb` is about 95 MB against GitHub's 100
+MB limit, so the new pieces' textures are shrunk in the fit (`texture_size` 512)
+and the colour count is trimmed first if it does not fit.
+
+| Piece | Generation | Source |
+|---|---|---|
+| rave_leather | (to render) | `rave_leather_full.glb` |
+| rave_whites | (to render) | `rave_whites_full.glb` |
+| rave_harness | (to render) | `rave_harness_full.glb` |
+| rave_fin | (to render) | `rave_fin_head.glb` |
+| rave_frond | (to render) | `rave_frond_head.glb` |
+| rave_horn | (to render) | `rave_horn_head.glb` |

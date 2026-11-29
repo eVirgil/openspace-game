@@ -250,6 +250,37 @@ func test_the_rave_has_a_long_bar_a_lounge_and_stalls() -> void:
 	assert_true(lava.get_marker(dv).is_empty(), "the laser rig is sold only on the moon")
 
 
+## Issue #905: the lava moon's rave has a VIP back room (club_dome "vip_room"):
+## rails with a gap, a curtain, three podiums each with a Rave Dancer on top,
+## booths and a bouncer outside the gap. The moon's rave has none of it.
+func test_the_lava_moon_rave_has_a_vip_room() -> void:
+	var t := TownLayout.new()
+	t.load_from_dict(PlanetGen.build("cinder_station", cc).town)
+	assert_eq(t.validate(), [], "the lava moon's town validates with the VIP room")
+	var v: Dictionary = TownGen.new().kit.club_dome.vip_room
+	assert_false(t.get_box("vip_curtain").is_empty(), "a curtain along the back")
+	assert_eq(t.boxes().filter(func(b): return str(b.id).begins_with("vip_rail_")).size(), 4, "rails on three sides, the front split by its gap")
+	assert_eq(t.boxes().filter(func(b): return str(b.id).begins_with("vip_booth_") and not str(b.id).contains("table")).size(), v.booths.size(), "its booths")
+	var dancers := t.markers().filter(func(m): return str(m.get("soldier", "")) == "rave_dancer")
+	assert_eq(dancers.size(), v.podiums.size(), "a Rave Dancer for every podium")
+	for m in dancers:
+		var pod: Dictionary = t.get_box(str(m.id).replace("vip_dancer_", "vip_podium_"))
+		assert_false(pod.is_empty(), "%s has a podium" % m.id)
+		assert_almost_eq(float(m.pos[1]), float(pod.max[1]), 0.01, "%s stands on top of it" % m.id)
+		assert_between(float(m.pos[0]), float(pod.min[0]), float(pod.max[0]), "%s over it" % m.id)
+		assert_between(float(m.pos[2]), float(pod.min[2]), float(pod.max[2]), "%s over it" % m.id)
+	var bouncer: Dictionary = t.get_marker("vip_bouncer")
+	assert_eq(str(bouncer.get("soldier", "")), "rave_bouncer", "a bouncer at the gap")
+	for id in ["rave_dancer", "rave_bouncer"]:
+		assert_false(cc.get_soldier(id).is_empty(), id + " is on the manifest")
+	assert_eq(str(cc.get_soldier("rave_dancer").get("archetype", "")), "rave_dancer")
+	assert_true(bool(cc.get_soldier("rave_dancer").get("ambient", false)), "the dancers never fight")
+	var moon := TownLayout.new()
+	moon.load_from_dict(PlanetGen.build("grit_station", cc).town)
+	assert_true(moon.get_box("vip_curtain").is_empty(), "the moon's rave has no VIP room")
+	assert_eq(moon.markers().filter(func(m): return str(m.get("soldier", "")).begins_with("rave_")).size(), 0, "and no Rave Dancers")
+
+
 func test_the_asteroid_station() -> void:
 	var p := PlanetGen.build("grit_station", cc)
 	assert_eq(p.type, "asteroid")
