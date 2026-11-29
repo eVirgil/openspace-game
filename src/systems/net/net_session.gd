@@ -245,6 +245,28 @@ static func others() -> Array:
 	return out
 
 
+## Where the players the host's game runs people for stand: `p` (your own player),
+## and on the host every guest here too (on foot, else their ship). The outposts,
+## ranches and mountain towns wake their people by the nearest one, so a guest
+## alone at an outpost meets awake guards in the host's game, not sleeping ones.
+static func players_here(p: Node) -> Array:
+	var out: Array = []
+	if p is Node3D and is_instance_valid(p):
+		out.append((p as Node3D).global_position)
+	if is_host():
+		for o in others():
+			out.append(o.pos)
+	return out
+
+
+## How far `at` is from the nearest of `spots` (players_here), INF with none.
+static func nearest_m(at: Vector3, spots: Array) -> float:
+	var best := INF
+	for s in spots:
+		best = minf(best, at.distance_to(s))
+	return best
+
+
 ## Where player `id` is in this town: their body on foot, else their ship while
 ## they sit in it (their body is hidden then), or INF (on another planet).
 static func player_pos(id: int) -> Vector3:

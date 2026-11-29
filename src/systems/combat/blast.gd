@@ -32,7 +32,10 @@ static func burst(host: Node, at: Vector3, cfg: Dictionary, shooter: Node, playe
 
 
 ## Only the damage: everything within the radius of `at`. Returns what it hurt.
-static func damage(space: PhysicsDirectSpaceState3D, at: Vector3, cfg: Dictionary, shooter: Node, player: Node = null) -> Array:
+## `skip_players`: leave the other LAN players' bodies out (a blast every game sets
+## off on its own copy, which hurts its own player there).
+static func damage(space: PhysicsDirectSpaceState3D, at: Vector3, cfg: Dictionary, shooter: Node, player: Node = null,
+		skip_players := false) -> Array:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = float(cfg.get("blast_radius", 6.0))
@@ -46,6 +49,8 @@ static func damage(space: PhysicsDirectSpaceState3D, at: Vector3, cfg: Dictionar
 		if t == null or seen.has(t.get_instance_id()):
 			continue
 		seen[t.get_instance_id()] = true
+		if skip_players and "peer_id" in t:
+			continue
 		if hit(t, at, cfg, shooter, player):
 			out.append(t)
 	return out
