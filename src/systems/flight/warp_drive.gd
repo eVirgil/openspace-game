@@ -4,8 +4,10 @@ extends Node
 ## "unlock" upgrade: ShipUpgrades.unlocked). How you leave a star system.
 ##
 ## Only in open space (no planet's bubble round you), seated and flying: hold the
-## warp key (flight_warp, K) for space.warp.hold_s and the picker opens with every
-## other system (types.json space.systems). Pick one and the warp runs on its own,
+## warp key (flight_warp, K) for space.warp.hold_s and the picker opens: issue
+## #942, the galaxy map (GalaxyView) with every system on it, yours ringed. Click
+## another system (or step to it with the arrow keys and press Enter, or its number)
+## and the warp runs on its own,
 ## no key held: the boosters' flames lengthen, the sky's stars rush out from dead
 ## ahead and the camera's field of view kicks wide (render rule 13: nothing new
 ## is drawn, only what is already there, pushed). It lasts at least min_s and for
@@ -28,9 +30,11 @@ var change := true                   ## false: decide but do not change scene (t
 var last_travel: Dictionary = {}     ## what the last warp carried (tests, with change = false)
 var _ready_for := ""                 ## the system whose main planet is built
 var _said := false                   ## the "why not" line, once per press
+var galaxy: GalaxyView                ## issue #942: the picker, the galaxy map
 var _layer: CanvasLayer
 var _panel: PanelContainer
-var _rows: VBoxContainer
+var _title: Label
+var _hint: Label
 
 
 static func cfg() -> Dictionary:
@@ -122,34 +126,16 @@ func open_picker() -> void:
 		return
 	if _layer == null:
 		_build_picker()
-	for c in _rows.get_children():
-		c.queue_free()
-	var title := Label.new()
-	title.text = GameFlow.label("warp_pick_title")
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color("#9fe8ff"))
-	_rows.add_child(title)
 	var dests := destinations()
-	if dests.is_empty():
-		var none := Label.new()
-		none.text = GameFlow.label("warp_pick_none")
-		_rows.add_child(none)
-	for i in dests.size():
-		var sys := str(dests[i])
-		var b := Button.new()
-		b.text = "  %d   ●  %s" % [i + 1, PlanetGen.system_label(sys)]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var star := Color(str(PlanetGen.systems().get(sys, {}).get("star", {}).get("color", "#ffffff")))
-		b.add_theme_color_override("font_color", star)
-		b.focus_mode = Control.FOCUS_ALL
-		b.pressed.connect(func(): pick(sys))
-		_rows.add_child(b)
-		if i == 0:
-			b.grab_focus.call_deferred()
-	var hint := Label.new()
-	hint.text = GameFlow.label("warp_pick_hint")
-	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	_rows.add_child(hint)
+	_title.text = GameFlow.label("warp_pick_title")
+	_hint.text = GameFlow.label("warp_pick_hint") if not dests.is_empty() else GameFlow.label("warp_pick_none")
+	galaxy.systems = GalaxyView.entries()
+	galaxy.here = PlanetGen.current_system()
+	galaxy.pickable = dests
+	galaxy.selected = str(dests[0]) if not dests.is_empty() else ""
+	galaxy.route = true
+	galaxy.others = NetSession.systems_of_others()
+	galaxy.focus(galaxy.here, 2.2)
 	_layer.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -172,7 +158,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		close_picker()
 		get_viewport().set_input_as_handled()
 	elif k in [KEY_ENTER, KEY_KP_ENTER] and not dests.is_empty():
-		pick(str(dests[0]))
+		pick(galaxy.selected if galaxy != null and dests.has(galaxy.selected) else str(dests[0]))
+		get_viewport().set_input_as_handled()
+	elif k in [KEY_RIGHT, KEY_DOWN, KEY_TAB] and galaxy != null:
+		galaxy.step(1)
+		get_viewport().set_input_as_handled()
+	elif k in [KEY_LEFT, KEY_UP] and galaxy != null:
+		galaxy.step(-1)
 		get_viewport().set_input_as_handled()
 	elif k >= KEY_1 and k <= KEY_9 and k - KEY_1 < dests.size():
 		pick(str(dests[k - KEY_1]))
@@ -320,20 +312,30 @@ func _build_picker() -> void:
 	_layer.layer = 6
 	_layer.name = "WarpPicker"
 	_panel = PanelContainer.new()
-	_panel.anchor_left = 0.5
-	_panel.anchor_right = 0.5
-	_panel.anchor_top = 0.35
-	_panel.anchor_bottom = 0.35
-	_panel.offset_left = -190
-	_panel.offset_right = 190
+	_panel.anchor_left = 0.15
+	_panel.anchor_right = 0.85
+	_panel.anchor_top = 0.1
+	_panel.anchor_bottom = 0.9
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.05, 0.08, 0.85)
+	sb.bg_color = Color(0.02, 0.05, 0.08, 0.9)
 	sb.border_color = Color("#9fe8ff")
 	sb.set_border_width_all(1)
-	sb.set_content_margin_all(14)
+	sb.set_content_margin_all(12)
 	_panel.add_theme_stylebox_override("panel", sb)
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 8)
-	_panel.add_child(_rows)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 8)
+	_panel.add_child(rows)
+	_title = Label.new()
+	_title.add_theme_font_size_override("font_size", 20)
+	_title.add_theme_color_override("font_color", Color("#9fe8ff"))
+	rows.add_child(_title)
+	galaxy = GalaxyView.new()
+	galaxy.name = "Galaxy"
+	galaxy.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	galaxy.system_clicked.connect(func(sys: String): pick(sys))
+	rows.add_child(galaxy)
+	_hint = Label.new()
+	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	rows.add_child(_hint)
 	_layer.add_child(_panel)
 	add_child(_layer)
