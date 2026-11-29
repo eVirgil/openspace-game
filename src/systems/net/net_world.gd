@@ -35,6 +35,11 @@ extends Node
 ## have go. The copies keep their looks, animator, ragdoll and health bar; NpcBody
 ## .net_hit sends their hits here instead of hurting them.
 ##
+## The sandstorm (#175): the host's storm is everyone's on its planet. storm_snap
+## (host -> guests: its state, ramp and time in state, a few times a second, and at
+## once on a change); a guest that hears it follows and starts none of its own.
+## storm_ask (guest -> host): the guest's F11 "start / end" buttons.
+##
 ## Ids are the host's. A guest asks for what it does not know, so a town reload or
 ## a late joiner just asks again.
 
@@ -171,6 +176,7 @@ func _host_tick(dt: float) -> void:
 	_send_droids(ctl, near, far_m, far_every)
 	if _round % far_every == 0:
 		_send_raves(scene)
+		_send_storm(scene)
 
 
 ## Everyone's feet here: the host's and every guest's on this planet.
@@ -549,6 +555,7 @@ func _guest_tick() -> void:
 	if scene == null or not bool(scene.get("lan_shared")):
 		return
 	_hook_natives(scene)
+	_hook_storm(scene)
 	if _scene != scene or _first_snap < 0.0:
 		return
 	# Once the host's people are all here, this town's own that copy none of them go.
@@ -1170,3 +1177,69 @@ func pal_fire(planet: String, uid: int, aim: Vector3) -> void:
 	if p == null or planet != GameFlow.current_planet_id() or aim == Vector3.INF or not is_instance_valid(p.u) or bool(p.dead):
 		return
 	p.u.ctl.net_fire(p.u, aim, DroidRoster.kind_cfg(p.u.kind).get("gun", {}))
+
+
+# ------------------------------------------------------------------ the sandstorm (#175)
+
+## Host: its storm's clock to every guest on this planet (and at once on a change).
+func _send_storm(scene: Node) -> void:
+	var st = scene.get("storm")
+	if st == null or not is_instance_valid(st):
+		return
+	if not st.has_meta("net_hooked"):
+		st.set_meta("net_hooked", true)
+		st.state_changed.connect(func(_s): if _live() and _mp().is_server(): _snap_storm(st, true))
+	_snap_storm(st, false)
+
+
+func _snap_storm(st: Node, now: bool) -> void:
+	if now:
+		storm_now.rpc(GameFlow.current_planet_id(), str(st.state), float(st.ramp), float(st.in_state_s))
+	else:
+		storm_snap.rpc(GameFlow.current_planet_id(), str(st.state), float(st.ramp), float(st.in_state_s))
+
+
+## Host -> guests: where its storm is (a few times a second).
+@rpc("authority", "call_remote", "unreliable_ordered")
+func storm_snap(planet: String, state: String, ramp: float, t: float) -> void:
+	_apply_storm(planet, state, ramp, t)
+
+
+## Host -> guests: its storm just changed state (reliable, so a short one is never missed).
+@rpc("authority", "call_remote", "reliable")
+func storm_now(planet: String, state: String, ramp: float, t: float) -> void:
+	_apply_storm(planet, state, ramp, t)
+
+
+func _apply_storm(planet: String, state: String, ramp: float, t: float) -> void:
+	var scene := _town()
+	if scene == null or planet != GameFlow.current_planet_id() or not bool(scene.get("lan_shared")):
+		return
+	var st = scene.get("storm")
+	if st != null and is_instance_valid(st):
+		st.net_apply(state, ramp, t)
+
+
+## Guest: this town's storm asks the host when its F11 buttons are pressed.
+func _hook_storm(scene: Node) -> void:
+	var st = scene.get("storm")
+	if st == null or not is_instance_valid(st) or st.net_request.is_valid():
+		return
+	st.net_request = func(start: bool) -> void:
+		if _live() and not _mp().is_server():
+			storm_ask.rpc_id(1, GameFlow.current_planet_id(), start)
+
+
+## Guest -> host: start (or end) the storm on this planet.
+@rpc("any_peer", "call_remote", "reliable")
+func storm_ask(planet: String, start: bool) -> void:
+	if not _mp().is_server() or planet != GameFlow.current_planet_id():
+		return
+	var scene := _town()
+	var st = scene.get("storm") if scene != null else null
+	if st == null or not is_instance_valid(st):
+		return
+	if start:
+		st.start_now()
+	else:
+		st.stop_now()

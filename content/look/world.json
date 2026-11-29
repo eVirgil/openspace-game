@@ -62,6 +62,7 @@
       "grains": { "amount": 3200, "lifetime": 1.2, "box": 30.0, "height": 4.0, "width": 0.09, "length": 0.09, "speed_min": 16.0, "speed_max": 26.0, "spread": 12.0, "turbulence": 3.5, "turbulence_scale": 4.0, "turbulence_influence": 0.3, "alpha": 0.75, "color": "#d9b88c" },
       "puffs": { "amount": 110, "lifetime": 4.0, "box": 40.0, "height": 9.0, "width": 26.0, "length": 16.0, "speed_min": 8.0, "speed_max": 14.0, "spread": 20.0, "alpha": 0.3, "color": "#b88c5c" }
     },
-    "sand": { "drift_boost": 2.6 }
+    "sand": { "drift_boost": 2.6 },
+    "npc": { "note": "Issue #175 V1: NPCs see this share of their usual range (on foot and in vehicles) at full strength where the player is; less of a cut under a roof or flown up (Perception.weather_sight).", "sight_mult": 0.45 }
   }
 }
