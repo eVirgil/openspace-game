@@ -93,3 +93,41 @@ func test_pick_spreads_a_crowd_over_all_five() -> void:
 	for k in 5:
 		seen[FloatDances.pick(k)] = true
 	assert_eq(seen.size(), 5)
+
+
+## "cycle" (the VIP room's dancers): all five in turn, a loop each, with no pop where
+## one dance hands over to the next, and the animator's clock moving on a dance a loop.
+func test_cycle_dances_all_five_in_turn_without_a_pop() -> void:
+	var last := BodyAnimator.dance_pose(0.0, "cycle", 0)
+	for n in FloatDances.STYLES.size():
+		var t := 0.0
+		while t < FloatDances.LOOP_S - 0.001:
+			t += 1.0 / 30.0
+			var r := n
+			var at := t
+			if at >= FloatDances.LOOP_S:
+				r += 1
+				at -= FloatDances.LOOP_S
+			var p := BodyAnimator.dance_pose(at, "cycle", r)
+			for j in p.joints:
+				var d: float = (p.joints[j] as Vector3).distance_to(last.joints[j])
+				assert_lt(d, 15.0, "cycle: no pop in %s at round %d, %.2fs" % [j, r, at])
+			last = p
+		var mid := BodyAnimator.dance_pose(5.0, "cycle", n)
+		var own := FloatDances.pose(FloatDances.STYLES[n], 5.0)
+		assert_eq(mid.joints, own.joints, "loop %d dances %s" % [n, FloatDances.STYLES[n]])
+	var anim := BodyAnimator.new()
+	for i in int(FloatDances.LOOP_S * 30.0) + 3:
+		anim.step(1.0 / 30.0, { "dance": true, "dance_style": "cycle" })
+	assert_eq(anim.dance_round, 1, "a loop later the animator is on the next dance")
+
+
+func test_vip_dancers_start_on_different_dances() -> void:
+	var cc = preload("res://src/systems/dataload/core_content.gd").new()
+	cc.load_from()
+	var on := {}
+	for id in ["rave_dancer_leather", "rave_dancer_whites", "rave_dancer_harness"]:
+		var s: Dictionary = cc.get_soldier(id)
+		assert_eq(str(s.get("dance_style", "")), "cycle", id + " dances all five in turn")
+		on[posmod(int(s.get("dance_offset", -1)), FloatDances.STYLES.size())] = true
+	assert_eq(on.size(), 3, "the three podiums are always on three different dances")

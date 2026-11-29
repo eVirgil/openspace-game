@@ -74,6 +74,7 @@ var state := State.LOCOMOTION
 var phase := 0.0               ## gait phase, radians
 var time := 0.0
 var dance_time := 0.0          ## continuous 10-second cantina loop
+var dance_round := 0           ## loops danced: which dance a "cycle" dancer is on (FloatDances.cycle_pose)
 var perform_time := 0.0        ## issue #261: seconds into a performer's set (ClubMoves)
 var land_left := 0.0
 var land_time := 0.18
@@ -108,7 +109,8 @@ var states_seen := {}          ## for tests/traces: every state name entered
 ##   aim_pitch:   radians, + is up (aim modes bend the chest toward it)
 ##   twist:       degrees of chest yaw the caller adds (sword swings)
 ##   perform:     issue #261: a performer's set ("dj", "drum", "bass"; ClubMoves), at `bpm`
-##   dance_style: with `dance`, one of FloatDances.STYLES (else the cantina dance)
+##   dance_style: with `dance`, one of FloatDances.STYLES, or "cycle" for all five
+##     in turn (else the cantina dance)
 ## Returns { joints: {name: Vector3 deg}, pelvis_y: float, pelvis_x: float, pelvis_z: float,
 ##   state: String, hands / reach: a performer's hands on their instrument (ClubMoves)
 ##   or a dancer's on their own body (FloatDances) }
@@ -123,7 +125,10 @@ func step(dt: float, inp: Dictionary) -> Dictionary:
 	time += dt
 	var dancing := bool(inp.get("dance", false))
 	if dancing:
-		dance_time = fposmod(dance_time + dt, DANCE_LOOP_S)
+		dance_time += dt
+		if dance_time >= DANCE_LOOP_S:
+			dance_round += int(dance_time / DANCE_LOOP_S)
+			dance_time = fposmod(dance_time, DANCE_LOOP_S)
 	var performing := str(inp.get("perform", ""))
 	if performing != "":
 		perform_time += dt
@@ -407,8 +412,11 @@ static func sit_pose() -> Dictionary:
 
 
 ## The cantina dance at `seconds`, or with `style` one of FloatDances.STYLES, that
-## low-gravity dance (same 20 s loop; it adds pelvis_z, hands and reach).
-static func dance_pose(seconds: float, style: String = "") -> Dictionary:
+## low-gravity dance (same 20 s loop; it adds pelvis_z, hands and reach), or
+## "cycle", all five in turn from loop `loop_n` (FloatDances.cycle_pose).
+static func dance_pose(seconds: float, style: String = "", loop_n: int = 0) -> Dictionary:
+	if style == "cycle":
+		return FloatDances.cycle_pose(loop_n, seconds)
 	if style != "" and FloatDances.is_style(style):
 		return FloatDances.pose(style, seconds)
 	var t := fposmod(seconds, DANCE_LOOP_S)
@@ -550,7 +558,7 @@ static func _smooth01(x: float) -> float:
 
 func _target(inp: Dictionary, speed: float, crouch: bool, vy: float) -> Dictionary:
 	if bool(inp.get("dance", false)):
-		return dance_pose(dance_time, str(inp.get("dance_style", "")))
+		return dance_pose(dance_time, str(inp.get("dance_style", "")), dance_round)
 	if str(inp.get("perform", "")) != "":
 		return ClubMoves.pose(str(inp.perform), perform_time, float(inp.get("bpm", 110.0)))
 	var j := {}

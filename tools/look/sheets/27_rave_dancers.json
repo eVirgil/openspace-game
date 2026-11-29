@@ -1,0 +1,6 @@
+{"title":"Issue #907: the three VIP room dancers (leather worn whole, bald; whites and harness under swappable crest heads)","out":"res://docs/npc/rave_dancer/dancers.png","cells":[
+{"label":"leather (whole)","model":"res://assets/characters/kit/parts.glb","show":["rave_leather_body"]},
+{"label":"whites + frond","model":"res://assets/characters/kit/parts.glb","show":["rave_frond_head","rave_whites_body"]},
+{"label":"harness + horn","model":"res://assets/characters/kit/parts.glb","show":["rave_horn_head","rave_harness_body"]},
+{"label":"whites + fin","model":"res://assets/characters/kit/parts.glb","show":["rave_fin_head","rave_whites_body"]},
+{"label":"harness + frond","model":"res://assets/characters/kit/parts.glb","show":["rave_frond_head","rave_harness_body"]}]}

@@ -13,16 +13,14 @@
   "walk_speed": 0.0,
   "sprint_speed": 0.0,
   "turn_rate_deg": 220.0,
-  "dance_loop": true,
   "perception": {
     "sight_range": 0.0,
     "hearing_range": 0.0,
     "ray_hz": 0.0
   },
   "weapon": {},
-  "note": "Issues #905 and #907: a dancer in the VIP back room of the lava moon's rave (TownGen._dome_vip, town_kit.json club_dome.vip_room), on a podium, dancing at the rave's tempo. The cantina dancer's numbers (non-combat, damageable, dances on the spot and never walks), copied rather than inherited: a profile's base is merged block by block, so the cantina dancer's outfit (a guard's head) would come along and no crest head could be picked. Wears the Neon Leather body (outfit) under any of the three crest heads; rave_dancer_whites and rave_dancer_harness are the other two podiums.",
+  "note": "Issues #905 and #907: a dancer in the VIP back room of the lava moon's rave (TownGen._dome_vip, town_kit.json club_dome.vip_room), on a podium, dancing at the rave's tempo. The cantina dancer's numbers (non-combat, damageable, dances on the spot and never walks), copied rather than inherited: a profile's base is merged block by block, so the cantina dancer's outfit (a guard's head) would come along and no crest head could be picked. Dances the five low-gravity dances in turn (dance_style 'cycle') from dance_offset. The three podiums are rave_dancer_leather, rave_dancer_whites and rave_dancer_harness (offsets 0, 2 and 4: always three different dances); this base has no outfit, so a crest on Stage Whites or Circuit Harness.",
   "bpm": 126.0,
-  "outfit": {
-    "body": "rave_leather"
-  }
+  "dance_style": "cycle",
+  "dance_offset": 0
 }

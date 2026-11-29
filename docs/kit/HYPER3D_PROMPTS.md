@@ -270,8 +270,10 @@ and the colour count is trimmed first if it does not fit.
   the issue's crops; the bodies add "nothing hangs from the head", and no tails
   came back.
 - **Bodies are worn whole.** For now only the heads mix: each body is one mesh,
-  `<outfit>_body` (`whole` in the fit), worn as the look's `body` part with any of
-  the three heads. The cut at the belt is not used.
+  `<outfit>_body` (`whole` in the fit), worn as the look's `body` part. Stage Whites
+  and Circuit Harness go under any of the three crest heads; Neon Leather is worn
+  whole with its own bald head, straight from the render (no skin recolour), on the
+  owner's call. The cut at the belt is not used.
 - **Leather took three tries.** The first jacket came to the hips
   (f10a31fc-43aa-4eab-8817-0b7be0cda46b); the cropped retry
   (caaadeac-ef49-451c-9d6f-a9b60a04b4ad, rig b8beba14-988e-4227-9fcc-2a0dfa5aab49)
@@ -297,5 +299,11 @@ and the colour count is trimmed first if it does not fit.
   The goggle head's and the cantina owner's legs' textures are shrunk to 1024 px
   (`texture_size`; their colour variants keep full size) to make room.
 
-Still to do: the leather's white top edge and the harness vest's top edge at the
-neck, opaque goggle lenses, the teal skin and neon colourways.
+**Dancing:** the three podium dancers (`rave_dancer_leather`, `_whites`,
+`_harness`) dance the five low-gravity dances in turn (`dance_style` "cycle",
+`FloatDances.cycle_pose`), starting two dances apart (`dance_offset` 0, 2, 4), so
+they are always on three different dances.
+
+Still to do: the harness vest's top edge at the neck, opaque goggle lenses on the
+frond, the teal skin and neon colourways. Review sheet: `docs/npc/rave_dancer/dancers.png`
+(`tools/look/sheets/27_rave_dancers.json`).

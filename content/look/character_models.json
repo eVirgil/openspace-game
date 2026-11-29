@@ -368,14 +368,11 @@
         "rave_leather": {
           "source": "res://assets/characters/kit/source/rave_leather_full.glb",
           "decimate": 20000,
-          "recolor": {"swaps": {"#5f97c2": "#86b2d2"}, "tol": 0.2, "min_l": 0.1},
           "texture_size": 1024,
           "uniform": true,
           "axis": "y",
           "rigged": true,
-          "skip": ["head"],
           "whole": true,
-          "move": [{"from": "head", "to": "torso", "max_sv": [1.0, 0.3], "below": 0.69}, {"from": "torso", "to": "head", "hue": [185, 230], "min_sv": [0.12, 0.3], "above": 0.585}],
           "own_weights": true
         },
         "rave_whites": {

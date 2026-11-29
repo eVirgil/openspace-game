@@ -275,7 +275,7 @@ func test_the_lava_moon_rave_has_a_vip_room() -> void:
 		assert_between(float(m.pos[2]), float(pod.min[2]), float(pod.max[2]), "%s over it" % m.id)
 	var bouncer: Dictionary = t.get_marker("vip_bouncer")
 	assert_eq(str(bouncer.get("soldier", "")), "rave_bouncer", "a bouncer at the gap")
-	for id in ["rave_dancer", "rave_dancer_whites", "rave_dancer_harness", "rave_bouncer"]:
+	for id in ["rave_dancer", "rave_dancer_leather", "rave_dancer_whites", "rave_dancer_harness", "rave_bouncer"]:
 		assert_false(cc.get_soldier(id).is_empty(), id + " is on the manifest")
 	assert_eq(str(cc.get_soldier("rave_dancer").get("archetype", "")), "rave_dancer")
 	assert_true(bool(cc.get_soldier("rave_dancer").get("ambient", false)), "the dancers never fight")
