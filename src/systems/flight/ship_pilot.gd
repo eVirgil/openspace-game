@@ -571,7 +571,7 @@ func _use_berth(i: int) -> void:
 	seeker_lock.configure(guns.group_config("secondary"))
 	refresh_vessel_name()
 	var look: Dictionary = kit.looks.get(str(ship_cfg.get("look", "")), {})
-	chase.fit_to(float(look.get("length", 9.0)))
+	chase.fit_look(look)
 
 
 ## The ship's own name, read again from the name book (issue #835: the player may

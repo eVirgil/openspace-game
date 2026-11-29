@@ -144,11 +144,20 @@ each PR checked and measured, are in the archive under "The per-PR log".
 
 ## 3. LAN
 
-1. **Jobs, not the world, are shared.** Outposts, resupply and optional quests
-   stay each game's own. If two players change a job in the same quarter second,
-   one change is lost. A guest's own save keeps the host's jobs after they
-   leave, and joining shows the host's jobs as New Job banners. Each player gets
-   their own heist crew. *(LAN jobs, 2026-11-03)*
+1. **A storm hides you from the host's guards by the host's shelter, not yours.**
+   The host's game runs the NPCs, so their storm sight cut follows the storm where
+   the *host* stands. A guest indoors while the host is outside is seen at storm
+   range, and the other way round. *(#175 V1, 2026-11-28)*
+1. **Jobs, not the world, are shared.** Who holds each outpost (Territory),
+   resupply and optional quests stay each game's own. On the host's planet the
+   outposts' people and refineries are the host's, but a guest's game does not
+   repaint an outpost for the side holding it in the host's game. A guest's town
+   catching up with the host (landing after them, or the host flying off) is
+   built again, a loading screen. If two players change a job in the same
+   quarter second, one change is lost. A guest's own save keeps the host's jobs
+   after they leave, and joining shows the host's jobs as New Job banners. Each
+   player gets their own heist crew. *(LAN jobs, 2026-11-03; LAN outposts,
+   2026-11-29)*
 2. **A guest who hacks a console gets no wave**, and **killing the general as a
    guest pays the host**. The host's crew only wake aboard once the host's game
    sees the guest. *(2026-11-03 and 2026-11-04)*
@@ -228,6 +237,10 @@ each PR checked and measured, are in the archive under "The per-PR log".
 
 Checked by bots, headless runs and stills only; the numbers are first guesses.
 
+- **Sandstorms on LAN and the guards' storm sight:** the storm sync was checked by
+  a headless script, never on two machines; the 0.45 sight cut is a first guess.
+  Frame cost measured on the Mac only, not on a Windows share build.
+  *(#175 V1, 2026-11-28)*
 - **Flight and fights:** the flight feel (turn rates, throttle, mouse stick,
   landing limit); the interceptor's difficulty, ranges and ground margin; the
   frigate has never been flown; balance in the dogfights. *(M10, M14, #76)*
@@ -286,6 +299,13 @@ Players never see these.
 
 Stubs and fakes: things a player might expect that aren't there.
 
+- **Sandstorms V2 (#175):** storms only change the look and how far NPCs see.
+  Still to build: the native packs hiding or sheltering in a storm (#96: read
+  `Sandstorm.state_now()`); damage or exposure for anyone caught out in one; ships
+  and speeders buffeted or harder to fly; wind masking footsteps and shots (NPC
+  hearing); townsfolk heading indoors; a storm wind sound; a warning before one
+  hits; other weather on other worlds (snow, ash). Each planet keeps no clock while
+  you are away: leave and come back and the countdown starts again.
 - **The ring station:** the top floor's lounges and garden have nobody in them,
   and its second cantina has no bartender; the general on the bridge only
   stands and fights (no talk, no jobs, no card of his own); the off-duty
@@ -315,7 +335,7 @@ Stubs and fakes: things a player might expect that aren't there.
   the fixer, weapons, the outpost and the mission's crate aren't named on screen.
 - **The beast and packs:** one beast, on one planet; no health bar; only you die
   to it; a blade hit with no owner counts as yours. Packs don't steal vehicles
-  (#176) or fight each other or the Remnant; no sandstorms (#175); camps run on
+  (#176) or fight each other or the Remnant; don't hide from sandstorms (#175); camps run on
   game hours while the sky follows the F11 slider.
 - **Planets:** generated towns are plainer than the port (no pit bowl, stair
   tower, stage or fixer; a grid of lots) and their merchants don't trade; sea,

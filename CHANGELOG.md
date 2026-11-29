@@ -2,6 +2,62 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Bug fix: LAN outposts and their refineries are the same for everyone (2026-11-29)
+
+- **The outposts' guards were each game's own.** A guest who landed on a planet
+  before the host (on the lava moon, say) got a town of their own: their own
+  guards, while the host's game ran another set. Now a guest's town follows the
+  host. When the host lands on the guest's planet, or flies off it, the guest's
+  town is built again where they stand (after 8 s, once they are on their own
+  feet, not flying or riding): as the host's town, or their own.
+- **Guards slept when the host was far away.** The host's game put an outpost's
+  guards to sleep unless the *host* was within 320 m, so a guest alone at an
+  outpost found frozen guards. Now the nearest player counts, guest or host.
+  The same for the ranches and the mountain towns.
+- **An outpost the host never saw wasn't built in the host's game.** On the lava
+  moon the outposts are kilometres apart, over the horizon. Now the host's game
+  builds an outpost once a guest can see it, too.
+- **The refinery blasts are shared.** A guest's shots on a quantonium refinery
+  land on the host's. When it goes up it goes up in every game on the planet,
+  fireballs and all, and it is built again in every game at the same time. Each
+  player is hurt by the blast once, in their own game.
+- **A guest's game no longer hands an outpost over by itself.** Clearing an
+  outpost and handing it over are the host's game's. Supply runs still work
+  there.
+
+## LAN world chat (2026-11-28)
+
+- **Press Enter and type** to talk to everyone in the LAN game; Enter sends,
+  Esc cancels. While you type, your keys type: you don't walk, jump or shoot.
+- **Bottom left.** Every new line shows the last 3 chat lines for 5 seconds,
+  then they fade out. They stay up while you are typing.
+- **Each player's name has their own colour**, the same on every screen (the
+  host first, then each guest in the order they joined).
+
+## Bug fix: lifting off in a skimmer outpost's bay stays under its roof (2026-11-29)
+
+- Lifting off from a pad in one of the skimmer outposts' bays, your ship rose
+  straight up through the bay's roof. The bay is 16 m high and a ship lifts to
+  18 m. Now she stops under any roof over her pad and hovers there, ready to fly
+  out of the mouth.
+
+## Sandstorms, V1: shared over LAN, saved, and the guards can't see you in them (2026-11-28)
+
+- **The guards and locals see less in a storm.** At full strength they spot you
+  at under half their usual range: a gate guard who sees you at 32 m sees you at
+  about 14 m. A speeder or ship is seen at 90 m instead of 200 m. Under a roof or
+  flown up out of the storm, they see you as they always do.
+- **LAN: one storm for everyone.** On a planet the host is on, the host's storm
+  is everyone's, building, blowing and fading together. A guest's "Start a
+  sandstorm now" / "End it" buttons work the host's storm. On a planet the host
+  isn't on, a guest gets their own.
+- **Saved.** Quitting mid-storm and loading back in carries on the same storm,
+  and the countdown to the next one carries on too (it used to start clear, 5 to
+  12 minutes off, every load).
+- **Checked on the Mac:** a full storm costs nothing you can measure. In the town
+  at your graphics settings, the frame was 31.6 to 32.6 ms with or without a storm,
+  the GPU about 7 ms either way, and a storm adds 6 to 100 draws to about 4,700.
+
 ## A fixer in the red port, from drops to hits to heists (2026-11-28)
 
 - **Venna Crale** stands at the far end of the red port's cantina bar. [E] to

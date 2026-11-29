@@ -28,6 +28,7 @@ const NetFight := preload("res://src/systems/net/net_fight.gd")
 const NetJobs := preload("res://src/systems/net/net_jobs.gd")
 const BoltScene := preload("res://scenes/entities/bolt.tscn")
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
+const LanChat := preload("res://src/ui/lan_chat.gd")
 
 ## State packet flags.
 const F_GROUNDED := 1
@@ -76,6 +77,9 @@ var _light_sent := []              ## host: the lighting last sent [planet, pres
 var shots_seen := 0                ## the others' bolts shown here (tests)
 var grenades_seen := 0             ## issue #372: the others' grenades shown here (tests)
 var _pictures: Dictionary = {}     ## "peer:grenade id" -> Grenade (a picture of theirs)
+var chat: Node                     ## the world chat overlay, bottom left (LanChat)
+var chats_heard := 0               ## chat lines heard, yours included (tests)
+var last_chat: Array = []          ## the last one heard: [name, colour, text] (tests)
 
 
 func _ready() -> void:
@@ -89,6 +93,10 @@ func _ready() -> void:
 	var jobs := NetJobs.new()
 	jobs.name = "Jobs"                             # one set of jobs: whoever takes one, everyone has it
 	add_child(jobs)
+	chat = LanChat.new()
+	chat.name = "Chat"                             # the world chat: Enter, type, everyone reads it
+	add_child(chat)
+	chat.sent.connect(send_chat)
 
 
 func _mp() -> MultiplayerAPI:
@@ -711,6 +719,50 @@ func town_hit(amount: float, from: Vector3) -> void:
 
 
 # ------------------------------------------------------------------ words
+
+# ------------------------------------------------------------------ world chat
+
+## Say `text` to everyone in the game. It goes by the host, which puts the name
+## and the colour on it, so every screen shows the same.
+func send_chat(text: String) -> void:
+	var t := NetSession.clean_chat(text)
+	if t == "":
+		return
+	if _mp().is_server():
+		_chat_from(1, t)
+	elif welcomed_in:
+		say.rpc_id(1, t)
+
+
+## Guest -> host: a chat line.
+@rpc("any_peer", "call_remote", "reliable")
+func say(text: String) -> void:
+	if not _mp().is_server():
+		return
+	var id := _mp().get_remote_sender_id()
+	if roster.has(id):
+		_chat_from(id, NetSession.clean_chat(text))
+
+
+func _chat_from(id: int, text: String) -> void:
+	if text == "" or not roster.has(id):
+		return
+	heard.rpc(str(roster[id].name), chat_color(id), text)
+
+
+## Player `id`'s name colour: the host's is the first, a guest's by join slot.
+func chat_color(id: int) -> String:
+	return NetSession.chat_color(0 if id == 1 else int(roster.get(id, {}).get("slot", 0)) + 1)
+
+
+## Host -> everyone, itself too: a chat line, who said it and their colour.
+@rpc("authority", "call_local", "reliable")
+func heard(who: String, color: String, text: String) -> void:
+	chats_heard += 1
+	last_chat = [who, color, text]
+	if chat != null and is_instance_valid(chat):
+		chat.hear(who, Color.from_string(color, Color.WHITE), text)
+
 
 func _toast(text: String, secs := 4.0) -> void:
 	var scene := get_tree().current_scene if is_inside_tree() else null

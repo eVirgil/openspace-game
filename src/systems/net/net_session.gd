@@ -82,6 +82,22 @@ static func clean_name(s: String) -> String:
 	return out.strip_edges().left(int(n("name_max", 16)))
 
 
+## A chat line as it goes out: one line, trimmed, at most chat_max letters.
+static func clean_chat(s: String) -> String:
+	var out := ""
+	for ch in s:
+		var c := ch.unicode_at(0)
+		out += " " if c < 32 else ch
+	return out.strip_edges().left(int(n("chat_max", 120)))
+
+
+## The colour of player `slot`'s name in the chat (0 the host, a guest their join
+## slot + 1), from chat_colors: each player in a game has their own.
+static func chat_color(slot: int) -> String:
+	var all: Array = cfg().get("chat_colors", [])
+	return str(all[posmod(slot, all.size())]) if not all.is_empty() else "#ffffff"
+
+
 # ------------------------------------------------------------------ remembered
 
 static func _prefs() -> ConfigFile:
@@ -243,6 +259,28 @@ static func others() -> Array:
 		var nm := str(b.player_name) if b != null and is_instance_valid(b) else str(link.roster.get(id, {}).get("name", ""))
 		out.append({ "id": int(id), "name": nm, "pos": p, "ship": not on_foot })
 	return out
+
+
+## Where the players the host's game runs people for stand: `p` (your own player),
+## and on the host every guest here too (on foot, else their ship). The outposts,
+## ranches and mountain towns wake their people by the nearest one, so a guest
+## alone at an outpost meets awake guards in the host's game, not sleeping ones.
+static func players_here(p: Node) -> Array:
+	var out: Array = []
+	if p is Node3D and is_instance_valid(p):
+		out.append((p as Node3D).global_position)
+	if is_host():
+		for o in others():
+			out.append(o.pos)
+	return out
+
+
+## How far `at` is from the nearest of `spots` (players_here), INF with none.
+static func nearest_m(at: Vector3, spots: Array) -> float:
+	var best := INF
+	for s in spots:
+		best = minf(best, at.distance_to(s))
+	return best
 
 
 ## Where player `id` is in this town: their body on foot, else their ship while
