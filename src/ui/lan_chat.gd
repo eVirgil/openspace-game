@@ -1,5 +1,5 @@
 extends CanvasLayer
-## LAN world chat, bottom left. [Enter] opens a line, type, [Enter] sends it to
+## LAN world chat, bottom left, over the minimap. [Enter] opens a line, type, [Enter] sends it to
 ## everyone in the game ([Esc] drops it). Each new line, yours or anyone's, shows
 ## the last chat_lines lines for chat_show_s seconds, then they fade over
 ## chat_fade_s; while you type they stay up. Each player's name has its own
@@ -16,7 +16,6 @@ extends CanvasLayer
 signal sent(text: String)
 
 const LEFT := 24.0
-const FROM_BOTTOM := 120.0        ## clear of the HP bar and the flight HUD's meters
 const WIDTH := 560.0
 const FONT_SIZE := 18
 
@@ -39,8 +38,8 @@ func _ready() -> void:
 	_box.anchor_bottom = 1.0
 	_box.offset_left = LEFT
 	_box.offset_right = LEFT + WIDTH
-	_box.offset_bottom = -FROM_BOTTOM
-	_box.offset_top = -FROM_BOTTOM
+	_box.offset_bottom = -from_bottom()
+	_box.offset_top = -from_bottom()
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN       # new lines push up
 	_box.alignment = BoxContainer.ALIGNMENT_END
 	_box.add_theme_constant_override("separation", 4)
@@ -74,6 +73,11 @@ func _ready() -> void:
 	_field.visible = false
 	_box.add_child(_field)
 	_lines_box.modulate.a = 0.0
+
+
+## Clear of the footer, the flight HUD's meters and the minimap at its biggest.
+static func from_bottom() -> float:
+	return maxf(120.0, Minimap.top_px())
 
 
 static func max_lines() -> int:

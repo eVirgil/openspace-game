@@ -728,6 +728,7 @@ func board_berth(i: int) -> bool:
 func _let_go_falling() -> bool:
 	if atmo.state == AtmoFlight.State.ADRIFT:
 		var at := atmo.position()
+		_lan_wrecked(visual)
 		if visual == null or not crash_wreck(visual, atmo.drift, false):
 			_crash_fx(at)
 			Sound.play("vehicle_boom", at)
@@ -1613,6 +1614,7 @@ func _on_event(e: Dictionary) -> void:
 			if demo.terrain != null:
 				demo.terrain.prefetch(home) # ground at the pad, ready before the tow
 			var shot := str(e.get("what", "")) == "shot_down"
+			_lan_wrecked(visual)
 			if visual == null or not crash_wreck(visual, atmo.crash_velocity if shot else Vector3.ZERO, not shot):
 				_crash_fx(e.at)
 				Sound.play("vehicle_boom", e.at)
@@ -2346,6 +2348,7 @@ func _wreck_berth(i: int, boom: bool, sold: bool = false) -> void:
 	var v: Node3D = b.visual
 	if boom and is_instance_valid(v):
 		var at := v.global_position + Vector3(0, 1.5, 0)
+		_lan_wrecked(v)
 		if not crash_wreck(v, Vector3.ZERO, true):   # issue #404: blast, split, burn
 			_crash_fx(at)
 			Sound.play("vehicle_boom", at)
@@ -3179,6 +3182,13 @@ func _set_player_collision(on: bool) -> void:
 
 func _crash_fx(at: Vector3) -> void:
 	ExplosionFx.big(demo, at)
+
+
+## Issue #916: ship model `v` blows up here; in LAN play the others see it blow up
+## too, if it is the one they see of yours (NetLink.ship_wrecked).
+func _lan_wrecked(v: Node) -> void:
+	if v != null and NetSession.active() and NetSession.link != null:
+		NetSession.link.ship_wrecked(v)
 
 
 ## Issue #404: a copy of ship model `v` crashes where it is: carrying on at `vel`,

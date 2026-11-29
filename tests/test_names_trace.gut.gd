@@ -36,7 +36,6 @@ func test_no_name_floats_over_them_issue_65() -> void:
 func test_the_town_and_planet_are_named() -> void:
 	assert_ne(str(t.get("TOWN_NAME", "")), "")
 	assert_ne(str(t.get("PLANET_NAME", "")), "")
-	assert_eq(t.get("PLACE_CARD"), "%s  ·  %s" % [t.get("TOWN_NAME"), t.get("PLANET_NAME")])
 	assert_eq(t.get("SPACE_PLANET"), t.get("PLANET_NAME"), "the same planet from orbit")
 
 

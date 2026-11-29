@@ -105,6 +105,7 @@ func setup(town_demo, all: Array) -> void:
 	_rng.seed = 11
 	cfg = town.data.get("locals", {}) if town.data is Dictionary else {}
 	alarm = TownAlarm.new(cfg.get("alarm", {}))
+	add_to_group(Minimap.ALARM_GROUP)    # the minimap pulses red while this alarm is up near you
 	lines = CoreContent.read_json(LINES_PATH).get("lines", {})
 	var planet: Dictionary = demo.get("planet") if demo.get("planet") is Dictionary else {}
 	_beast_cfg = PlanetBeast.config(planet)

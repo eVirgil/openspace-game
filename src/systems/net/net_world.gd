@@ -41,6 +41,18 @@ extends Node
 ## goes up when the host's count passes the one it last heard (a fireball here too);
 ## one first heard down is a ruin with no blast (it went up before you came).
 ##
+## The party barge and the station crowds' fights (#915): the fighters they rouse
+## out of their crowds (bodies made with make_npc, in no list) ride npc_snap with
+## the town's people; npc_meta names one by its crowd and place in it ("rouse"),
+## and the guest's crowd makes the copy (net_rouse). npc_gone (host -> guests): a
+## fighter went back to its crowd. crowd_provoke (guest -> host): a fight the
+## guest started, where they stand. The barge itself: barge_snap (host -> guests:
+## wrecked or not, how many times it went up and who aboard is down; every far
+## round, and at once when it goes up or a guest's hit lands), barge_hit (a
+## guest's shot on someone aboard), barge_blow (a blast that would blow up the
+## guest's copy). A copy goes up when the host's count passes the one it heard;
+## one first heard wrecked is the wreck with no blast.
+##
 ## The sandstorm (#175): the host's storm is everyone's on its planet. storm_snap
 ## (host -> guests: its state, ramp and time in state, a few times a second, and at
 ## once on a change); a guest that hears it follows and starts none of its own.
@@ -72,6 +84,7 @@ var _heard_t: Dictionary = {}      ## guest: net id -> when
 var hits_sent := 0                 ## tests
 var _acts: Dictionary = {}         ## host: net id -> acts last seen
 var _natives_built := -1.0         ## guest: when this town's natives were all built
+var _fighting: Dictionary = {}     ## host: net ids of the crowds' fighters sent last round
 
 
 func _ready() -> void:
@@ -147,7 +160,7 @@ func _host_tick(dt: float) -> void:
 	var scene := _town()
 	if scene == null or _link().roster.size() < 2:
 		return
-	var all := people(scene) + pack_members(scene)
+	var all := people(scene) + pack_members(scene) + fighters(scene)
 	for n in all:
 		var id := _id_of(n)
 		var was := int(_shots.get(id, n.shots_fired))
@@ -177,6 +190,7 @@ func _host_tick(dt: float) -> void:
 	var chunk := maxi(1, int(NetSession.n("npc_chunk", 14)))
 	for i in range(0, rows.size(), chunk):
 		npc_snap.rpc(GameFlow.current_planet_id(), rows.slice(i, i + chunk))
+	_send_gone(scene)
 	_send_beast(scene)
 	_send_natives(scene, near, far_m, _round % far_every == 0)
 	_send_droids(ctl, near, far_m, far_every)
@@ -184,6 +198,7 @@ func _host_tick(dt: float) -> void:
 		_send_raves(scene)
 		_send_storm(scene)
 		_send_refineries(scene, [])
+		_send_barge(scene)
 
 
 ## Everyone's feet here: the host's and every guest's on this planet.
@@ -253,6 +268,9 @@ func npc_ask(ids: Array) -> void:
 		if not key.is_empty():
 			m["pack"] = str(key[0])          # one of a pack: the guest's own member at this slot
 			m["slot"] = int(key[1])
+		if n.has_meta("net_rouse"):
+			m["rouse"] = n.get_meta("net_rouse")     # a crowd's fighter: [crowd, place in it]
+			m["look"] = n.get_meta("net_look", {})
 		out.append(m)
 	if not out.is_empty():
 		npc_meta.rpc_id(_mp().get_remote_sender_id(), out)
@@ -305,7 +323,7 @@ func beast_hit(amount: float) -> void:
 	if not _mp().is_server() or b == null or not is_instance_valid(b) or b.dead:
 		return
 	_beast_by = _mp().get_remote_sender_id()
-	b._hurt(clampf(amount, 0.0, 500.0), false)       # it hurts; it chases nobody for it here
+	b._hurt(clampf(amount, 0.0, 500.0), false, _link().bodies.get(_beast_by, null))   # issue #914: and it chases them
 	_beast_by = 0 if not b.dead else _beast_by
 
 
@@ -390,6 +408,7 @@ func _enter(scene: Node) -> void:
 	_dunits.clear()
 	_dheard.clear()
 	_ref_heard.clear()
+	_barge_heard.clear()
 
 
 ## Host -> a guest: what it asked about.
@@ -410,8 +429,12 @@ func _copy(id: int) -> NpcBody:
 	var m: Dictionary = _meta[id]
 	if bool(m.get("dead", false)):
 		return null
+	if bool(m.get("gone", false)):
+		return null
 	if m.has("pack"):
 		return _native_copy(id, m)
+	if m.has("rouse"):
+		return _rouse_copy(id, m)
 	# This town's own body at the same spot in the tree, the same soldier, not yet
 	# copying another: it is that one. Else one is made from the host's word.
 	var own = _scene.get_node_or_null(NodePath(str(m.key)))
@@ -565,6 +588,7 @@ func _guest_tick() -> void:
 	_hook_natives(scene)
 	_hook_storm(scene)
 	_hook_refineries(scene)
+	_hook_crowds(scene)
 	if _scene != scene or _first_snap < 0.0:
 		return
 	# Once the host's people are all here, this town's own that copy none of them go.
@@ -1347,3 +1371,168 @@ func refinery_hit(key: String, amount: float) -> void:
 	var ref = ro.get_node_or_null(NodePath(key)) if ro != null and is_instance_valid(ro) else null
 	if ref is QuantoniumRefinery:
 		(ref as QuantoniumRefinery).hit(clampf(amount, 0.0, 5000.0), _link().bodies.get(_mp().get_remote_sender_id(), null))
+
+
+# ------------------------------------------------------------------ the barge and station crowds (#915)
+
+var _barge_heard: Dictionary = {}  ## guest: barge instance id -> the host's wrecks last heard
+
+
+## The fighters the town's crowds have roused now: the party barge's and every
+## space station crowd's (make_npc bodies, in no list).
+static func fighters(scene: Node) -> Array:
+	var out: Array = []
+	for c in crowds(scene).values():
+		out.append_array(c.net_fighters())
+	return out
+
+
+## The crowds that rouse fighters, by the key npc_meta names them by: "barge" and
+## "station:<id>".
+static func crowds(scene: Node) -> Dictionary:
+	var out := {}
+	if scene == null:
+		return out
+	var b = scene.get("barge")
+	if b != null and is_instance_valid(b):
+		out["barge"] = b
+	var sts = scene.get("stations")
+	if sts is Array:
+		for s in sts:
+			if s != null and is_instance_valid(s) and s.get("crowd") != null and is_instance_valid(s.crowd):
+				out["station:%s" % str(s.id)] = s.crowd
+	return out
+
+
+## Host -> guests: the crowds' fighters that went back to their crowd since the
+## last round (their bodies are gone here).
+func _send_gone(scene: Node) -> void:
+	var now := {}
+	for n in fighters(scene):
+		now[_id_of(n)] = true
+	var gone: Array = []
+	for id in _fighting:
+		if not now.has(id):
+			gone.append(id)
+	_fighting = now
+	if not gone.is_empty():
+		npc_gone.rpc(GameFlow.current_planet_id(), gone)
+
+
+## Host -> guests: these crowd fighters went back to dancing or walking.
+@rpc("authority", "call_remote", "reliable")
+func npc_gone(planet: String, ids: Array) -> void:
+	if planet != GameFlow.current_planet_id():
+		return
+	var scene := _town()
+	for id in ids:
+		if _meta.has(int(id)):
+			_meta[int(id)]["gone"] = true
+		var n = _bodies.get(int(id), null)
+		_bodies.erase(int(id))
+		if n == null or not is_instance_valid(n):
+			continue
+		_claimed.erase(n.get_instance_id())
+		var c = crowds(scene).get(str((n.get_meta("net_rouse", [""]) as Array)[0]), null) if n.has_meta("net_rouse") else null
+		if c != null:
+			c.net_gone(n)
+		else:
+			n.queue_free()
+
+
+## One of a crowd's fighters: this game's crowd makes the copy (the barge's own
+## dancer at the same place, swapped; a station's in the host's one's look).
+func _rouse_copy(id: int, m: Dictionary) -> NpcBody:
+	var r: Array = m.rouse
+	var key := str(r[0])
+	var c = crowds(_scene).get(key, null)
+	if c == null:
+		return null
+	var own: NpcBody = c.net_rouse(int(r[1])) if key == "barge" else c.net_rouse(m)
+	if own == null:
+		return null
+	own.set_meta("net_rouse", r)
+	own.display_name = str(m.get("name", own.display_name))
+	_claimed[own.get_instance_id()] = true
+	_bodies[id] = own
+	_puppet(own)
+	return own
+
+
+## A guest's town: its barge and station crowds are copies of the host's.
+func _hook_crowds(scene: Node) -> void:
+	for key in crowds(scene):
+		var c = crowds(scene)[key]
+		if not c.net_provoke.is_valid():
+			c.net_provoke = func(at: Vector3): crowd_provoke.rpc_id(1, key, at)
+		if key == "barge" and not c.net_hit.is_valid():
+			c.net_hit = func(i: int, amount: float):
+				hits_sent += 1
+				barge_hit.rpc_id(1, i, amount)
+			c.net_blow = func(): barge_blow.rpc_id(1)
+
+
+## Guest -> host: I started a fight with crowd `key`, standing at `at`.
+@rpc("any_peer", "call_remote", "reliable")
+func crowd_provoke(key: String, at: Vector3) -> void:
+	if not _mp().is_server():
+		return
+	var c = crowds(_town()).get(key, null)
+	if c != null:
+		c._provoke(at)
+
+
+## Host -> guests: [wrecked, wrecks, down] (PartyBarge.net_state), every far round,
+## and at once when it goes up or a guest's hit lands.
+func _send_barge(scene: Node) -> void:
+	var b = scene.get("barge") if scene != null else null
+	if b == null or not is_instance_valid(b) or not b.is_inside_tree():
+		return
+	if not b.has_meta("net_hooked"):
+		b.set_meta("net_hooked", true)
+		b.exploded.connect(func():
+			if _live() and _mp().is_server() and _link().roster.size() > 1:
+				_send_barge(_town()))
+	barge_snap.rpc(GameFlow.current_planet_id(), b.net_state())
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func barge_snap(planet: String, state: Array) -> void:
+	var scene := _town()
+	if scene == null or planet != GameFlow.current_planet_id() or not bool(scene.get("lan_shared")) or state.size() < 3:
+		return
+	var b = scene.get("barge")
+	if b == null or not is_instance_valid(b) or not b.net_blow.is_valid():
+		return                         # not built yet here, or not hooked yet: the next snap says
+	var k: int = b.get_instance_id()
+	var wrecks := int(state[1])
+	var blast := _barge_heard.has(k) and wrecks > int(_barge_heard[k])
+	b.net_hear(bool(state[0]), blast, state[2] as Array)
+	_barge_heard[k] = wrecks
+
+
+## Guest -> host: my shot landed on person `i` aboard your barge.
+@rpc("any_peer", "call_remote", "reliable")
+func barge_hit(i: int, amount: float) -> void:
+	if not _mp().is_server():
+		return
+	var scene := _town()
+	var b = scene.get("barge") if scene != null else null
+	if b == null or not is_instance_valid(b):
+		return
+	var who: int = _mp().get_remote_sender_id()
+	var body = _link().bodies.get(who, null)
+	var at := NetSession.player_pos(who)
+	b.net_hurt(i, clampf(amount, 0.0, 500.0), body, at if at != Vector3.INF else b.global_position)
+	_send_barge(scene)
+
+
+## Guest -> host: something blew up my copy of your barge (a grenade, a ship's cannon).
+@rpc("any_peer", "call_remote", "reliable")
+func barge_blow() -> void:
+	if not _mp().is_server():
+		return
+	var scene := _town()
+	var b = scene.get("barge") if scene != null else null
+	if b != null and is_instance_valid(b) and not b.wrecked:
+		b.explode()

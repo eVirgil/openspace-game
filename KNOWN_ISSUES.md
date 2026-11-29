@@ -174,8 +174,19 @@ each PR checked and measured, are in the archive under "The per-PR log".
    leaves no body. *(hijacking, 2026-11-04)*
 5. **Your droids' lasers and safety are your own;** others don't see them.
    *(2026-11-04 and 2026-11-25)*
-6. **Nothing LAN has been played on two computers;** every check was a two-process
+6. **The party barge and the station crowds on LAN:** the barge doesn't move in
+   the other games when one player drives it, and who owns it (bought, or the
+   boss beaten) is each save's own; a guest's hits on the boss start the host's
+   fight but hurt only their own boss. A station's walkers are each game's own
+   picture (only its fighters are shared), so a walker a guest kills is down only
+   in that guest's game. *(#915, 2026-11-29)*
+7. **Nothing LAN has been played on two computers;** every check was a two-process
    loopback on one machine.
+7. **Packs near a guest, off the host's sand:** the host's sand collider follows
+   the host, so in the host's game pack members near only a guest are slid along
+   the ground (no physics, in their last pose). The guest's own game walks its
+   copies on its own sand. A pack goes for whoever is nearest each tick, so two
+   players about as close can swap who it faces. *(#914, 2026-11-29)*
 
 ## 4. Looks or sounds wrong
 

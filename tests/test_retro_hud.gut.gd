@@ -97,13 +97,42 @@ func test_banner_footer_and_info() -> void:
 	var hud := RetroHud.new()
 	add_child_autofree(hud)
 	assert_true(hud._money.text.contains("CR 160"))
-	assert_true(hud._clock.text.contains(":"), "a clock")
+	assert_false(hud._money.text.contains("F1"), "no key hint in the banner")
+	assert_eq(hud.banner.get_child(0).get_child_count(), 2, "place and credits: nothing in the middle")
+	assert_eq(hud._hint.text, "[M] SETTINGS")
 	assert_false(hud.info.visible)
 	hud.toggle_info()
 	assert_true(hud.info.visible)
 	var t := hud._info_text.text
 	for f in WorldState.FACTIONS:
-		assert_true(t.contains(str(f).capitalize()), "standing with " + f)
+		if StandingNews.shown(f):
+			assert_true(t.contains(str(f).capitalize()), "standing with " + f)
+		else:
+			assert_false(t.contains(str(f).capitalize()), "nothing reads it, so it is not listed: " + f)
 	assert_true(t.contains("HOSTILE") or t.contains("UNFRIENDLY"), "the Remnant does not like you yet")
 	assert_eq(RetroHud.standing_word(60), "ALLIED")
 	assert_eq(RetroHud.standing_word(0), "NEUTRAL")
+
+
+func test_vital_ticks_go_red_when_low() -> void:
+	assert_gt(VitalBars.ticks("hp"), 12, "finer than the old 12 cells")
+	assert_eq(VitalBars.lit("hp", 1.0), VitalBars.ticks("hp"))
+	assert_eq(VitalBars.lit("hp", 0.01), 1, "any health keeps a tick")
+	assert_eq(VitalBars.lit("hp", 0.0), 0)
+	var low := Color(str(VitalBars.cfg().colors.low))
+	for key in ["hp", "sta", "fuel"]:
+		assert_ne(VitalBars.tick_color(key, 0.9), low, key + " keeps its own colour")
+		assert_eq(VitalBars.tick_color(key, 0.1), low, key + " goes red when low")
+
+
+func test_minimap_places_and_grows() -> void:
+	assert_true(Minimap.to_map(Vector3(0, 0, -25), 50.0, 60.0).is_equal_approx(Vector2(0, -30)), "north is up")
+	assert_eq(Minimap.to_map(Vector3(500, 0, 0), 50.0, 60.0), Vector2.INF, "out of range: dropped")
+	assert_eq(Minimap.to_map(Vector3(500, 0, 0), 50.0, 60.0, true), Vector2(57, 0), "a hostile stays on the rim")
+	assert_almost_eq(Minimap.heading_of(Vector3(1, 0, 0), Basis.IDENTITY), PI * 0.5, 0.001, "east is 90")
+	var walk := Minimap.size_for(3.0, false)
+	var sprint := Minimap.size_for(7.0, false)
+	var ride := Minimap.size_for(0.0, true)
+	assert_gt(float(sprint[0]), float(walk[0]), "bigger at a sprint")
+	assert_gt(float(sprint[1]), float(walk[1]), "and sees farther")
+	assert_gt(float(ride[1]), float(sprint[1]), "farther still on a speeder")

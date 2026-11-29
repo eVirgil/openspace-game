@@ -485,6 +485,7 @@ func nameplate_shown() -> bool:
 
 func _ready() -> void:
 	super._ready()          # builds the capsule and a fresh Health(max_health)
+	add_to_group(Minimap.NPC_GROUP)      # the minimap's dots
 	health.on_death.connect(_on_death)
 	for c in get_children():
 		if c is CollisionShape3D:

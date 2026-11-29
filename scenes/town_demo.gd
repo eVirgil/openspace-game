@@ -103,7 +103,6 @@ var people                            ## issue #715: PeopleByDistance, the ambie
 var locals_garrison: Garrison         ## the locals' guards on the barracks posts (gate, yard, tower) while they hold it, else null
 var town_name := ""                   ## issue #15: this town's generated name ("" when its world names none)
 var planet_name := ""                 ## and the planet it is on
-var place_card: Label                 ## "<town>  ·  <planet>", shown for a few seconds on arrival
 var retro_hud: RetroHud               ## issue #52: banner, footer and the F1 info screen (null in the CI greybox)
 var objective_hud: ObjectiveHud       ## what to do next and an arrow to it (null in the CI greybox)
 var dev_settings: DevSettingsPanel    ## F11: time of day, standing, trust, player cheats
@@ -426,6 +425,8 @@ func build_plan(staged_build: bool) -> Array:
 			await _build_speeder_post(st)
 			await StagedBuild.slice_of(st)
 			await _park_gate_speeders(st)
+		elif with_speeders and pilot != null and not town.markers_with_role("vehicle").is_empty():
+			await _park_gate_speeders(st)     # a moon's barracks speeders: no speeder post there
 	add.call("speeders", LATER, speeders_step, "sliced")
 	var droids_step := func(st: StagedBuild) -> void:
 		if use_look and with_droids and gear != null:
@@ -738,38 +739,17 @@ func _build_shot_camera() -> void:
 # ---------------------------------------------------------------- names (issue #15)
 
 ## The town's name for the alarm toasts: the garrisons are built before the
-## place card names the town (_name_places), so ask the namer if it has not yet.
+## town is named (_name_places), so ask the namer if it has not yet.
 func _town_label() -> String:
 	return town_name if town_name != "" else NameHooks.town(world)
 
 
 ## The town and its planet get their names from the world's "naming" block
-## (NameHooks); a card shows them when you arrive, like entering a region.
+## (NameHooks); the HUD's banner shows them (RetroHud).
 func _name_places() -> void:
 	town_name = NameHooks.town(world)
 	planet_name = NameHooks.planet(world)
 	DarkPact.town_label = town_name
-	if town_name == "":
-		return
-	var layer := CanvasLayer.new()
-	layer.name = "PlaceCard"
-	layer.layer = 6
-	add_child(layer)
-	place_card = Label.new()
-	place_card.text = town_name + ("  ·  " + planet_name if planet_name != "" else "")
-	place_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	place_card.position = Vector2(-360, 64)
-	place_card.size = Vector2(720, 40)
-	place_card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	place_card.add_theme_font_size_override("font_size", 28)
-	place_card.add_theme_color_override("font_color", Color(0.97, 0.92, 0.82))
-	place_card.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	place_card.add_theme_constant_override("outline_size", 6)
-	place_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(place_card)
-	var tw := create_tween()
-	tw.tween_interval(4.0)
-	tw.tween_property(place_card, "modulate:a", 0.0, 1.5)
 
 
 # ---------------------------------------------------------------- gameplay layer
@@ -1644,7 +1624,9 @@ func _build_speeder_post(st: StagedBuild = null) -> void:
 
 ## Issue #82: the Remnant's black and red Sand-boxers (the town's "vehicle"
 ## markers), parked outside the front gate while the garrison holds it. Not
-## rideable: they are the Remnant's.
+## rideable: they are the Remnant's. On a moon, the barracks dome's speeders on
+## the apron outside its back door (TownGen._barracks_back_door), in the paint of
+## whoever holds that barracks.
 func _park_gate_speeders(st: StagedBuild = null) -> void:
 	# Issue #879: the tide town's loaner on its speeder pad, anyone's to take (no
 	# holder, no alarm): on the sea a speeder is the only way about.

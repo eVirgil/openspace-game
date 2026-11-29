@@ -28,6 +28,11 @@ extends Node3D
 ##     within anim_near_m, every fourth out to anim_far_m, frozen past that
 ##   - only those within shadow_m cast a shadow
 ## Pure paths: every point is in the station's frame (StationHull's), y the floor's.
+##
+## LAN (issue #915): the host's fight is everyone's (NetWorld). In a guest's town a
+## fight the guest starts is started in the host's game (net_provoke), and the
+## fighters are copies of the host's (net_rouse, net_gone), each in the host's
+## one's look. The walkers themselves are each game's own picture.
 
 const BodyAnimatorT := preload("res://src/systems/anim/body_animator.gd")
 const CoreContentScript := preload("res://src/systems/dataload/core_content.gd")
@@ -62,6 +67,8 @@ var _rousing: Array = []
 var _calm_t := 0.0
 var _cam_local := Vector3.INF
 var _noise_id := 0                  ## the last NoiseEvents id read (issue #605)
+var net_provoke: Callable           ## LAN guest: a fight you start goes here (where you are) instead
+var _copies: Array = []             ## LAN guest: the host's fighters here (net_rouse)
 
 
 func setup(space_station, town_demo, station_hull: StationHull) -> void:
@@ -202,7 +209,7 @@ func _frame_work(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	_cam_local = station.inv * cam.global_position if cam != null else Vector3.INF
 	if not built:
-		if _cam_local != Vector3.INF and _cam_local.length() > float(cfg.get("build_within", 900.0)):
+		if _cam_local != Vector3.INF and _cam_local.length() > float(cfg.get("build_within", 900.0)) and not _guest_near():
 			return
 		if not _queue.is_empty():
 			_add(str(_queue.pop_front()))       # one a frame
@@ -810,7 +817,13 @@ func _respawn(p: Dictionary) -> void:
 ## The alarm: the nearest armed people become real locals where they stand, one a
 ## tick (_tick_fight), run by the station's own Townsfolk, which counts against your
 ## standing like the town's. Without the town's brains nobody fights.
-func _provoke() -> void:
+## `near` (global): where the one who started it stands (a LAN guest's), else the player.
+func _provoke(near := Vector3.INF) -> void:
+	if net_provoke.is_valid():
+		var you: Node3D = demo._player if demo != null else null
+		if you != null and is_instance_valid(you):
+			net_provoke.call(you.global_position)
+		return
 	if demo == null or not bool(demo.get("npc_brains")) or not demo.has_method("make_npc"):
 		return
 	if _folk == null:
@@ -819,6 +832,8 @@ func _provoke() -> void:
 	_calm_t = 0.0
 	var player: Node3D = demo._player
 	var ppos: Vector3 = station.inv * player.global_position if player != null and is_instance_valid(player) else Vector3.ZERO
+	if near != Vector3.INF:
+		ppos = station.inv * near
 	var reach := float(cfg.get("rouse_m", 60.0))
 	_rousing = people.filter(func(p): return not p.dead and p.fighter == null and p.armed \
 		and (p.pos as Vector3).distance_to(ppos) <= reach and absf((p.pos as Vector3).y - ppos.y) < 8.0)
@@ -847,12 +862,12 @@ func _rouse(p: Dictionary) -> void:
 		return
 	var here: Vector3 = station.frame * (p.pos as Vector3)
 	var f: Vector3 = station.frame.basis * (Basis(UP, float(p.yaw)) * Vector3.BACK)
-	var g: NpcBody = demo.make_npc(soldier, here + Vector3(0, 0.05, 0), atan2(-f.x, -f.z), "",
-		"npc:%s/crowd_%s" % [station.id, (p.node as Node).name])
+	var g := _fighter_body(soldier, here, atan2(-f.x, -f.z), str((p.node as Node).name))
 	if g == null:
 		return
-	g.free_walk = true                  # no navmesh aboard: straight across the floor
-	g.nav = null
+	# LAN: who it is and how it looks, for a guest's copy (NetWorld npc_meta).
+	g.set_meta("net_rouse", ["station:%s" % str(station.id), people.find(p)])
+	g.set_meta("net_look", { "archetype": soldier.get("archetype", ""), "outfit": soldier.get("outfit", {}) })
 	g.died.connect(_on_fighter_died.bind(p))
 	p.fighter = g
 	p.legs = []
@@ -862,6 +877,15 @@ func _rouse(p: Dictionary) -> void:
 	if _folk.alarm.active():
 		g.perception.awareness = 1.0
 		g.perception.noticed = true
+
+
+## A fighter's body (no brain: the station's Townsfolk, or the host's game, runs it).
+func _fighter_body(soldier: Dictionary, here: Vector3, yaw: float, who: String) -> NpcBody:
+	var g: NpcBody = demo.make_npc(soldier, here + Vector3(0, 0.05, 0), yaw, "", "npc:%s/crowd_%s" % [station.id, who])
+	if g != null:
+		g.free_walk = true                  # no navmesh aboard: straight across the floor
+		g.nav = null
+	return g
 
 
 func _on_fighter_died(p: Dictionary) -> void:
@@ -879,7 +903,8 @@ func _settle(p: Dictionary) -> void:
 			var at: Vector3 = station.inv * (g as Node3D).global_position
 			at.y = float((p.tower as Dictionary).floors[int(p.fi)].y)
 			p.pos = at
-		_folk.remove_member(g)
+		if _folk != null:
+			_folk.remove_member(g)
 		g.queue_free()
 	p.shown = false
 	if not p.dead:
@@ -904,6 +929,51 @@ func _tick_fight(dt: float) -> void:
 	for p in people:
 		if p.fighter != null:
 			_settle(p)
+
+
+# ------------------------------------------------------------------ LAN (issue #915)
+
+## LAN host: a guest within build_within of the station (their fight is fought in
+## this game, so its crowd is built for them too).
+func _guest_near() -> bool:
+	if not NetSession.is_host() or station == null:
+		return false
+	return NetSession.nearest_m(station.frame.origin, NetSession.players_here(null)) <= float(cfg.get("build_within", 900.0))
+
+
+## The host's fighters now (NetWorld sends them as it sends the town's people).
+func net_fighters() -> Array:
+	var out: Array = []
+	for p in people:
+		var g = p.fighter
+		if g != null and is_instance_valid(g) and (g as Node).is_inside_tree():
+			out.append(g)
+	return out
+
+
+## A LAN guest: a copy of one of the host's fighters, in its look (`m`: NetWorld's
+## npc_meta). The walkers here are this game's own, so no one of them is swapped.
+func net_rouse(m: Dictionary) -> NpcBody:
+	if demo == null or not demo.has_method("make_npc") or station == null:
+		return null
+	var soldier: Dictionary = CoreContentScript.shared().get_soldier(str(cfg.get("fighter", "local_resident"))).duplicate(true)
+	if soldier.is_empty():
+		return null
+	var look: Dictionary = m.get("look", {})
+	if str(look.get("archetype", "")) != "":
+		soldier["archetype"] = str(look.archetype)
+	soldier["outfit"] = look.get("outfit", {})
+	var g := _fighter_body(soldier, m.get("pos", station.frame.origin), float(m.get("yaw", 0.0)), "lan_%d" % int(m.get("id", 0)))
+	if g != null:
+		_copies.append(g)
+	return g
+
+
+## A LAN guest: the host's fighter went back to walking (or its body went).
+func net_gone(g: NpcBody) -> void:
+	_copies.erase(g)
+	if is_instance_valid(g):
+		g.queue_free()
 
 
 # ------------------------------------------------------------------ keepers (issue #643)

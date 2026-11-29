@@ -15,6 +15,103 @@ Plain English, newest on top. One entry per milestone.
   dancer included.
 - **Darker goggles, and blank masks**: the mouths and nostrils are smoothed away.
 
+## Bug fix: LAN, the party barge and station fights are the same for everyone (2026-11-29)
+
+- **One barge fight.** On the host's planet, the barge crowd's fighters in a
+  guest's game are copies of the host's. A guest who shoots a dancer or the boss
+  starts the fight in the host's game, near where the guest stands; their shots
+  on a dancer land in the host's game, and whoever falls there falls in every
+  game.
+- **The same for the station crowds:** a fight a guest starts is the host's, and
+  its fighters, in their own clothes, are copies of the host's. The people just
+  walking about are still each game's own.
+- **The barge goes up for everyone.** Its blast, the sinking wreck and everyone
+  aboard gone happen in every game on the planet, and a guest who arrives later
+  finds the wreck. It is built again when the host's is.
+- The host's game builds the barge's party and a station's crowd when a guest is
+  near, not only the host.
+
+## LAN: packs and the beast go for the nearest player (2026-11-29)
+
+- **A native pack notices, greets and fights whoever is nearest,** the host or a
+  guest. A guest walking up to a camp while the host is far off is waved over by
+  a friendly pack, and a hostile one blows its horn and comes at the guest, and
+  its blows and rocks land on the guest. Its members walk near any player, not
+  only the host.
+- **The beast chases whoever hurt it.** A guest's shot now sets it on them (it
+  chased nobody for it before). It goes after the nearest of those who hurt it
+  and gives up by that player's distance.
+
+## Bug fix: LAN: a friend's ship or speeder blowing up shows in your game (2026-11-29)
+
+- **A friend's ship shot down, crashing or losing its space fight** now blows up
+  in your game where you see it, then goes. So does their parked ship when it is
+  shot to pieces, and the speeder they ride when it blows up. Before, it just
+  vanished a moment later.
+- Put away, or flown off to space, it still just goes, with no explosion.
+- The wreck that burns on the ground stays in their game only.
+
+## Bug fix: LAN station Remnant wake for every player (2026-11-29)
+
+- **A station's Remnant troopers only woke for the host.** The host's game built
+  a station deck's troopers (the ring station's and the skimmer outposts') only
+  once the *host* came within 700 m, and put them to sleep unless the host was
+  within 120 m. A guest alone at a station found it empty or frozen. Now any
+  player on the planet wakes the deck, guest or host, and the troopers sleep by
+  the nearest player, the same as the outposts and the cruiser.
+
+## Speeders behind the moon barracks (2026-11-29)
+
+- **A shield door in the back wall of the barracks dome** on both moons (the
+  moon and the lava moon), behind the hall. Walk through it and you are out on
+  the rock (armour on: there is no air out there).
+- **Three speeders parked on a metal apron outside it,** noses out, in the paint
+  of whoever holds that barracks: the Remnant's black and red, the locals' once
+  they take it. Climb on and ride off across the moon.
+- **Stealing one sets off the alarm,** as at the port's front gate: the holder's
+  two guards by their chase speeder on the apron climb on and ride after you.
+  Get far enough away and they give up and drive home.
+
+## New version is 1.7.7 (2026-11-29)
+
+- Share builds are now **OpenSpace V1.7.7**. Everything below, down to "New
+  version is 1.7.6", is in it.
+
+## A new pause menu (2026-11-29)
+
+- **A rail of buttons down the left edge** replaces the row of tabs: Map, Ledger,
+  Game, Player, Standing and Options, each with its icon, then Save and Resume at
+  the foot. F11 opens the rail alone with the game dimmed behind it; picking a
+  button slides that menu out beside it, and picking it again folds it back. M
+  and I still open straight on the Map and the Ledger.
+- **Every menu is a short list of sections,** each a bar with an icon and a few
+  words on what is inside. A click opens one, and only one is open at a time.
+  The long notes are gone: one short line where it matters, the rest when you
+  hover a row.
+- **The Ledger's quests are sorted by type:** Story & jobs, Side quests, Outposts
+  and Races, each a button with its icon and how many are open. Pick one and the
+  list shows that type's open quests, then the completed ones.
+- In a story save, a section you can not change says so on its bar.
+- **Standing lists every character you can talk to** in the town, each with their
+  own trust, and no longer shows the Smuggler faction (nothing used it). The F1
+  info drops it too.
+## A cleaner HUD and a minimap (2026-11-29)
+
+- **The top bar is just where you are and your credits.** The clock in the middle,
+  the `>` before the planet and the `[F1] INFO` hint are gone (F1 still opens the info screen, which has the
+  time). The bottom bar no longer says `MODE: ON FOOT`, and its hint reads
+  `[M] SETTINGS`. The card naming the town and planet on arrival is gone too: the
+  top bar already says it.
+- **Health, stamina and fuel are rows of thin ticks**: 30 for health, 20 each for
+  stamina and fuel. Health is green, stamina blue, fuel yellow; at a quarter or
+  less a bar turns red.
+- **A minimap, bottom left** (the LAN chat sits over it). It turns with your view,
+  with N, E, S and W on the rim. People near you are dots, speeders and parked
+  ships are squares, LAN players are blue and the objective is a diamond. Anyone
+  fighting you is a red dot. It grows and sees farther when you sprint, and
+  farther still on a speeder. While an alarm is up near you a red ring pulses
+  round it, until the alarm stops or you get far enough away.
+
 ## The rave dancers get their own look (2026-11-29)
 
 - **Three dancers in the lava moon's VIP room**, each on her own podium in her own
