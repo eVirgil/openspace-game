@@ -2,6 +2,29 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Bug fix: LAN outposts and their refineries are the same for everyone (2026-11-29)
+
+- **The outposts' guards were each game's own.** A guest who landed on a planet
+  before the host (on the lava moon, say) got a town of their own: their own
+  guards, while the host's game ran another set. Now a guest's town follows the
+  host. When the host lands on the guest's planet, or flies off it, the guest's
+  town is built again where they stand (after 8 s, once they are on their own
+  feet, not flying or riding): as the host's town, or their own.
+- **Guards slept when the host was far away.** The host's game put an outpost's
+  guards to sleep unless the *host* was within 320 m, so a guest alone at an
+  outpost found frozen guards. Now the nearest player counts, guest or host.
+  The same for the ranches and the mountain towns.
+- **An outpost the host never saw wasn't built in the host's game.** On the lava
+  moon the outposts are kilometres apart, over the horizon. Now the host's game
+  builds an outpost once a guest can see it, too.
+- **The refinery blasts are shared.** A guest's shots on a quantonium refinery
+  land on the host's. When it goes up it goes up in every game on the planet,
+  fireballs and all, and it is built again in every game at the same time. Each
+  player is hurt by the blast once, in their own game.
+- **A guest's game no longer hands an outpost over by itself.** Clearing an
+  outpost and handing it over are the host's game's. Supply runs still work
+  there.
+
 ## LAN world chat (2026-11-28)
 
 - **Press Enter and type** to talk to everyone in the LAN game; Enter sends,

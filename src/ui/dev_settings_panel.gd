@@ -1827,6 +1827,20 @@ func lan_left(reload := true) -> void:
 		demo.lan_rebuild_waiting = true
 		return
 	demo.lan_rebuild_waiting = false
+	_rebuild_here(reload)
+
+
+## A LAN guest's town no longer matches where the host is (TownDemo._follow_host):
+## the host landed here after it was built, or flew off. Built again where you
+## stand, from this save; the brains step then makes it the host's town or your own.
+func lan_follow_host(reload := true) -> void:
+	if demo == null or not demo.on_own_feet():
+		return
+	_rebuild_here(reload)
+
+
+## This save kept, then the town built again from it with you where you stand.
+func _rebuild_here(reload: bool) -> void:
 	var at: Vector3 = demo._player.global_position
 	_save_left()
 	_leave()
