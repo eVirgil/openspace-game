@@ -257,6 +257,10 @@
     "min_claim_tris": 300,
     "fit": {
       "out": "res://assets/characters/kit/parts.glb",
+      "socket": {
+        "note": "The joints heads and bodies are made to, so pieces meet on the same clean ring (tools/look/fit_parts.gd, _head_on_socket and _cut_neck). neck: an upright elliptical cylinder (axis x and z, radius x and z, metres, the fitted body's space); a head's chin sits at chin [height, how far forward], its neck is the cylinder exactly below top (just under the jaw) and reaches down to bottom; a body's ring stands proud of the head's neck by that much; both are toned to skin beside the joint (detail: how much of their own shading stays).",
+        "neck": {"axis": [0.005, -0.064], "radius": [0.061, 0.059], "chin": [0.69, 0.058], "top": 0.685, "bottom": 0.627, "proud": 0.0012, "skin": "#86b2d2", "detail": 0.4}
+      },
       "dress": {
         "player": {
           "source": "res://assets/characters/kit/source/player_full.glb",
@@ -368,38 +372,44 @@
         "rave_leather": {
           "source": "res://assets/characters/kit/source/rave_leather_full.glb",
           "decimate": 20000,
+          "recolor": {"swaps": {"#6799d2": "#86b2d2"}, "tol": 0.25, "min_l": 0.1, "level": true, "contrast": 0.7, "rough": 0.55},
           "texture_size": 1024,
           "uniform": true,
           "axis": "y",
           "rigged": true,
+          "retarget": true,
+          "neck": {"cut": 0.685, "r": 0.1, "collar": true},
           "whole": true,
-          "own_weights": true
+          "own_weights": true,
+          "sleeves": true
         },
         "rave_whites": {
           "source": "res://assets/characters/kit/source/rave_whites_full.glb",
           "decimate": 20000,
-          "recolor": {"swaps": {"#7ba6c7": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "recolor": {"swaps": {"#7ba6c7": "#86b2d2"}, "tol": 0.3, "min_l": 0.1, "level": true, "contrast": 0.7, "rough": 0.55},
           "texture_size": 1024,
           "uniform": true,
           "axis": "y",
           "rigged": true,
-          "skip": ["head"],
+          "retarget": true,
+          "neck": {"cut": 0.656, "r": 0.11, "collar": true},
           "whole": true,
-          "trim_top": {"torso": 0.043},
-          "own_weights": true
+          "own_weights": true,
+          "sleeves": true
         },
         "rave_harness": {
           "source": "res://assets/characters/kit/source/rave_harness_full.glb",
           "decimate": 20000,
-          "recolor": {"swaps": {"#7c95c3": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "recolor": {"swaps": {"#7c95c3": "#86b2d2"}, "tol": 0.3, "min_l": 0.1, "level": true, "contrast": 0.7, "rough": 0.55},
           "texture_size": 1024,
           "uniform": true,
           "axis": "y",
           "rigged": true,
-          "skip": ["head"],
+          "retarget": true,
+          "neck": {"cut": 0.651, "collar": true},
           "whole": true,
-          "trim_top": {"torso": 0.034},
-          "own_weights": true
+          "own_weights": true,
+          "sleeves": true
         }
       },
       "parts": {
@@ -515,38 +525,62 @@
         "rave_fin_head": {
           "source": "res://assets/characters/kit/source/rave_fin_head.glb",
           "after_dress": true,
-          "recolor": {"swaps": {"#326699": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "recolor": {"swaps": {"#326699": "#86b2d2"}, "tol": 0.3, "min_l": 0.1, "level": true, "contrast": 0.7, "rough": 0.55},
           "texture_size": 512,
           "from": "head",
           "decimate": 8000,
           "uniform": true,
           "box": {"min": [-0.242, 0.505, -0.211], "max": [0.262, 0.95, 0.278]},
           "scale": 0.73,
-          "neck": {"sink": 0.02, "flare": 0.08, "widen": 1.12, "flat": 0.015, "drop": 0.015}
+          "socket": "neck",
+          "smooth": [{"ellipsoid": [[0.005, 0.73, 0.06], [0.056, 0.046, 0.055]], "reach": 0.024}],
+          "paint": [
+            {"ellipsoid": [[0.005, 0.73, 0.06], [0.056, 0.046, 0.055]], "color": "#eef0f3", "feather": 0.008, "detail": 0.3, "max_s": 0.22, "min_l": 0.35, "flat_normal": true},
+            {"ellipsoid": [[-0.045, 0.809, 0.043], [0.05, 0.038, 0.04]], "color": "#16171b", "feather": 0.004, "detail": 0.6, "max_s": 0.3, "max_l": 0.6},
+            {"ellipsoid": [[0.053, 0.809, 0.044], [0.05, 0.038, 0.04]], "color": "#16171b", "feather": 0.004, "detail": 0.6, "max_s": 0.3, "max_l": 0.6},
+            {"ellipsoid": [[-0.045, 0.809, 0.043], [0.037, 0.029, 0.03]], "color": "#0a0f1e", "feather": 0.003, "detail": 0.35, "min_s": 0.3},
+            {"ellipsoid": [[0.053, 0.809, 0.044], [0.037, 0.029, 0.03]], "color": "#0a0f1e", "feather": 0.003, "detail": 0.35, "min_s": 0.3}
+          ]
         },
         "rave_frond_head": {
           "source": "res://assets/characters/kit/source/rave_frond_head.glb",
           "after_dress": true,
-          "recolor": {"swaps": {"#2f5d94": "#86b2d2", "#1e4c91": "#86b2d2"}, "tol": 0.3, "min_l": 0.04},
+          "recolor": {"swaps": {"#2f5d94": "#86b2d2", "#1e4c91": "#86b2d2"}, "tol": 0.3, "min_l": 0.04, "level": true, "contrast": 0.7, "rough": 0.55},
           "texture_size": 512,
           "from": "head",
           "decimate": 8000,
           "uniform": true,
           "box": {"min": [-0.242, 0.505, -0.211], "max": [0.262, 0.95, 0.278]},
           "scale": 0.82,
-          "neck": {"sink": 0.02, "flare": 0.08, "widen": 1.12, "flat": 0.015, "drop": 0.015}
+          "socket": "neck",
+          "smooth": [{"ellipsoid": [[0.005, 0.73, 0.06], [0.056, 0.046, 0.055]], "reach": 0.024}],
+          "paint": [
+            {"ellipsoid": [[0.005, 0.73, 0.06], [0.056, 0.046, 0.055]], "color": "#eef0f3", "feather": 0.008, "detail": 0.3, "max_s": 0.22, "min_l": 0.35, "flat_normal": true},
+            {"ellipsoid": [[-0.046, 0.814, 0.045], [0.051, 0.038, 0.04]], "color": "#16171b", "feather": 0.004, "detail": 0.6, "max_s": 0.3, "max_l": 0.6},
+            {"ellipsoid": [[0.056, 0.814, 0.045], [0.051, 0.038, 0.04]], "color": "#16171b", "feather": 0.004, "detail": 0.6, "max_s": 0.3, "max_l": 0.6},
+            {"ellipsoid": [[-0.046, 0.814, 0.045], [0.038, 0.029, 0.03]], "color": "#0a0f1e", "feather": 0.003, "detail": 0.2},
+            {"ellipsoid": [[0.056, 0.814, 0.045], [0.038, 0.029, 0.03]], "color": "#0a0f1e", "feather": 0.003, "detail": 0.2}
+          ]
         },
         "rave_horn_head": {
           "source": "res://assets/characters/kit/source/rave_horn_head.glb",
           "after_dress": true,
-          "recolor": {"swaps": {"#476ea5": "#86b2d2"}, "tol": 0.3, "min_l": 0.1},
+          "recolor": {"swaps": {"#476ea5": "#86b2d2"}, "tol": 0.3, "min_l": 0.1, "level": true, "contrast": 0.7, "rough": 0.55},
           "texture_size": 512,
           "from": "head",
           "decimate": 8000,
           "uniform": true,
           "box": {"min": [-0.242, 0.505, -0.211], "max": [0.262, 0.95, 0.278]},
           "scale": 0.74,
-          "neck": {"sink": 0.02, "flare": 0.08, "widen": 1.12, "flat": 0.015, "drop": 0.015}
+          "socket": "neck",
+          "smooth": [{"ellipsoid": [[0.005, 0.73, 0.06], [0.056, 0.046, 0.055]], "reach": 0.024}],
+          "paint": [
+            {"ellipsoid": [[0.005, 0.73, 0.06], [0.056, 0.046, 0.055]], "color": "#eef0f3", "feather": 0.008, "detail": 0.3, "max_s": 0.22, "min_l": 0.35, "flat_normal": true},
+            {"ellipsoid": [[-0.042, 0.806, 0.033], [0.057, 0.041, 0.044]], "color": "#16171b", "feather": 0.004, "detail": 0.6, "max_s": 0.3, "max_l": 0.6},
+            {"ellipsoid": [[0.049, 0.806, 0.033], [0.055, 0.041, 0.044]], "color": "#16171b", "feather": 0.004, "detail": 0.6, "max_s": 0.3, "max_l": 0.6},
+            {"ellipsoid": [[-0.042, 0.806, 0.033], [0.044, 0.032, 0.034]], "color": "#0a0f1e", "feather": 0.003, "detail": 0.35, "min_s": 0.3},
+            {"ellipsoid": [[0.049, 0.806, 0.033], [0.042, 0.032, 0.034]], "color": "#0a0f1e", "feather": 0.003, "detail": 0.35, "min_s": 0.3}
+          ]
         }
       }
     },

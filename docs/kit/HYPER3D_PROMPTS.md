@@ -270,10 +270,8 @@ and the colour count is trimmed first if it does not fit.
   the issue's crops; the bodies add "nothing hangs from the head", and no tails
   came back.
 - **Bodies are worn whole.** For now only the heads mix: each body is one mesh,
-  `<outfit>_body` (`whole` in the fit), worn as the look's `body` part. Stage Whites
-  and Circuit Harness go under any of the three crest heads; Neon Leather is worn
-  whole with its own bald head, straight from the render (no skin recolour), on the
-  owner's call. The cut at the belt is not used.
+  `<outfit>_body` (`whole` in the fit), worn as the look's `body` part under any
+  of the three heads. The cut at the belt is not used.
 - **Leather took three tries.** The first jacket came to the hips
   (f10a31fc-43aa-4eab-8817-0b7be0cda46b); the cropped retry
   (caaadeac-ef49-451c-9d6f-a9b60a04b4ad, rig b8beba14-988e-4227-9fcc-2a0dfa5aab49)
@@ -285,25 +283,60 @@ and the colour count is trimmed first if it does not fit.
   (43fcfc68-39a9-44f2-881e-2941b90e07fc), the first horn had a face and upright
   horns (255ee333-93d3-433a-a29d-97559c4b6b72). The retries ask for a swept
   mohawk, horns lying back, opaque mirrored lenses and a featureless mask. The
-  horns still stand up and the masks still have a sculpted face; the owner kept
-  them (the white face reads as a fitted mask).
-- **The fit, heads:** scaled to the body (`scale`, about 0.22 m wide with the
-  goggles), stood on the base head's neck (`neck`: centred on its neck, sunk 2 cm,
-  the neck flared to the body's width, the ragged bottom pressed into a clean
-  ring), fitted after the outfits (`after_dress`) so the kit's older textures keep
-  their names.
-- **One skin.** Every piece is baked to the same pale blue (`recolor`, `#86b2d2`)
-  so head and body match at the seam. The teal skin and the neon colourways are
-  not done yet.
-- **Room in `parts.glb`:** 94.7 MB before, 98.1 MB after, under GitHub's 100 MB.
-  The goggle head's and the cantina owner's legs' textures are shrunk to 1024 px
-  (`texture_size`; their colour variants keep full size) to make room.
+  horns still stand up and the masks came back with a sculpted face.
+
+## How the dancers are fitted (the neck socket, the retarget)
+
+All of it is in `tools/look/fit_parts.gd`, driven by `kit.fit` in
+`content/look/character_models.json`.
+
+- **One neck socket for every head and body** (`kit.fit.socket.neck`): an upright
+  elliptical cylinder at one place and height.
+  - A head (`"socket": "neck"`) is moved so its chin is where every head's chin
+    is, its neck is made the cylinder exactly, and its ragged end is drawn down
+    inside the collar (`_head_on_socket`). The first fit stood heads on the
+    bottom of their own necks, 6 cm lower than the bodies' own heads had been:
+    the sunk-into-the-shoulders look.
+  - A body (`"neck": { cut, r, collar }`) loses its own head on a level ring, not
+    along triangle edges: the triangles through the ring are kept and their top
+    corners brought down onto it; whatever hangs together with the top of the
+    head goes (`_cut_neck`). Every body is cut at the top of its choker or
+    collar, which is drawn up to the socket's height, so the join is a cloth
+    edge with a neck coming out of it.
+- **Skin**: every piece's skin is swapped to one colour and levelled to one
+  brightness and one finish (`recolor` with `level`, `contrast`, `rough`), and
+  toned beside the joint (`_paint_piece`).
+- **Goggles and masks**: the lenses and frames are painted dark and the mouth
+  and nostrils smoothed away, in the fit (`paint`, `smooth`), so each head's own
+  texture carries it. The smoothing is given as a distance (`reach`), so a head
+  with a finer mesh gets as much as a coarse one.
+- **The retarget** (`"retarget": true`): the dancers were generated slimmer than
+  the kit's base body (arms 8 to 23% shorter, shoulders narrower, knees 3 to 5 cm
+  higher), but the game bends them with the base skeleton. Elbows folded in the
+  forearm, and the whites' hand, hanging where the base body's thigh is, was cut
+  with the legs and stayed at the hip when her arm went up (a string of skin from
+  hip to hand). Now each of the outfit's own joints is moved onto the skeleton's
+  and the limb between stretched evenly (`_retarget`); shoulders lift no more
+  than 2.5 cm over the chest (a jacket's dropped sleeve seam puts the rig's
+  shoulder low). The outfit keeps its own weights.
+- **Sleeves** (`"sleeves": true`): the rig hung the leather jacket's open front
+  and the tops' sides on the arms, so they swung up with them. Arm weight is kept
+  only on what is near the arm's line and faces away from it (`_sleeves`).
+- **Room in `parts.glb`:** 94.7 MB before the dancers, 97.7 MB with them, under
+  GitHub's 100 MB. The goggle head's and the cantina owner's legs' textures are
+  shrunk to 1024 px (`texture_size`; their colour variants keep full size).
+
+**Checking a body bends right:** `tools/look/shoot_poses.gd` shoots one body in
+four test poses on its own skeleton. Before and after for the whites and the
+leather: `docs/npc/rave_dancer/poses_before.jpg`, `poses_after.jpg`. In game,
+one dance each: `docs/npc/rave_dancer/dances_after.jpg`.
 
 **Dancing:** the three podium dancers (`rave_dancer_leather`, `_whites`,
 `_harness`) dance the five low-gravity dances in turn (`dance_style` "cycle",
 `FloatDances.cycle_pose`), starting two dances apart (`dance_offset` 0, 2, 4), so
 they are always on three different dances.
 
-Still to do: the harness vest's top edge at the neck, opaque goggle lenses on the
-frond, the teal skin and neon colourways. Review sheet: `docs/npc/rave_dancer/dancers.png`
-(`tools/look/sheets/27_rave_dancers.json`).
+Still to do: the teal skin and neon colourways; torsos and legs that mix (the
+belt needs a socket like the neck's); a little jaggedness under the leather's
+raised sleeve; two small nubs beside the frond head's neck. Review sheet:
+`docs/npc/rave_dancer/dancers.png` (`tools/look/sheets/27_rave_dancers.json`).
