@@ -25,6 +25,15 @@ Plain English, newest on top. One entry per milestone.
   outpost and handing it over are the host's game's. Supply runs still work
   there.
 
+## LAN world chat (2026-11-28)
+
+- **Press Enter and type** to talk to everyone in the LAN game; Enter sends,
+  Esc cancels. While you type, your keys type: you don't walk, jump or shoot.
+- **Bottom left.** Every new line shows the last 3 chat lines for 5 seconds,
+  then they fade out. They stay up while you are typing.
+- **Each player's name has their own colour**, the same on every screen (the
+  host first, then each guest in the order they joined).
+
 ## Bug fix: lifting off in a skimmer outpost's bay stays under its roof (2026-11-29)
 
 - Lifting off from a pad in one of the skimmer outposts' bays, your ship rose

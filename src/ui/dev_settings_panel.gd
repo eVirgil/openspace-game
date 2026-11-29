@@ -2015,6 +2015,7 @@ const KEYS := [
 		["[F10]", "AI model settings: the AI brain under Options here ([Shift]+[F10]: next model)"],
 		["[F11]", "These settings"],
 		["[M]", "The map: click a place for a waypoint"],
+		["[Enter]", "LAN chat: type, [Enter] sends to everyone in the game"],
 		["[L]", "Cycle the lighting"],
 		["[Esc]", "Free the mouse, close a panel"],
 	]],
