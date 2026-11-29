@@ -317,7 +317,7 @@ func _crash_out() -> void:
 	model.set_command(0.0, 0.0)
 	repair_left = crash_repair_s
 	ExplosionFx.small(get_parent(), at + model.up() * 0.6)
-	Sound.play("vehicle_boom", at)
+	Sound.play("speeder_boom", at)
 	if visual != null and demo != null and bool(demo.get("use_look")):
 		_repair_smoke = ExplosionFx.smoke_trail(visual, Vector3(0, 0.6, 0), 0.5, 10, 2.5)
 	crashed_out.emit(at)
@@ -417,6 +417,7 @@ func _physics_process(dt: float) -> void:
 			_engine.stop()
 		return
 	_t += dt
+	DamageSmoke.track(visual, model.hp, model.max_hp, "speeder")   # smokes from half hull down
 	_jolt_xf = jolt.step(dt)
 	if gear != null:
 		gear.step(dt)
@@ -1110,14 +1111,14 @@ func _burst() -> void:
 	_throw_riders_clear()
 	if not _crash():
 		ExplosionFx.big(get_parent(), at + Vector3(0, 0.6, 0), 0.6)
-		Sound.play("vehicle_boom", at)
+		Sound.play("speeder_boom", at)
 	destroyed.emit(at)
 	queue_free()
 
 
-## Issue #404: with the look on, the speeder's own model tumbles on, hits the sand,
-## splits and burns (CrashWreck); a small blast here, the big one at impact. False
-## (greybox, no ground): it pops as it always did.
+## Issue #404: with the look on, the speeder's own model blows up here (the wreck's
+## blast and boom), carries on with its momentum, skids along the sand, then splits
+## and burns (CrashWreck). False (greybox, no ground): it pops as it always did.
 func _crash() -> bool:
 	if visual == null or model.ground == null or demo == null or not bool(demo.get("use_look")):
 		return false
@@ -1128,7 +1129,6 @@ func _crash() -> bool:
 	if w == null:
 		return false
 	visual = null
-	ExplosionFx.big(get_parent(), global_position + model.up() * 0.6, 0.3)
 	return true
 
 

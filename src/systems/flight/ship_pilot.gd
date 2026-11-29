@@ -1361,6 +1361,7 @@ func _physics_process(dt: float) -> void:
 		_sheltered_step(dt)
 	_engine_step()
 	_seeker_step(dt)
+	_smoke_step()
 	if crash_left >= 0.0:
 		crash_left -= dt
 		if crash_left < 0.0:
@@ -2345,6 +2346,7 @@ func _hit_parked(i: int, amount: float) -> void:
 	if not b.has("defense"):
 		b.defense = ShipDefense.new(b.cfg)
 	(b.defense as ShipDefense).apply_damage(amount)
+	DamageSmoke.track(b.visual, (b.defense as ShipDefense).hull_hp(), (b.defense as ShipDefense).hull_max(), "ship")
 	if b.hull != null and is_instance_valid(b.hull):
 		b.hull.took_damage()                      # issue #181: a hit marker for the shooter
 	if not (b.defense as ShipDefense).is_alive():
@@ -3202,6 +3204,18 @@ func _set_player_collision(on: bool) -> void:
 	for ch in p.get_children():
 		if ch is CollisionShape3D:
 			ch.set_deferred("disabled", not on)
+
+
+## The flown ship smokes from half hull down (DamageSmoke). Parked with nobody
+## aboard, the hits a parked ship takes count (_hit_parked's), not the flown hull.
+func _smoke_step() -> void:
+	if visual == null or not is_instance_valid(visual):
+		return
+	var d = defense
+	if not piloting and atmo.state == AtmoFlight.State.PARKED and berth >= 0 and berth < berths.size() and berths[berth].has("defense"):
+		d = berths[berth].defense
+	if d != null:
+		DamageSmoke.track(visual, d.hull_hp(), d.hull_max(), "ship")
 
 
 func _crash_fx(at: Vector3) -> void:

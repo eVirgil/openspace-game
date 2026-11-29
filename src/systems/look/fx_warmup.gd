@@ -17,7 +17,7 @@ extends Node
 const BoltScene := preload("res://scenes/entities/bolt.tscn")
 const FLASH_SHADER := "res://src/systems/look/shaders/muzzle_flash.gdshader"
 ## The sounds a shot, a hit or a blast plays through Sound.play.
-const SOUNDS := ["ship_laser", "ship_cannon", "ship_missile", "speeder_laser", "droid_shot", "ship_hit", "droid_pop", "vehicle_boom"]
+const SOUNDS := ["ship_laser", "ship_cannon", "ship_missile", "speeder_laser", "droid_shot", "ship_hit", "droid_pop", "vehicle_boom", "speeder_boom"]
 const AHEAD := 300.0       ## metres in front of the camera the shown pieces go
 const SHOW_FRAMES := 3     ## frames a shown bolt or flash stays before it is freed
 
