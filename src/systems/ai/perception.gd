@@ -20,6 +20,10 @@ extends RefCounted
 ## friend's shots. Guards go on hearing what they heard before.
 const UNHEARD := ["shot_droid", "shot_guest"]
 
+## Issue #175: the weather's share of every NPC's sight (Sandstorm.sight_mult,
+## 1 in clear air). Applies to on-foot and vehicle sight alike.
+static var weather_sight := 1.0
+
 var sight_range := 32.0
 var fov_deg := 120.0
 var close_range := 2.5        ## felt at any angle inside this, if in line of sight
@@ -73,8 +77,8 @@ func _init(cfg: Dictionary = {}) -> void:
 ## Range a target is seen at, given its stance.
 func effective_range(crouched: bool) -> float:
 	if on_vehicle:
-		return maxf(sight_range, vehicle_sight_range)
-	return sight_range * (crouch_sight_mult if crouched else 1.0)
+		return maxf(sight_range, vehicle_sight_range) * weather_sight
+	return sight_range * (crouch_sight_mult if crouched else 1.0) * weather_sight
 
 
 ## Inside range and the field of view (or close enough to feel at any angle).

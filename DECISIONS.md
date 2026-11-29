@@ -2,6 +2,30 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-11-28 — Sandstorm V1: the host's clock, a saved clock, a sight multiplier
+
+- **LAN: share the clock, not the look.** The host sends its storm's state, ramp
+  and time in state (`storm_snap`, about 2.5 times a second, and `storm_now`,
+  reliable, on every change). Every game already draws a storm from those three
+  numbers, so nothing else crosses the wire. A guest that hears the host follows it
+  for 3 s after each snap and counts down to none of its own; with no host on the
+  planet (or the link gone) its own clock takes over. The guest's F11 buttons send
+  `storm_ask` while it follows. A seed shared by both games was the alternative,
+  but F11, loads and a late join would all need their own fix-ups.
+- **Saved as a clock for the planet you are on** (`WorldState.storm`: planet,
+  state, ramp, time in state, next storm), written once a second and on every
+  change. Without it a load always started clear with a fresh 5 to 12 minute
+  countdown, so quitting got you out of any storm, which matters once storms do
+  something. Only the current planet's: leave and come back and the countdown
+  starts again. A clock per planet would need time to pass while you are away.
+- **NPC sight is one static multiplier** (`Perception.weather_sight`, set by the
+  storm each frame), applied to on-foot and vehicle range alike. It follows the
+  storm *where the player is* (`seen`: less under a roof, none flown up), because the
+  player is who they are looking for. `Perception` stays pure (no node lookups).
+  Hearing is unchanged.
+- **No frame budget fix:** measured on the Mac (Vulkan, the town, your graphics
+  settings), a full storm is within noise of clear weather.
+
 ## 2026-11-28 — Sandstorms lean on the light, fog and dust already there (issue #175)
 
 - **A storm is a number, 0..1, that three things lean on.** `Sandstorm`
@@ -36,8 +60,7 @@ Every significant technical choice, the alternative, and why. Newest on top.
 - **The clock runs without the look** (`use_look = false` still has a storm and
   its signal), so the native packs can hide from it later (#96) without needing
   the renderer. `Sandstorm.state_now()` answers for anyone without the node.
-- Storms are not saved and not shared over LAN yet: each scene starts clear
-  with the first storm 5 to 12 minutes off, and a LAN guest runs their own.
+- Saving and LAN came in V1 (the entry above).
 
 ## 2026-11-28 — A hunt delay rolled per guard, and a hunter who finds you chases
 
