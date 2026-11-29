@@ -13,7 +13,7 @@ extends Control
 ## round their rims in the player's HUD colour (RetroUI.accent), and the needles,
 ## bars and the compass's mark are that colour too; the attitude ball is a paper
 ## card lit from behind, its wings mark a fixed orange. The instruments:
-##   throttle lever bar | airspeed | altimeter | attitude ball | climb | compass |
+##   throttle lever and bar | airspeed | altimeter | attitude ball | climb | compass |
 ##   hull, shield and boost meters, and one lamp for the Shift ability.
 ##
 ## `lights` are the sun and any bolts going by (CockpitView.gather_lights): each
@@ -165,8 +165,8 @@ func _draw_instruments(vp: Vector2) -> void:
 	_plate(Rect2(vp.x * 0.09, plate_top, vp.x * 0.06, plate_bottom - plate_top))
 	_plate(Rect2(vp.x * 0.165, plate_top, vp.x * 0.67, plate_bottom - plate_top))
 	_plate(Rect2(vp.x * 0.848, plate_top, vp.x * 0.124, plate_bottom - plate_top))
-	# Throttle: a lever slot.
-	_bar_v(Vector2(vp.x * 0.12, row), r * 1.6, _v("throttle"), "THR", font, fs)
+	# Throttle: a two-sided lever in a slot, with a ticked bar beside it.
+	_throttle(Vector2(vp.x * 0.12, row), r * 1.5, vp.x * 0.03, _v("throttle"), font, fs)
 	_dial(Vector2(vp.x * 0.22, row), r, _v("speed") / max_spd, 10,
 		"SPD", "%d" % int(_v("speed")), font, fs)
 	_altimeter(Vector2(vp.x * 0.335, row), r, _v("altitude"), font, fs)
@@ -178,10 +178,14 @@ func _draw_instruments(vp: Vector2) -> void:
 	var px := vp.x * 0.86
 	var pw := vp.x * 0.1
 	var py := row - r
-	_bar_h(Vector2(px, py), pw, _v("hull") / maxf(1.0, _v("hull_max", 1.0)), "HULL", font, fs)
+	var hf := _v("hull") / maxf(1.0, _v("hull_max", 1.0))
+	_bar_h(Vector2(px, py), pw, hf, "HULL", str(int(_v("hull"))), FlightSimHud.meter_color("hull", hf), font, fs)
 	if _v("shield_max") > 0.0:
-		_bar_h(Vector2(px, py + fs + 14), pw, _v("shield") / _v("shield_max"), "SHLD", font, fs)
-	_bar_h(Vector2(px, py + (fs + 14) * 2.0), pw, _v("boost"), "BOOST", font, fs)
+		var sf := _v("shield") / _v("shield_max")
+		_bar_h(Vector2(px, py + fs + 14), pw, sf, "SHIELD", str(int(_v("shield"))),
+			FlightSimHud.meter_color("shield", sf), font, fs)
+	_bar_h(Vector2(px, py + (fs + 14) * 2.0), pw, _v("boost"), "BOOST", "%d%%" % int(round(_v("boost") * 100.0)),
+		FlightSimHud.meter_color("boost", 1.0), font, fs)
 	var on := bool(values.get("ability_on", false))
 	var lamp := Vector2(px + 12.0, py + (fs + 14) * 3.0 + 14.0)
 	_lamp(lamp, 9.0, on)
@@ -458,23 +462,54 @@ func _dial_text(c: Vector2, r: float, label: String, readout: String, font: Font
 	draw_string(font, c + Vector2(-r, r + fs + 2.0), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs - 4, Color(0.75, 0.72, 0.66))
 
 
-## An upright bar centred on `c`, filled from the bottom.
-func _bar_v(c: Vector2, h: float, frac: float, label: String, font: Font, fs: int) -> void:
-	var r := Rect2(c + Vector2(-8, -h * 0.5), Vector2(16, h))
-	draw_rect(r, FACE)
-	var f := h * clampf(frac, 0.0, 1.0)
-	draw_rect(Rect2(Vector2(r.position.x, r.end.y - f), Vector2(16, f)), RetroUI.accent)
-	_glass_rect(r)
-	draw_rect(r, DASH_RIM, false, 1.5)
-	draw_string(font, c + Vector2(-40, h * 0.5 + fs + 2.0), label, HORIZONTAL_ALIGNMENT_CENTER, 80, fs - 4, Color(0.75, 0.72, 0.66))
-
-
-func _bar_h(top_left: Vector2, w: float, frac: float, label: String, font: Font, fs: int) -> void:
-	draw_string(font, top_left + Vector2(0, fs - 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 5, Color(0.75, 0.72, 0.66))
-	var r := Rect2(top_left + Vector2(0, fs - 2), Vector2(w, 7))
-	draw_rect(r, FACE)
+## The throttle: a lever sliding up a slot (idle at the bottom, full at the top), its
+## grip a bar across the slot that sticks out on both sides, a ticked bar built
+## into the dash beside it, the reading above and the name under. `half` is half the
+## plate's width, which sizes the parts.
+func _throttle(c: Vector2, h: float, half: float, frac: float, font: Font, fs: int) -> void:
 	var f := clampf(frac, 0.0, 1.0)
-	draw_rect(Rect2(r.position, Vector2(w * f, 7)), RetroUI.accent if f > 0.3 else Color(1.0, 0.25, 0.18))
+	var grip_w := half * 0.78
+	var cx := c.x - half * 0.24
+	var slot := Rect2(Vector2(cx - 4.0, c.y - h * 0.5), Vector2(8.0, h))
+	draw_rect(slot, FACE)
+	draw_rect(slot, DASH_RIM, false, 1.5)
+	for i in 11:                                   # a notch every 10% down both sides of the slot
+		var y := slot.end.y - h * float(i) / 10.0
+		var notch := 5.0 if i % 5 == 0 else 3.0
+		draw_line(Vector2(slot.position.x - notch - 1.0, y), Vector2(slot.position.x - 1.0, y), tick_color(), 1.0)
+		draw_line(Vector2(slot.end.x + 1.0, y), Vector2(slot.end.x + notch + 1.0, y), tick_color(), 1.0)
+	# The lever's grip: a shadow on the dash, a metal bar lit from the top, a light line
+	# in the HUD colour across it.
+	var gy := slot.end.y - h * f
+	var grip := Rect2(Vector2(cx - grip_w * 0.5, gy - 7.0), Vector2(grip_w, 14.0))
+	draw_rect(Rect2(grip.position + Vector2(2, 4), grip.size), Color(0, 0, 0, 0.55))
+	draw_rect(grip, BEZEL)
+	draw_line(grip.position + Vector2(1, 1), Vector2(grip.end.x - 1, grip.position.y + 1), BEZEL_LIT, 2.0)
+	draw_line(Vector2(grip.position.x + 1, grip.end.y - 1), grip.end - Vector2(1, 1), BEZEL_SHADE, 2.0)
+	draw_line(Vector2(grip.position.x + 4, gy), Vector2(grip.end.x - 4, gy), RetroUI.accent, 2.0)
+	draw_rect(grip, DASH_RIM, false, 1.0)
+	# The bar beside it.
+	var bar := Rect2(Vector2(c.x + half * 0.55 - maxf(4.0, half * 0.1), c.y - h * 0.5), Vector2(maxf(8.0, half * 0.2), h))
+	draw_rect(bar, FACE)
+	FlightSimHud.tick_bar(self, bar, f, RetroUI.accent, true, 20)
+	_glass_rect(bar)
+	draw_rect(bar, DASH_RIM, false, 1.0)
+	var ink := Color(0.75, 0.72, 0.66)
+	draw_string(font, Vector2(c.x - half, slot.position.y - 8.0), "%d%%" % int(round(f * 100.0)),
+		HORIZONTAL_ALIGNMENT_CENTER, half * 2.0, fs - 3, Color(0.95, 0.92, 0.85))
+	draw_string(font, Vector2(c.x - half, slot.end.y + fs + 4.0), "THROTTLE", HORIZONTAL_ALIGNMENT_CENTER,
+		half * 2.0, fs - 6, ink)
+
+
+## A ticked bar like the HUD's (FlightSimHud.tick_bar), set in the dash under glass:
+## its name on the left of the line above, its reading on the right.
+func _bar_h(top_left: Vector2, w: float, frac: float, label: String, reading: String, col: Color, font: Font, fs: int) -> void:
+	var ink := Color(0.75, 0.72, 0.66)
+	draw_string(font, top_left + Vector2(0, fs - 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 4, ink)
+	draw_string(font, top_left + Vector2(0, fs - 5), reading, HORIZONTAL_ALIGNMENT_RIGHT, w, fs - 4, col)
+	var r := Rect2(top_left + Vector2(0, fs - 2), Vector2(w, 9))
+	draw_rect(r, FACE)
+	FlightSimHud.tick_bar(self, r, frac, col, false, FlightSimHud.METER_TICKS)
 	_glass_rect(r)
 	draw_rect(r, DASH_RIM, false, 1.0)
 
