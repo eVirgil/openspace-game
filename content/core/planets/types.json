@@ -11,10 +11,11 @@
       "red_reach": { "sun": "red_reach_sun", "main": "port_red", "sun_at": [0, 0, 0], "label": "Red system", "star": { "color": "#ffb08a" }, "arrive_m": 6000.0 }
     },
     "warp": {
-      "note": "Issue #874: the warp drive (src/systems/flight/warp_drive.gd). hold_s: how long the warp key is held before the picker opens. min_s: the shortest warp (the loop covers loading the next system, and runs on while it loads). fov_kick: degrees added to the flight camera's 72 at full warp. star_stretch: how far the stars rush out from dead ahead (the sky's own stars, scaled). flame_stretch: the boosters' own flames, lengthened. rush_s: seconds per wave of stars streaming past. star_swell: how much bigger each star draws at the height of a wave. fade_s: the last flash before you drop out (and its fade on the far side). settle_s: how long the stars and the camera take to settle after. speed_after: m/s on arrival.",
+      "note": "Issue #874: the warp drive (src/systems/flight/warp_drive.gd). hold_s: how long the warp key is held before the picker opens. min_s: the shortest warp (the loop covers loading the next system, and runs on while it loads). fov_kick: degrees added to the flight camera's 72 at full warp in the chase view. cockpit_fov_kick: the same in the cockpit view (issue #943: kept at or near 0 so the canopy frame, fitted to the lens, holds its shape; the tunnel of colour outside sells the speed). star_stretch: how far the stars rush out from dead ahead (the sky's own stars, scaled). flame_stretch: the boosters' own flames, lengthened. rush_s: seconds per wave of stars streaming past. star_swell: how much bigger each star draws at the height of a wave. fade_s: the last flash before you drop out (and its fade on the far side). settle_s: how long the stars and the camera take to settle after. speed_after: m/s on arrival.",
       "hold_s": 1.0,
       "min_s": 5.0,
       "fov_kick": 38.0,
+      "cockpit_fov_kick": 0.0,
       "star_stretch": 5.0,
       "flame_stretch": 2.6,
       "fade_s": 0.35,
