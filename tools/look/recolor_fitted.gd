@@ -44,6 +44,8 @@ extends SceneTree
 ##                       measured just beside it, all round `centre`),
 ##                       feather (metres of soft edge), max_s / min_l (texels more
 ##                       saturated / darker are left alone: a lit visor, a black lens),
+##                       min_s / max_l (texels greyer / lighter are left alone: a
+##                       white mask beside blue skin),
 ##                       detail (0..1.5, how much of the texel's own light and shade
 ##                       the paint keeps, default 1),
 ##                       wear { amount, edges, dust, grime }: worn paint as on the
@@ -207,6 +209,8 @@ static func _paint_prep(scene: Node, cfg: Dictionary, base: Image) -> Dictionary
 			var t := covered[i]
 			var c := base.get_pixel(t % size.x, t / size.x)
 			if c.s > float(z.get("max_s", 2.0)) or c.get_luminance() < float(z.get("min_l", -1.0)):
+				continue
+			if c.s < float(z.get("min_s", -1.0)) or c.get_luminance() > float(z.get("max_l", 2.0)):
 				continue
 			var w := _zone_w(z, pos[i], ctx)
 			if w <= 0.0:

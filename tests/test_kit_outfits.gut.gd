@@ -52,9 +52,8 @@ func test_every_listed_piece_exists() -> void:
 					assert_true(ResourceLoader.exists(str(model.colors) % (pc[0] + "_" + pc[1])), "texture for " + str(choice))
 
 
-## Issue #907: the VIP room dancers. Neon Leather is worn whole, its own bald head
-## and all (no crest); Stage Whites and Circuit Harness each wear their own whole
-## body under one of the three crest heads. Nothing else is worn.
+## Issue #907: the VIP room dancers each wear their own whole body under one of
+## the three crest heads (any head goes on any body). Nothing else is worn.
 func test_rave_dancers_wear_their_bodies() -> void:
 	var cc = CoreContent.new()
 	cc.load_from()
@@ -69,13 +68,73 @@ func test_rave_dancers_wear_their_bodies() -> void:
 				c.free()
 				continue
 			var m := _meshes(c)
-			if pair[1] == "rave_leather":
-				assert_eq(m, ["rave_leather_body"], "the leather dancer is the whole model, bald head and all")
-			else:
-				assert_eq(m.size(), 2, "%s wears a head and a body only: %s" % [pair[0], m])
-				assert_has(m, pair[1] + "_body", pair[0] + " wears her own body")
-				var head: String = m[0] if m[0].ends_with("_head") else m[1]
-				assert_has(["rave_fin_head", "rave_frond_head", "rave_horn_head"], head, pair[0] + " wears a crest")
-				heads[head] = true
+			assert_eq(m.size(), 2, "%s wears a head and a body only: %s" % [pair[0], m])
+			assert_has(m, pair[1] + "_body", pair[0] + " wears her own body")
+			var head: String = m[0] if m[0].ends_with("_head") else m[1]
+			assert_has(["rave_fin_head", "rave_frond_head", "rave_horn_head"], head, pair[0] + " wears a crest")
+			heads[head] = true
 			c.free()
-	assert_gt(heads.size(), 1, "the heads mix")
+	assert_eq(heads.size(), 3, "all three heads turn up across the three bodies")
+
+
+## The dancers' bodies are reshaped onto the kit skeleton (fit_parts.gd, retarget),
+## so they bend where the skeleton bends them. Before, their own shorter arms put
+## the elbow's fold 4 cm from the skeleton's elbow, and a hand that hung where the
+## base body's thigh is was cut with the legs and stayed at the hip when the arm
+## went up (a string of skin from hip to hand).
+func test_rave_bodies_bend_at_the_skeletons_joints() -> void:
+	var scene := (load("res://assets/characters/kit/parts.glb") as PackedScene).instantiate()
+	var skel: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	for body in ["rave_leather_body", "rave_whites_body", "rave_harness_body"]:
+		var mi := scene.find_child(body, true, false) as MeshInstance3D
+		assert_not_null(mi, body + " is in the kit")
+		if mi == null:
+			continue
+		var arr := mi.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var per := bones.size() / v.size()
+		var names := []
+		for i in mi.skin.get_bind_count():
+			var b := mi.skin.get_bind_bone(i)
+			names.append(String(mi.skin.get_bind_name(i)) if b < 0 else skel.get_bone_name(b))
+		for side in ["Left", "Right"]:
+			var elbow := Vector3.ZERO      # the middle of the ring where upper arm hands over to forearm
+			var en := 0.0
+			var strays := 0                # points that are both a hand's and a leg's
+			var far := 0                   # hand-weighted points far from the hand
+			var wrist := skel.get_bone_global_rest(skel.find_bone(side + "Hand")).origin
+			for i in v.size():
+				var up := 0.0
+				var fore := 0.0
+				var hand := 0.0
+				var leg := 0.0
+				for k in per:
+					var w := weights[i * per + k]
+					if w <= 0.0:
+						continue
+					var nm: String = names[bones[i * per + k]]
+					if nm == side + "Arm":
+						up += w
+					elif nm == side + "ForeArm":
+						fore += w
+					elif nm.begins_with(side + "Hand"):
+						hand += w
+					elif nm.contains("UpLeg") or nm.contains("Leg") or nm == "Hips":
+						leg += w
+				var q := minf(up, fore) - 0.3
+				if q > 0.0:
+					elbow += v[i] * q
+					en += q
+				if hand > 0.2 and leg > 0.2:
+					strays += 1
+				if hand > 0.5 and v[i].distance_to(wrist) > 0.3:
+					far += 1
+			assert_gt(en, 0.0, "%s has a %s elbow" % [body, side])
+			if en > 0.0:
+				var at := skel.get_bone_global_rest(skel.find_bone(side + "ForeArm")).origin
+				assert_lt((elbow / en).distance_to(at), 0.05, "%s: its %s elbow folds at the skeleton's elbow" % [body, side])
+			assert_eq(strays, 0, "%s: no point is shared between the %s hand and a leg" % [body, side])
+			assert_eq(far, 0, "%s: nothing far from the %s hand follows it" % [body, side])
+	scene.free()

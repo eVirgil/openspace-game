@@ -2,6 +2,19 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The rave dancers hold their shape when they dance (2026-11-29)
+
+- **Their bodies no longer twist out of shape.** Arms bent in the wrong place,
+  one dancer's hand stayed stuck at her hip when she raised her arm, and the
+  leather jacket swung up with her arms. Their bodies now bend at the same
+  joints as everyone else's, and a jacket stays on the body while its sleeves
+  follow the arms.
+- **Clean necklines.** Each head now rises out of the choker or collar, at the
+  height the outfit was made for, with the skin the same colour above and below.
+- **All three dancers wear any of the three crest heads again**, the leather
+  dancer included.
+- **Darker goggles, and blank masks**: the mouths and nostrils are smoothed away.
+
 ## The rave dancers get their own look (2026-11-29)
 
 - **Three dancers in the lava moon's VIP room**, each on her own podium in her own
