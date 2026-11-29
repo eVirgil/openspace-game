@@ -77,6 +77,10 @@ var _light_sent := []              ## host: the lighting last sent [planet, pres
 var shots_seen := 0                ## the others' bolts shown here (tests)
 var grenades_seen := 0             ## issue #372: the others' grenades shown here (tests)
 var _pictures: Dictionary = {}     ## "peer:grenade id" -> Grenade (a picture of theirs)
+var wrecks_shown := 0              ## issue #916: the others' ships and speeders seen blow up here (tests)
+var _ship_sent := 0                ## the instance id of the ship model in my last ship packet (0: none)
+var _ride_sent := 0                ## the instance id of the speeder in my last ride packet (0: none)
+var _wreck_quiet: Dictionary = {}  ## "kind:peer" -> until when (s) that player's late packets for it are not heard
 var chat: Node                     ## the world chat overlay, bottom left (LanChat)
 var chats_heard := 0               ## chat lines heard, yours included (tests)
 var last_chat: Array = []          ## the last one heard: [name, colour, text] (tests)
@@ -850,6 +854,7 @@ func _ship_near(pilot, c: Vector3, r: float) -> bool:
 ## flying (off the ground, or out in space: the others' cannons can hit it), hull
 ## left 0..1 (the bar under the box their flight HUD draws on it)]
 func town_ship() -> Array:
+	_ship_sent = 0
 	var scene := get_tree().current_scene
 	var pilot = scene.get("pilot") if scene != null else null
 	if pilot == null or not is_instance_valid(pilot) or pilot.berths.is_empty():
@@ -861,6 +866,7 @@ func town_ship() -> Array:
 	if not (v is Node3D) or not is_instance_valid(v) or not (v as Node3D).is_visible_in_tree():
 		return []
 	var xf := (v as Node3D).global_transform
+	_ship_sent = v.get_instance_id()
 	return [GameFlow.current_planet_id(), str(v.get_meta("look_id", "")), xf.origin,
 		xf.basis.orthonormalized().get_rotation_quaternion(), bool(pilot.lan_flying()), float(pilot.lan_hull()),
 		pilot.piloting and bool(pilot.can_be_hijacked())]
@@ -870,7 +876,7 @@ func town_ship() -> Array:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func ship_state(pkt: Array) -> void:
 	var id := _mp().get_remote_sender_id()
-	if pkt.size() < 4 or not roster.has(id):
+	if pkt.size() < 4 or not roster.has(id) or _quiet("ship", id):
 		return
 	ships[id] = { "planet": str(pkt[0]), "look": str(pkt[1]), "pos": pkt[2] as Vector3,
 		"rot": pkt[3] as Quaternion, "flying": pkt.size() > 4 and bool(pkt[4]),
@@ -954,6 +960,7 @@ func _drop_ship(id: int) -> void:
 ## This game's player's speeder as a packet while they ride it, else []:
 ## [planet, where, rotation, look key] (the look itself goes once: ride_look).
 func town_ride() -> Array:
+	_ride_sent = 0
 	var scene := get_tree().current_scene
 	var p = scene.get("_player") if scene != null else null
 	var v = p.get("vehicle") if p is CharacterBody3D and is_instance_valid(p) else null
@@ -964,6 +971,7 @@ func town_ride() -> Array:
 	if not ride_looks.has(key):
 		ride_looks[key] = { "cfg": s.cfg, "paint": s.paint }
 	var xf := s.global_transform
+	_ride_sent = s.get_instance_id()
 	return [GameFlow.current_planet_id(), xf.origin, xf.basis.orthonormalized().get_rotation_quaternion(), key]
 
 
@@ -971,7 +979,7 @@ func town_ride() -> Array:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func ride_state(pkt: Array) -> void:
 	var id := _mp().get_remote_sender_id()
-	if pkt.size() < 4 or not roster.has(id):
+	if pkt.size() < 4 or not roster.has(id) or _quiet("speeder", id):
 		return
 	var key := str(pkt[3])
 	rides[id] = { "planet": str(pkt[0]), "pos": pkt[1] as Vector3, "rot": pkt[2] as Quaternion,
@@ -1103,6 +1111,77 @@ func vehicle_gone(kind: String) -> void:
 	else:
 		ships.erase(id)
 		_drop_ship(id)
+
+
+# ------------------------------------------------------------------ wrecks (issue #916)
+
+## The ship model `v` blew up in this game (shot down, crashed, a lost fight, shot
+## to pieces parked: ShipPilot). If it is the ship the others see (my last ship
+## packet), it blows up in their games too. Put away or flown off, it only goes
+## quiet and goes stale, with no explosion.
+func ship_wrecked(v: Node) -> void:
+	if v != null and _ship_sent != 0 and v.get_instance_id() == _ship_sent:
+		_ship_sent = 0
+		_send_wreck("ship")
+
+
+## The speeder `s` I ride blew up (SpeederNode._burst): the same for it.
+func ride_wrecked(s: Node) -> void:
+	if s != null and _ride_sent != 0 and s.get_instance_id() == _ride_sent:
+		_ride_sent = 0
+		_send_wreck("speeder")
+
+
+func _send_wreck(kind: String) -> void:
+	if _connected() and (_mp().is_server() or welcomed_in):
+		vehicle_wrecked.rpc(kind, GameFlow.current_planet_id())
+
+
+## Every player -> every other: my `kind` ("ship", "speeder") blew up on `planet`.
+@rpc("any_peer", "call_remote", "reliable")
+func vehicle_wrecked(kind: String, planet: String) -> void:
+	wrecked(_mp().get_remote_sender_id(), kind, planet)
+
+
+## Player `id`'s `kind` blew up in their game. Where its copy stands here it blows
+## up (ExplosionFx.big, lan.json wreck_boom_<kind> big, wreck_lift_<kind> up off
+## its middle, and the boom), then goes at once. Their position packets sent before
+## it went may still come in after: for wreck_quiet_s they are not heard, so they
+## do not bring it back. True when an explosion was shown. No wreck stays on the
+## ground here (CrashWreck is the owner's game's).
+func wrecked(id: int, kind: String, planet: String) -> bool:
+	if not roster.has(id) or id == my_id():
+		return false
+	var held: Dictionary = ride_bodies if kind == "speeder" else ship_bodies
+	var b = held.get(id, null)
+	var shown := b is Node3D and is_instance_valid(b) and (b as Node3D).is_visible_in_tree() \
+		and b.get_parent() != null and planet == GameFlow.current_planet_id()
+	if shown:
+		var n3 := b as Node3D
+		var at := n3.global_position + n3.global_transform.basis.y.normalized() * NetSession.n("wreck_lift_" + kind, 0.0)
+		ExplosionFx.big(n3.get_parent(), at, NetSession.n("wreck_boom_" + kind, 1.0))
+		Sound.play("vehicle_boom", at)
+		wrecks_shown += 1
+	_wreck_quiet["%s:%d" % [kind, id]] = Time.get_ticks_msec() / 1000.0 + NetSession.n("wreck_quiet_s", 1.0)
+	if kind == "speeder":
+		rides.erase(id)
+		_drop_ride(id)
+	else:
+		ships.erase(id)
+		_drop_ship(id)
+	return shown
+
+
+## Whether player `id`'s `kind` blew up a moment ago (wrecked): its late packets are
+## not heard.
+func _quiet(kind: String, id: int) -> bool:
+	var key := "%s:%d" % [kind, id]
+	if not _wreck_quiet.has(key):
+		return false
+	if Time.get_ticks_msec() / 1000.0 < float(_wreck_quiet[key]):
+		return true
+	_wreck_quiet.erase(key)
+	return false
 
 
 # ------------------------------------------------------------------ lighting
