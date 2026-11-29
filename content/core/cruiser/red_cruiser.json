@@ -4,6 +4,26 @@
   "label": "Remnant star cruiser",
   "note": "IP-neutral. Issue #876: the red system's Remnant star cruiser, the same ship as the home planet's and the belt's (everything not listed here is remnant_cruiser.json's: its pads and parked ships, how Z docks you, the crew, the droids, the general, the escort). It holds station in the red desert world's sky, past the ring station's bay mouth: where is port_red's 'red_cruiser' landmark (content/core/planets/port_red.json). As the belt cruiser it is not the story's: killing its general sets only its own flag (WorldState 'red_cruiser_taken', saved with the world) and pays its own reward; the home cruiser, the belt cruiser, Oda's story and the dark master are untouched. Once taken the locals crew it (remnant_cruiser.json's 'holders'), and it is still there to fly to and walk round. Its escort meets you when you climb out of the port's sky flying for it (nose within approach.cone_deg of it, or already within dock.radius of it); climbing out any other way meets the planet's own skirmish.",
   "flag": "red_cruiser_taken",
+  "general": {
+    "soldier": "red_warlord"
+  },
+  "dock": {
+    "requires": "red_cruiser_codes",
+    "note": "Issue #902: Z docks you only with the boarding codes (the flag the red port fixer's last heist pays out, issue #901); without them the bay is shut to you and the label says why (lines.dock_refused, lines.refused). Once it is taken it is open to everyone."
+  },
+  "boss": {
+    "note": "Issue #902: the bridge fight against the warlord (soldiers/red_warlord.json 'phases', run by src/systems/world/boss_fight.gd). Everything here is in the cruiser's frame. 'start_z': you are well onto the bridge (aft of the window, fore of this z) and the doors seal behind you. 'door': the two panels of the great door in the bridge's aft bulkhead (half_x wide each, from y[0] to y[1], at z), sliding slide metres into the walls at speed m/s. 'shutters': the blast shutters inside the great window (x either side, from y[0] to y[1], at z), dropping in drop_s. 'consoles': the shield banks in the crew pits, where you stand to cut them, within reach metres. 'cover': where the warlord moves between, the first his post. 'wave_from': where the call phase's troopers come from (the top landing behind the door). 'lockdown': the bridge lights' colour and energy while the shutters are down. 'ward': the shield's look, a tinted glass box of size round the warlord while it is up. 'purse': credits on top of the cruiser's reward for the warlord.",
+    "purse": 12000,
+    "start_z": 262.0,
+    "door": { "half_x": 12.0, "y": [58.0, 66.0], "z": 271.0, "slide": 12.0, "speed": 8.0 },
+    "shutters": { "x": 28.0, "y": [58.6, 71.4], "z": 218.4, "drop_s": 1.6 },
+    "consoles": [[-25.2, 55.0, 241.0], [25.2, 55.0, 241.0]],
+    "reach": 1.8,
+    "cover": [[0, 58, 219], [-12, 58, 221], [12, 58, 221], [0, 58, 240.5]],
+    "wave_from": [[-8, 58, 275], [-4, 58, 276], [0, 58, 275], [4, 58, 276], [8, 58, 275], [0, 58, 277]],
+    "lockdown": { "color": "#ff2a1e", "energy": 1.4 },
+    "ward": { "color": "#ff5a2a", "alpha": 0.4, "size": [1.6, 2.6, 1.6] }
+  },
   "reward": {
     "credits": 18000,
     "locals": 5,
@@ -46,8 +66,22 @@
   },
   "lines": {
     "taken": "+%d cr  ·  The whole red reach will hear about this.",
-    "event_taken": "%s, the Remnant general aboard the star cruiser over the red port, was killed on the bridge. The locals are moving aboard.",
+    "event_taken": "%s, the warlord who ran the red reach from the star cruiser over the red port, was killed on the bridge. The locals are moving aboard.",
     "objective_bay": "Land in the Remnant cruiser's bay, high over the red port",
-    "objective_general": "Kill %s on the cruiser's bridge"
+    "objective_general": "Kill %s on the cruiser's bridge",
+    "objective_codes": "Get the cruiser's boarding codes: the red port's fixer deals in them",
+    "general_dead": "%s is dead. The cruiser is yours.",
+    "dock_refused": "%s  ·  %.1f km  ·  No boarding codes: the bay stays shut",
+    "refused": "The cruiser won't open its bay to you without boarding codes. The fixer in the red port deals in those.",
+    "sealed": "The bridge doors seal behind you.",
+    "doors_open": "The bridge doors open. Troopers pour in.",
+    "lockdown": "Blast shutters drop over the window and the warlord raises a shield. Cut its power at the two banks in the crew pits.",
+    "console_prompt": "[E] Hold to cut the shield's power  %d%%",
+    "console_cut": "One bank cut. One to go.",
+    "console_done": "This bank is cut.",
+    "shield_down": "The warlord's shield fails! About %d seconds before it comes back.",
+    "shield_up": "The shield is back up. Cut both banks again.",
+    "retry": "You wake by your ship in the bay. The bridge is waiting.",
+    "purse": "+%d cr  ·  The warlord's purse."
   }
 }

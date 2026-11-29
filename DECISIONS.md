@@ -2594,3 +2594,31 @@ Issue #901 (epic #873): the red port's fixer, from drops to hits to heists.
   console of a station deck, so a heist can name `station_<landmark>`.
 - **The boarding codes are a flag.** The last job sets `red_cruiser_codes` once
   and is never offered again; the bridge fight (#902) opens on it.
+
+## A boss is phases on a soldier profile plus the bridge's boss block (2026-11-28)
+
+Issue #902 (epic #873): the warlord on the red cruiser's bridge.
+
+- **The fight is data on two files.** The warlord's profile
+  (`soldiers/red_warlord.json`) holds what he does: his `phases` (each opens at a
+  share of his health and says a line, then opens the door and sends a wave,
+  drops the shutters, turns the lights red or raises a shield) and his `boss`
+  bar and taunt timers. The cruiser's `boss` block holds where it happens: the
+  door, the shutters, the shield banks, his cover, where the wave comes from, the
+  lockdown colour, the shield's look and the purse. Another cruiser gets a boss
+  by naming a general with phases and giving its bridge a `boss` block.
+- **One node runs it, `BossFight`, with no input in its rule.** `step()` takes the
+  player's position and whether [E] is held, so the tests drive the whole fight;
+  `_process` only reads the input and the HUD.
+- **The shield is a damage filter, not a second health bar.** `NpcBody.guard_hit`
+  already filters every hit; the fight returns 0 while the shield is up. Both
+  banks cut drops it for `down_s` seconds, then it comes back and both banks are
+  to cut again. Its look is a box of the cruiser's own glass material, tinted:
+  no new shader.
+- **Downed on the bridge, it starts again, not the cruiser.** The town's garrison
+  already wakes a downed player; it now asks the fight for a spot (`wake_at`), so
+  you wake in the cruiser's bay by your ship. The warlord is whole again, the
+  wave's living troopers go, the crew you killed stay dead.
+- **The boarding codes gate Z, not the bay.** Without `red_cruiser_codes` the dock
+  key will not take you in and the pointer sends you to the fixer. Flying into
+  the bay by hand still works; a door over the bay mouth is left for later.

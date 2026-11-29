@@ -81,6 +81,22 @@ Plain English, newest on top. One entry per milestone.
   at your graphics settings, the frame was 31.6 to 32.6 ms with or without a storm,
   the GPU about 7 ms either way, and a storm adds 6 to 100 draws to about 4,700.
 
+## A warlord on the red cruiser's bridge (2026-11-28)
+
+- **The red cruiser's bay is shut** until you have the boarding codes from the
+  red port's fixer. The pointer tells you so.
+- **Its commander is a High Warlord**, taller, tougher and with a heavier
+  pistol. Walk onto the bridge and the door seals behind you. His name and
+  health bar sit at the top of the screen.
+- **Two thirds down, he calls his crew:** the great door opens and six troopers
+  run in from the landing.
+- **A third left, the lockdown:** blast shutters drop over the window, the lights
+  go red and he raises a shield nothing gets through. Hold [E] at the banks in
+  both crew pits to cut its power. Too slow and it comes back.
+- **Go down on the bridge** and you wake by your ship in the bay; the fight starts
+  again, but the crew you killed stay dead.
+- **Kill him** and the cruiser is taken: its 18,000 reward plus his 12,000 purse.
+
 ## A fixer in the red port, from drops to hits to heists (2026-11-28)
 
 - **Venna Crale** stands at the far end of the red port's cantina bar. [E] to
