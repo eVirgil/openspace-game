@@ -18,8 +18,10 @@ extends CanvasLayer
 ##             the main story's chapter (issue #64), time of day and a sandstorm
 ##             now (#175), the dev tools (game speed, credits, the space fight
 ##             switch, the home town's layout), new game
-##   Player    the outfit from the kit pieces (CharacterBuilder, issue #48), then
-##             the cheats: god mode, heal, jetpack, teleport and guard debug
+##   Player    the outfits you own (issue #910: your own clothes and what the
+##             garment merchant sold you), the outfit from the kit pieces
+##             (CharacterBuilder, issue #48), then the cheats: god mode, heal,
+##             jetpack, teleport and guard debug
 ##   Standing  faction standing, each individual's trust / mood / tab, and every
 ##             world flag the content reads
 ##   Options   the HUD's colour (issue #52) and text size (issue #71), volume
@@ -34,7 +36,7 @@ extends CanvasLayer
 ## it (credits, the space fight switch, standing and trust, god mode, heal, the
 ## jetpack, endless fuel, teleport, guard senses, flags) are greyed out, their
 ## section's bar saying so. Game speed, the look, HUD, sound, the AI brain and the
-## smuggler's own outfit stay the player's. A stuck player may still skip ahead a
+## smuggler's own outfit (and the outfits bought for it) stay the player's. A stuck player may still skip ahead a
 ## chapter, after a warning that points them at the characters first.
 
 signal section_opened                 ## a section's rows came into view (the outfit preview waits for its own)
@@ -64,6 +66,9 @@ var _hour_label: Label
 var _flags_box: VBoxContainer
 var _flag_new: LineEdit
 var builder: CharacterBuilder
+var outfit_pick: OptionButton     ## issue #910: the Outfits row (owned outfits)
+var _outfit_note: Label
+const OUTFIT_NOTE := "The garment merchant in the port market sells new clothes."
 var _make_builder: Callable    ## issue #696: builds the Player page's preview
 var _builder_in := -1          ## frames until it is built (-1: not waiting)
 var _god := false
@@ -1607,6 +1612,19 @@ func _player():
 ## The builder saves each pick itself; the player's body wears it at once.
 func _character_page(page: VBoxContainer) -> void:
 	var v := _group(page, "Outfit", "outfit", "Every piece and colour", true)
+	# Issue #910: the outfits you own (your own clothes and what the garment
+	# merchant sold you): one pick changes into one, saved and worn at once.
+	outfit_pick = OptionButton.new()
+	outfit_pick.custom_minimum_size = Vector2(240, 0)
+	outfit_pick.item_selected.connect(func(i): wear_owned_outfit(str(outfit_pick.get_item_metadata(i))))
+	_row(v, "Outfits", outfit_pick, "Your own clothes and the outfits you bought.")
+	_outfit_note = Label.new()
+	_outfit_note.text = OUTFIT_NOTE
+	_outfit_note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	_outfit_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_outfit_note)
+	fill_outfits()
+	_refreshers.append(fill_outfits)
 	# Issue #545: the outfit's turntable is a whole character (about 2.3 s to build),
 	# so it is built the first time the Player page shows, not when the panel first
 	# opens: I, M and F11 open at once. Issue #696: and not on the frame the page
@@ -1621,9 +1639,8 @@ func _character_page(page: VBoxContainer) -> void:
 		builder = CharacterBuilder.new(false, a.kit if a != null else null,
 				a.worn_outfit() if a != null else PlayerOutfit.load_outfit())
 		builder.outfit_changed.connect(func(o):
-			var av = _avatar()
-			if av != null:
-				av.set_outfit(o))
+			_change_outfit(o)
+			fill_outfits())
 		holder.add_child(builder)
 	_make_builder = make
 	var later := func():
@@ -1637,6 +1654,59 @@ func _character_page(page: VBoxContainer) -> void:
 			return
 		var a = _avatar()
 		builder.show_outfit(a.worn_outfit() if a != null else PlayerOutfit.load_outfit()))
+
+
+## Issue #910: the Outfits row: your own clothes and every outfit you bought
+## (PlayerOutfit.owned_outfits), the one you wear selected; with nothing bought, a
+## line pointing you to the garment merchant.
+func fill_outfits() -> void:
+	if outfit_pick == null:
+		return
+	outfit_pick.clear()
+	var worn := PlayerOutfit.worn_id(PlayerOutfit.load_outfit())
+	var list := PlayerOutfit.owned_outfits()
+	for o in list:
+		outfit_pick.add_item(str(o.name))
+		outfit_pick.set_item_metadata(outfit_pick.item_count - 1, str(o.id))
+		if str(o.id) == worn:
+			outfit_pick.select(outfit_pick.item_count - 1)
+	if worn == "":
+		outfit_pick.select(-1)
+	_outfit_note.visible = list.size() <= 1
+
+
+## The Outfits row's ids, in order (tests).
+func outfit_choices() -> Array:
+	var out: Array = []
+	if outfit_pick != null:
+		for i in outfit_pick.item_count:
+			out.append(str(outfit_pick.get_item_metadata(i)))
+	return out
+
+
+## Change into owned outfit `id` (the Outfits row): as at the merchant.
+func wear_owned_outfit(id: String) -> void:
+	if not PlayerOutfit.owned(id):
+		return
+	var o := PlayerOutfit.own_clothes() if id == PlayerOutfit.OWN_CLOTHES else PlayerOutfit.shop_outfit(id)
+	if o.is_empty():
+		return
+	_change_outfit(o.get("outfit", {}))
+	if builder != null:
+		builder.show_outfit(PlayerOutfit.load_outfit())
+	fill_outfits()
+
+
+## Saved and worn through the gear (the armour keeps its look while it is on);
+## with no gear (a test), saved and put straight on the avatar.
+func _change_outfit(o: Dictionary) -> void:
+	if demo != null and demo.gear != null and demo.gear.has_method("change_outfit"):
+		demo.gear.change_outfit(o)
+		return
+	PlayerOutfit.save_outfit(o)
+	var av = _avatar()
+	if av != null:
+		av.set_outfit(PlayerOutfit.load_outfit())
 
 
 ## Issue #696: count down to building the Player page's preview, a few frames after

@@ -559,7 +559,9 @@ def market(cfg, boxes, markers, routes, zones):
 	sellers = {}
 	for s in yc["sellers"]:
 		d = v_rot(to_pit, s["bearing"])
-		f = v_rot((-d[0], -d[1]), rng.uniform(-yc["jitter_deg"], yc["jitter_deg"]))
+		# A seller added later gives its own "turn" (no draw), so the rest of the
+		# market keeps the layout it had (issue #910).
+		f = v_rot((-d[0], -d[1]), s["turn"] if "turn" in s else rng.uniform(-yc["jitter_deg"], yc["jitter_deg"]))
 		obj = stall(v_add(C, d, s["dist"]), f, "seller")
 		obj["vendor_id"] = s["vendor"]
 		obj["look_at"] = C
@@ -658,7 +660,7 @@ def market(cfg, boxes, markers, routes, zones):
 	if n_stalls != mc["stalls"]:
 		raise SystemExit("market: %d stalls, want %d" % (n_stalls, mc["stalls"]))
 
-	# The boxes: sellers first (stall_01..04), then round the market by angle.
+	# The boxes: sellers first (stall_01..05), then round the market by angle.
 	def turned(pc):
 		extra = {}
 		if abs(pc["turn"]) > 0.05:
@@ -687,11 +689,16 @@ def market(cfg, boxes, markers, routes, zones):
 		taken.extend(q["rect"] for q in p["pieces"])
 	taken.extend(r for r, _ in lamps)
 
-	# Merchants: vendor_1..4 the traders at their yard stalls (their trade is in
+	# Merchants: vendor_1..5 the traders at their yard stalls (their trade is in
 	# content/core/vendors and droids.json), the rest behind spread-out stalls of
 	# the street and the bazaar, looking out at the lane.
 	for vid, p in sellers.items():
-		m = copy.deepcopy(sq_marker(vid))
+		m = copy.deepcopy(sq_marker(vid if any(q["id"] == vid for q in SQ["markers"]) else "vendor_1"))
+		m["id"] = vid
+		seller = next(s for s in yc["sellers"] if s["vendor"] == vid)
+		if "soldier" in seller:        # issue #910: the garment merchant's own keeper
+			m["soldier"] = seller["soldier"]
+			m.pop("note", None)
 		m["pos"] = [r2(p["vendor"][0]), 0, r2(p["vendor"][1])]
 		m["face"] = [r2(p["look_at"][0]), 0, r2(p["look_at"][1])]
 		markers.append(m)

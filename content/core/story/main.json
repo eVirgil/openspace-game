@@ -50,8 +50,8 @@
       "done_on": "smuggle_sold",
       "job": "j_smuggle_run",
       "skipped": { "counters": { "smuggle_sold": 1 } },
-      "intro": "Not bad. Here's real work: a drop for the fence in the market. Find it, keep it away from the Remnant at the front gate, sell it. And a tip: somebody hid a jetpack up on top of this cantina's tower. Take the stairs up and help yourself. Nobody's going to miss it.",
-      "remind": "The drop's still out there, or still in your pockets. Get it to the fence. And climb the cantina tower, if you haven't: there's a jetpack up top.",
+      "intro": "Not bad. Here's real work: a drop for the fence in the market. Find it, keep it away from the Remnant at the front gate, sell it. And a tip: somebody hid a jetpack up on top of this cantina's tower. Take the stairs up and help yourself. Nobody's going to miss it. You look pretty... rugged. Why don't you get some new clothes at the garment merchant?",
+      "remind": "The drop's still out there, or still in your pockets. Get it to the fence. And climb the cantina tower, if you haven't: there's a jetpack up top. And honestly, you still look pretty... rugged. The garment merchant in the market sells new clothes.",
       "jetpack_hint": "And if a wall is in your way, there's a jetpack hidden up on top of this cantina's tower."
     },
     {
@@ -257,7 +257,9 @@
     { "id": "crashed_cruiser", "title": "The crashed cruiser", "target": "wreck", "unlocked_by": "heard_of_wreck", "done_on": "red_saber_taken",
       "text": "The general says the old cruiser in the sand is worth a look. Something red is still aboard." },
     { "id": "dark_oath", "title": "The dark master's oath", "target": "marker:trooper_yard_a", "unlocked_by": "dark_pact", "done_on": "town_guards_cleared",
-      "text": "Clear the local guards from the barracks of {town}. They still think you're on their side. Going back to Oda first breaks the oath." }
+      "text": "Clear the local guards from the barracks of {town}. They still think you're on their side. Going back to Oda first breaks the oath." },
+    { "id": "get_clothes", "title": "Get new clothes", "target": "marker:vendor_5", "unlocked_by": "told:smuggle_1", "done_on": "outfit_bought",
+      "text": "Oda thinks you look rugged. The garment merchant in the market sells new clothes." }
   ],
   "ship_locked": "Locked. The keys aren't yours to take yet.",
   "opening_view": "Press [V] to switch views    Press [J] to change radio",
