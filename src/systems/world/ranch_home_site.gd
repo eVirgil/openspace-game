@@ -64,6 +64,7 @@ var tank_in_reach := false
 var slept := 0                         ## times you slept here (tests)
 var emptied := 0                       ## units taken out of the tank (tests)
 var last_toast := ""
+var _ember: StandardMaterial3D         ## the camp's embers, one material for every rebuild
 
 
 func setup(p_ranches, entry: Dictionary) -> void:
@@ -399,6 +400,7 @@ func _dress() -> void:
 	var banner: Material = mats.canvas(Color(str(lk.get("banner", LookMaterials.CLOTH_TEAL.to_html()))))
 	var stalls: Array = []
 	var trades := {}
+	var homes: Array = []                       # [xf, size, cfg]: their insides go on a node of their own
 	for b in HomeRanch.wall_boxes(float(lay.get("size", 64)), not lived):
 		var s := WorldGround._v3(b.size)
 		var c := WorldGround._v3(b.position)
@@ -430,6 +432,7 @@ func _dress() -> void:
 		match str(kc.get("look", "")):
 			"home":
 				RanchHouse.dress(kit, mats, xf, s, kc, wall, cap, lived)
+				homes.append([xf, s, kc])
 				if not lived:
 					kit._xf = xf
 					kit.door(TownBuildings.on_wall(s.x * 0.5 + 0.02, 0, 0), OutpostRoom.door_width({ "room": kc.get("room", {}) }) / 1.5, false, true)
@@ -453,7 +456,7 @@ func _dress() -> void:
 				var c := WorldGround._v3(bb.position)
 				var f := HomeRanch.turned(Vector3(1, 0, 0), int(p.get("turn", 0)))
 				if str(kc.look) == "droid_post":
-					var hut := { "id": "ranch_%s_hut" % p.id, "look": "hut_round", "face": bb.face }
+					var hut := { "id": "ranch_%s_hut" % p.id, "look": "hut_round", "face": bb.face, "wall_mat": wall }
 					var hs := Vector3(s.x * 0.62, s.y, s.z)
 					var hc := c - f * (s.x * 0.19)
 					var hw := HomeRanch.turned(hs, int(p.get("turn", 0))).abs()
@@ -475,7 +478,7 @@ func _dress() -> void:
 				var bb := HomeRanch.building(p)
 				var c := WorldGround._v3(bb.position)
 				var bs := WorldGround._v3(bb.size)
-				kit.build({ "id": "ranch_%s" % p.id, "face": bb.face, "look": str(kc.look),
+				kit.build({ "id": "ranch_%s" % p.id, "face": bb.face, "look": str(kc.look), "wall_mat": wall,
 					"min": [c.x - bs.x * 0.5, 0, c.z - bs.z * 0.5], "max": [c.x + bs.x * 0.5, bs.y, c.z + bs.z * 0.5] })
 	# The market row outside the gate: open whoever owns the ranch.
 	var o: Dictionary = _cfg().get("outside", {})
@@ -494,7 +497,24 @@ func _dress() -> void:
 			kit._xf = Transform3D.IDENTITY
 			kit.build(box)
 	market.dress(look_root, stalls, {}, trades)
-	kit.flush(look_root)
+	# Render rule 1: every box, cylinder and ring merged into one mesh a material
+	# (forty piece sizes would otherwise be forty MultiMeshes).
+	kit.flush_merged(look_root, Transform3D.IDENTITY)
+	# The house's inside on its own node, drawn only within the control rooms'
+	# room_m (render rule 6: no occlusion culling, so an inside seen from the yard
+	# would cost its every material).
+	var dd: Dictionary = CoreContent.read_json(DrawDistance.LOOK_PATH).get("draw_distance", {})
+	for h in homes:
+		var inside := Node3D.new()
+		inside.name = "HomeInside"
+		look_root.add_child(inside)
+		RanchHouse.dress_inside(kit, mats, h[0], h[1], h[2], wall, lived)
+		kit.flush_merged(inside, Transform3D.IDENTITY)
+		for n in inside.find_children("*", "GeometryInstance3D", true, false):
+			var gi := n as GeometryInstance3D
+			gi.visibility_range_end = float(dd.get("room_m", 50.0))
+			gi.visibility_range_end_margin = float(dd.get("room_m", 50.0)) * float(dd.get("fade_margin", 0.1))
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	ranches._draw_range(look_root)
 
 
@@ -565,8 +585,10 @@ func _camp(kit, mats: LookMaterials, xf: Transform3D) -> void:
 	if not lived:
 		kit.part(kit.cyl(0.6, 0.6, 0.08, 10), mats.flat(Color("#2a2522"), 0.95), Vector3(0, 0.05, 0))
 		return
-	var ember := mats.glow(Color("#ff7a2a"))
-	ember.emission_energy_multiplier = 2.5
+	if _ember == null:
+		_ember = mats.glow(Color("#ff7a2a"))
+		_ember.emission_energy_multiplier = 2.5
+	var ember := _ember
 	kit.part(kit.cyl(0.65, 0.65, 0.12, 12), ember, Vector3(0, 0.08, 0))
 	var light := OmniLight3D.new()
 	light.name = "CampFire"

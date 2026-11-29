@@ -79,13 +79,11 @@ static func _glow(mats: LookMaterials, c: Color) -> Material:
 	return _glows[key]
 
 
-## Queue the house on `kit` at `at` (its frame in the kit's parent): the shell in
-## `plaster` with its cap, the doorway's frame, a window down each side, the room
-## floors, and the studio inside. `lived`: bought and cleaned (the furniture and
-## the lit panels); a wrecked house is its empty shell with a shut, dirty door.
+## Queue the house's outside on `kit` at `at` (its frame in the kit's parent):
+## the shell in `plaster` with its cap, the doorway's frame and a window down each
+## side; the door's light while `lived` (bought). dress_inside() is the rest.
 static func dress(kit, mats: LookMaterials, at: Transform3D, size: Vector3, kc: Dictionary,
 		plaster: Material, cap: Material, lived: bool) -> void:
-	var w := wall_of(kc)
 	var b := { "id": "home", "size": [size.x, size.y, size.z], "position": [0, 0, 0], "room": kc.get("room", {}) }
 	kit._xf = at
 	for part in OutpostRoom.shell(b):
@@ -105,6 +103,14 @@ static func dress(kit, mats: LookMaterials, at: Transform3D, size: Vector3, kc: 
 		for x: float in [-size.x * 0.25, size.x * 0.22]:
 			var fr := Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3(x, 1.7, side * size.z * 0.5))
 			kit.window(fr, 1.4, 0.7)
+
+
+## Queue the inside on `kit` (the caller flushes it on its own, drawn only from
+## close by: render rule 6): the room floors, the panelled walls, the ceiling and,
+## `lived`, the studio's furniture and lit panels. A wrecked house is bare plaster.
+static func dress_inside(kit, mats: LookMaterials, at: Transform3D, size: Vector3, kc: Dictionary,
+		plaster: Material, lived: bool) -> void:
+	var w := wall_of(kc)
 	# The floors, one finish a room: the lounge and the kitchen to the partition,
 	# the bedroom behind it (the studio's own spacing).
 	var noise: Texture2D = mats.noise if "noise" in mats else null
