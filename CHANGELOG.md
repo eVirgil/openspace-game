@@ -2,6 +2,15 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Bug fix: LAN: a friend's ship or speeder blowing up shows in your game (2026-11-29)
+
+- **A friend's ship shot down, crashing or losing its space fight** now blows up
+  in your game where you see it, then goes. So does their parked ship when it is
+  shot to pieces, and the speeder they ride when it blows up. Before, it just
+  vanished a moment later.
+- Put away, or flown off to space, it still just goes, with no explosion.
+- The wreck that burns on the ground stays in their game only.
+
 ## Bug fix: LAN station Remnant wake for every player (2026-11-29)
 
 - **A station's Remnant troopers only woke for the host.** The host's game built
