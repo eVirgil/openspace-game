@@ -4,14 +4,13 @@ Plain English, newest on top. One entry per milestone.
 
 ## The second system, fixed up (2026-11-29)
 
-Epic #935, one pull request per fix (#961, #963 to #975).
+Epic #935, one pull request per fix (#961, #963, #965 to #975). The jobs fix
+(#964) is still open, so jobs are not part of this entry yet.
 
 - **The home planet's port:** string lights hang above your head, not across
   your face (#961).
 - **Each planet its own speeder seller.** Skrugs sells only at the home port;
   every other planet with speeders has a seller of its own, named for it (#963).
-- **Jobs are for the planet you are on.** No more jobs on the board that send
-  you to another system (#964).
 - **Every roof you can stand on is solid.** No more falling through a
   building's top (#965).
 - **The water planet:** the sea looks like sea from space and far out on the
