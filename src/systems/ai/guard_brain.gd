@@ -430,10 +430,16 @@ func _combat(dt: float, hit: bool) -> void:
 			if _near(cover, 0.9):
 				_hide()
 			elif _stalled(dt, cover):
-				# #978: can not get there (wedged behind furniture, a body in the
-				# way): give the spot up and ask for another (none: the open).
 				go_to = Vector3.INF
-				_give_up_cover()
+				if _near(cover, c("stall_hide_m", 2.5)):
+					# #978: pressed against the furniture it was making for (a
+					# body's width short of a spot between bunk ends): crouch
+					# behind it here.
+					_hide()
+				else:
+					# #978: can not get there (wedged behind furniture, a body in
+					# the way): give the spot up and ask for another (none: the open).
+					_give_up_cover()
 		Fight.HIDE:
 			go_to = Vector3.INF
 			sprint = false
