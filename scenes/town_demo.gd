@@ -688,6 +688,7 @@ func _build_decor() -> void:
 	decor = TownDecor.new()
 	decor.style = style
 	decor.location_id = str(planet.get("town_id", "port_town"))
+	decor.clutter = (planet.get("cfg", {}) as Dictionary).get("town_kit", {}).get("clutter", {})
 	add_child(decor)
 	decor.park_pit(town, look)
 	if staging:

@@ -109,6 +109,33 @@ func solid_dome(r: float, h: float, pos: Vector3) -> void:
 	_cyls.append([_xf * Transform3D(Basis.IDENTITY, pos + Vector3(0, h * 0.5, 0)), r, h])
 
 
+## Issue #938: the colliders of a barrel vault (axis at height `y`, radius `r`,
+## `length` long, along Z or X), as VAULT_SLABS stacked boxes, each as wide as the
+## vault at its middle height. Their tops stay within r / (2 * VAULT_SLABS) of the
+## curve, so you stand on the roof you see and a ship bumps it. The lower half sits
+## inside the house's own box.
+const VAULT_SLABS := 4
+func vault_solid(r: float, length: float, y: float, along_z: bool) -> void:
+	var dy := r / VAULT_SLABS
+	for k in VAULT_SLABS:
+		var w := 2.0 * r * sqrt(1.0 - pow((k + 0.5) / VAULT_SLABS, 2.0))
+		var size := Vector3(w, dy, length) if along_z else Vector3(length, dy, w)
+		add_collider(_xf * Transform3D(Basis.IDENTITY, Vector3(0, y + dy * (k + 0.5), 0)), size)
+
+
+## Issue #938: the colliders of a ring (a round roof's rim or parapet) in the
+## current building's frame, as `seg` boxes round it: one box over the whole ring
+## would roof over the middle. A floor ledge (a lip of 0.2 to 0.3 m) stays visual,
+## like a door's visor: nobody stands on it, and a tower has one every floor.
+func ring_solid(r_in: float, r_out: float, y0: float, y1: float, seg: int = 12) -> void:
+	var inner := r_in * cos(PI / seg)          # flat-faced boxes still cover the ring's round inner edge
+	var size := Vector3(r_out - inner, y1 - y0, 2.0 * r_out * tan(PI / seg))
+	for i in seg:
+		var a := TAU * (i + 0.5) / seg
+		var at := Vector3(cos(a), 0, sin(a)) * (inner + r_out) * 0.5 + Vector3(0, (y0 + y1) * 0.5, 0)
+		add_collider(_xf * Transform3D(Basis(Vector3.UP, -a), at), size)
+
+
 ## Put with `solid` on for just this part.
 func solid_part(mesh: Mesh, mat: Material, pos: Vector3, basis: Basis = Basis.IDENTITY) -> void:
 	var was := solid
@@ -484,6 +511,7 @@ func _look_hut_round(b: Dictionary, lx: float, lz: float, h: float) -> void:
 	var mat := _plaster(b, h - 0.5)
 	part(cyl(r * 0.97, r, h, 28), mat, Vector3(0, h * 0.5, 0))
 	part(ring(r - 0.1, r + 0.22, h - 0.05, h + 0.28), mat, Vector3.ZERO)
+	ring_solid(r - 0.1, r + 0.22, h - 0.05, h + 0.28, 8)  # issue #938: the roof's rim stops you
 	var dr := r * 0.86
 	var dh := r * 0.5
 	part(ball(dr, dh, true, 24), mat, Vector3(0, h, 0))
@@ -528,6 +556,7 @@ func _look_hut_long(b: Dictionary, lx: float, lz: float, h: float) -> void:
 	for i in n:
 		var t := -length * 0.5 + (i + 0.5) * length / n
 		part(cyl(vr + 0.06, vr + 0.06, 0.18, 20), trim, Vector3(0 if long_z else t, h - 0.05, t if long_z else 0), axis)
+	vault_solid(vr, length, h - 0.05, long_z)
 	var dz := clampf(-lz * 0.22, -lz * 0.5 + 1.0, 0.0)
 	door(on_wall(wall_at(lx * 0.5, 1.2, h, LEAN) - 0.02, 0, dz))
 	var wy := minf(h * 0.55, h - 1.0)
@@ -577,6 +606,7 @@ func _look_tower_round(b: Dictionary, lx: float, lz: float, h: float) -> void:
 		part(ring(r - 0.1, r + 0.3, y - 0.11, y + 0.11, 32), mat, Vector3.ZERO)
 		y += FLOOR_H
 	part(ring(r - 0.25, r + 0.08, h, h + 0.6, 32), mat, Vector3.ZERO)
+	ring_solid(r - 0.25, r + 0.08, h, h + 0.6, 8)         # issue #938: the roof's parapet
 	solid_part(cyl(r * 0.35, r * 0.4, 1.0, 16), trim, Vector3(r * 0.2, h + 0.5, 0))
 	door(on_round(r - 0.04, 0, 0.0), 1.15)
 	window(on_round(r - 0.02, 1.8, 0.75), 0.0, 0.0, true)

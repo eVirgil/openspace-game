@@ -420,6 +420,12 @@ func _body(n: Dictionary, real_ok := true) -> Node3D:
 		_sand_bodies.append(sand)
 	elif str(n.get("paint", "")) != "":
 		mi.material_override = _paint_mat(n)
+	elif _water(n):
+		# Issue #937: a sea world from far off is its sea (sea.gdshader, the water's
+		# colours and the sun's glint), on a smooth ball as round as the water.
+		var sea := PlanetTerrain.sea_material(_surface(n), n.at, r, r, true)
+		mi.material_override = sea
+		_track(sea)
 	else:
 		var m := StandardMaterial3D.new()
 		m.albedo_color = n.color
@@ -621,6 +627,10 @@ static func _make_body_mesh(n: Dictionary) -> Mesh:
 	var rocky := _rocky(n)
 	if float(n.get("bands", 0.0)) > 0.0:
 		return sphere           # a gas ball is smooth
+	if _water(n):
+		sphere.radial_segments = 128    # issue #937: a sea is smooth, and round to the eye
+		sphere.rings = 64
+		return sphere
 	if str(n.get("relief", "")) != "" or str(n.get("paint", "")) != "":
 		sphere.radial_segments = 192    # smooth: the dunes (or a moon's paint) are in the print
 		sphere.rings = 96
@@ -677,22 +687,30 @@ func _ball_steps(n: Dictionary, coarse: bool) -> Dictionary:
 	var steps: Array = []
 	steps.append(func():
 		var key := "%s/%d" % [str(n.id), int(n.radius)]
-		var sp: AsteroidSphere = _ball_spheres.get(key)
-		if sp == null:
-			sp = AsteroidSphere.new(float(n.radius), surf)
-			var site := site_of(p.town)
-			sp.configure_site(site.floor, site.walls, site.sunken, 0.0)
-			_ball_spheres[key] = sp
-		var pt := PlanetTerrain.new()
+		var pt: PlanetTerrain
+		if str(surf.get("kind", "")) == "water":
+			# Issue #937: a sea world's real ball is its own scene's: the round sea, its
+			# pads standing out of it, drawn with the sea's material (no hand-off seam).
+			pt = PlanetTerrain.for_planet(p)
+		else:
+			var sp: AsteroidSphere = _ball_spheres.get(key)
+			if sp == null:
+				sp = AsteroidSphere.new(float(n.radius), surf)
+				var site := site_of(p.town)
+				sp.configure_site(site.floor, site.walls, site.sunken, 0.0)
+				_ball_spheres[key] = sp
+			pt = PlanetTerrain.new()
+			pt.use_sphere(sp)
+			pt.use_surface(surf)             # issue #272: and its lava, if any
 		pt.name = "Terrain"
-		pt.use_sphere(sp)
 		pt.cache_key = "body/" + key
 		pt.keep_far = true
-		pt.use_surface(surf)                 # issue #272: and its lava, if any
 		pt.far_chunks = 3
 		pt.far_cells = 40
 		root.add_child(pt)
 		pt.build_far_only(n.at, coarse)      # issue #121: coarse first on a handoff
+		if pt.material != null and pt.material.shader == PlanetTerrain.SEA_SHADER:
+			pt.material.shader = PlanetTerrain.SEA_SPACE_SHADER   # issue #937: seen from space, no fog
 		_track(pt.material))
 	if pilot != null and pilot.demo != null and bool(tcfg.get("enclosed", false)):
 		var mats: LookMaterials = pilot.demo._flat_mats()
@@ -884,6 +902,16 @@ func _mats() -> LookMaterials:
 ## A small rocky ball (the asteroid, the lava moon: any "ball" type), not a planet.
 static func _rocky(n: Dictionary) -> bool:
 	return str(PlanetGen.types().get("types", {}).get(str(n.type), {}).get("ground", "")) == "ball"
+
+
+## Body `n`'s type's surface (its colours, its kind).
+static func _surface(n: Dictionary) -> Dictionary:
+	return PlanetGen.types().get("types", {}).get(str(n.get("type", "")), {}).get("surface", {})
+
+
+## Issue #937: a sea world (a water surface): drawn as its sea at every distance.
+static func _water(n: Dictionary) -> bool:
+	return str(_surface(n).get("kind", "")) == "water"
 
 
 ## A town's footprint for seating a ball (town_demo.desert_site, from data).

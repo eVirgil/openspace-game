@@ -84,8 +84,11 @@ var _recap_now := false              ## the turn in flight is the recap
 ## `card_src`: a card's path, or (issue #75: a planet's own Oda) the card itself.
 func _init(service: LLMService = null, card_src = CARD_PATH) -> void:
 	card = card_src if card_src is Dictionary else _read(str(card_src))
+	# Issue #940: off the home planet nobody sends you to Skrugs by the back gate.
+	var here := GameFlow.current_planet_id()
+	card = SpeederSeller.localize(card, here)
 	log_dir = LOG_ROOT + "/" + id()
-	builder = PromptBuilder.new(card, _read(BRIEF_PATH), _read(SCHEMA_PATH))
+	builder = PromptBuilder.new(card, SpeederSeller.localize_briefing(_read(BRIEF_PATH), here), _read(SCHEMA_PATH))
 	filter = OutputFilter.new(card)
 	_rng.seed = 7
 	if service != null:

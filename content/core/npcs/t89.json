@@ -101,6 +101,8 @@
     "ships_pitch": "Every ship on my lot is fuelled and ready. Which one takes your fancy, pilot?",
     "upgrades_pitch": "What shall I fit, pilot? Each one goes on for good.",
     "all_fitted": "Your ships carry everything I fit already. Nothing left to sell you here!",
+    "sell_pitch": "I will take her back at a fair price. Fuel and all.",
+    "nothing_to_sell": "Nothing on your pad to sell me.",
     "anything_else": "Anything else, pilot?"
   },
   "labels": {
@@ -120,6 +122,9 @@
     "buy_taken": "Buy a %s  (%d cr)  - pad taken",
     "sell": "Sell back your %s  (+%d cr)",
     "menu_ships": "Buy or sell a ship",
+    "menu_buy": "Buy a ship",
+    "menu_sell": "Sell back your %s  (+%d cr)",
+    "pad_taken_flag": "Your pad is taken: sell yours back first.",
     "menu_upgrades": "Upgrade your ships",
     "back": "Back",
     "tutorial": "Run me through the basics again",

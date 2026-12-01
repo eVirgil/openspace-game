@@ -233,7 +233,7 @@ func _draw_hud() -> void:
 		var sp := camera.unproject_position(tp)
 		hud.draw_rect(Rect2(sp - Vector2(18, 18), Vector2(36, 36)), lock_col, false, 1.5)
 		var me: Dictionary = df.get_ship(df.player_id)
-		if not me.is_empty() and me.lock.fraction() > 0.0:
+		if not me.is_empty() and me.lock.fraction() > 0.0 and int(me.lock.target_id) == int(tgt.id):   # LAN: a lock on a friend rings their box (FlightHud)
 			hud.draw_arc(sp, 26.0, -PI * 0.5, -PI * 0.5 + TAU * me.lock.fraction(), 32, lock_col, 2.5)
 	var lead: Dictionary = df.player_lead()
 	if lead.get("valid", false) and not camera.is_position_behind(lead.point):
