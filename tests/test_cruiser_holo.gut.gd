@@ -34,9 +34,16 @@ func _col(h: CruiserHolo, id: String) -> Color:
 	return (h.places[id].mats[0] as ShaderMaterial).get_shader_parameter("color")
 
 
+## Issue #941: an outpost the locals held in a save from before the chain (the
+## barracks still the Remnant's, so its hold runs down).
+func _old_hold(id: String) -> void:
+	WorldState.control[id] = { "owner": Territory.LOCALS, "hold": Territory.n("hold_s", 900.0) }
+	Territory._sync_flags()
+
+
 func test_the_town_and_every_outpost_are_coloured_by_who_holds_them() -> void:
-	Territory.take(NEAR)
-	Territory.take(MID)
+	_old_hold(NEAR)
+	_old_hold(MID)
 	var h := _holo()
 	var cols: Dictionary = h.spec.owner_colors
 	assert_eq(h.places.size(), Story.OUTPOSTS.size() + 2, "the town, the seven outposts and the cruiser (issue #497)")
@@ -47,8 +54,8 @@ func test_the_town_and_every_outpost_are_coloured_by_who_holds_them() -> void:
 
 
 func test_a_retake_turns_its_pin_live() -> void:
-	Territory.take(NEAR)
-	Territory.take(MID)
+	_old_hold(NEAR)
+	_old_hold(MID)
 	var h := _holo()
 	Territory.retake(NEAR)
 	h.refresh_owners()
@@ -61,6 +68,6 @@ func test_a_retake_turns_its_pin_live() -> void:
 	assert_true(WorldState.accept_job(Territory.SUPPLY_JOB))
 	h.refresh_owners()
 	assert_eq(_col(h, MID), Color(str(h.spec.owner_colors.short)), "running short")
-	WorldState.set_flag("remnant_fleet_beaten")
+	WorldState.set_flag("barracks_cleared")
 	h.refresh_owners()
-	assert_eq(_col(h, Territory.BARRACKS), Color(str(h.spec.owner_colors.locals)), "the town is the locals' once the fleet is beaten")
+	assert_eq(_col(h, Territory.BARRACKS), Color(str(h.spec.owner_colors.locals)), "the town is the locals' once the barracks are cleared")

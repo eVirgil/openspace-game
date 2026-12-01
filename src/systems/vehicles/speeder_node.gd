@@ -50,6 +50,7 @@ var rideable := true
 ## (their racers still board it, and it still takes hits).
 var locked := false
 var paint := ""                       ## issue #82: a look.paints name ("" = look.scene)
+var aim_error_deg := 0.0              ## issue #883: an NPC driver's lasers stray up to this far (the getaway chaser's bad shots)
 var riding := false
 var hull: StaticBody3D
 var visual: Node3D
@@ -528,6 +529,13 @@ func _fire(dt: float, trigger: bool) -> void:
 		# Issue #64: the barrels sit either side of the nose, so two parallel bolts
 		# straddled anyone straight ahead. Both converge on what the nose points at.
 		var aim := _aim_point(b)
+		if aim_error_deg > 0.0 and npc_driven():
+			# Issue #883: a poor shot strays off the nose, left or right and up or down.
+			var off := aim - model.position
+			var u := model.up()
+			off = off.rotated(u, deg_to_rad(randf_range(-aim_error_deg, aim_error_deg)))
+			off = off.rotated(b.x.normalized(), deg_to_rad(randf_range(-aim_error_deg, aim_error_deg) * 0.5))
+			aim = model.position + off
 		var m := _muzzle()
 		for side in [-1.0, 1.0]:
 			var origin := model.position + b * Vector3(side * m.x, m.y, m.z)
@@ -792,8 +800,8 @@ func seat_npc(body: NpcBody, seat: String = "driver") -> bool:
 	if body.look_body != null and is_instance_valid(body.look_body) and body._look_rest != Vector3.INF:
 		body.look_body.position = body._look_rest
 	_body_collision(body, false)
-	if seat == "driver" and bool(cfg.get("show_driver", false)):
-		_sit_npc(body)
+	if (seat == "driver" and bool(cfg.get("show_driver", false))) or (seat != "driver" and bool(cfg.get("sit_riders", false))):
+		_sit_npc(body)                 # issue #883: a racer's rider sits as its driver does
 	if not body.died.is_connected(_on_rider_died):
 		body.died.connect(_on_rider_died.bind(body))
 	_carry_riders()
@@ -802,8 +810,10 @@ func seat_npc(body: NpcBody, seat: String = "driver") -> bool:
 
 
 ## Put `body` (or, with null, everyone) back on their feet beside the speeder:
-## left, then right, then behind. Their own brain carries on as it was.
-func step_off(body: NpcBody = null) -> bool:
+## left, then right, then behind (`right_first`: right, then left; issue #883:
+## your heist crew gets off on the other side from you). Their own brain carries
+## on as it was.
+func step_off(body: NpcBody = null, right_first := false) -> bool:
 	var left := false
 	var taken: Array = []
 	for seat in npc_seats.keys():
@@ -813,7 +823,7 @@ func step_off(body: NpcBody = null) -> bool:
 		npc_seats.erase(seat)
 		if b == null or not is_instance_valid(b):
 			continue
-		var spot := _npc_exit_spot(taken)
+		var spot := _npc_exit_spot(taken, right_first)
 		taken.append(spot)
 		_free_body(b, spot)
 		npc_left.emit(b, seat)
@@ -943,6 +953,26 @@ func _carry_riders() -> void:
 		b.controller.body_pos = b.global_position
 
 
+## Issue #883: the free rider seats (not the driver's), nearest `at` first.
+func free_rider_seats(at: Vector3 = Vector3.INF) -> Array:
+	var out: Array = seat_names().filter(func(sn): return str(sn) != "driver" and seat_free(str(sn)))
+	if at != Vector3.INF:
+		var xf := model.transform()
+		out.sort_custom(func(a, c): return (xf * seat_offset(str(a))).distance_to(at) < (xf * seat_offset(str(c))).distance_to(at))
+	return out
+
+
+## Issue #883: rammed by a chaser: a jolt, lost speed and a knock to the hull.
+func bump(slow: float, damage: float) -> void:
+	if not model.alive():
+		return
+	model.speed *= clampf(slow, 0.0, 1.0)
+	jolt.start()
+	if damage > 0.0:
+		apply_damage(damage)
+	Sound.play("ship_hit", model.position)
+
+
 ## Bodies walking to a seat: climb on in reach; give up after board_timeout_s.
 func _tick_boarding(dt: float) -> void:
 	if _boarding.is_empty():
@@ -970,11 +1000,14 @@ func _in_reach(b: Node3D) -> bool:
 	return (rel - u * along).length() <= float(cfg.get("board_reach", 3.2)) and absf(along) < 2.5
 
 
-func _npc_exit_spot(taken: Array) -> Vector3:
+func _npc_exit_spot(taken: Array, right_first := false) -> Vector3:
 	var b := model.transform().basis
 	var g := model.ground
 	var u := model.up()
-	for off in [-b.x * 2.6, b.x * 2.6, b.z * 4.0, -b.x * 2.6 + b.z * 2.0, b.x * 2.6 + b.z * 2.0]:
+	var offs := [-b.x * 2.6, b.x * 2.6, b.z * 4.0, -b.x * 2.6 + b.z * 2.0, b.x * 2.6 + b.z * 2.0]
+	if right_first:
+		offs = [b.x * 2.6, -b.x * 2.6, b.z * 4.0, b.x * 2.6 + b.z * 2.0, -b.x * 2.6 + b.z * 2.0]
+	for off in offs:
 		var q: Vector3 = model.position + off
 		var at: Vector3 = g.surface_below(q) + u * 0.05 if g != null else Vector3(q.x, 0.05, q.z)
 		if taken.any(func(t): return (t as Vector3).distance_to(at) < 1.0):

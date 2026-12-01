@@ -19,9 +19,11 @@ extends Control
 ## Every space station the same way (its own badge: GlobeView.draw_station_badge),
 ## a click opening its side view ("station:<planet>").
 ## The planet or cruiser the waypoint leads to has the waypoint's ring. Drag moves the chart, the wheel or the + / -
-## buttons zoom. Colours: content/look/map.json "system".
+## buttons zoom; issue #942: the wheel out once the whole system shows goes up to
+## the galaxy (`zoomed_out`). Colours: content/look/map.json "system".
 
 signal body_clicked(id: String)
+signal zoomed_out                        ## issue #942: the wheel out with the whole system shown (up to the galaxy)
 
 const ZOOM_MIN := 1.0
 const ZOOM_MAX := 40.0
@@ -205,7 +207,10 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			set_zoom(zoom * ZOOM_STEP, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			set_zoom(zoom / ZOOM_STEP, mb.position)
+			if zoom <= ZOOM_MIN + 0.001:
+				zoomed_out.emit()
+			else:
+				set_zoom(zoom / ZOOM_STEP, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press = mb.position

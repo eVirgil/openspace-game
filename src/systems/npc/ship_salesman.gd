@@ -91,7 +91,7 @@ func _ready() -> void:
 	labels = cfg.get("labels", {})
 	lines = cfg.get("lines", {})
 	content = CoreContent.shared()
-	menu = DroidMenu.new()
+	menu = TalkCard.new()                # issue #951: the small card, tiles then tabs and cards
 	add_child(menu)
 	menu.option_selected.connect(_on_option_selected)
 	card = TutorialCard.new()
@@ -524,7 +524,9 @@ func top_options() -> Array:
 		out.append({ "id": "rebuild", "text": _l("rebuild") % [ship_label(wreck_id()), rebuild_price()] })
 		if not WorldState.has_flag(WorldState.COMRADE):
 			out.append({ "id": "comrade", "text": _l("comrade") })
-	out.append({ "id": "group:ships", "text": _l("menu_ships") })
+	out.append({ "id": "group:buy", "text": _l("menu_buy") })
+	if WorldState.hangar != "":
+		out.append({ "id": "group:sell", "text": _l("menu_sell") % [ship_label(WorldState.hangar), resale(WorldState.hangar)] })
 	if not ShipUpgrades.owned().is_empty():
 		out.append({ "id": "group:upgrades", "text": _l("menu_upgrades") })
 	if not tutorial_pages().is_empty():
@@ -532,14 +534,44 @@ func top_options() -> Array:
 	return out
 
 
-## "Buy or sell a ship": every ship in stock, then yours on the pad to sell back.
+## "Buy a ship" (issue #951): every ship in stock as a card, under a type tab
+## for its class (content/core/talk.json "class_<class>"), the tab's icon the
+## first ship's silhouette. Each card: the ship's picture, name, price, and his
+## numbers for it (shown on the picked card).
 func ship_options() -> Array:
 	var out := []
 	var taken := WorldState.hangar != ""
+	var by_class := {}
+	var order: Array = []
 	for id in stock():
-		out.append({ "id": "buy:" + id, "text": _l("buy_taken" if taken else "buy") % [ship_label(id), price(id)] })
-	if taken:
-		out.append({ "id": "sell", "text": _l("sell") % [ship_label(WorldState.hangar), resale(WorldState.hangar)] })
+		var c := str(content.get_ship(id).get("class", "ship"))
+		if not by_class.has(c):
+			by_class[c] = []
+			order.append(c)
+		by_class[c].append(id)
+	for c in order:
+		var first: Dictionary = content.get_ship(str(by_class[c][0]))
+		out.append({ "id": "", "heading": true, "text": TalkCard.word("class_" + c), "icon": str(first.get("icon", "")) })
+		for id in by_class[c]:
+			var s: Dictionary = content.get_ship(id)
+			out.append({ "id": "buy:" + id, "text": _l("buy_taken" if taken else "buy") % [ship_label(id), price(id)],
+				"name": ship_label(id), "price": price(id), "art": str(s.get("icon", "")),
+				"detail": ship_text(id), "flag": _l("pad_taken_flag") if taken else "" })
+	out.append({ "id": "back", "text": _l("back") })
+	return out
+
+
+## "Sell your ship": the one on your pad, as a card.
+func sell_options() -> Array:
+	var out := []
+	var id := WorldState.hangar
+	if id != "":
+		var s: Dictionary = content.get_ship(id)
+		out.append({ "id": "sell", "text": _l("sell") % [ship_label(id), resale(id)],
+			"name": ship_label(id), "price": resale(id), "gain": true, "art": str(s.get("icon", "")),
+			"detail": ship_text(id) })
+	else:
+		out.append({ "id": "", "note": true, "text": _line("nothing_to_sell") })
 	out.append({ "id": "back", "text": _l("back") })
 	return out
 
@@ -558,14 +590,18 @@ func upgrade_options() -> Array:
 
 ## Opening a submenu: his line for it (what each ship you own carries, for upgrades).
 func _group_line(group: String) -> String:
-	if group == "ships":
+	if group in ["ships", "buy"]:
 		return _line("ships_pitch")
+	if group == "sell":
+		return _line("sell_pitch")
 	var text := _line("upgrades_pitch" if upgrade_options().size() > 1 else "all_fitted")
 	return text + "\n\n" + "\n".join(PackedStringArray(ShipUpgrades.owned_lines()))
 
 
 func _group_options(group: String) -> Array:
-	return ship_options() if group == "ships" else upgrade_options()
+	if group == "sell":
+		return sell_options()
+	return ship_options() if group in ["ships", "buy"] else upgrade_options()
 
 
 func _on_top(id: String) -> void:
@@ -1037,7 +1073,7 @@ func _on_shortcut(id: String) -> void:
 	host.end_talk()
 	_beep()
 	if id in ["go_ships", "go_upgrades"]:
-		var g := id.substr(3)
+		var g := "buy" if id == "go_ships" else "upgrades"
 		_open(_group_line(g), _group_options(g), _on_group.bind(g))
 	else:
 		_open(_line("anything_else"), top_options(), _on_top)

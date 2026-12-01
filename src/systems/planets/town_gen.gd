@@ -18,7 +18,8 @@ extends RefCounted
 ## the walls: the port's round landing pit sits outside the gate, past the apron,
 ## ringed in paving. Everything else inside the walls is
 ## a grid of lots, each holding one hut or tower, with lanes between them that the
-## residents stroll round. Nothing overlaps by construction: every block is a
+## residents stroll round (issue #945: the kit's `chaos` loosens the grid, see
+## _loose_lots). Nothing overlaps by construction: every block is a
 ## rectangle, and a lot is only used if it keeps a lane clear of every block.
 ##
 ## Ids follow the port's, so the decor, the cantina dressing, the bar and the
@@ -985,21 +986,26 @@ func _lots(xi0: float, xi1: float, zi0: float, zi1: float, sh: float, residents:
 	var gate_clear := Rect2(xi1 - 16.0, -16.0, 16.0, 32.0)
 	var street := Rect2(xi0, -sh, xi1 - xi0, 2.0 * sh)
 	var lots: Array = []
+	var fits := func(r: Rect2) -> bool:
+		var grown := r.grow(lane - 0.01)
+		if not inner.encloses(r) or grown.intersects(street) or r.grow(2.0).intersects(gate_clear):
+			return false
+		for c in _core:
+			if grown.intersects((c as Rect2).grow(0.5)):
+				return false
+		return true
 	var z := zi0 + lane
 	while z + lot <= zi1 - lane:
 		var x := xi0 + lane
 		while x + lot <= xi1 - lane:
 			var r := Rect2(x, z, lot, lot)
-			var grown := r.grow(lane - 0.01)
-			var ok := inner.encloses(r) and not grown.intersects(street) and not r.grow(2.0).intersects(gate_clear)
-			for c in _core:
-				if grown.intersects((c as Rect2).grow(0.5)):
-					ok = false
-					break
-			if ok:
+			if fits.call(r):
 				lots.append(r)
 			x += pitch
 		z += pitch
+	var chaos := clampf(float(kit.get("chaos", 0.0)), 0.0, 1.0)
+	if chaos > 0.0:
+		lots = _loose_lots(xi0, xi1, zi0, zi1, sh, lot, lane, chaos, fits)
 	var towers_ok := residents >= 3
 	var share := float(kit.get("tower_share", 0.3))
 	var n := 0
@@ -1025,6 +1031,62 @@ func _lots(xi0: float, xi1: float, zi0: float, zi1: float, sh: float, residents:
 			"soldier": "local_resident", "patrol": "stroll_" + id })
 
 
+## Issue #945: lots for a town grown, not planned (the kit's `chaos`, 0 to 1). Each
+## side of the main street fills outward from it in rows, the way a town spreads:
+## every house is its own width and depth (lot x 0.85 to 1 + 0.2 chaos), with a lane
+## up to 1 + 0.3 chaos lanes wide beside it, and it sits a lane plus up to a quarter
+## lot (x chaos) behind whatever stands in front of it, so the rows wander and the
+## lanes between them bend and dog-leg. A house that would land in the cantina, the
+## square, the bays or the market goes on behind it. About one plot in sixteen (at
+## chaos 1) is left as a yard. Every lot keeps a lane clear of every other, and
+## `fits` keeps it off the street, the gate and the core as the grid does. Whole
+## half metres, as the grid. The grid itself is untouched at chaos 0.
+func _loose_lots(xi0: float, xi1: float, zi0: float, zi1: float, sh: float, lot: float, lane: float,
+		chaos: float, fits: Callable) -> Array:
+	var out: Array = []
+	for side in [1.0, -1.0]:
+		# Work in (x, d): d is the distance out from the street's middle on this side.
+		var to_world := func(r: Rect2) -> Rect2:
+			return r if side > 0.0 else Rect2(r.position.x, -r.end.y, r.size.x, r.size.y)
+		var core: Array = []
+		for c in _core:
+			core.append(to_world.call(c))  # mirroring is its own inverse
+		var d_max := (zi1 if side > 0.0 else -zi0) - lane
+		var behind: Array = [Rect2(xi0, sh - 1.0, xi1 - xi0, 1.0)]  # the street's edge
+		while true:
+			var any := false
+			var x := xi0 + lane + snappedf(_rng.randf_range(0.0, 0.5 * lot * chaos), 0.5)
+			while x + 0.85 * lot <= xi1 - lane:
+				var w := minf(snappedf(lot * _rng.randf_range(0.85, 1.0 + 0.2 * chaos), 0.5), xi1 - lane - x)
+				var dep := snappedf(lot * _rng.randf_range(0.85, 1.0 + 0.2 * chaos), 0.5)
+				var d := 0.0
+				for r in behind:
+					var q := r as Rect2
+					if q.position.x < x + w + lane and q.end.x > x - lane:
+						d = maxf(d, q.end.y)
+				d += lane + snappedf(_rng.randf_range(0.0, 0.25 * lot * chaos), 0.5)
+				var r := Rect2(x, d, w, dep)
+				for _try in 4:
+					var moved := false
+					for c in core:
+						if r.grow(lane - 0.01).intersects((c as Rect2).grow(0.5)):
+							r.position.y = ceilf((c.end.y + 0.5 + lane) * 2.0) * 0.5
+							moved = true
+					if not moved:
+						break
+				x += w + lane + snappedf(_rng.randf_range(0.0, 0.3 * lane * chaos), 0.5)
+				if r.end.y > d_max:
+					continue
+				any = true
+				behind.append(r)
+				var world: Rect2 = to_world.call(r)
+				if _rng.randf() >= 0.06 * chaos and fits.call(world):
+					out.append(world)
+			if not any:
+				break
+	return out
+
+
 func _building(id: String, lot: Rect2, look: Dictionary, north: bool) -> void:
 	var wr: Array = look.get("w", [5, 7])
 	var round := bool(look.get("round", false))
@@ -1033,8 +1095,10 @@ func _building(id: String, lot: Rect2, look: Dictionary, north: bool) -> void:
 	var bd := bw if round else float(_rng.randi_range(int(dr[0]), int(dr[1])))
 	var hr: Array = look.get("h", [4.0, 5.0])
 	var h := snappedf(_rng.randf_range(float(hr[0]), float(hr[1])), 0.5)
-	var slack_x := (lot.size.x - bw) * 0.5 - 1.0
-	var slack_z := (lot.size.y - bd) * 0.5 - 1.0
+	# Issue #944: never past its lot (a hut as wide as a small kit's lot sits square
+	# in it), so the resident strolling round the lot never walks into it.
+	var slack_x := maxf((lot.size.x - bw) * 0.5 - 1.0, 0.0)
+	var slack_z := maxf((lot.size.y - bd) * 0.5 - 1.0, 0.0)
 	var c := lot.get_center() + Vector2(_rng.randf_range(-slack_x, slack_x), _rng.randf_range(-slack_z, slack_z))
 	c = Vector2(snappedf(c.x, 0.5), snappedf(c.y, 0.5))
 	var extra := { "look": str(look.look), "face": "-z" if north else "+z" }
