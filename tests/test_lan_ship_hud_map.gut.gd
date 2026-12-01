@@ -70,7 +70,7 @@ func test_a_flying_friend_is_boxed_like_an_enemy() -> void:
 		assert_true(t.has(k), "it has %s, as AtmoFighter.hud_target does" % k)
 	assert_almost_eq(float(t.hull), 0.6, 0.001, "the bar is their hull, from their packet")
 	assert_almost_eq(float(t.dist), Vector3(0, 40, -100).length(), 0.01)
-	assert_false(t.has("lock"), "no lock ring: seekers never lock on a friend")
+	assert_false(t.has("lock"), "the box alone: ShipPilot adds the ring when your lock is on it")
 	rs.hear("", Vector3(0, 5, 0), Quaternion.IDENTITY, false)
 	assert_true(rs.hud_target(Vector3.ZERO, Vector3.ZERO, 300.0).is_empty(), "parked: no box")
 
