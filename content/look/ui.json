@@ -46,7 +46,7 @@
     "radius": 58,
     "radius_fast": 78,
     "range_m": 50,
-    "range_fast_m": 90,
+    "range_fast_m": 160,
     "range_vehicle_m": 260,
     "fast_mps": 5.5,
     "grow_s": 0.35,

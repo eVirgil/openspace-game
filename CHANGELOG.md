@@ -15,6 +15,16 @@ Plain English, newest on top. One entry per milestone.
   head can still be mixed. Town folk who wear the player's coat get the new
   colours too.
 
+## Seekers lock on friends' ships (2026-11-29)
+
+- **LAN: your ship's seekers lock on another player's ship**, in the town's sky
+  and out in space, while friendly fire is on and they fly. Put the nose on it
+  and hold: the lock ring fills round their box as it does round an enemy's, and
+  a locked seeker homes on them. It takes the lock from the interceptor or the
+  fight's target only while their ship is nearer the nose.
+- **They see it coming:** in their game your seeker homes on their ship and
+  their seeker warning goes off (in a space fight too).
+
 ## Explosions: smoke at half hull, no more flips (2026-11-29)
 
 - **Hurt ships and speeders smoke.** From half hull down a trail of smoke
