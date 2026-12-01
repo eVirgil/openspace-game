@@ -55,7 +55,7 @@ func setup(p_demo, p_site) -> void:
 
 func _ready() -> void:
 	cfg = config()
-	menu = DroidMenu.new()
+	menu = TalkCard.new()     # issue #951: the small talk card
 	add_child(menu)
 	_build_body()
 

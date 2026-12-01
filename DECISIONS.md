@@ -2650,3 +2650,29 @@ Issue #902 (epic #873): the warlord on the red cruiser's bridge.
 - **The boarding codes gate Z, not the bay.** Without `red_cruiser_codes` the dock
   key will not take you in and the pointer sends you to the fixer. Flying into
   the bay by hand still works; a door over the bay mouth is left for later.
+
+## The talk card is the shop list drawn small, not a new menu system (2026-11-29)
+
+Issue #951: every seller and NPC opens one small card at the left edge, like
+T-89's tutorial card, with icon tiles, type tabs and cards.
+
+- **`TalkCard` extends `DroidMenu`.** It takes the same option arrays and keeps
+  `open`, `choose`, `options`, `rows` and `selected`, so the sellers swapped
+  `DroidMenu.new()` for `TalkCard.new()` and their logic and tests stayed. Only
+  T-89 changed shape (Buy and Sell are their own tiles, ships carry a picture,
+  price and his numbers, and a heading per class).
+- **The card decides how to draw a level from the options alone.** Tiles when each
+  row has a tile in `content/look/talk.json` (by id or id prefix); cards when there
+  are headings or goods (a price, a picture, an id like `buy:`); otherwise two to
+  four plain choices. A flat stall (the fence) gets tabs by its cards' buttons
+  (`auto_tabs`). A `back` row is Esc, not a card. So a new seller needs no code in
+  the card, and a new tile is a line of data and an icon drawing.
+- **Non-people pickers stay on `DroidMenu`:** a cargo droid's hold, the droid
+  count, New Game. The droid merchant's stall moved to its own `TalkCard`.
+- **The chat card keeps `DialoguePanel`'s API.** Topics always show (they were
+  only for AI off); typing sits behind "Say..."; the history is on [H]. "Work"
+  lists `NpcBrain.my_jobs` as buttons, the same jobs `offer_job` gives, and takes
+  one through the existing `job_answered`. One LLM pipe, `ActionValidator` as is.
+- **Half the screen, at most.** Text scale makes the default window 658 x 370
+  logical px, so the card never reaches closer than `half_gap` to the middle (the
+  crosshair) and the job or price card sits at the right edge, not over it.

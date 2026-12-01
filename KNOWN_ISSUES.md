@@ -169,8 +169,9 @@ each PR checked and measured, are in the archive under "The per-PR log".
 3. **Ship fights between friends:** you hit where their ship is drawn in your
    game (up to a packet, 1/20 s, behind); a friend's ship in space is hit as a
    sphere; their cannon fire is a picture that can pass through a hill; their
-   seekers show only unlocked; a seeker locked on the interceptor still hits a
-   friend in its way; shooting the host down ends a space fight for everyone.
+   a seeker locked on the interceptor shows to them flying straight, and still
+   hits a friend in its way; your lock building on a friend's ship (before you
+   fire) does not set off their seeker warning, only the seeker once it flies; shooting the host down ends a space fight for everyone.
    *(LAN friendly fire, 2026-11-03)*
 4. **Hijacking:** flying a hijacked ship to another planet isn't handled (the
    owner gets it back only by leaving and joining); another player's parked
