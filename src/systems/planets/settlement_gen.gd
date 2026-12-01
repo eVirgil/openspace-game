@@ -179,6 +179,26 @@ static func _pack_houses(out: Dictionary, kit: Dictionary, place: Dictionary) ->
 		if str(m.get("id", "")).begins_with("resident_"):
 			have += 1
 	var want := int(place.get("residents", 6))
+	# Issue #944: in a bigger town most houses are TownGen's own; when the packed
+	# ones run out, its houses nobody strolls round get a resident too, round the
+	# house (inside its lot, so clear of the next one).
+	var strolled := {}
+	for r in out.routes:
+		if str(r.id).begins_with("stroll_"):
+			var p0: Array = r.points[0]
+			var p2: Array = r.points[2]
+			strolled[Rect2(Vector2(float(p0[0]), float(p0[1])), Vector2(float(p2[0]) - float(p0[0]), float(p2[1]) - float(p0[1])))] = true
+	var own_houses: Array = []
+	for bx in out.boxes:
+		if str(bx.id).begins_with("house_"):
+			var hr := Rect2(float(bx.min[0]), float(bx.min[2]), float(bx.max[0]) - float(bx.min[0]), float(bx.max[2]) - float(bx.min[2]))
+			var walked := false
+			for sr in strolled:
+				if (sr as Rect2).encloses(hr):
+					walked = true
+					break
+			if not walked:
+				own_houses.append(hr)
 	for i in lots.size():
 		var r: Rect2 = lots[i]
 		var north := r.get_center().y > 0.0
@@ -194,11 +214,24 @@ static func _pack_houses(out: Dictionary, kit: Dictionary, place: Dictionary) ->
 				[rr.end.x, rr.end.y], [rr.position.x, rr.end.y], [rr.position.x, rr.position.y]] })
 			out.markers.append({ "id": id, "pos": [rr.position.x, 0, rr.position.y], "role": "ambient",
 				"soldier": "local_resident", "patrol": "stroll_" + id })
+	for hr in own_houses:
+		if have >= want:
+			break
+		have += 1
+		var rr: Rect2 = (hr as Rect2).grow(lane * 0.5)
+		var id := "resident_%d" % have
+		out.routes.append({ "id": "stroll_" + id, "points": [[rr.position.x, rr.position.y], [rr.end.x, rr.position.y],
+			[rr.end.x, rr.end.y], [rr.position.x, rr.end.y], [rr.position.x, rr.position.y]] })
+		out.markers.append({ "id": id, "pos": [rr.position.x, 0, rr.position.y], "role": "ambient",
+			"soldier": "local_resident", "patrol": "stroll_" + id })
 
 
 # ------------------------------------------------------------------ ring
 
-## A ranch ring on a peak. `ring_r` (the wall's outer radius), `houses` (3 or 4).
+## A ranch ring on a peak. `ring_r` (the wall's outer radius), `houses` (3 to 8:
+## issue #944 lets a bigger ring hold more, spaced round the yard), the first
+## `residents` of them with someone at the door (all of them by default), `stalls`
+## (1 or 2) by the fire and a `well` beside it.
 static func ring(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 	var g := TownGen.new(kit_for(place, cfg))
 	g._rng.seed = int(place.get("seed", 1)) * 7919
@@ -225,8 +258,13 @@ static func ring(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 		{}, true)
 	# Houses round the yard, doors toward the fire.
 	var fire := Vector2(float(cantina.end) + (r - float(cantina.end)) * 0.4, 0.0)
-	var n := clampi(int(place.get("houses", 4)), 3, 4)
-	var angles: Array = [62.0, 118.0, 242.0, 298.0] if n == 4 else [70.0, 180.0 + 110.0, 125.0]
+	var n := clampi(int(place.get("houses", 4)), 3, 8)
+	var angles: Array = [70.0, 180.0 + 110.0, 125.0]
+	if n == 4:
+		angles = [62.0, 118.0, 242.0, 298.0]
+	elif n > 4:
+		angles = ([35.0, 325.0, 70.0, 290.0, 110.0, 250.0, 145.0, 215.0] as Array).slice(0, n)
+	var residents := clampi(int(place.get("residents", n)), 0, n)
 	var pool: Array = g.kit.get("huts", [])
 	var hr := inner - 8.0
 	for i in n:
@@ -247,6 +285,8 @@ static func ring(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 			extra["shape"] = "round"
 		var id := "house_%d" % (i + 1)
 		g._layout_box(id, "yard", "solid", [c.x - bw * 0.5, 0, c.y - bd * 0.5], [c.x + bw * 0.5, bh, c.y + bd * 0.5], extra)
+		if i >= residents:
+			continue
 		var door := c + Vector2(0.0, -1.0 if north else 1.0) * (bd * 0.5 + 1.4)
 		g._markers.append({ "id": "resident_%d" % (i + 1), "pos": [snappedf(door.x, 0.1), 0, snappedf(door.y, 0.1)],
 			"role": "ambient", "soldier": "local_resident", "face": [fire.x, 0, fire.y] })
@@ -256,6 +296,16 @@ static func ring(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 	g._layout_box("stall_1_back", "yard", "solid", [sx + 3.6, 0, -2.0], [sx + 4.0, 2.6, 2.0], { "look": "stall_back" })
 	g._markers.append({ "id": "vendor_1", "pos": [sx + 2.3, 0, 0], "role": "ambient", "soldier": "local_merchant",
 		"face": [fire.x, 0, 0] })
+	if int(place.get("stalls", 1)) >= 2:
+		# A second stall north of the fire, facing it, its keeper behind it.
+		var x2 := snappedf(fire.x - 2.0, 0.5)
+		g._layout_box("stall_2", "yard", "cover", [x2, 0, 8.0], [x2 + 4.0, 1.1, 9.0], { "look": "stall", "face": "-z" })
+		g._layout_box("stall_2_back", "yard", "solid", [x2, 0, 11.6], [x2 + 4.0, 2.6, 12.0], { "look": "stall_back" })
+		g._markers.append({ "id": "vendor_2", "pos": [x2 + 2.0, 0, 10.3], "role": "ambient", "soldier": "local_merchant",
+			"face": [x2 + 2.0, 0, 0] })
+	if bool(place.get("well", false)):
+		var wx := snappedf(fire.x, 0.5)
+		g._layout_box("well", "yard", "cover", [wx - 1.0, 0, -10.0], [wx + 1.0, 0.9, -8.0], { "look": "well", "shape": "round" })
 	g._markers.append({ "id": "fire", "pos": [snappedf(fire.x, 0.1), 0, 0], "role": "waypoint" })
 	# Two guards inside the gate, looking out, and a pair walking the yard.
 	for s in [-1.0, 1.0]:
@@ -276,37 +326,69 @@ static func ring(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 
 # ------------------------------------------------------------------ ledge
 
-## A hamlet on a low shelf: `half` m each way from its middle.
+## A hamlet on a low shelf: `half` m each way from its middle. Issue #944: up to
+## `houses` (2 to 5) round a little square with a well (`well`), the first
+## `residents` of them with someone at the door; `stalls` (1 or 2) on the gate's
+## side, a watch tower and a shrine. Everything is placed as a share of `half`, so
+## a bigger shelf spreads out instead of crowding.
 static func ledge(place: Dictionary) -> Dictionary:
 	var g := TownGen.new(TownGen._read(KIT_PATH))
 	g._rng.seed = int(place.get("seed", 1)) * 104729
 	var l := float(place.get("half", 13.0))
 	g._layout_box("ground", "ground", "floor", [-l, -0.5, -l], [l, 0, l])
 	var pool: Array = g.kit.get("huts", [])
-	var houses := [Vector2(-7.0, -6.0), Vector2(-7.0, 6.0)]
-	for i in houses.size():
-		var c: Vector2 = houses[i]
+	# West column facing the gate, then one each side facing in (door toward +x or the middle).
+	var spots := [[Vector2(-l + 5.0, -l * 0.47), "+x"], [Vector2(-l + 5.0, l * 0.47), "+x"],
+		[Vector2(-l + 5.0, 0.0), "+x"], [Vector2(-l * 0.18, -l + 5.0), "+z"], [Vector2(-l * 0.18, l - 5.0), "-z"]]
+	var n := clampi(int(place.get("houses", 2)), 2, spots.size())
+	var residents := clampi(int(place.get("residents", n)), 0, n)
+	for i in n:
+		var c: Vector2 = spots[i][0]
+		var face: String = spots[i][1]
 		var look := g._weighted(pool)
 		var round := bool(look.get("round", false))
 		var bw := 6.0
 		var bd := 6.0 if round else 5.0
+		if face != "+x" and not round:
+			var t := bw
+			bw = bd
+			bd = t
 		var hh: Array = look.get("h", [4.0, 5.0])
-		var extra := { "look": str(look.look), "face": "+x" }
+		var extra := { "look": str(look.look), "face": face }
 		if round:
 			extra["shape"] = "round"
+		c = Vector2(snappedf(c.x, 0.5), snappedf(c.y, 0.5))
 		g._layout_box("house_%d" % (i + 1), "ground", "solid", [c.x - bw * 0.5, 0, c.y - bd * 0.5],
 			[c.x + bw * 0.5, snappedf(g._rng.randf_range(float(hh[0]), float(hh[1])), 0.5), c.y + bd * 0.5], extra)
-		g._markers.append({ "id": "resident_%d" % (i + 1), "pos": [c.x + bw * 0.5 + 1.5, 0, c.y], "role": "ambient",
-			"soldier": "local_resident", "face": [l, 0, c.y] })
-	g._layout_box("watch", "ground", "solid", [6.0, 0, -11.0], [10.0, float(place.get("watch_h", 9.0)), -7.0],
+		if i < residents:
+			var out := Vector2(1.0, 0.0) if face == "+x" else Vector2(0.0, 1.0 if face == "+z" else -1.0)
+			var at := c + out * ((bw if face == "+x" else bd) * 0.5 + 1.5)
+			g._markers.append({ "id": "resident_%d" % (i + 1), "pos": [at.x, 0, at.y], "role": "ambient",
+				"soldier": "local_resident", "face": [at.x + out.x * 10.0, 0, at.y + out.y * 10.0] })
+	if bool(place.get("well", false)):
+		var wx := snappedf(-l * 0.1, 0.5)
+		g._layout_box("well", "ground", "cover", [wx - 1.0, 0, -1.0], [wx + 1.0, 0.9, 1.0], { "look": "well", "shape": "round" })
+	var wz := -l + 2.0
+	g._layout_box("watch", "ground", "solid", [l - 5.5, 0, wz], [l - 1.5, float(place.get("watch_h", 9.0)), wz + 4.0],
 		{ "look": "watchtower", "face": "-x" })
-	g._layout_box("shrine", "ground", "cover", [6.0, 0, 6.0], [8.0, 1.0, 8.0], { "look": "shrine" })
-	g._markers.append({ "id": "pilgrim", "pos": [4.6, 0, 7.0], "role": "ambient", "soldier": "local_patron",
-		"face": [7.0, 0, 7.0] })
-	g._layout_box("stall_1", "ground", "cover", [-1.0, 0, -10.0], [3.0, 1.1, -9.0], { "look": "stall", "face": "+z" })
-	g._layout_box("stall_1_back", "ground", "solid", [-1.0, 0, -12.6], [3.0, 2.6, -12.2], { "look": "stall_back" })
-	g._markers.append({ "id": "vendor_1", "pos": [1.0, 0, -11.3], "role": "ambient", "soldier": "local_merchant",
-		"face": [1.0, 0, 0] })
+	var sx := snappedf(l * 0.55, 0.5)
+	g._layout_box("shrine", "ground", "cover", [sx, 0, l - 7.0], [sx + 2.0, 1.0, l - 5.0], { "look": "shrine" })
+	g._markers.append({ "id": "pilgrim", "pos": [sx - 1.4, 0, l - 6.0], "role": "ambient", "soldier": "local_patron",
+		"face": [sx + 1.0, 0, l - 6.0] })
+	# Stalls on the gate's side of the square, facing in, their keepers behind them.
+	var k := clampi(int(place.get("stalls", 1)), 1, 2)
+	for i in k:
+		var s := -1.0 if i == 0 else 1.0
+		var x0 := snappedf(l * 0.2 - 1.0, 0.5)
+		var zf := snappedf(s * l * 0.62, 0.5)  # the counter's edge toward the middle
+		var cz0 := minf(zf, zf + s * 1.0)
+		var bz := zf + s * 3.2
+		var id := "stall_%d" % (i + 1)
+		g._layout_box(id, "ground", "cover", [x0, 0, cz0], [x0 + 4.0, 1.1, cz0 + 1.0], { "look": "stall", "face": "+z" if s < 0.0 else "-z" })
+		g._layout_box(id + "_back", "ground", "solid", [x0, 0, minf(bz, bz + s * 0.4)], [x0 + 4.0, 2.6, maxf(bz, bz + s * 0.4)],
+			{ "look": "stall_back" })
+		g._markers.append({ "id": "vendor_%d" % (i + 1), "pos": [x0 + 2.0, 0, zf + s * 2.1], "role": "ambient",
+			"soldier": "local_merchant", "face": [x0 + 2.0, 0, 0] })
 	g._marker("gate", [l - 1.0, 0, 0], "waypoint")
 	return _finish(g, place, Rect2(-l, -l, 2.0 * l, 2.0 * l))
 

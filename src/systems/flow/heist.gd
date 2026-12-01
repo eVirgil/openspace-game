@@ -256,6 +256,12 @@ static func targets(j: Dictionary) -> Array:
 	# front, or a station's Remnant deck, "station_<id>"); the port's, its desert's.
 	var pool: Array = j.get("targets", Story.OUTPOSTS)
 	var out: Array = pool.filter(func(o): return Territory.owner(str(o)) == want)
+	if want == Territory.REMNANT:
+		# Issue #941: the locals' crew is not sent at a place the Remnant's barracks
+		# still hold (clearing it would hand nothing over), while there is another.
+		var open := out.filter(func(o): return not Territory.locked(str(o)))
+		if not open.is_empty():
+			out = open
 	var hunted := str(WorldState.bounty_target().get("outpost", ""))
 	if out.size() > 1 and out.has(hunted):
 		out.erase(hunted)

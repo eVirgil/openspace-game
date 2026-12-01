@@ -14,7 +14,9 @@ const DT := 1.0 / 60.0
 func before_each() -> void:
 	WorldState.new_game(WorldState.FREEPLAY)
 	WorldState.time_of_day = "golden"
-	WorldState.set_flag("remnant_fleet_beaten")     # the locals hold the barracks
+	WorldState.set_flag("remnant_fleet_beaten")
+	WorldState.set_flag("cruiser_taken")
+	WorldState.set_flag("barracks_cleared")         # issue #941: the locals hold the barracks
 
 
 func after_each() -> void:

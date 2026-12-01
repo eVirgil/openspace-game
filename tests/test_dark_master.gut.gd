@@ -28,6 +28,19 @@ func _story_at_kill() -> void:
 	WorldState.on_cruiser_taken("General Test", CruiserHull.data().get("reward", {}))
 
 
+## Issue #941: the home barracks cleared for the locals (every trooper dead once
+## the cruiser has fallen).
+func _clear_barracks() -> void:
+	Territory.free_town()
+
+
+## An outpost the locals hold (issue #941: an older save's, or one taken after the
+## barracks fell; with the Remnant in the barracks no outpost can be taken now).
+func _held(id: String) -> void:
+	WorldState.control[id] = { "owner": Territory.LOCALS }
+	Territory._sync_flags()
+
+
 func _kill_barracks_guards() -> void:
 	for post in Territory.barracks_posts():
 		Territory.barracks_guard_died(str(post))
@@ -48,7 +61,7 @@ func test_the_generals_death_pays_saves_and_sends_you_back_to_oda() -> void:
 	assert_true(_saves.has("cruiser_taken"), "and saved on the spot")
 	assert_eq(Story.chapter(), "debrief")
 	assert_true(Story.remnant_gone(), "the fleet is beaten at the kill")
-	assert_eq(Territory.owner(Territory.BARRACKS), Territory.LOCALS, "the locals hold the barracks")
+	assert_eq(Territory.owner(Territory.BARRACKS), Territory.REMNANT, "issue #941: the barracks still to clear")
 	assert_eq(str(Objective.current().target), "npc:cantina_owner", "the arrow points at Oda")
 	var oda := Story.beat("cantina_owner")
 	assert_string_contains(str(oda.say), "dead")
@@ -170,23 +183,25 @@ func test_home_to_oda_without_meeting_him_and_the_offer_is_gone() -> void:
 
 func test_on_the_oath_he_takes_the_roof_whatever_outposts_the_locals_hold() -> void:
 	_story_at_kill()
-	Territory.take(str(Story.OUTPOSTS[0]))     # cleared on the way through the story
+	_held(str(Story.OUTPOSTS[0]))
 	DarkPact.join()
 	assert_false(DarkPact.on_roof(), "not while the locals hold the barracks")
 	_kill_barracks_guards()
 	assert_false(Territory.remnant_planet(), "the locals still hold an outpost")
 	assert_true(DarkPact.on_roof(), "the barracks are the Remnant's: he stands on the roof")
-	Territory.take(str(Story.OUTPOSTS[1]), true)   # one more runs short and falls (issue #425)
+	_held(str(Story.OUTPOSTS[1]))               # one more falls
 	assert_true(DarkPact.on_roof(), "and stays there")
 
 
 func test_in_free_roam_the_roof_needs_the_whole_planet() -> void:
 	WorldState.new_game(WorldState.FREEPLAY)
 	WorldState.on_cruiser_taken("General Test", CruiserHull.data().get("reward", {}))
+	assert_false(DarkPact.on_roof(), "not before the barracks have been cleared")
+	_clear_barracks()
 	_kill_barracks_guards()
 	assert_eq(Territory.owner(Territory.BARRACKS), Territory.REMNANT)
 	assert_true(DarkPact.on_roof())
-	Territory.take(str(Story.OUTPOSTS[0]))
+	_held(str(Story.OUTPOSTS[0]))
 	assert_false(DarkPact.on_roof(), "an outpost lost: not on the roof")
 
 
@@ -204,6 +219,7 @@ func test_killing_him_on_the_roof_while_sworn_turns_the_remnant() -> void:
 func test_without_the_oath_the_town_still_falls_to_a_hostile_remnant() -> void:
 	_story_at_kill()
 	DarkPact.refuse()
+	_clear_barracks()
 	_kill_barracks_guards()
 	assert_true(DarkPact.town_retaken())
 	assert_true(Story.remnant_hostile(), "they come back shooting")
@@ -211,12 +227,12 @@ func test_without_the_oath_the_town_still_falls_to_a_hostile_remnant() -> void:
 	assert_false(DarkPact.on_roof(), "the roof is his only on the oath, in a story save")
 
 
-func test_driving_them_off_every_outpost_gives_the_town_back() -> void:
+func test_clearing_the_barracks_again_gives_the_town_back() -> void:
 	_story_at_kill()
 	DarkPact.join()
 	_kill_barracks_guards()
-	for id in Story.OUTPOSTS:
-		Territory.take(str(id))
+	assert_true(Territory.locked(str(Story.OUTPOSTS[0])), "issue #941: the outposts wait on the barracks again")
+	_clear_barracks()
 	assert_eq(Territory.owner(Territory.BARRACKS), Territory.LOCALS)
 	assert_false(Territory.remnant_planet())
 
@@ -232,7 +248,8 @@ func test_free_roam_he_is_an_enemy_after_the_general() -> void:
 	assert_true(DarkPact.on_cruiser())
 	assert_true(DarkPact.hostile_at("cruiser"))
 	assert_false(DarkPact.offer_due(), "no offer")
-	assert_false(DarkPact.on_roof(), "the locals hold the barracks")
+	assert_false(DarkPact.on_roof(), "not before the barracks have been cleared")
+	_clear_barracks()
 	_kill_barracks_guards()
 	assert_true(Territory.remnant_planet())
 	assert_true(DarkPact.on_roof(), "the Remnant hold the planet: he is on the roof too")
@@ -544,11 +561,12 @@ func test_the_cantina_hears_about_him_and_the_barracks() -> void:
 	assert_false(heard.call().has("r_dark_master"))
 	WorldState.on_cruiser_taken("General Test", {})
 	assert_true(heard.call().has("r_dark_master"), "pilots talk about the one in black")
+	_clear_barracks()
 	_kill_barracks_guards()
 	assert_true(heard.call().has("r_town_retaken"))
 	assert_true(heard.call().has("r_dark_roof"), "the Remnant hold the planet: he's on the roof")
 	assert_false(heard.call().has("r_dark_master"), "the town news is bigger")
-	Territory.take(str(Story.OUTPOSTS[0]))
+	_held(str(Story.OUTPOSTS[0]))
 	assert_false(heard.call().has("r_dark_roof"), "an outpost lost: he's gone from the roof")
 	DarkPact.on_killed("cruiser")
 	assert_true(heard.call().has("r_dark_master_dead"))

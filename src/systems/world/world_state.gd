@@ -119,7 +119,7 @@ static func reset() -> void:
 	game_hours = 0.0
 	mode = FREEPLAY
 	quests = {}
-	control = {}
+	control = { Territory.CHAIN: 1 }      ## issue #941: a new game is on the chain (Territory.migrate)
 	heist = {}
 	map_waypoint = {}
 	objective_pin = ""
@@ -561,6 +561,9 @@ static func open_jobs(tier: String) -> Array:
 			continue                       # issue #310: one at a time, somewhere to hit
 		if kind == "field" and GameFlow.current_planet_id() != str(j.get("planet", "")):
 			continue                       # issue #880: the field's own jobs, on its own board
+		if kind == "field" and str(j.get("field_job", "")) == "clear" \
+				and Territory.outposts("field").all(func(o): return Territory.owner(str(o)) != Territory.REMNANT or Territory.locked(str(o))):
+			continue                       # issue #941: no rock to clear while the dock's barracks hold them all
 		var req: Dictionary = j.get("requires", {})
 		if away and kind in ["smuggle", "bounty"]:
 			req = req.duplicate()
@@ -1366,6 +1369,7 @@ static func from_save(d: Dictionary) -> void:
 	primary_ship = str(d.get("primary_ship", ""))
 	gear_fits = d.get("gear_fits", []).duplicate()
 	control = d.get("control", {}).duplicate(true)
+	Territory.migrate()        # issue #941: an older save keeps the barracks the locals held
 	heist = d.get("heist", {}).duplicate(true)
 	map_waypoint = d.get("map_waypoint", {}).duplicate()
 	objective_pin = str(d.get("objective_pin", ""))

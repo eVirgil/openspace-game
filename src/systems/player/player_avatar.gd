@@ -569,6 +569,11 @@ func animate(dt: float, inp: Dictionary) -> void:
 	var blade := _blade_deg()
 	if blade != 0.0:
 		twist -= blade * ready_up
+	# The player's own run, sprint and stance (BodyAnimator.player), for this player
+	# and for the LAN players drawn with this avatar; free hands turned in on the
+	# rigged skin, except from the eye, where FpvArms draws its own.
+	anim.player = true
+	anim.skin_hands = skin != null and not first_person
 	var out := anim.step(dt, {
 		"speed": speed, "move_local": move_local, "grounded": inp.get("grounded", true),
 		"vy": vel.y, "crouch": inp.get("crouch", false), "sprint": inp.get("sprint", false),
