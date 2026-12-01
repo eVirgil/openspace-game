@@ -614,6 +614,14 @@
       "parts": {
         "player": {
           "mesh": "player_torso",
+          "note": "The swaps colour the trousers and hat band (legs and head). The paint zones colour the coat: on the torso mesh only, the dark leather above the wrists (max_l keeps the holster and shirt out, the box keeps the gloves out) and the shirt down the front, so each colour is a jacket and shirt of its own for the garment merchant to sell.",
+          "paint": {
+            "mesh": "player_torso",
+            "zones": [
+              {"box": [[-1, 0.0, -1], [1, 1, 1]], "not": [{"box": [[-0.13, 0.0, 0.0], [0.13, 0.52, 1]]}], "max_l": 0.2, "colors": {"rust": "#4a1e12", "sand": "#6a5236", "olive": "#2a3018", "dusk": "#141c30", "black": "#0e0e10", "ivory": "#8c8678", "teal": "#0f3432"}, "feather": 0.01, "detail": 0.9},
+              {"box": [[-0.13, 0.0, 0.0], [0.13, 0.52, 1]], "min_l": 0.1, "colors": {"rust": "#c4b490", "sand": "#dcd6c8", "olive": "#6e6044", "dusk": "#7a5420", "black": "#3e0e0e", "ivory": "#1e1e22", "teal": "#d4d0c4"}, "feather": 0.01, "detail": 0.9}
+            ]
+          },
           "tol": 0.15,
           "min_l": 0.12,
           "variants": {
@@ -651,6 +659,16 @@
                 0.6,
                 0.0
               ]
+            },
+            "ivory": {
+              "#685a40": "#3a3a3e",
+              "#165d5a": [
+                "#d8d0bc",
+                0.6
+              ]
+            },
+            "teal": {
+              "#685a40": "#5a4632"
             }
           }
         },

@@ -6,7 +6,8 @@
     "snowy": { "words": "snow frosted plaster", "accent": "ice", "snow": true, "note": "White walls under snow, ice-blue trim, snow drifts instead of sand." },
     "pastel": { "words": "pastel plaster", "palette": ["pink", "mint", "lavender", "peach", "sky", "butter"], "note": "Every building a different soft colour." },
     "red_rock": { "words": "deep weathered redrock stone", "accent": "amber", "note": "Issue #875: the red world's towns (port_red), all of them built of the planet's own dark red rock (its type's rock_a), weathered, with amber trim." },
-    "favela_rust": {"words": "rusty metal", "accent": "rust", "palette": ["#7a3e22", "#5a4a3e", "#8a5a32", "#4a5a5e", "#6a2e22", "#7a6a4a", "#3e4a52"], "note": "Issue #879: the tide world's town (port_tide): the station favela's grimy painted metals (content/core/stations/dark_station.json, its favela floor's paints) lifted a step so they read in sunlight, every building a different one, all rusted (the rusty finish's dirt) with rust trim."}
+    "favela_rust": {"words": "rusty metal", "accent": "rust", "palette": ["#7a3e22", "#5a4a3e", "#8a5a32", "#4a5a5e", "#6a2e22", "#7a6a4a", "#3e4a52"], "note": "Issue #879: the tide world's town (port_tide): the station favela's grimy painted metals (content/core/stations/dark_station.json, its favela floor's paints) lifted a step so they read in sunlight, every building a different one, all rusted (the rusty finish's dirt) with rust trim."},
+    "salvage_hazard": {"words": "weathered steel metal with yellow trim", "accent": "yellow", "palette": ["#6a4a36", "#4e4a44", "#7a5634", "#3e4448", "#5e3a2a", "#6e6248"], "note": "Issue #949: the field's dock station (scatter_field): salvage plates off the wrecks, every building a different scrap of hull, rust-brown and gunmetal, with hazard yellow trim and bands."}
   },
   "colors": {
     "red": "#b8322a", "crimson": "#9e1b32", "scarlet": "#d0312d", "maroon": "#6b1e1e", "orange": "#d9772b",

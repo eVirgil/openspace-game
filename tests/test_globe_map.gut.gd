@@ -130,6 +130,13 @@ func test_off_planet_kinds_have_icons() -> void:
 		assert_true(pins.has(kind), "an icon for " + kind)
 
 
+## Issue #941: an outpost the locals held in a save from before the chain (the
+## barracks still the Remnant's, so its hold runs down).
+func _old_hold(id: String) -> void:
+	WorldState.control[id] = { "owner": Territory.LOCALS, "hold": Territory.n("hold_s", 900.0) }
+	Territory._sync_flags()
+
+
 func test_pins_say_who_holds_the_outposts_and_the_port() -> void:
 	WorldState.new_game(WorldState.FREEPLAY)
 	var home := _home()
@@ -138,7 +145,7 @@ func test_pins_say_who_holds_the_outposts_and_the_port() -> void:
 	assert_eq(str(pins.port.owner), Territory.REMNANT)
 	assert_eq(GlobeView.pin_look(pins.remnant_outpost_near).color, GlobeMap.look().roles.hostile, "not recoloured: the Remnant's red")
 	assert_false(pins.droid_post_wash.has("owner"), "only what Territory holds")
-	Territory.take("remnant_outpost_near")
+	_old_hold("remnant_outpost_near")
 	pins = _by_id(GlobeMap.pins(home.world, home))
 	var near: Dictionary = pins.remnant_outpost_near
 	assert_eq(str(near.owner), Territory.LOCALS)
@@ -152,7 +159,7 @@ func test_pins_say_who_holds_the_outposts_and_the_port() -> void:
 func test_a_short_hold_shows_and_the_town_goes_green() -> void:
 	WorldState.new_game(WorldState.FREEPLAY)
 	var home := _home()
-	Territory.take("remnant_outpost_near")
+	_old_hold("remnant_outpost_near")
 	Territory.tick(Territory.n("hold_s", 900.0) - Territory.n("supply_warn_s", 420.0) + 1.0)
 	var pins := _by_id(GlobeMap.pins(home.world, home))
 	assert_false(pins.remnant_outpost_near.short, "not shown until you take the supply job")
@@ -163,9 +170,9 @@ func test_a_short_hold_shows_and_the_town_goes_green() -> void:
 	assert_eq(GlobeView.pin_look(pins.remnant_outpost_near).color, GlobeMap.look().owners.short)
 	assert_string_contains(str(pins.remnant_outpost_near.status), "Resupply needed")
 	assert_between(float(pins.remnant_outpost_near.hold), 0.0, 0.5, "the ring has drained past half")
-	WorldState.set_flag("remnant_fleet_beaten")
+	WorldState.set_flag("barracks_cleared")
 	pins = _by_id(GlobeMap.pins(home.world, home))
-	assert_eq(str(pins.port.owner), Territory.LOCALS, "the barracks are the locals' once the fleet is beaten")
+	assert_eq(str(pins.port.owner), Territory.LOCALS, "the barracks are the locals' once cleared")
 	assert_eq(GlobeView.pin_look(pins.port).color, GlobeMap.look().owners.locals)
 
 

@@ -76,6 +76,7 @@ var ground: WorldGround
 var cfg: Dictionary = {}
 var labels: Dictionary = {}
 var menu: DroidMenu
+var shop: TalkCard               ## issue #951: the merchant's stall and upgrades (the hold stays on menu)
 var companions: Dictionary = {}     ## uid -> DroidUnit (yours, following)
 const HOLD_ICON := "res://assets/ui/menu_icons/droid.svg"         ## the hold menu's "In the droid" heading
 const BACKPACK_ICON := "res://assets/ui/menu_icons/backpack.svg"  ## and its "In your backpack" heading
@@ -123,6 +124,8 @@ func _ready() -> void:
 	rng.randomize()
 	menu = DroidMenu.new()
 	add_child(menu)
+	shop = TalkCard.new()
+	add_child(shop)
 	if gear != null and gear.ground_at.is_valid():
 		ground_at = gear.ground_at
 	if ground == null and demo != null and "pilot" in demo and demo.pilot != null:
@@ -260,7 +263,7 @@ func _exit_tree() -> void:
 
 
 func _tick_focus() -> void:
-	if menu.is_open():
+	if menu.is_open() or shop.is_open():
 		return
 	if _was_locked:
 		player.locked = false
@@ -366,8 +369,8 @@ func _select_vendor(site: int) -> void:
 	vendor_face = vendor_sites[site].face
 
 
-func _open_menu(title: String, opts: Array, pick: Callable, keep_cursor := false) -> void:
-	menu.open(title, opts, pick, "", keep_cursor)
+func _open_menu(title: String, opts: Array, pick: Callable, keep_cursor := false, on: DroidMenu = null) -> void:
+	(on if on != null else menu).open(title, opts, pick, "", keep_cursor)
 	if not player.locked:
 		player.locked = true
 		_was_locked = true
@@ -411,9 +414,9 @@ func _at_post() -> bool:
 func _open_trade(site: int, keep_cursor := false) -> void:
 	var title := _l("menu_trade") % [_vendor_label(site), WorldState.credits, roster().owned.size(), DroidRoster.max_owned()]
 	if keep_cursor:
-		menu.open(title, trade_options(), _on_trade.bind(site), "", true)
+		shop.open(title, trade_options(), _on_trade.bind(site), "", true)
 	else:
-		_open_menu(title, trade_options(), _on_trade.bind(site))
+		_open_menu(title, trade_options(), _on_trade.bind(site), false, shop)
 
 
 ## A buy or a sale leaves the stall open (Esc walks away).
@@ -464,7 +467,7 @@ func open_upgrades() -> void:
 			# Buy another without walking off and back. With none left the menu just
 			# closes: "nothing to upgrade" would wipe the fitted toast and its tip.
 			if upgrade(int(parts[1]), parts[2]) == "upgraded" and not upgrade_options().is_empty():
-				open_upgrades())
+				open_upgrades(), false, shop)
 
 
 ## Fit the next level of `key` to droid `uid`. Returns "upgraded", "cant_afford",

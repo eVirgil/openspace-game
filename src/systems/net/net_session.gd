@@ -261,6 +261,32 @@ static func others() -> Array:
 	return out
 
 
+## Issue #942: the other players by the star system they are in (the galaxy map):
+## { system id: [names] }, from the planet each last said they were on (on foot, in
+## a ship or riding).
+static func systems_of_others() -> Dictionary:
+	var out: Dictionary = {}
+	if not active():
+		return out
+	var me := int(link.my_id()) if link.has_method("my_id") else 0
+	for id in link.roster:
+		if int(id) == me:
+			continue
+		var planet := ""
+		for heard in [link.states, link.ships, link.rides]:
+			var pk = heard.get(id, {})
+			if pk is Dictionary and str(pk.get("planet", "")) != "":
+				planet = str(pk.planet)
+				break
+		if planet == "":
+			continue
+		var sys := PlanetGen.system_of(planet)
+		if not out.has(sys):
+			out[sys] = []
+		out[sys].append(str(link.roster[id].get("name", "")))
+	return out
+
+
 ## Where the players the host's game runs people for stand: `p` (your own player),
 ## and on the host every guest here too (on foot, else their ship). The outposts,
 ## ranches and mountain towns wake their people by the nearest one, so a guest

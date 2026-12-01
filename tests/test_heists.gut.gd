@@ -2,7 +2,9 @@ extends GutTest
 ## Issue #310: heists on the board. The locals' (Oda, the fence, Skrugs, T-89) on
 ## an outpost the Remnant hold; the general's (free roam only) on one the locals
 ## hold, not while Remnant standing is hostile. One at a time; take, hack and pay
-## pays the stash less the crew's cut, on each side.
+## pays the stash less the crew's cut, on each side. Issue #941: an outpost changes
+## hands only once the cruiser has fallen and the barracks are cleared, so the free
+## roam games here start with the home chain open (_open_home).
 
 const CARDS := {
 	"cantina_owner": "res://content/core/npcs/cantina_owner_card.json",
@@ -18,10 +20,18 @@ func before_each() -> void:
 	WorldState.mode = WorldState.FREEPLAY
 	WorldState.story = { "chapter": "free", "told": true }      # a new free roam game's (new_game)
 	GameFlow.planet_id = ""
+	_open_home()
 
 
 func after_each() -> void:
 	WorldState.reset()
+
+
+## Issue #941: the home cruiser down and the home barracks cleared (the flags
+## Territory reads), so the home outposts can change hands.
+func _open_home() -> void:
+	WorldState.set_flag("cruiser_taken")
+	WorldState.set_flag("barracks_cleared")
 
 
 ## Who of CARDS has `job` among the jobs they would offer now.
@@ -52,7 +62,7 @@ func test_who_offers_a_heist_in_free_roam() -> void:
 func test_story_save_locals_only() -> void:
 	WorldState.mode = WorldState.STORY
 	WorldState.story = { "chapter": "smuggle_1", "told": true }
-	Territory.take("remnant_outpost_mid")
+	Territory.take("remnant_outpost_mid")         # (the chain open: before_each)
 	WorldState.standing["imperial_remnant"] = 0
 	assert_eq(_givers(Heist.LOCALS_JOB), [], "not before the story reaches it")
 	assert_eq(_givers(Heist.REMNANT_JOB), [], "never the general in a story save")
@@ -158,14 +168,14 @@ func _story_heist(kill_all: bool) -> String:
 	if kill_all:
 		assert_eq(Territory.owner(id), Territory.REMNANT, "paid, but not handed over till you are well away")
 		assert_true(Heist.handover_due(id))
-		assert_true(Heist.hand_over(id), "well away: it changes hands")
+		assert_true(Heist.hand_over(id), "well away: its hand-over is done with")
 	assert_false(Heist.handover_due(id))
 	return id
 
 
 func test_story_heist_then_bounty_whatever_you_killed() -> void:
 	var id := _story_heist(true)
-	assert_eq(Territory.owner(id), Territory.LOCALS, "killed them all: the locals have it")
+	assert_eq(Territory.owner(id), Territory.REMNANT, "issue #941: killed them all, but it waits on the barracks")
 	WorldState.job("j_bounty")             # Oda rolls the first contract
 	assert_ne(str(WorldState.bounty.get("outpost", "")), id, "the first bounty is another outpost")
 	id = _story_heist(false)
@@ -193,6 +203,7 @@ func test_the_wave_is_the_side_robbed_whoever_holds_it() -> void:
 ## back to the broken ridge, not a random outpost kilometres away.
 func test_story_first_heist_retry_goes_back() -> void:
 	WorldState.new_game(WorldState.STORY)
+	_open_home()                              # issue #941: else the locals cannot move in
 	Story.skip_to("droid_merchant")
 	for i in 3:
 		Story.on_droid_delivered()
