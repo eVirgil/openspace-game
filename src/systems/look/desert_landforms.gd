@@ -46,6 +46,7 @@ static var mesa_planet := ""
 ## the boulders' hulls by where they stand.
 static var _meshes := {}
 static var _shapes := {}
+static var _far := {}                  ## a rugged mountain's mesh -> its plain far mesh (issue #952)
 static var _boulder_hulls := {}
 
 
@@ -564,6 +565,8 @@ func _build_planet_mountains(terrain: PlanetTerrain, mats: LookMaterials, clear:
 		mi.material_override = mats.rock(gy, strata)
 		mi.transform = Transform3D(g.basis * Basis(Vector3.UP, float(pl.yaw)), g.origin - g.basis.y * float(pl.sink))
 		add_child(mi)
+		if made.far != null:
+			_far_swap(mi, made.far, float(p.get("rugged", {}).get("far_m", 600.0)))
 		if solid:
 			_solid_shape(mi, made.shape)
 		if p.has("tunnel") and not (m.get("lights", {}) as Dictionary).is_empty():
@@ -571,6 +574,22 @@ func _build_planet_mountains(terrain: PlanetTerrain, mats: LookMaterials, clear:
 		mesa_spots.append({ "map": map, "radius": radius, "height": float(p.height) })
 		drawn_ids[str(m.id)] = true
 		await StagedBuild.slice_of(st)
+
+
+## Issue #952: a rugged mountain is drawn rugged only near; past `far_m` its plain
+## mesh (today's rock, fewer triangles) stands in, a child with the same material.
+## No fade (that would draw both), a margin either side so it does not flicker.
+## At that range the rugged rock's pull is a pixel or so, so the swap is not seen.
+static func _far_swap(mi: MeshInstance3D, far: Mesh, far_m: float) -> void:
+	mi.visibility_range_end = far_m
+	mi.visibility_range_end_margin = 40.0
+	var fm := MeshInstance3D.new()
+	fm.name = "Far"
+	fm.mesh = far
+	fm.material_override = mi.material_override
+	fm.visibility_range_begin = far_m
+	fm.visibility_range_begin_margin = 40.0
+	mi.add_child(fm)
 
 
 ## A tunnel's runner lights: small glowing blocks low on both walls every
@@ -796,7 +815,7 @@ static func _mountain(p: Dictionary, k: int) -> Dictionary:
 	if not _meshes.has(job.key):
 		_take(job, _make(job))
 	var mesh: Mesh = _meshes[job.key]
-	return { "mesh": mesh, "shape": _shapes[mesh] }
+	return { "mesh": mesh, "shape": _shapes[mesh], "far": _far.get(mesh) }
 
 
 ## How far the sand dips under a spire's skirt below its centre (6 samples round
@@ -1374,6 +1393,8 @@ static func _mountains_made(d: Dictionary, sp: PlanetSphere, have: Dictionary) -
 static func _take(job: Dictionary, made: Dictionary) -> void:
 	var mesh := LookMeshKit.mesh_of(made.arrays)
 	_meshes[job.key] = mesh
+	if made.has("far"):
+		_far[mesh] = LookMeshKit.mesh_of(made.far)
 	if bool(job.get("boulder", false)):
 		_boulder_verts = made.faces
 	elif not (made.faces as PackedVector3Array).is_empty():

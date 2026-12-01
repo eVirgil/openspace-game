@@ -1205,7 +1205,11 @@ static func _stamp_owner(pin: Dictionary, place: String) -> void:
 	pin["short"] = is_short
 	pin["hold"] = Territory.hold_frac(place)
 	pin["status"] = ""
+	pin["waits_on"] = Territory.waits_on(place)
 	if who != Territory.LOCALS:
+		if str(pin.waits_on) != "":         # issue #941: locked, waiting on the cruiser or the barracks
+			pin["status"] = Territory.line("waits_" + str(pin.waits_on))
+			return
 		if float(pin.hold) >= 0.0:         # issue #425: the Remnant cut off, on a clock
 			var rleft := int(maxf(0.0, Territory.hold_left(place)))
 			pin["status"] = (line("short") if is_short else line("remnant_held_for")) % [rleft / 60, rleft % 60]

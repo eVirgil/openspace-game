@@ -138,7 +138,8 @@ func build(st: StagedBuild = null) -> void:
 	set_physics_process(false)
 	var cc: CoreContent = CoreContent.shared()
 	var world: Dictionary = demo.world if "world" in demo and not demo.world.is_empty() else cc.world_for_town("port_town")
-	card = NpcBrain._read(CARD_PATH)
+	# Issue #940: Skrugs at home; anywhere else a seller of this planet's own.
+	card = SpeederSeller.card_for(demo.planet if "planet" in demo else {})
 	for lm in world.get("landmarks", []):
 		var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
 		if str(lm.get("id", "")) == LANDMARK:
@@ -203,6 +204,11 @@ func _process(_dt: float) -> void:
 	set_process(waiting)
 
 
+## Issue #940: the seller's name (Skrugs at home, their own anywhere else).
+func seller() -> String:
+	return str(card.get("name", "Skrugs"))
+
+
 ## A point from the location file, in the world.
 func world_point(id: String) -> Vector3:
 	return _world(points.get(id, Vector3.ZERO))
@@ -242,7 +248,7 @@ func attach_host(h: ConversationHost) -> void:
 	if h == null or host == h:
 		return
 	host = h
-	var brain := NpcBrain.new(null, CARD_PATH)
+	var brain := NpcBrain.new(null, card if not card.is_empty() else NpcBrain._read(CARD_PATH))
 	spot = TalkSpot.new(brain, skrugs, world_point("customer"))
 	spot.radius = 2.2
 	spot.face_height = 1.55
@@ -264,7 +270,7 @@ func attach_host(h: ConversationHost) -> void:
 ## his garage does (free roam: the bench fits parts).
 func brief() -> Array:
 	var out: Array = []
-	var where := str(card.get("where", {}).get(location, ""))
+	var where := str(card.get("where", {}).get(location, card.get("where", {}).get("*", "")))   # issue #940: "*" anywhere
 	if where != "":
 		out.append(where)
 	var g := str(card.get("garage", {}).get("free" if shop != null else "story", ""))
@@ -337,7 +343,7 @@ func buy(model: String = "speeder") -> bool:
 	var sale := model_sale(model)
 	if sale.is_empty():
 		return false
-	if sell_speeder(model, "Someone bought a %s from Skrugs." % str(sale.get("name", "speeder")), "back_gate") == null:
+	if sell_speeder(model, "Someone bought a %s from %s." % [str(sale.get("name", "speeder")), seller()], "back_gate") == null:
 		return false
 	sales += 1
 	if spot != null:
@@ -496,7 +502,7 @@ func sell_stolen(s: SpeederNode, price: int) -> int:
 		s.dismount()
 	remove(s)
 	WorldState.credits += price
-	WorldState.log_event("Skrugs bought a speeder with no questions asked.", "back_gate")
+	WorldState.log_event("%s bought a speeder with no questions asked." % seller(), "back_gate")
 	return price
 
 
@@ -1311,7 +1317,7 @@ func _build_skrugs() -> void:
 		skrugs = MerchantNPC.new(kit, "local", RED)
 	else:
 		skrugs = MerchantNPC.new(null)
-	skrugs.name = "Skrugs"
+	skrugs.name = seller().validate_node_name()     # issue #940: their own name off the home port
 	add_child(skrugs)
 	skrugs.global_position = at
 	skrugs.rotation.y = atan2(face.x - at.x, face.z - at.z)

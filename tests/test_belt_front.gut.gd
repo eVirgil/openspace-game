@@ -4,6 +4,8 @@ extends GutTest
 ## barracks), the barracks stop the skimmer outposts' clocks. Before that a skimmer
 ## the locals take runs on the home world's clock, a supply run fills it, and when it
 ## runs out the Remnant have it back; after, they keep it, and the Remnant's run down.
+## Issue #941: a skimmer is taken only once the deck is the locals', so the clock
+## tests hold one the way a save from before the chain does (_old_hold).
 
 const F := "belt"
 const EAST := "station_skimmer_east"
@@ -28,6 +30,13 @@ func _barracks_to_locals() -> void:
 	WorldState.control[DECK] = { "owner": Territory.LOCALS }
 
 
+## A skimmer (or a desert outpost) the locals held in a save from before issue
+## #941's chain: the deck still the Remnant's, so its hold runs down.
+func _old_hold(id: String) -> void:
+	WorldState.control[id] = { "owner": Territory.LOCALS, "hold": Territory.n("hold_s", 900.0) }
+	Territory._sync_flags()
+
+
 func test_the_front_is_the_belts() -> void:
 	assert_eq(Territory.front_for_planet("ringed_giant"), F, "the giant's front")
 	assert_eq(Territory.outposts(F), [EAST, NW, SW], "its three skimmers")
@@ -41,14 +50,17 @@ func test_the_front_is_the_belts() -> void:
 
 func test_the_belt_cruiser_locks_the_barracks() -> void:
 	assert_true(Territory.station_locked(DECK), "the cruiser stands: clearing the deck hands nothing over")
-	assert_false(Territory.station_locked(EAST), "the skimmers are not locked")
-	assert_false(Territory.locked(EAST), "a skimmer can be cleared any time")
+	assert_true(Territory.station_locked(EAST), "issue #941: the skimmers wait on the deck")
+	assert_true(Territory.locked(EAST))
 	WorldState.set_flag("belt_cruiser_taken")
 	assert_false(Territory.station_locked(DECK), "the cruiser fallen, the deck can be taken")
+	assert_true(Territory.locked(EAST), "the skimmers still wait on the deck")
+	_barracks_to_locals()
+	assert_false(Territory.locked(EAST), "the deck the locals': a skimmer can be cleared")
 
 
 func test_a_skimmer_runs_on_the_home_worlds_clock_till_the_barracks_fall() -> void:
-	Territory.take(EAST)
+	_old_hold(EAST)
 	assert_eq(Territory.owner(EAST), Territory.LOCALS)
 	assert_almost_eq(Territory.hold_left(EAST), Territory.n("hold_s", 0.0), 0.01, "a full hold")
 	assert_true(Territory.locals_clocked(F))
@@ -64,7 +76,7 @@ func test_a_skimmer_runs_on_the_home_worlds_clock_till_the_barracks_fall() -> vo
 
 
 func test_a_supply_run_fills_a_skimmers_clock() -> void:
-	Territory.take(EAST)
+	_old_hold(EAST)
 	Territory.tick(Territory.n("hold_s", 0.0) - 100.0)
 	GameFlow.planet_id = "ringed_giant"
 	assert_true(Territory.start_supply(), "the station city's supply job")
@@ -78,7 +90,7 @@ func test_a_supply_run_fills_a_skimmers_clock() -> void:
 
 
 func test_the_locals_guards_dying_hands_it_back_on_the_next_tick() -> void:
-	Territory.take(EAST)
+	_old_hold(EAST)
 	Territory.guards_lost(EAST)
 	assert_eq(Territory.owner(EAST), Territory.LOCALS, "still theirs this tick")
 	Territory.tick(1.0)
@@ -86,8 +98,8 @@ func test_the_locals_guards_dying_hands_it_back_on_the_next_tick() -> void:
 
 
 func test_with_the_barracks_theirs_the_locals_keep_what_they_hold() -> void:
-	Territory.take(EAST)
 	_barracks_to_locals()
+	Territory.take(EAST)
 	assert_false(Territory.locals_clocked(F), "the clocks stop")
 	assert_lt(Territory.hold_frac(EAST), 0.0, "no clock on the map")
 	WorldState.control[EAST].hold = 1.0
@@ -111,6 +123,7 @@ func test_with_the_barracks_theirs_the_remnants_skimmers_run_short_and_give_up()
 
 
 func test_holding_all_three_drives_the_remnant_off_the_belt() -> void:
+	_barracks_to_locals()
 	for id in Territory.outposts(F):
 		Territory.take(id)
 	assert_true(Territory.driven_off(F))
@@ -129,19 +142,19 @@ func test_losing_the_barracks_starts_the_clocks_again() -> void:
 
 
 func test_the_home_fronts_rules_are_unchanged() -> void:
-	assert_true(Territory.locals_clocked(), "the port's locals are on a clock before the cruiser")
-	Territory.take("remnant_outpost_near")
+	assert_true(Territory.locals_clocked(), "the port's locals are on a clock while the Remnant hold the barracks")
+	_old_hold("remnant_outpost_near")
 	assert_almost_eq(Territory.hold_left("remnant_outpost_near"), Territory.n("hold_s", 0.0), 0.01)
 	assert_false(Territory.short("barracks"), "the barracks are never short")
 	assert_false(Territory.clocked_by_barracks("moon"))
 	assert_false(Territory.clocked_by_barracks("lava_moon"))
-	assert_true(Territory.locked("remnant_outpost_lava_basalt"), "the lava moon's outposts still answer to the belt cruiser")
+	assert_true(Territory.locked("remnant_outpost_lava_basalt"), "the lava moon's outposts answer to its barracks")
 
 
 # ------------------------------------------------------------------ the supply run at the station city (issue #886)
 
 func _short_skimmer() -> void:
-	Territory.take(EAST)
+	_old_hold(EAST)
 	Territory.tick(Territory.n("hold_s", 0.0) - Territory.n("supply_warn_s", 0.0) + 1.0)
 
 
@@ -168,8 +181,8 @@ func test_the_ports_oda_keeps_to_the_desert() -> void:
 
 
 func test_each_cantina_sends_you_to_its_own_planets_outpost() -> void:
-	Territory.take("remnant_outpost_near")
-	Territory.take(EAST)
+	_old_hold("remnant_outpost_near")
+	_old_hold(EAST)
 	Territory.tick(Territory.n("hold_s", 0.0) - Territory.n("supply_warn_s", 0.0) + 1.0)
 	GameFlow.planet_id = ""
 	assert_eq(Territory.supply_target(), "remnant_outpost_near", "the port's Oda: the desert outpost")

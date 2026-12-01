@@ -14,18 +14,28 @@ extends RefCounted
 ## player's head), else "<piece>_<colour>". No colour is the piece's own texture.
 ##
 ## Issue #200: a story save is locked to the smuggler. Only the archetype's own
-## pieces (its model's "parts") can be worn there; the colours stay free.
+## pieces (its model's "parts") can be worn there, plus the pieces of the outfits
+## bought from the garment merchant (issue #910); the colours stay free.
 ##
 ## In free roam a piece in the model's "locked" ({ piece: item id }) can not be
 ## worn until the player has had that item (the guard's armour: the quantonium
 ## armour). Then every part and colour of it is open, for good (a flag), even
 ## once the item is sold.
+##
+## Issue #910: the garment merchant (content/core/vendors/garment_merchant.json)
+## sells whole outfits. One bought is the player's for good (OWNED_FLAG), and in
+## a story save its pieces open too, every colour of them: the smuggler's own
+## pieces plus the owned outfits' are what a story save can wear. Never the
+## guard's: the merchant does not sell them, so they stay the armour's.
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 
 const ARCHETYPE := "player_smuggler"
 const PARTS := ["head", "torso", "legs"]
 const UNLOCK_FLAG := "outfit_unlocked_%s"   ## WorldState flag: a locked piece the player has opened
+const OWNED_FLAG := "outfit_owned_%s"       ## issue #910: WorldState flag: an outfit bought from the garment merchant
+const GARMENT_VENDOR := "garment_merchant"  ## issue #910: whose "outfits" these are
+const OWN_CLOTHES := "smuggler"             ## issue #910: your own clothes in the outfit lists (always yours, {} = the archetype's)
 static var save_path := ""         ## "" = the save being played's (SaveSlots); tests point this elsewhere
 static var _catalog: Dictionary = {}
 
@@ -41,6 +51,10 @@ static func catalog() -> Dictionary:
 	var scene: Node = (load(scene_path) as PackedScene).instantiate()
 	var pattern := str(model.get("colors", ""))
 	var files := ResourceLoader.list_directory(pattern.get_base_dir()) if pattern.contains("%s") else PackedStringArray()
+	var all_pieces := {}
+	for part in PARTS:
+		for mi in scene.find_children("*_" + part, "MeshInstance3D", true, false):
+			all_pieces[String(mi.name).trim_suffix("_" + part)] = true
 	for part in PARTS:
 		var names: Array = []
 		for choice in model.get("parts", {}).get(part, []):
@@ -52,28 +66,120 @@ static func catalog() -> Dictionary:
 		var pieces := {}
 		for piece in names:
 			if scene.find_child("%s_%s" % [piece, part], true, false) != null:
-				pieces[piece] = _colors(files, pattern.get_file(), piece, part)
+				pieces[piece] = _colors(files, pattern.get_file(), piece, part, all_pieces)
 		_catalog[part] = pieces
 	scene.free()
 	return _catalog
 
 
 ## What can be picked in this save: the catalog without the pieces still locked,
-## or in a story save only the archetype's own pieces. `locks` false leaves the
+## or in a story save only the archetype's own pieces and the owned outfits' ones. `locks` false leaves the
 ## locks out (another player's outfit, heard over the network: theirs to open).
 static func pickable(locks := true) -> Dictionary:
 	if not WorldState.story_mode() and not locks:
 		return catalog()
 	var model := _model()
 	var own: Dictionary = model.get("parts", {})
+	var bought := _owned_pieces() if WorldState.story_mode() else {}
 	var out := {}
 	for part in catalog():
 		var names: Array = (own.get(part, []) as Array).map(func(c): return split(str(c))[0])
+		names += bought.get(part, [])
 		var pieces := {}
 		for piece in catalog()[part]:
 			if (names.has(piece) if WorldState.story_mode() else unlocked(piece, model)):
 				pieces[piece] = catalog()[part][piece]
 		out[part] = pieces
+	return out
+
+
+# ------------------------------------------------------------------ the garment merchant (issue #910)
+
+## The outfits the garment merchant sells: [{ id, name, price, outfit }].
+static func shop_outfits() -> Array:
+	return CoreContent.shared().get_vendor(GARMENT_VENDOR).get("outfits", [])
+
+
+static func shop_outfit(id: String) -> Dictionary:
+	for o in shop_outfits():
+		if str(o.get("id", "")) == id:
+			return o
+	return {}
+
+
+## Your own clothes, as an outfit entry: free, always owned, the archetype's look.
+static func own_clothes() -> Dictionary:
+	var name := str(CoreContent.shared().get_vendor(GARMENT_VENDOR).get("own_clothes", "Your own clothes"))
+	return { "id": OWN_CLOTHES, "name": name, "price": 0, "outfit": {} }
+
+
+static func owned(id: String) -> bool:
+	return id == OWN_CLOTHES or WorldState.has_flag(OWNED_FLAG % id)
+
+
+## What you can change into: your own clothes first, then every outfit bought, in
+## the merchant's order. The settings' Outfits row and his Change page.
+static func owned_outfits() -> Array:
+	var out: Array = [own_clothes()]
+	for o in shop_outfits():
+		if owned(str(o.get("id", ""))):
+			out.append(o)
+	return out
+
+
+## The owned outfit `worn` is (an outfit as the avatar wears it, every part filled
+## in), or "" when it is none of them as bought (colours changed in the builder).
+static func worn_id(worn: Dictionary) -> String:
+	var have := _filled(worn)
+	for o in owned_outfits():
+		if _filled(o.get("outfit", {})) == have:
+			return str(o.id)
+	return ""
+
+
+## An outfit with every part named: a part left out is the archetype's own piece.
+static func _filled(o: Dictionary) -> Dictionary:
+	var out := {}
+	var own: Dictionary = _model().get("parts", {})
+	for part in PARTS:
+		var dflt := str((own.get(part, [""]) as Array)[0]) if not (own.get(part, []) as Array).is_empty() else ""
+		out[part] = str(o.get(part, dflt))
+	return out
+
+
+## Buy outfit `id` from the merchant: the credits go and it is yours for good.
+## "bought", "owned" (already yours), "cant_afford" or "" (he does not sell it).
+## The first one bought is the story's "outfit_bought" (the "Get new clothes" quest).
+static func buy(id: String) -> String:
+	var o := shop_outfit(id)
+	if o.is_empty():
+		return ""
+	if owned(id):
+		return "owned"
+	var price := int(o.get("price", 0))
+	if WorldState.credits < price:
+		return "cant_afford"
+	WorldState.credits -= price
+	WorldState.set_flag(OWNED_FLAG % id)
+	Story.event("outfit_bought")
+	return "bought"
+
+
+## Every piece of every owned outfit, by part: { part: [piece, ...] }.
+static func _owned_pieces() -> Dictionary:
+	var out := {}
+	for o in shop_outfits():
+		if not owned(str(o.get("id", ""))):
+			continue
+		var fit: Dictionary = o.get("outfit", {})
+		for part in fit:
+			var piece := str(split(str(fit[part]))[0])
+			if piece == "guard":
+				continue            # never the armour's pieces, whatever the file says
+			if not out.has(part):
+				out[part] = []
+			if not (out[part] as Array).has(piece):
+				out[part].append(piece)
 	return out
 
 
@@ -110,8 +216,11 @@ static func _model() -> Dictionary:
 
 
 ## The colours of a piece's part, from the texture file names (as _wear_outfit
-## looks them up: the part's own texture first, else the piece's).
-static func _colors(files: PackedStringArray, file_pattern: String, piece: String, part: String) -> Array:
+## looks them up: the part's own texture first, else the piece's). Issue #910: a
+## two-word colour ("local_worn_sand": the local's "worn_sand") counts too, unless
+## its first word is a part ("cantina_owner_legs_teal"), makes another piece's name
+## ("nomad_crest_teal" is the crest's) or it is a surface map ("..._orm").
+static func _colors(files: PackedStringArray, file_pattern: String, piece: String, part: String, pieces: Dictionary = {}) -> Array:
 	var head := file_pattern.get_slice("%s", 0)
 	var tail := file_pattern.get_slice("%s", 1)
 	var own: Array = []
@@ -122,8 +231,12 @@ static func _colors(files: PackedStringArray, file_pattern: String, piece: Strin
 		var stem := f.trim_prefix(head).trim_suffix(tail)
 		if stem.begins_with("%s_%s_" % [piece, part]):
 			own.append(stem.trim_prefix("%s_%s_" % [piece, part]))
-		elif stem.begins_with(piece + "_") and not stem.trim_prefix(piece + "_").contains("_"):
-			shared.append(stem.trim_prefix(piece + "_"))
+		elif stem.begins_with(piece + "_"):
+			var rest := stem.trim_prefix(piece + "_")
+			var first := rest.get_slice("_", 0)
+			if not rest.contains("_") or not (PARTS.has(first) or pieces.has(piece + "_" + first) \
+					or rest.ends_with("orm") or first == "paint"):
+				shared.append(rest)
 	var out := own if not own.is_empty() else shared
 	out.sort()
 	return out

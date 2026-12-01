@@ -93,7 +93,7 @@ const CELL := 24.0                      ## px: the layout grid's cells
 ## out in the world, then a town's or a ranch's stops, then the rock.
 const PLACE_ORDER := ["port", "station", "home_ranch", "remnant_outpost", "village", "outpost", "barge", "droid_merchant_outpost",
 	"mechanic", "speeder_stall", "post", "race", "wreck", "camp", "bay", "barracks", "homes", "dome", "speeders"]
-const STOP_ORDER := ["cantina", "cantina_owner", "barracks", "ship_dealer", "droids", "food", "gear", "fence", "keeper", "free_stall"]
+const STOP_ORDER := ["cantina", "cantina_owner", "barracks", "ship_dealer", "droids", "food", "gear", "fence", "garment", "keeper", "free_stall"]
 
 var _press := Vector2.INF
 var _dragged := false

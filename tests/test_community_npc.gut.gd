@@ -152,8 +152,8 @@ func test_the_port_has_eight_free_stalls() -> void:
 	var cc := CoreContent.new()
 	cc.load_from()
 	var free := CommunityNpc.free_stalls(town, "port_town", cc)
-	assert_eq(free.size(), 8, "vendor_5 to vendor_12: the merchants with nothing to sell")
-	for used in ["vendor_1", "vendor_2", "vendor_3", "vendor_4"]:
+	assert_eq(free.size(), 8, "vendor_6 to vendor_13: the merchants with nothing to sell")
+	for used in ["vendor_1", "vendor_2", "vendor_3", "vendor_4", "vendor_5"]:
 		assert_does_not_have(free, used, "%s is a vendor's" % used)
 	assert_eq(CommunityNpc.free_stalls(town, "moon_town", cc), [], "V1: the port only")
 

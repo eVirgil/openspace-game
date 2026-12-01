@@ -66,13 +66,13 @@ func test_every_local_has_a_locals_profile() -> void:
 			standing += 1
 			assert_true(m.has("face"), "%s stands at a spot facing something" % m.id)
 	assert_eq(walkers, 15, "the houses', the market's and the club's walkers")
-	assert_eq(keepers, 12, "eleven merchants and the fence")
+	assert_eq(keepers, 13, "eleven merchants, (#910) the garment merchant and the fence")
 	assert_eq(standing, 17, "patrons, the band and the dock workers")
 
 
 ## A stall keeper: a merchant or the fence.
 func _keeper(m: Dictionary) -> bool:
-	return str(m.get("soldier", "")) in ["local_merchant", "local_fence"]
+	return str(m.get("soldier", "")) in ["local_merchant", "garment_merchant", "local_fence"]
 
 
 func test_every_vendor_has_a_keeper() -> void:
@@ -117,7 +117,7 @@ func test_stalls_face_each_other() -> void:
 				back = true
 		assert_true(counter, "%s has a counter in front" % m.id)
 		assert_true(back, "%s has a back panel behind" % m.id)
-	assert_eq(keepers, 12, "every keeper checked")
+	assert_eq(keepers, 13, "every keeper checked (#910: with the garment merchant)")
 
 
 # ------------------------------------------------------------------ trace
@@ -129,8 +129,8 @@ func test_trace_ran_clean() -> void:
 
 
 func test_locals_go_about_their_day() -> void:
-	assert_eq(int(_f("STROLL_LOCALS")), 41)
-	assert_eq(int(_f("STROLL_MERCHANTS")), 12, "eleven merchants and the fence")
+	assert_eq(int(_f("STROLL_LOCALS")), 42, "(#910) the garment merchant is one more")
+	assert_eq(int(_f("STROLL_MERCHANTS")), 13, "eleven merchants, (#910) the garment merchant and the fence")
 	assert_eq(int(_f("STROLL_GARRISON_LOCALS")), 0, "the garrison is still just the troopers")
 	assert_eq(int(_f("STROLL_WALKED")), int(_f("STROLL_PATROLLERS")), "every walker walked its loop")
 	assert_gte(int(_f("STROLL_PATROLLERS")), 5)

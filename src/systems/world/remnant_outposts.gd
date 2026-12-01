@@ -92,6 +92,7 @@ var hacks := 0                     ## ... consoles hacked in this scene, for tes
 var running := -1.0                ## the started hack's seconds left (-1 = none running)
 var running_at := ""               ## ... the outpost whose console it runs on ("" = none)
 var wave: Array = []               ## NpcBody, the wave the outpost sent when the hack started
+var speeders: HeistSpeeders         ## issue #883: wave 3 (the speeder) and the getaway chase
 var waves := 0                     ## ... waves sent in this scene, for tests and traces
 var _bar_up := false
 var _stash: Node3D                 ## the stash lying at a hacked console (GearController's pickup)
@@ -104,6 +105,9 @@ func setup(town_demo, world_ground: WorldGround) -> void:
 	ground = world_ground
 	name = "RemnantOutposts"
 	process_physics_priority = 10      # issue #309: after GearController, so the console's prompt wins
+	speeders = HeistSpeeders.new()
+	speeders.setup(self)
+	add_child(speeders)
 
 
 ## Read the outposts and build them, troopers included. Called by the town before
@@ -406,8 +410,9 @@ func _tick_control(dt: float, p: Node3D) -> void:
 				o.wait = 0.0
 			if not people(o, o.side).is_empty() and _alive_at(o, o.side) == 0:
 				if o.side == Territory.REMNANT and Territory.locked(id):
-					# A ranch village's: they answer to the cruiser. Nothing changes
-					# hands; the troopers come back on the outposts' respawn.
+					# Issue #941: they answer to the body's barracks (a ranch village's
+					# to the cruiser too). Nothing changes hands; the troopers come back
+					# on the outposts' respawn.
 					if not bool(o.get("told", false)):
 						o.told = true
 						_toast(Territory.fline(Territory.front_of(id), "locked") % o.label)
@@ -600,6 +605,8 @@ func _physics_process(dt: float) -> void:
 	_tick_refineries(p)
 	_tick_hack(dt, p)
 	_tick_wave(p)
+	if speeders != null:
+		speeders.tick(dt, p)
 	var spots := NetSession.players_here(p)      # LAN: every player here, not only the host
 	for g in guards + held_by + ([target] if target != null else []):
 		if is_instance_valid(g) and not g.dead:
@@ -1262,6 +1269,10 @@ func hack_step(dt: float, held: bool, p: Vector3, welder_out := true, clicked :=
 			return "broken"
 		else:
 			running -= dt
+			# Issue #883: wave 3, the speeder, with at_left_s to go (once a heist).
+			if running > 0.0 and running <= float(Heist.speeder_wave_cfg().get("at_left_s", 30.0)) \
+					and speeders != null and speeders.send_wave(ro) != null:
+				_callout("speeder", "speeder_toast")
 			return "running" if running > 0.0 else _finish(ro)
 	var o := console_in_reach(p)
 	if o.is_empty():
@@ -1292,9 +1303,21 @@ func hack_step(dt: float, held: bool, p: Vector3, welder_out := true, clicked :=
 		return _finish(o)
 	running_at = hack_at
 	running = Heist.run_seconds()
+	var sent := waves
 	_send_wave(o)
 	_toast(Heist.line("started") % [roundi(Heist.stay_m()), roundi(Heist.run_seconds())])
+	if waves > sent:
+		_callout("wave", "wave_toast")
 	return "started"
+
+
+## Issue #883: the crew partner calls a wave out loud ("wave", "speeder"); with
+## them down (or none out), the heist's toast `toast_key` says it instead.
+func _callout(kind: String, toast_key: String) -> void:
+	var crew = demo.get("heist_crew") if demo != null else null
+	if crew != null and is_instance_valid(crew) and crew.call_out(kind):
+		return
+	_toast(Heist.line(toast_key))
 
 
 func _stop_run() -> void:
@@ -1407,6 +1430,14 @@ func _send_wave(o: Dictionary) -> void:
 		return
 	wave.append_array(mine)
 	waves += 1
+	enlist(o, holder, mine)
+
+
+## Soldiers `mine` join outpost `o`'s garrison on `holder`'s side (made for them if
+## it has none) and its alarm goes up at the console: a heist wave (issue #883: the
+## speeder wave and the getaway chase's riders too).
+func enlist(o: Dictionary, holder: String, mine: Array) -> void:
+	var id := str(o.id)
 	var gar = (garrisons if holder == Territory.REMNANT else folks).get(id, null)
 	if gar == null:
 		gar = demo.make_outpost_garrison(o, mine) if holder == Territory.REMNANT else demo.make_locals_outpost_garrison(o, mine)
@@ -1414,7 +1445,7 @@ func _send_wave(o: Dictionary) -> void:
 	else:
 		for g in mine:
 			gar.add_member(g)
-	gar.join_alarm(home, "heist")    # its own alarm: the klaxon and the toast say where
+	gar.join_alarm(console_point(o), "heist")    # its own alarm: the klaxon and the toast say where
 
 
 ## The wave goes once you are well away from it (alive or dead), and the hack is

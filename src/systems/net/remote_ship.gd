@@ -5,10 +5,11 @@ extends Node3D
 ## game. Friendly fire (lan.json "friendly_fire"): while they fly it, it carries a
 ## ShipHull your ship's cannons hit (in the town's sky; out in space NetFight tests
 ## the fight's bolts against `radius()`), and each hit goes to their game
-## (NetLink.send_ship_hit), which lands it on the ship they fly. Nothing locks on
-## it, but a seeker flying straight that runs into it hits it too. Parked, it is a
-## picture. While it can be hit, your flight HUD boxes it as it does an enemy
-## (hud_target: the box, its hull from their packets, the range and the lead pip).
+## (NetLink.send_ship_hit), which lands it on the ship they fly. Your seekers lock
+## on it too (ShipPilot._air_lock in the sky, Dogfight.friends in space), and one
+## flying straight that runs into it hits it as well. Parked, it is a picture.
+## While it can be hit, your flight HUD boxes it as it does an enemy (hud_target:
+## the box, its hull from their packets, the range, the lead pip and the lock ring).
 ##
 ## NetLink hands it every ship packet heard (hear); between packets it runs on at
 ## the speed it had, smoothed, and jumps when it is snap_m off.
