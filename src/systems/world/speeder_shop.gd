@@ -50,7 +50,7 @@ func setup(p_demo, p_gear: GearController, p_cfg: Dictionary, p_bay: Callable) -
 	bay = p_bay
 	player = demo._player if demo != null and "_player" in demo else null
 	name = "SpeederShop"
-	menu = DroidMenu.new()
+	menu = TalkCard.new()     # issue #951: the small talk card
 	add_child(menu)
 	menu.option_selected.connect(_on_option_selected)
 

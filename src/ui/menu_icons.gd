@@ -41,10 +41,15 @@ static func tex(name: String) -> Texture2D:
 	var body = cfg().get("icons", {}).get(name, null)
 	var out: Texture2D = null
 	if body is String:
-		var px := int(n("icon_px", 20))
-		var svg := ("<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='0 0 24 24' fill='none' "
-				+ "stroke='#fff' stroke-width='%s' stroke-linecap='round' stroke-linejoin='round'>%s</svg>") % [
-				px, px, str(n("stroke", 1.9)), body]
-		out = DPITexture.create_from_string(svg)
+		out = svg(body, int(n("icon_px", 20)), n("stroke", 1.9))
 	_tex[name] = out
 	return out
+
+
+## A line drawing (the inside of an SVG on a 24 by 24 grid) as a white texture `px`
+## wide, `stroke` thick. The talk card's icons (issue #951) are made the same way.
+static func svg(body: String, px: int, stroke: float) -> Texture2D:
+	var text := ("<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='0 0 24 24' fill='none' "
+			+ "stroke='#fff' stroke-width='%s' stroke-linecap='round' stroke-linejoin='round'>%s</svg>") % [
+			px, px, str(stroke), body]
+	return DPITexture.create_from_string(text)
