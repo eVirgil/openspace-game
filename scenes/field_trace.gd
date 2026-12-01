@@ -114,6 +114,7 @@ func _run() -> void:
 	await _hop(fw, L, sp)
 	await _reel(fw)
 	await _wrecks(fw, L, ground)
+	_barracks_to_locals()
 	await _jobs_board()
 	await _salvage(fw, L)
 	await _outposts(fw)
@@ -248,6 +249,15 @@ func _wrecks(fw: FieldWorld, L: Dictionary, ground: WorldGround) -> void:
 	await frames(150)
 	out("WRECK_PAD_DROP_M", snappedf(ground.height_above((w0.pad as Vector3) + (w0.level as Transform3D).basis.y * 1.0), 0.01))
 	out("WRECK_STOOD_ON_PAD", player.is_on_floor())
+
+
+## Issue #941: the field's outposts wait on the dock's barracks (and Clear the
+## rock is off the board while they all do). Hand the barracks to the locals, as
+## a game that has got that far, so the board and the outposts below can be tried.
+func _barracks_to_locals() -> void:
+	WorldState.control[Territory.barracks_of("field")] = { "owner": Territory.LOCALS }
+	Territory._sync_flags()
+	out("FIELD_BARRACKS_LOCALS", Territory.owner(Territory.barracks_of("field")) == Territory.LOCALS)
 
 
 ## The board's field jobs: up in the field, and not on another planet's board.
