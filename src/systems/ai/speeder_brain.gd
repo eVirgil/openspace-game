@@ -18,12 +18,18 @@ extends RefCounted
 ##   PURSUE  -- close on a moving target, hold a range, fire when it is ahead
 ##   FLEE    -- drive away from a target at `pace` (the caller eases it off)
 ##   PARK    -- drive to a spot, stop facing a set way (done)
+##   HARASS  -- issue #883: the heist's getaway chase: ram the target (a bump the
+##              owner lands: rammed_now), sit on its tail and fire, pass it, drop
+##              back behind it and fire again, and round again (HARASS_PHASES)
 ## Every mode steers round `avoid` (beasts, other speeders) and round whatever
 ## WorldGround.hit says is ahead, and backs off and tries again when stuck.
 ##
 ## How well it drives is a skill block: content/core/vehicles/speeder_drivers.json.
 
-enum Mode { IDLE, FOLLOW, PURSUE, FLEE, PARK }
+enum Mode { IDLE, FOLLOW, PURSUE, FLEE, PARK, HARASS }
+
+## Issue #883: HARASS goes round these, in order.
+const HARASS_PHASES := ["ram", "tail", "pass", "drop", "tail"]
 
 const CFG_PATH := "res://content/core/vehicles/speeder_drivers.json"
 static var _cfg: Dictionary = {}
@@ -60,6 +66,10 @@ var done := false                ## FOLLOW (a line) reached its end; PARK stoppe
 var stuck_events := 0
 var shots_wanted := 0            ## frames it asked to fire (tests, traces)
 
+var harass_step := 0             ## issue #883: index into HARASS_PHASES
+var harass_t := 0.0              ## seconds in this phase
+var rammed := 0                  ## bumps landed (tests, traces)
+var rammed_now := false          ## a bump landed this frame: the owner jolts the target
 var _rng := RandomNumberGenerator.new()
 var _stuck_t := 0.0
 var _backoff_t := 0.0
@@ -157,6 +167,19 @@ func flee() -> void:
 	done = false
 
 
+## Issue #883: ram, tail, pass, drop back, tail, and round again.
+func harass() -> void:
+	mode = Mode.HARASS
+	on_track = false
+	done = false
+	harass_step = 0
+	harass_t = 0.0
+
+
+func harass_phase() -> String:
+	return str(HARASS_PHASES[harass_step % HARASS_PHASES.size()])
+
+
 func park(at: Vector3, yaw: float) -> void:
 	park_at = at
 	park_yaw = yaw
@@ -169,6 +192,7 @@ func park(at: Vector3, yaw: float) -> void:
 
 func update(dt: float) -> Dictionary:
 	command = { "throttle": 0.0, "steer": 0.0, "boost": false, "fire": false }
+	rammed_now = false
 	if model == null or not model.alive():
 		return command
 	_tick_wander(dt)
@@ -181,6 +205,8 @@ func update(dt: float) -> Dictionary:
 			_flee()
 		Mode.PARK:
 			_park()
+		Mode.HARASS:
+			_harass(dt)
 	if mode != Mode.IDLE and not (mode == Mode.PARK and done):
 		_avoid()
 		_unstick(dt)
@@ -435,6 +461,54 @@ func _pursue() -> void:
 	_drive_to(goal, want, dist > s("boost_dist", 50.0))
 	var ahead := rad_to_deg(model.forward().angle_to(to)) if dist > 0.01 else 0.0
 	command.fire = dist <= weapon_range and ahead <= s("fire_cone_deg", 7.0)
+
+
+## Issue #883: one frame of the getaway chase's pattern. Its numbers are the
+## skill's: ram_m (a bump this close), ram_max_s, tail_m (behind, while it fires),
+## tail_s, pass_m (ahead of the target before it drops back), phase_max_s, and
+## close_m: further off than that it closes in (the ram) before anything else.
+func _harass(dt: float) -> void:
+	if target_pos == Vector3.INF:
+		return
+	harass_t += dt
+	var to := _flat(target_pos - model.position)
+	var dist := to.length()
+	var heading := _flat(target_vel)
+	heading = heading.normalized() if heading.length() > 1.0 else (to.normalized() if dist > 0.01 else model.forward())
+	var ahead := -to.dot(heading)          # > 0: in front of the target
+	var close := s("close_m", 60.0)
+	if dist > close and harass_step != 0:
+		harass_step = 0                    # fell well behind: close in again first
+		harass_t = 0.0
+	if harass_step == 0 and dist > close:
+		harass_t = 0.0                     # the ram's clock runs only once it is close
+	var phase := harass_phase()
+	var next := false
+	match phase:
+		"ram":
+			_drive_to(target_pos + target_vel * 0.2, _top(), true)
+			if dist <= s("ram_m", 3.5):
+				rammed_now = true
+				rammed += 1
+				next = true
+			elif harass_t > s("ram_max_s", 9.0):
+				next = true
+		"tail":
+			var spot := target_pos - heading * s("tail_m", 14.0)
+			var gap := _flat(spot - model.position).dot(heading)
+			_drive_to(spot, clampf(target_vel.length() + gap * 0.8, 0.0, _top()), gap > 30.0)
+			var cone := rad_to_deg(model.forward().angle_to(to)) if dist > 0.01 else 0.0
+			command.fire = dist <= weapon_range and cone <= s("fire_cone_deg", 7.0)
+			next = harass_t >= s("tail_s", 4.0)
+		"pass":
+			_drive_to(target_pos + heading * (s("pass_m", 25.0) + 12.0) + _side() * 5.0, _top(), true)
+			next = ahead >= s("pass_m", 25.0)
+		"drop":
+			_drive_to(target_pos + heading * 40.0, maxf(target_vel.length() * 0.4, 4.0), false)
+			next = ahead <= -s("tail_m", 14.0) * 0.5
+	if next or harass_t > s("phase_max_s", 14.0):
+		harass_step = (harass_step + 1) % HARASS_PHASES.size()
+		harass_t = 0.0
 
 
 func _flee() -> void:
