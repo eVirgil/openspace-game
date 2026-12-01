@@ -2,6 +2,42 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Player jackets in every colour (2026-11-29)
+
+- **The player's torso colours now change the jacket and shirt.** Before, they
+  only changed the trousers and hat band (on other pieces), so every torso
+  colour looked the same. Now rust is a red-brown leather jacket, sand a tan
+  one, olive a field green, dusk a navy jacket over an amber shirt, and black a
+  black jacket over an oxblood shirt.
+- **Two new colours:** ivory (a pale jacket over a charcoal shirt, charcoal
+  trousers) and teal (a deep teal jacket).
+- Gloves, holster and trousers stay as they were, so the torso, trousers and
+  head can still be mixed. Town folk who wear the player's coat get the new
+  colours too.
+
+## Seekers lock on friends' ships (2026-11-29)
+
+- **LAN: your ship's seekers lock on another player's ship**, in the town's sky
+  and out in space, while friendly fire is on and they fly. Put the nose on it
+  and hold: the lock ring fills round their box as it does round an enemy's, and
+  a locked seeker homes on them. It takes the lock from the interceptor or the
+  fight's target only while their ship is nearer the nose.
+- **They see it coming:** in their game your seeker homes on their ship and
+  their seeker warning goes off (in a space fight too).
+
+## Explosions: smoke at half hull, no more flips (2026-11-29)
+
+- **Hurt ships and speeders smoke.** From half hull down a trail of smoke
+  streams off them, faint at first and thicker as the hull runs out. It stops
+  once they are patched up. Your ship, parked ships, the Remnant's interceptors,
+  space dogfight ships and every speeder.
+- **They blow up where they are hit.** No more flipping round in the air: the
+  wreck carries on with its momentum, skids along the sand, then splits in two
+  and burns as before.
+- **A new speeder boom.** Speeders now use only the two sharp explosion
+  recordings, not the ones that swell in or rumble on (up close they sounded
+  like a fart).
+
 ## Buy a ranch (2026-11-29)
 
 - **A ranch of your own, 2.5 km west of the port.** It stands wrecked until you

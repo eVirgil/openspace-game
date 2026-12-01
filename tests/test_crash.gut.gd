@@ -1,8 +1,9 @@
 extends GutTest
 ## Issue #404: crashes. The fall is pure maths (CrashPath): the same start gives the
-## same poses, it ends exactly on the sand and never goes under it. The wreck
-## (CrashWreck) moves through spiral, sink, burn and cold in order and frees itself
-## once it is out of sight and far enough away.
+## same poses, it ends exactly on the sand and never goes under it. A speeder's
+## wreck carries on with its momentum without rolling over. The wreck (CrashWreck)
+## moves through fall, skid, sink, burn and cold in order and frees itself once it
+## is out of sight and far enough away.
 
 const DT := 1.0 / 60.0
 
@@ -49,12 +50,13 @@ func test_ends_on_the_sand_never_under_it() -> void:
 			assert_almost_eq(CrashPath.height(end.xf.origin, Vector3.UP, g), 0.0, 0.0001, "%s ends exactly on the sand" % kind)
 
 
-func test_it_spins_and_moves_on() -> void:
+func test_it_moves_on_without_flipping() -> void:
 	var cfg := CrashPath.for_kind("speeder")
 	var a := CrashPath.free_pose(_start(), 0.0, cfg)
 	var b := CrashPath.free_pose(_start(), 0.5, cfg)
 	assert_lt(b.origin.z, a.origin.z - 5.0, "it keeps going the way it was")
-	assert_gt(rad_to_deg(a.basis.x.angle_to(b.basis.x)), 45.0, "and rolls round its nose")
+	assert_lt(absf(b.basis.x.dot(Vector3.UP)), 0.05, "and does not roll round its nose")
+	assert_gt(b.basis.y.dot(Vector3.UP), 0.9, "or flip over")
 
 
 func test_wreck_timeline_and_despawn() -> void:
@@ -76,12 +78,13 @@ func test_wreck_timeline_and_despawn() -> void:
 	var seen: Array = [w.phase]
 	w.phase_changed.connect(func(p): seen.append(p))
 	var cfg: Dictionary = w.cfg
-	var total := w.t_impact + float(cfg.smoke_s) + 1.0
+	var total := w.t_impact + float(cfg.skid_max_s) + float(cfg.smoke_s) + 1.0
 	var t := 0.0
 	while t < total:
 		w._process(0.1)
 		t += 0.1
-	assert_eq(seen, [CrashWreck.SPIRAL, CrashWreck.SINK, CrashWreck.BURN, CrashWreck.COLD], "spiral, sink, burn, cold in order")
+	assert_eq(seen, [CrashWreck.FALL, CrashWreck.SKID, CrashWreck.SINK, CrashWreck.BURN, CrashWreck.COLD], "fall, skid, sink, burn, cold in order")
+	assert_lt(w.global_position.z, -20.0, "it skidded on the way it was going before it split")
 	assert_eq(w.halves.size(), 2, "split in two")
 	assert_true(not is_instance_valid(look) or look.is_queued_for_deletion(), "the whole model is gone, the halves stand for it")
 	for h in w.halves:

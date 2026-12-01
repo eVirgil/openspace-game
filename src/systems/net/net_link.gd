@@ -75,6 +75,7 @@ var hits_answered := 0             ## your hits on the others their games answer
 var _light_left := 0.0             ## host: seconds to the next word on the lighting
 var _light_sent := []              ## host: the lighting last sent [planet, preset, hour, barracks holder]
 var shots_seen := 0                ## the others' bolts shown here (tests)
+var _seekers_in: Array = []        ## the others' seekers shown here homing on a ship (shot), for seekers_on
 var grenades_seen := 0             ## issue #372: the others' grenades shown here (tests)
 var _pictures: Dictionary = {}     ## "peer:grenade id" -> Grenade (a picture of theirs)
 var wrecks_shown := 0              ## issue #916: the others' ships and speeders seen blow up here (tests)
@@ -532,8 +533,13 @@ func _hook_shots() -> void:
 		_hooked_pilot = pilot
 		pilot.cannon_fired.connect(func(origin: Vector3, dir: Vector3, reach: float, b: Node):
 			if _connected() and (_mp().is_server() or welcomed_in):
-				shot.rpc([GameFlow.current_planet_id(), origin, dir, float(b.speed), b.color, reach,
-					float(b.streak_length), float(b.streak_radius)]))
+				var pkt := [GameFlow.current_planet_id(), origin, dir, float(b.speed), b.color, reach,
+					float(b.streak_length), float(b.streak_radius)]
+				var seek = b.get("seek")
+				var after = seek.get_parent() if seek != null and is_instance_valid(seek) else null
+				if after is RemoteShip:
+					pkt.append_array([int(after.peer_id), float(b.turn_rate)])   # a seeker locked on their ship
+				shot.rpc(pkt))
 	var kit = scene.get("player_kit") if scene != null else null
 	var w = kit.weapons if kit != null and is_instance_valid(kit) else null
 	if w == null or w == _hooked:
@@ -551,6 +557,9 @@ func _hook_shots() -> void:
 ## a streak that flies that far and touches nothing: what it hit is the shooter's
 ## game's to say (a hit on you comes as `hit`, on your ship as `ship_hit`). A ship
 ## cannon's shot comes with its streak's radius too (an 8th item); no gun kicks.
+## A seeker locked on a player's ship comes with whose (their peer id) and its turn
+## rate (9th and 10th): here it homes on that ship (yours: your ship's hull, and
+## your seeker warning goes off) and bursts on it as a picture.
 @rpc("any_peer", "call_remote", "reliable")
 func shot(pkt: Array) -> void:
 	var id := _mp().get_remote_sender_id()
@@ -579,7 +588,40 @@ func shot(pkt: Array) -> void:
 	b.monitoring = false               # a picture of the shot, never a hit
 	b.collision_mask = 0
 	b.remove_from_group("bolts")       # your blade does not deflect it either
+	if pkt.size() > 9:
+		var seek := _ship_hull_of(int(pkt[8]), scene)
+		if seek != null:
+			b.seek = seek
+			b.turn_rate = float(pkt[9])
+			b.picture = true
+			b.proximity = NetSession.n("seeker_picture_burst_m", 4.0)
+			_seekers_in.append(b)
 	shots_seen += 1
+
+
+## Player `id`'s flying ship here, as a seeker turns after it: yours (the ship you
+## fly) or their RemoteShip's hull. null if there is none.
+func _ship_hull_of(id: int, scene: Node) -> Node3D:
+	if id == _mp().get_unique_id():
+		var pilot = scene.get("pilot") if scene != null else null
+		var h = pilot.get("hull") if pilot != null and is_instance_valid(pilot) else null
+		return h if h is Node3D and is_instance_valid(h) else null
+	var rs = ship_bodies.get(id, null)
+	return rs.hull if rs != null and is_instance_valid(rs) and rs.hull != null else null
+
+
+## How many of the others' seekers are homing on `node` (the ship you fly) now: the
+## seeker warning's (ShipPilot) for a friend's locked seeker in the air.
+func seekers_on(node: Node) -> int:
+	var n := 0
+	var live: Array = []
+	for b in _seekers_in:
+		if is_instance_valid(b) and b.seek != null:
+			live.append(b)
+			if b.seek == node:
+				n += 1
+	_seekers_in = live
+	return n
 
 
 # ------------------------------------------------------------------ grenades (issue #372)
@@ -1160,7 +1202,7 @@ func wrecked(id: int, kind: String, planet: String) -> bool:
 		var n3 := b as Node3D
 		var at := n3.global_position + n3.global_transform.basis.y.normalized() * NetSession.n("wreck_lift_" + kind, 0.0)
 		ExplosionFx.big(n3.get_parent(), at, NetSession.n("wreck_boom_" + kind, 1.0))
-		Sound.play("vehicle_boom", at)
+		Sound.play("speeder_boom" if kind == "speeder" else "vehicle_boom", at)
 		wrecks_shown += 1
 	_wreck_quiet["%s:%d" % [kind, id]] = Time.get_ticks_msec() / 1000.0 + NetSession.n("wreck_quiet_s", 1.0)
 	if kind == "speeder":

@@ -40,6 +40,8 @@ func _sync_ships(df) -> void:
 				kit.dress(node.visual, ShipUpgrades.fitted(str(s.ship_id)))
 			ship_nodes[s.id] = node
 		node.sync(s.flight, s.alive)
+		if s.get("defense") != null:
+			DamageSmoke.track(node.visual, s.defense.hull_hp(), s.defense.hull_max(), "ship")   # smokes from half hull down
 
 
 func _sync_bolts(df) -> void:

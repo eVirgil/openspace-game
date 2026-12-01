@@ -50,6 +50,9 @@ var turn_rate := 0.0
 ## A seeker that comes within this many metres of `seek` bursts on it (the seeker
 ## launcher's: its turning circle is wider than a ship). 0: off, it must touch.
 var proximity := 0.0
+## LAN: another player's shot shown here (NetLink.shot): where it lands it bursts
+## and hurts nothing; what it hit is the shooter's game's to say.
+var picture := false
 var blast_size := 0.0
 var reflected := 0             ## times a blade has sent it back
 var _streak: MeshInstance3D
@@ -85,6 +88,8 @@ func apply_to(target: Object) -> void:
 		Sound.play("vehicle_boom", global_position)
 	elif not matte and is_inside_tree():
 		ExplosionFx.bolt(get_parent(), global_position)
+	if picture:
+		return
 	handle_hit(target)
 	if splash_radius > 0.0:
 		_splash(target)
