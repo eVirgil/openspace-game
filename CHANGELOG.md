@@ -2,6 +2,19 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Player jackets in every colour (2026-11-29)
+
+- **The player's torso colours now change the jacket and shirt.** Before, they
+  only changed the trousers and hat band (on other pieces), so every torso
+  colour looked the same. Now rust is a red-brown leather jacket, sand a tan
+  one, olive a field green, dusk a navy jacket over an amber shirt, and black a
+  black jacket over an oxblood shirt.
+- **Two new colours:** ivory (a pale jacket over a charcoal shirt, charcoal
+  trousers) and teal (a deep teal jacket).
+- Gloves, holster and trousers stay as they were, so the torso, trousers and
+  head can still be mixed. Town folk who wear the player's coat get the new
+  colours too.
+
 ## Seekers lock on friends' ships (2026-11-29)
 
 - **LAN: your ship's seekers lock on another player's ship**, in the town's sky
