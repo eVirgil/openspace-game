@@ -131,6 +131,28 @@ func test_another_floor_is_as_far_as_the_walkway_facing_it() -> void:
 	assert_eq(_legs_clear(t, r[0], [StationTactics.area_key(t.where(from))]), "")
 
 
+## #978: where a body can actually get on the way to a point: the point itself
+## in its own room or on its walkway; the walkway rail facing it over the open
+## middle or on another floor (so a guard searching there looks from the rail).
+func test_reach_is_the_point_itself_or_the_rail_facing_it() -> void:
+	var t := _tactics()
+	var from: Vector3 = _top("off_duty")[0].at
+	var w := t.where(from)
+	var same := StationTactics.polar(w, float(w.room.a), float(w.room.r0) + 3.0)
+	assert_eq(t.reach_local(from, same), same, "its own room: there")
+	var on_walk := StationTactics.polar(w, float(w.room.a) + 0.5, t.ring_r())
+	assert_eq(t.reach_local(from, on_walk), on_walk, "its walkway: there")
+	var gap := StationTactics.polar(w, float(w.room.a) + 0.3, t.ring_r() * 0.3)
+	assert_eq(str(t.where(gap).kind), "gap")
+	var r := t.reach_local(from, gap)
+	assert_eq(str(t.where(r).kind), "walk", "over the open middle: the rail")
+	assert_true(StationTactics._same_floor(t.where(r), w), "on its own floor")
+	var below := same - Vector3(0, StationHull.for_id(CITY).floor_h, 0)
+	r = t.reach_local(from, below)
+	assert_eq(str(t.where(r).kind), "walk", "another floor: the rail")
+	assert_true(StationTactics._same_floor(t.where(r), w))
+
+
 func test_the_walkway_route_clears_the_decks_barricade_and_checkpoint() -> void:
 	var t := _tactics()
 	var h := StationHull.for_id(CITY)
@@ -300,3 +322,85 @@ func test_on_the_alarm_they_take_cover_in_the_barracks_then_leave_it_to_hunt() -
 		stuck += int(g.stuck_events)
 	assert_lt(stuck, 8 * 4, "nobody pinned in a corner over and over (stuck events %d)" % stuck)
 	gut.p("station tactics: %d of 8 reached cover, %d left the room to hunt, %d stuck events, hunts began at %s s" % [covered.size(), out_of_room.size(), stuck, times.map(func(x): return snappedf(x, 0.1))])
+
+
+## Issue #978, the key test for the guards getting confused aboard: on the alarm, with you out
+## of sight, nobody on the deck or the top floor stands frozen with somewhere it is
+## trying to walk. Before the fix a hunter picked search spots anywhere round where
+## you were seen, most of them over the open middle; the route can only bring him
+## to the walkway rail, so he never got there and stood at the rail for the rest of
+## the alarm (20 s and more). A run for cover at a spot wedged between bunks never
+## gave up either.
+func test_on_the_alarm_nobody_freezes_with_somewhere_to_go() -> void:
+	var t = _host(true)
+	var s = await _city(t)
+	assert_not_null(s)
+	if s == null or s.remnant == null:
+		return
+	await _fill(s)
+	if not s.remnant.woke:
+		s.remnant._wake()
+	for i in 300:
+		await wait_physics_frames(1)
+		if s.remnant._queue.is_empty():
+			break
+	var tac: StationTactics = s.remnant.tactics
+	# Both floors awake for the whole run (the towers are further apart than sleep_m).
+	s.remnant.cfg = s.remnant.cfg.duplicate()
+	s.remnant.cfg["sleep_m"] = 100000.0
+	var gars: Array = [s.remnant.garrison, s.remnant.top_garrison].filter(func(g): return g != null)
+	assert_eq(gars.size(), 2, "the deck's garrison and the top floor's")
+	# Seen on the walkway outside a deck bunk room and outside the first barracks;
+	# you are then held out of sight a floor below the barracks, a camera keeping
+	# both floors awake.
+	var bunk: Array = s.remnant.troopers.filter(func(g): return str(g.post_id).contains("bunks"))
+	var off: Array = s.remnant.troopers.filter(func(g): return str(g.profile.get("id", "")) == "station_off_duty")
+	assert_false(bunk.is_empty() or off.is_empty())
+	if bunk.is_empty() or off.is_empty():
+		return
+	var cam := Camera3D.new()
+	add_child_autofree(cam)
+	var w0 := tac.where(s.to_local_point(off[0].global_position))
+	cam.global_position = s.to_world(StationTactics.polar(w0, float(w0.room.a), float(w0.room.r0)) + Vector3(0, 2.0, 0))
+	cam.make_current()
+	var p = t.get("_player")
+	if p != null:
+		p.process_mode = Node.PROCESS_MODE_DISABLED
+		var below := StationTactics.polar(w0, float(w0.room.a), float(w0.room.r0) + 10.0)
+		below.y -= StationHull.for_id(CITY).floor_h
+		p.global_position = s.to_world(below + Vector3(0, 0.1, 0))
+	for k in 2:
+		var g0: Node3D = bunk[0] if k == 0 else off[0]
+		var w := tac.where(s.to_local_point(g0.global_position))
+		(gars[k] as Garrison).join_alarm(s.to_world(StationTactics.polar(w, float(w.room.a) + 0.6, tac.ring_r())), "test")
+	# Every half second: a body in the fight that can not see you, has a goal more
+	# than 1.5 m off and has not moved half a metre in the last 6 s is frozen.
+	var hist := {}
+	var frozen := {}
+	var f0 := Engine.get_physics_frames()
+	var tick := -1
+	while Engine.get_physics_frames() - f0 < 60 * 40:
+		await wait_physics_frames(1)
+		var now := (Engine.get_physics_frames() - f0) / 30
+		if now == tick:
+			continue
+		tick = now
+		for gar in gars:
+			for g in (gar as Garrison).brains:
+				if not is_instance_valid(g) or g.dead:
+					continue
+				var b: GuardBrain = gar.brains[g]
+				var walking: bool = b.state == GuardBrain.State.COMBAT and b.fight != GuardBrain.Fight.HIDE and b.go_to != Vector3.INF \
+						and not b.visible and g.global_position.distance_to(b.go_to) > 1.5
+				# Only the time spent trying to get somewhere counts (not hiding, not shooting).
+				var h: Array = hist.get(g, []) if walking else []
+				if walking:
+					h.append(g.global_position)
+				if h.size() > 12:
+					h.pop_front()
+				hist[g] = h
+				if walking and h.size() == 12 \
+						and (h[0] as Vector3).distance_to(g.global_position) < 0.5:
+					frozen[str(g.post_id).get_file()] = "%s %.1f m from its goal (%s) at %.1f s" % [b.state_name(),
+						g.global_position.distance_to(b.go_to), str(tac.where(s.to_local_point(b.go_to)).kind), now / 2.0]
+	assert_eq(frozen.size(), 0, "nobody frozen with somewhere to go: %s" % [frozen])

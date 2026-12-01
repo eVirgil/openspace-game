@@ -2,6 +2,19 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Station guards stop standing frozen on the alarm (2026-12-01)
+
+- **They search where they can get to.** On the alarm, the station's troopers
+  no longer pick search spots over the open middle, in a locked room or on
+  another floor and then stand at the rail for the rest of the fight. They look
+  from the rail facing that spot and move on.
+- **They give up cover they can't reach.** A trooper stuck behind a bunk or a
+  crate for 3 s picks another spot (or fights in the open), and never goes back
+  to one it gave up on in the same fight. Pressed against furniture, it walks
+  round it instead of into it.
+- **Each fight starts fresh.** Cover from the last fight no longer sends a
+  trooper back to a spot facing the wrong way.
+
 ## Explosions: smoke at half hull, no more flips (2026-11-29)
 
 - **Hurt ships and speeders smoke.** From half hull down a trail of smoke

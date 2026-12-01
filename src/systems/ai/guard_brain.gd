@@ -64,6 +64,8 @@ var face := Vector3.INF
 var aim := Vector3.INF
 var fire := false
 var want_cover := false           ## ask the director for a (new) cover spot
+var bad_cover: Array = []         ## #978: spots it gave up on this fight (no way there, no shot from there): the director skips them
+var reach: Callable               ## #978: the director's "where can I actually get to on the way to p" (unset: p itself)
 var bark := ""                    ## a line to say this frame ("" = nothing)
 
 ## The loop: points to walk, the first is the post.
@@ -100,6 +102,10 @@ var _call_left := 0.0
 var _sweep_left := 0.0
 var _sweep_yaw := 0.0
 var _sweep_base := 0.0
+var _stall_goal := Vector3.INF    ## #978: the goal it is timing (see _stalled)
+var _stall_best := 0.0           ## the nearest it has got to it
+var _stall_t := 0.0
+var _rim_bad := Vector3.INF       ## a rim spot a sentry could not get to this fight
 
 
 func _init(soldier: Dictionary = {}, rng_seed: int = 1) -> void:
@@ -155,6 +161,12 @@ func engage() -> void:
 	_chase = false
 	_hunt_after = c("hunt_after_s", 6.0) + _rng.randf() * c("hunt_stagger_s", 0.0)
 	_hunt_to = Vector3.INF
+	# #978: a new fight starts clean: last fight's cover spot (from another
+	# threat) would cancel this ask, and the spots it gave up on may do now.
+	cover = Vector3.INF
+	bad_cover.clear()
+	_stall_goal = Vector3.INF
+	_rim_bad = Vector3.INF
 	_sweep_base = facing          # with nowhere to look, it looks round the way it faced (fixed: turning must not drag it round)
 	_say("contact", 0.0)
 
@@ -182,6 +194,7 @@ func calm() -> void:
 		return
 	state = State.SEARCH
 	_search_left = c("search_s", 10.0)
+	cover = Vector3.INF
 	_look_base = facing
 	_say("lost", 0.0)
 
@@ -337,10 +350,13 @@ func _search(dt: float) -> void:
 		var off := Vector3(where.x - home.x, 0, where.z - home.z)
 		if off.length() > leash:
 			where = home + off.normalized() * leash
+	where = _reachable(where)
 	if visible:
 		# Found them again: the director decides whether that is a fight.
 		face = target_pos
-	if where != Vector3.INF and Vector2(pos.x - where.x, pos.z - where.z).length() > 2.0 and _search_left > c("search_s", 10.0) * 0.4:
+	# #978: no way to get closer (furniture, a body in the doorway): look from here.
+	if where != Vector3.INF and Vector2(pos.x - where.x, pos.z - where.z).length() > 2.0 and _search_left > c("search_s", 10.0) * 0.4 \
+			and not _stalled(dt, where):
 		go_to = where
 		face = Vector3.INF
 	else:
@@ -413,6 +429,11 @@ func _combat(dt: float, hit: bool) -> void:
 			face = Vector3.INF if Vector2(pos.x - cover.x, pos.z - cover.z).length() > 2.0 else threat
 			if _near(cover, 0.9):
 				_hide()
+			elif _stalled(dt, cover):
+				# #978: can not get there (wedged behind furniture, a body in the
+				# way): give the spot up and ask for another (none: the open).
+				go_to = Vector3.INF
+				_give_up_cover()
 		Fight.HIDE:
 			go_to = Vector3.INF
 			sprint = false
@@ -438,7 +459,9 @@ func _combat(dt: float, hit: bool) -> void:
 						fight = Fight.OPEN
 						_strafe_left = 0.0
 					else:
-						# Nothing to shoot from here: find a spot that covers us from where they were.
+						# Nothing to shoot from here: find a spot that covers us from where
+						# they were (#978: not this one again; none: the open).
+						_mark_bad_cover()
 						want_cover = true
 						fight = Fight.TO_COVER
 				elif _opening:
@@ -475,7 +498,7 @@ func _combat(dt: float, hit: bool) -> void:
 			fire = visible and _burst_left > 0 and not reloading
 			if not visible and _no_sight > (c("chase_lost_s", 0.8) if _chase else c("no_sight_reposition_s", 3.0)):
 				# Close in on where they were (ours, or the alarm's), running.
-				go_to = threat
+				go_to = _reachable(threat)
 				sprint = true
 			if _chase:
 				return                     # after them: no stopping for cover
@@ -501,15 +524,7 @@ func _hunt(dt: float, threat: Vector3) -> void:
 		_call_left = c("hunt_call_s", 8.0) * _rng.randf_range(0.8, 1.6)
 		_say("hunt", 0.0)
 	if holds_ground():
-		go_to = Vector3.INF
-		var rim := c("hold_radius", 0.0)
-		if rim > 0.0 and patrol_points.size() > 0:
-			var home: Vector3 = patrol_points[0]
-			var to := Vector3(threat.x - home.x, 0.0, threat.z - home.z)
-			if to.length() > 0.5:
-				var spot := home + to.normalized() * rim
-				if not _near(spot, 0.6):
-					go_to = spot
+		go_to = _rim(dt, threat)
 		_sweep(dt, threat)
 		return
 	var radius := c("hunt_radius", 10.0)
@@ -518,13 +533,16 @@ func _hunt(dt: float, threat: Vector3) -> void:
 		_hunt_center = threat
 		_hunt_to = Vector3.INF
 		_hunt_wait = 0.0
-	if _hunt_to == Vector3.INF or (_near(_hunt_to, 1.2) and _hunt_wait <= 0.0):
+	# #978: a search point it can not get nearer to counts as reached (it
+	# looks from there and picks the next), not a spot to stand facing for good.
+	var stuck := _hunt_to != Vector3.INF and _hunt_wait <= 0.0 and _stalled(dt, _hunt_to)
+	if _hunt_to == Vector3.INF or ((_near(_hunt_to, 1.2) or stuck) and _hunt_wait <= 0.0):
 		if _hunt_to != Vector3.INF:
 			# Got there: stand and look a moment before the next spot.
 			_hunt_wait = c("hunt_pause_s", 2.0) * _rng.randf_range(0.7, 1.4)
 		var ang := _rng.randf() * TAU
 		var r := radius * sqrt(_rng.randf())
-		_hunt_to = _leashed(_hunt_center + Vector3(cos(ang), 0.0, sin(ang)) * r, c("chase_leash", 30.0))
+		_hunt_to = _reachable(_leashed(_hunt_center + Vector3(cos(ang), 0.0, sin(ang)) * r, c("chase_leash", 30.0)))
 		if _near(_hunt_to, 1.2):
 			_hunt_wait = maxf(_hunt_wait, c("hunt_pause_s", 2.0))   # the end of its leash: look from here
 	if _hunt_wait > 0.0:
@@ -562,17 +580,9 @@ func _sweep(dt: float, toward: Vector3) -> void:
 
 ## A sentry fights where it stands: duck (if it can), stand, wind up, burst, repeat.
 func _hold_ground(dt: float, threat: Vector3, hit: bool) -> void:
-	go_to = Vector3.INF
 	# Step to the rim facing the threat (profile combat.hold_radius): from the
 	# middle of a tower top the roof edge hides the street, both ways.
-	var rim := c("hold_radius", 0.0)
-	if rim > 0.0 and patrol_points.size() > 0:
-		var home: Vector3 = patrol_points[0]
-		var to := Vector3(threat.x - home.x, 0.0, threat.z - home.z)
-		if to.length() > 0.5:
-			var spot := home + to.normalized() * rim
-			if not _near(spot, 0.6):
-				go_to = spot
+	go_to = _rim(dt, threat)
 	sprint = false
 	want_cover = false
 	match fight:
@@ -634,6 +644,78 @@ func _after_burst() -> void:
 		want_cover = true
 	else:
 		_hide()
+
+
+## The spot a sentry steps to on its rim facing `threat` (INF: stay put): none
+## when it is there, and none once it has tried and failed to get there this
+## fight (#978: a rim spot behind a crate held it walking on the spot).
+func _rim(dt: float, threat: Vector3) -> Vector3:
+	var rim := c("hold_radius", 0.0)
+	if rim <= 0.0 or patrol_points.is_empty():
+		return Vector3.INF
+	var home: Vector3 = patrol_points[0]
+	var to := Vector3(threat.x - home.x, 0.0, threat.z - home.z)
+	if to.length() <= 0.5:
+		return Vector3.INF
+	var spot := home + to.normalized() * rim
+	if _near(spot, 0.6):
+		return Vector3.INF
+	if _rim_bad != Vector3.INF and Vector2(spot.x - _rim_bad.x, spot.z - _rim_bad.z).length() < 1.5:
+		return Vector3.INF
+	if _stalled(dt, spot):
+		_rim_bad = spot
+		return Vector3.INF
+	return spot
+
+
+## #978: where it can actually get to on the way to `p` (the director's reach;
+## a station: the walkway rail facing a spot over the open middle, on another
+## floor or in a shut room). `p` itself with no director reach.
+func _reachable(p: Vector3) -> Vector3:
+	if p == Vector3.INF or not reach.is_valid():
+		return p
+	return reach.call(p)
+
+
+## #978: true once it has been heading for `goal` for combat.stall_s without
+## getting combat.stall_m nearer (wedged on furniture, a body in a doorway, a
+## spot it can not reach): the caller then gives that goal up. A new goal (half a metre
+## off the last) starts the clock again.
+func _stalled(dt: float, goal: Vector3) -> bool:
+	if goal == Vector3.INF:
+		_stall_goal = Vector3.INF
+		return false
+	var d := Vector2(pos.x - goal.x, pos.z - goal.z).length()
+	if _stall_goal == Vector3.INF or Vector2(goal.x - _stall_goal.x, goal.z - _stall_goal.z).length() > 0.5:
+		_stall_goal = goal
+		_stall_best = d
+		_stall_t = 0.0
+		return false
+	# Nearer than it has been (by stall_m): progress. Backing off a wall and
+	# walking into it again is not.
+	if d < _stall_best - c("stall_m", 1.0):
+		_stall_best = d
+		_stall_t = 0.0
+		return false
+	_stall_t += dt
+	return _stall_t >= c("stall_s", 3.0)
+
+
+## Give up the cover spot it holds (no way there, or no shot from there) and
+## ask for another; the director skips it for the rest of this fight.
+func _give_up_cover() -> void:
+	_mark_bad_cover()
+	cover = Vector3.INF
+	want_cover = true
+
+
+## The director skips the spot it holds for the rest of this fight (the last
+## six such spots: a long fight may come back round to an old one).
+func _mark_bad_cover() -> void:
+	if cover != Vector3.INF and not bad_cover.has(cover):
+		bad_cover.append(cover)
+		if bad_cover.size() > 6:
+			bad_cover.pop_front()
 
 
 func _hide() -> void:
