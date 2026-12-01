@@ -191,7 +191,10 @@ func _hop(fw: FieldWorld, L: Dictionary, sp: PlanetSphere) -> void:
 		# Jump from the side of A that faces B (feet stick, so you walk round A's
 		# curve toward B): up there points across the gap.
 		var face_gap: float = p.distance_to(B.c) - float(B.r)
-		var jump := not left and (face_gap <= best + 3.0 or up.dot(((B.c as Vector3) - p).normalized()) > 0.6)
+		# Issue #949: or at A's edge, as its top starts to fall away (on a rock that
+		# drops off before you are near B, walking on would step off into the gap).
+		var edge: bool = (a_top - p).dot(a_up) > 0.5
+		var jump := not left and (face_gap <= best + 3.0 or edge or up.dot(((B.c as Vector3) - p).normalized()) > 0.6)
 		player.set_command(go, true, false, jump, false)
 		await physics_frame
 		if not player.is_on_floor():

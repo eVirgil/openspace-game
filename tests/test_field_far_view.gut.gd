@@ -40,8 +40,8 @@ func _real_layout() -> Dictionary:
 func _far_centres(root: Node3D) -> Array:
 	var out: Array = []
 	for mi in root.find_children("*", "MultiMeshInstance3D", true, false):
-		if str(mi.name) in ["Wrecks", "Lamps"]:
-			continue
+		if not str(mi.name).begins_with("Big"):
+			continue                         # the rocks (Big<variant>), not the wrecks, lamps or the port's plates
 		var mm: MultiMesh = mi.multimesh
 		var xs: Array = mi.get_meta("xforms", [])
 		for i in mm.instance_count:

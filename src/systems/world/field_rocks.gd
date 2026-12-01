@@ -269,13 +269,14 @@ static func prepare(pid: String) -> bool:
 	for slm in (a.world as Dictionary).get("landmarks", []):
 		if str((slm as Dictionary).get("side", "")) == "far":
 			_cache[pid] = layout(a.world, a.sp, a.deck)   # its frame asks PlanetGen: not off the main thread
+			_cache[pid].station = a.station
 			return false
 	var out := [null]
 	var world: Dictionary = a.world
 	var sp: PlanetSphere = a.sp
 	var deck: Rect2 = a.deck
 	var task := WorkerThreadPool.add_task(func(): out[0] = layout(world, sp, deck), false, "field layout")
-	_tasks[pid] = { "task": task, "out": out }
+	_tasks[pid] = { "task": task, "out": out, "station": a.station }
 	return true
 
 
@@ -299,6 +300,7 @@ static func layout_for(pid: String) -> Dictionary:
 		if a.is_empty():
 			return {}
 		_cache[pid] = layout(a.world, a.sp, a.deck)
+		_cache[pid].station = a.station
 	return _cache[pid]
 
 
@@ -316,6 +318,7 @@ static func _finish(pid: String) -> void:
 	WorkerThreadPool.wait_for_task_completion(int(t.task))
 	if (t.out as Array)[0] is Dictionary and not _cache.has(pid):
 		_cache[pid] = t.out[0]
+		_cache[pid].station = t.station
 
 
 ## A layout made for this landmark and this deck.
@@ -337,6 +340,7 @@ static func _inputs(pid: String) -> Dictionary:
 			StationHull.for_id(str(slm.get("station", "")))
 	var r := float(world.get("terrain", {}).get("sphere_radius", 0.0))
 	return { "world": world.duplicate(true), "deck": deck_of_town(planet.get("town", {})),
+		"station": (planet.get("town", {}).get("station", {}) as Dictionary).duplicate(true),   # issue #949: its sealed port, for open space
 		"sp": FieldSphere.new(r, planet.get("type_cfg", {}).get("surface", {})) }
 
 
@@ -782,6 +786,9 @@ static func _big_rocks(L: Dictionary, v: int, mat: Material) -> MultiMeshInstanc
 ## each wreck's hull plates (its shape, not its decks), the town's deck and its
 ## lamps glowing. As steps, one a frame (SpaceTravel), each a MultiMesh or two:
 ## `root` is the field's root there (its dock at the origin, as in its own scene).
+## Issue #949: a field whose port is a sealed station (L.station) draws that
+## station's outside instead of a deck (AsteroidWorld.exterior_steps: its rings,
+## glass, liner and hallways), a lamp glowing over each dome.
 static func far_steps(root: Node3D, L: Dictionary, mats: LookMaterials) -> Array:
 	var steps: Array = []
 	var mat := rock_material(L, mats)
@@ -793,7 +800,14 @@ static func far_steps(root: Node3D, L: Dictionary, mats: LookMaterials) -> Array
 				root.add_child(mi))
 	if not (L.wrecks as Array).is_empty():
 		steps.append(func(): root.add_child(_far_wrecks(L, mats)))
-	steps.append(func(): root.add_child(_far_town(L, mats)))
+	var station: Dictionary = L.get("station", {})
+	if station.is_empty():
+		steps.append(func(): root.add_child(_far_town(L, mats)))
+		return steps
+	var ext := AsteroidWorld.new()
+	root.add_child(ext)
+	steps.append_array(ext.exterior_steps(station, mats))
+	steps.append(func(): root.add_child(_far_station_lamps(L, mats, ext)))
 	return steps
 
 
@@ -828,19 +842,20 @@ static func _far_wrecks(L: Dictionary, mats: LookMaterials) -> MultiMeshInstance
 	return mi
 
 
-## The town as a slab the deck's size with a lamp glowing at each corner.
-static func _far_town(L: Dictionary, mats: LookMaterials) -> Node3D:
-	var deck: Rect2 = L.deck
+## Issue #949: a sealed port's lamps as open space sees them, one glowing at the
+## top of each dome's glass (`ext`: the station's outside, its domes read).
+static func _far_station_lamps(L: Dictionary, mats: LookMaterials, ext: AsteroidWorld) -> Node3D:
+	var pts: Array = []
+	for dm in ext.domes:
+		pts.append((dm.c as Vector3) + Vector3(0, ext.wall_h + float(dm.get("h", ext.dome_h)), 0))
+	return _far_lamps(L, mats, pts)
+
+
+## A far lamp at each of `pts` (the field's frame), in one MultiMesh.
+static func _far_lamps(L: Dictionary, mats: LookMaterials, pts: Array) -> Node3D:
 	var look: Dictionary = (L.cfg as Dictionary).get("look", {})
 	var town := Node3D.new()
 	town.name = "Town"
-	var slab := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(deck.size.x, 6.0, deck.size.y)
-	slab.mesh = bm
-	slab.position = Vector3(deck.get_center().x, -3.0, deck.get_center().y)
-	slab.material_override = mats.hull(-100000.0)
-	town.add_child(slab)
 	var lamps := MultiMesh.new()
 	lamps.transform_format = MultiMesh.TRANSFORM_3D
 	var ball := SphereMesh.new()
@@ -850,14 +865,30 @@ static func _far_town(L: Dictionary, mats: LookMaterials) -> Node3D:
 	ball.rings = 4
 	lamps.mesh = ball
 	var r := float(look.get("far_lamp_m", 5.0))
-	var corners := [deck.position, Vector2(deck.end.x, deck.position.y), deck.end, Vector2(deck.position.x, deck.end.y)]
-	lamps.instance_count = corners.size()
-	for i in corners.size():
-		lamps.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), Vector3(corners[i].x, r, corners[i].y)))
+	lamps.instance_count = pts.size()
+	for i in pts.size():
+		lamps.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), (pts[i] as Vector3) + Vector3(0, r, 0)))
 	var lmi := MultiMeshInstance3D.new()
 	lmi.name = "Lamps"
 	lmi.multimesh = lamps
 	lmi.material_override = mats.glow(Color(str(look.get("far_lamp", "#ffcf8a"))))
 	lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	town.add_child(lmi)
+	return town
+
+
+## The town as a slab the deck's size with a lamp glowing at each corner.
+static func _far_town(L: Dictionary, mats: LookMaterials) -> Node3D:
+	var deck: Rect2 = L.deck
+	var pts: Array = []
+	for c in [deck.position, Vector2(deck.end.x, deck.position.y), deck.end, Vector2(deck.position.x, deck.end.y)]:
+		pts.append(Vector3(c.x, 0.0, c.y))
+	var town := _far_lamps(L, mats, pts)
+	var slab := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(deck.size.x, 6.0, deck.size.y)
+	slab.mesh = bm
+	slab.position = Vector3(deck.get_center().x, -3.0, deck.get_center().y)
+	slab.material_override = mats.hull(-100000.0)
+	town.add_child(slab)
 	return town
