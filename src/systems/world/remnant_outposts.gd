@@ -406,8 +406,9 @@ func _tick_control(dt: float, p: Node3D) -> void:
 				o.wait = 0.0
 			if not people(o, o.side).is_empty() and _alive_at(o, o.side) == 0:
 				if o.side == Territory.REMNANT and Territory.locked(id):
-					# A ranch village's: they answer to the cruiser. Nothing changes
-					# hands; the troopers come back on the outposts' respawn.
+					# Issue #941: they answer to the body's barracks (a ranch village's
+					# to the cruiser too). Nothing changes hands; the troopers come back
+					# on the outposts' respawn.
 					if not bool(o.get("told", false)):
 						o.told = true
 						_toast(Territory.fline(Territory.front_of(id), "locked") % o.label)

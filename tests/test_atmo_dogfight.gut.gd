@@ -414,6 +414,7 @@ func test_it_pulls_up_near_the_ground() -> void:
 ## put, even for a flight out past the town or a stolen outpost ship.
 func test_after_the_fleet_it_does_not_chase() -> void:
 	Story.skip_to("free")
+	WorldState.set_flag("barracks_cleared")       # issue #941: and the barracks cleared
 	var t = _town()
 	await wait_physics_frames(2)
 	assert_null(t.garrison, "the town's garrison is gone")
