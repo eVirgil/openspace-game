@@ -60,22 +60,26 @@ func test_the_panel_shows_one_then_the_next() -> void:
 	assert_eq(said, ["Here's the job."])
 
 
-func test_a_long_line_fits_the_box_and_the_card_sits_above_it() -> void:
+func test_a_long_line_fits_the_card_and_the_job_sits_beside_it() -> void:
+	var win := SubViewport.new()     # the default 1152 x 648 window, in logical px (text scale 1.75)
+	win.size = Vector2i(658, 370)
+	add_child_autofree(win)
 	var p := DialoguePanel.new()
-	add_child_autofree(p)
+	win.add_child(p)
 	await wait_frames(1)
 	p.open("Oda Vell", "")
 	var long_line := "My friend's happy, so here's the weapon I promised: somebody stashed an energy blade up on top of this cantina's tower, and it's still there. Climb up and take it. Here's the job, and you'll want that blade for it. The Remnant keep a stash of refined quantonium in the control room at the broken ridge outpost. Take one of my people and a droid, breach the vault with your welder, and bring the flasks to the fence. About 1080 cr after the crew's cut."
 	p.set_line(long_line)
 	p.show_job({ "id": "j", "title": "A job on a Remnant control room", "text": long_line, "pays": 1080 })
 	await wait_frames(2)
-	var vp := get_viewport().get_visible_rect().size
+	var vp := Vector2(win.size)
 	var box: Rect2 = p._root.get_global_rect()
-	assert_lte(box.end.y, vp.y + 1.0, "the box stays on the screen")
-	assert_almost_eq(box.size.y, p.box_size().y, 2.0, "the line does not stretch the box")
-	assert_lt(p.line_font_size(), RetroUI.size("dialogue_line", 34), "the long line's font shrinks to fit")
+	assert_lte(box.end.y, vp.y + 1.0, "the card stays on the screen")
+	assert_gte(box.position.y, -1.0)
+	assert_lt(p.line_font_size(), RetroUI.size("dialogue_line", 17), "the long line's font shrinks to fit")
 	var card: Rect2 = p._job.get_global_rect()
-	assert_lte(card.end.y, box.position.y, "the card is above the box, not over it")
+	assert_false(card.intersects(box), "the job card is beside the chat card, not over it")
+	assert_gte(card.position.x, vp.x * 0.5, "at the right edge")
 
 
 func test_the_droid_merchant_pays_200_for_your_trouble() -> void:

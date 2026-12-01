@@ -1,5 +1,7 @@
 class_name HeistCrew
 extends Node
+
+const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 ## Issue #310: who goes with you on a heist (Heist). While one is on:
 ##   - a crew member: the side's soldier profile (heist_crew_local / _remnant) as
 ##     a body in no garrison and no townsfolk, so nobody's alarm is theirs and the
@@ -12,6 +14,16 @@ extends Node
 ##     (heist_crew_card.json) you can talk to on [E].
 ##   - an assassin droid lent by DroidController (lend): it follows and fights like
 ##     one of yours, but is not in your roster.
+## Issue #883, on every heist, both crews:
+##   - you climb on any speeder with a free rider seat while they are following:
+##     they take the nearest free seat (SpeederNode.seat_npc) and say a "ride" bark;
+##     you step off and they step off on the other side. Thrown clear when it
+##     bursts, the heist goes on (the droid still follows on foot).
+##   - they call the waves out loud (call_out: "wave" at the breach, "speeder" for
+##     wave 3); RemnantOutposts toasts instead only while they are down.
+##   - wave 3's speeder within grenade.range_m, they throw a grenade at it (once a
+##     speeder): a hit (grenade.hit_chance) bursts it and "grenade_hit" is said;
+##     a miss lands short or wide, said nothing.
 ## Killed (or knocked out), they stay down for the rest of the heist; the heist
 ## goes on without them. When it ends (paid, downed, called off, flasks lost) the
 ## crew member walks off and is gone, and the droid goes home.
@@ -35,6 +47,13 @@ var _foe: Node3D
 var _free_walk_left := 0.0
 var _fails_seen := 0
 var _was_hacked := false
+var seat: SpeederNode                 ## issue #883: the speeder they ride with you on, or null
+var rides := 0                        ## times they climbed on (tests, traces)
+var grenades := 0                     ## grenades thrown at speeder waves (tests, traces)
+var last_grenade: Grenade
+var force_hit := -1                   ## tests: 1 every grenade hits, 0 every one misses, -1 the roll
+var _grenaded: Array = []             ## the speeders a grenade went at already
+var _rng := RandomNumberGenerator.new()
 
 
 func setup(p_demo, p_player: Node3D, p_gear: GearController) -> void:
@@ -54,10 +73,26 @@ func c(key: String, fallback: float) -> float:
 	return float(Heist.crew_cfg().get(key, fallback))
 
 
-func _bark(kind: String) -> void:
+func _bark(kind: String) -> bool:
 	var lines: Array = Heist.crew_cfg().get("barks", {}).get(kind, [])
-	if body != null and is_instance_valid(body) and not body.dead and not lines.is_empty():
-		body.say(str(lines[randi() % lines.size()]), 3.0)
+	if not alive() or lines.is_empty():
+		return false
+	last_bark = str(lines[randi() % lines.size()])
+	body.say(last_bark, 3.0)
+	return true
+
+
+var last_bark := ""                   ## what they said last (tests)
+
+
+func alive() -> bool:
+	return body != null and is_instance_valid(body) and not body.dead
+
+
+## Issue #883: a wave called out loud ("wave", "speeder"). False when nobody is
+## there to say it (down, or no crew out): the caller toasts instead.
+func call_out(kind: String) -> bool:
+	return Heist.on() and _bark(kind)
 
 
 func _toast(text: String) -> void:
@@ -92,16 +127,107 @@ func tick(dt: float) -> void:
 		_run = run
 		_leaving = 0.0
 		_was_hacked = false
+	if _ride_along():
+		return                          # aboard with you: the speeder carries them
 	if bool(player.get("piloting")):
 		return                          # they wait while you fly; they catch up on landing
 	_sync_droid()
 	if body == null and not bool(WorldState.heist.get("crew_down", false)):
 		_spawn()
 	if body != null and is_instance_valid(body) and not body.dead:
+		_tick_grenade()
 		_drive(dt)
 		if Heist.hacked() and not _was_hacked:
 			_bark("hacked")
 	_was_hacked = Heist.hacked()
+
+
+# ------------------------------------------------------------------ riding along (issue #883)
+
+## Climb on with you, ride, get off when you do. True while they are aboard.
+func _ride_along() -> bool:
+	var veh = player.get("vehicle")
+	var on_speeder: bool = player.get("piloting") == true and veh is SpeederNode and is_instance_valid(veh)
+	if seat != null:
+		if not is_instance_valid(seat) or not alive() or not seat.npc_seats.values().has(body):
+			seat = null                 # thrown clear (it burst) or shot off: on foot again
+		elif not on_speeder or veh != seat:
+			seat.step_off(body, true)   # you got off on the left: they get off on the right
+			seat = null
+			return false
+		else:
+			return true
+	if on_speeder and alive() and body.global_position.distance_to(player.global_position) <= c("board_m", 15.0):
+		var free: Array = (veh as SpeederNode).free_rider_seats(body.global_position)
+		if not free.is_empty() and (veh as SpeederNode).seat_npc(body, str(free[0])):
+			seat = veh
+			rides += 1
+			_bark("ride")
+			return true
+	return false
+
+
+# ------------------------------------------------------------------ the grenade (issue #883)
+
+## Wave 3's speeder coming in within range: one grenade at it.
+func _tick_grenade() -> void:
+	var ro = demo.get("outposts") if demo != null else null
+	if ro == null or ro.get("speeders") == null:
+		return
+	var sp: SpeederNode = ro.speeders.incoming()
+	if sp == null or _grenaded.has(sp):
+		return
+	if body.global_position.distance_to(sp.model.position) <= float(Heist.grenade_cfg().get("range_m", 60.0)):
+		throw_grenade(sp)
+
+
+## Throw at speeder `sp`: the roll decides (force_hit in tests). A hit lands on it
+## and bursts it; a miss lands miss_m short or wide. Returns the grenade (null
+## with nobody to throw it).
+func throw_grenade(sp: SpeederNode) -> Grenade:
+	if not alive() or sp == null:
+		return null
+	_grenaded.append(sp)
+	var gc := Heist.grenade_cfg()
+	var hit := (force_hit == 1) if force_hit >= 0 else _rng.randf() < float(gc.get("hit_chance", 0.4))
+	var cfg := CoreContent.read_json(Grenade.CFG_PATH)
+	var up := sp.model.up()
+	var hand := body.global_position + up * 1.7
+	var span: Array = gc.get("flight_s", [0.9, 1.6])
+	var t := lerpf(float(span[0]), float(span[1]), clampf(hand.distance_to(sp.model.position) / maxf(float(gc.get("throw_m", 45.0)), 1.0), 0.0, 1.0))
+	var land := sp.model.position + sp.model.forward() * sp.model.speed * t
+	if not hit:
+		var miss: Array = gc.get("miss_m", [8.0, 14.0])
+		var off := sp.model.forward().rotated(up, _rng.randf_range(-PI * 0.6, PI * 0.6))
+		land = sp.model.position + off * -_rng.randf_range(float(miss[0]), float(miss[1]))
+	var g := float(cfg.get("gravity", 20.0))
+	var launch := (land - hand) / t + up * (0.5 * g * t)
+	var gr := Grenade.new()
+	gr.setup(cfg, hand, launch, body)
+	gr.player = player
+	gr.is_target = func(_c): return false            # it bursts where it lands, on its fuse
+	gr.fuse_left = t
+	gr.burst.connect(func(_at, _hurt): _grenade_landed(hit, sp))
+	var host: Node = demo if demo != null and demo is Node else get_parent()
+	if host != null and host.is_inside_tree():
+		gr.host = host
+		host.add_child(gr)
+		gr.global_position = hand
+	grenades += 1
+	last_grenade = gr
+	_bark("grenade")
+	return gr
+
+
+func _grenade_landed(hit: bool, sp: SpeederNode) -> void:
+	if not hit:
+		return
+	var ro = demo.get("outposts") if demo != null else null
+	if ro != null and ro.get("speeders") != null and ro.speeders.incoming() == sp:
+		ro.speeders.burst_wave()
+	elif is_instance_valid(sp) and sp.model.alive():
+		sp.apply_damage(float(sp.model.hp) + 1.0)
+	_bark("grenade_hit")
 
 
 # ------------------------------------------------------------------ the droid
@@ -325,6 +451,10 @@ func _brief() -> Array:
 
 ## The heist is over: the crew member walks off and is gone; the droid goes home.
 func _dismiss(dt: float) -> void:
+	if seat != null:
+		if is_instance_valid(seat) and alive() and seat.npc_seats.values().has(body):
+			seat.step_off(body, true)
+		seat = null
 	var dc = demo.get("droids") if demo != null else null
 	if dc != null and not dc.lent.is_empty():
 		dc.give_back()

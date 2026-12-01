@@ -59,7 +59,7 @@ func setup(p_demo, p_player: CharacterBody3D, p_gear: GearController) -> void:
 func _ready() -> void:
 	name = "DarkMasterPost"
 	cfg = DarkPact.cfg()
-	menu = DroidMenu.new()
+	menu = TalkCard.new()     # issue #951: the small talk card
 	add_child(menu)
 
 

@@ -153,6 +153,24 @@ func open(title: String, opts: Array, pick: Callable, body: String = "", keep_cu
 		rows.append(str(options[i].text))
 	if panel == null:
 		return
+	_build(title, body)
+	panel.visible = true
+	_count(true)
+	if _wants_mouse() and not _freed_mouse:
+		_mouse_before = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_freed_mouse = true
+	_fit.call_deferred()     # again once RetroSkin has swapped the font in
+
+
+## Whether the menu frees the mouse while it is up (a row's buttons are clicked).
+func _wants_mouse() -> bool:
+	return has_buttons()
+
+
+## Build the rows for the options open() just took (TalkCard, issue #951, builds
+## its own: tiles, type tabs and cards).
+func _build(title: String, body: String) -> void:
 	title_label.text = title
 	hint.text = _hint_text()
 	body_label.text = body
@@ -207,13 +225,6 @@ func open(title: String, opts: Array, pick: Callable, body: String = "", keep_cu
 		_rows.append({ "box": box, "key": key, "text": text, "buttons": btns, "fixed": false })
 	_fit()
 	_show_cursor()
-	panel.visible = true
-	_count(true)
-	if has_buttons() and not _freed_mouse:
-		_mouse_before = Input.mouse_mode
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_freed_mouse = true
-	_fit.call_deferred()     # again once RetroSkin has swapped the font in
 
 
 ## Some row has a Shift+Enter choice.
