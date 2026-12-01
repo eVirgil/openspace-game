@@ -1,7 +1,10 @@
 class_name CrashWreck
 extends Node3D
 ## Issue #404: a destroyed vehicle's crash, played on its own model. It falls along
-## CrashPath (spiral), blows up where it meets the sand (impact), splits into two
+## CrashPath (fall) and blows up where it meets the sand (impact); or, with
+## boom_at_start (ships and speeders), it blows up where it was hit, carries on
+## with its momentum without tumbling, skids along the sand (skid) and only then
+## splits. Either way it splits into two
 ## halves cut across its middle that tilt apart and settle into the sand (sink),
 ## burns with jet flames and light smoke for about a minute (burn), and then lies
 ## there dark and cold (cold). Once it is out of sight and far enough away it frees
@@ -10,14 +13,15 @@ extends Node3D
 
 signal phase_changed(phase: String)
 
-const SPIRAL := "spiral"
+const FALL := "fall"
+const SKID := "skid"
 const SINK := "sink"
 const BURN := "burn"
 const COLD := "cold"
 
 var kind := "speeder"
 var cfg: Dictionary = {}
-var phase := SPIRAL
+var phase := FALL
 var t := 0.0                          ## seconds since the crash began
 var t_impact := 0.0
 var t_landed := 0.0                   ## seconds since impact
@@ -41,6 +45,10 @@ var _parked := false                  ## blown up where it stands: no fall
 var _box := AABB()                    ## the model's bounds in the wreck's frame
 var _cut := 0.0                       ## where it breaks (z in the wreck's frame)
 var _glow: OmniLight3D                ## the fire's light while the flames last
+var _skid_dir := Vector3.ZERO         ## which way it slides on the sand (unit, along the ground)
+var _skid_speed := 0.0                ## how fast (m/s); it slides on through the split till it stops
+var _skid_t := 0.0
+var _skid_from := Basis.IDENTITY      ## the pose it hit the sand in, eased level over the first moments
 
 static var _halves_cache: Dictionary = {}   ## "mesh id|xf|side" -> ArrayMesh
 
@@ -102,12 +110,20 @@ func _take(look: Node3D) -> void:
 	look.transform = _look_xf
 	_strip(look)
 	_trail = ExplosionFx.smoke_trail(self, Vector3.ZERO, float(cfg.get("smoke_size", 1.0)))
+	if _boom and bool(cfg.get("boom_at_start", false)):
+		_blast(global_position + _up * 0.5)
+
+
+## The vehicle going up: the fireball and its boom.
+func _blast(at: Vector3) -> void:
+	ExplosionFx.big(get_parent(), at, _boom_size)
+	Sound.play(str(cfg.get("boom_sound", "vehicle_boom")), at)
 
 
 func _process(dt: float) -> void:
 	t += dt
 	match phase:
-		SPIRAL:
+		FALL:
 			if _parked:
 				_impact(Transform3D((_start.get("basis", Basis.IDENTITY) as Basis).orthonormalized(), _start.get("pos", Vector3.ZERO)))
 				return
@@ -115,13 +131,19 @@ func _process(dt: float) -> void:
 			global_transform = p.xf
 			if p.landed:
 				_impact(p.xf)
+		SKID:
+			_skid(dt)
+			if _skid_speed <= float(cfg.get("skid_split_m_s", 5.0)) or _skid_t >= float(cfg.get("skid_max_s", 2.5)):
+				_break()
 		SINK, BURN:
 			t_landed += dt
+			if _skid_speed > 0.0:
+				_skid(dt)                  # the halves slide the last of the way apart
 			_settle()
 			_burn(dt)
 		COLD:
 			t_landed += dt
-	if phase != SPIRAL:
+	if phase != FALL:
 		_check -= dt
 		if _check <= 0.0:
 			_check = float(cfg.get("despawn_check_s", 1.0))
@@ -151,20 +173,52 @@ func _set_phase(p: String) -> void:
 
 func _impact(xf: Transform3D) -> void:
 	_rest = xf
-	if _boom:
-		ExplosionFx.big(get_parent(), xf.origin + _up * 0.5, _boom_size)
-		Sound.play("vehicle_boom", xf.origin)
-	if _trail != null:
-		_trail.emitting = false
-		_trail.queue_free()
-		_trail = null
+	var early := bool(cfg.get("boom_at_start", false))
+	if _boom and not early:
+		_blast(xf.origin + _up * 0.5)
+	elif early and not _parked and t > 0.6:
+		ExplosionFx.small(get_parent(), xf.origin + _up * 0.3)   # it hits the sand: dust and sparks, the boom was up there
 	# Settle level along the ground's up, keeping the heading: the halves lie in the
 	# sand, not standing on a wingtip.
 	var fwd := -xf.basis.z
 	fwd = (fwd - _up * fwd.dot(_up))
 	fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else _up.cross(Vector3.RIGHT).normalized()
 	_rest = Transform3D(Basis.looking_at(fwd, _up), xf.origin)
+	# Still moving along the ground when it hits: it skids on before it breaks up.
+	var v := Vector3.ZERO if _parked else CrashPath.velocity(_start, t_impact, cfg)
+	v -= _up * v.dot(_up)
+	if float(cfg.get("skid_decel", 0.0)) > 0.0 and v.length() > float(cfg.get("skid_split_m_s", 5.0)):
+		_skid_dir = v.normalized()
+		_skid_speed = v.length()
+		_skid_from = xf.basis.orthonormalized()
+		_set_phase(SKID)
+		return
 	global_transform = _rest
+	_break()
+
+
+## Slides on along the sand, slowing at skid_decel, on the ground the whole way,
+## easing from how it hit to lying level.
+func _skid(dt: float) -> void:
+	_skid_t += dt
+	_skid_speed = maxf(0.0, _skid_speed - float(cfg.get("skid_decel", 10.0)) * dt)
+	var at: Vector3 = _ground.call(_rest.origin + _skid_dir * _skid_speed * dt)
+	_rest.origin = at
+	var level := _rest.basis
+	if phase == SKID:
+		var k := clampf(_skid_t / 0.3, 0.0, 1.0)
+		global_transform = Transform3D(_skid_from.slerp(level, 1.0 - pow(1.0 - k, 2.0)), at)
+	else:
+		global_transform = _rest
+
+
+## It breaks up where it is now: the trail stops and the halves come apart.
+func _break() -> void:
+	global_transform = _rest
+	if _trail != null:
+		_trail.emitting = false
+		_trail.queue_free()
+		_trail = null
 	_split()
 	_set_phase(SINK)
 

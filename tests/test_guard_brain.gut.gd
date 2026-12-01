@@ -431,3 +431,105 @@ func test_from_cover_it_still_goes_to_cover() -> void:
 		asked = asked or b.want_cover
 	assert_false(b.chasing())
 	assert_true(asked, "after its opening burst it wants cover")
+
+
+## _run, but a wall at x = `wall` it can not walk through (it walks into it).
+func _run_walled(b: GuardBrain, seconds: float, wall: float) -> void:
+	for i in int(seconds * 60.0):
+		b.update(DT)
+		if b.go_to != Vector3.INF:
+			var to := Vector3(b.go_to.x - b.pos.x, 0, b.go_to.z - b.pos.z)
+			var step := minf(to.length(), (6.2 if b.sprint else 3.2) * DT)
+			if to.length() > 0.001:
+				b.pos += to.normalized() * step
+			b.pos.x = minf(b.pos.x, wall)
+		if b.fire:
+			b.on_shot()
+
+
+## #978: a search point past a wall (over the station's open middle, a shut
+## room) counts as reached once it can get no nearer: it looks from there and
+## walks on, it does not stand at the wall facing it for the rest of the alarm.
+func test_a_search_point_it_can_not_get_to_is_looked_from_not_stood_at() -> void:
+	var b := _brain()
+	b.visible = false
+	b.alarm_pos = Vector3(112, 0, 4)        # all of its search round there is past the wall
+	b.engage()
+	b.want_cover = false
+	b.cover = Vector3.INF
+	_run_walled(b, b.hunt_delay() + 0.5, 100.0)
+	assert_true(b.hunting())
+	var goals := {}
+	var stood := 0.0
+	var worst := 0.0
+	var last := b.pos
+	for i in 60 * 30:
+		b.want_cover = false
+		_run_walled(b, DT, 100.0)
+		if b.go_to != Vector3.INF:
+			goals[Vector2i(roundi(b.go_to.x), roundi(b.go_to.z))] = true
+		stood = stood + DT if b.go_to != Vector3.INF and b.pos.distance_to(last) < 0.001 else 0.0
+		worst = maxf(worst, stood)
+		last = b.pos
+	assert_gt(goals.size(), 3, "it keeps picking new spots to look from")
+	assert_lt(worst, b.c("stall_s", 3.0) + 0.5, "never pressed against the wall long")
+
+
+## #978: with the director's reach (a station: the walkway rail facing a spot it
+## can not walk to), the search points are where it can actually get.
+func test_search_points_go_where_the_director_says_it_can_reach() -> void:
+	var b := _brain()
+	b.reach = func(p: Vector3) -> Vector3: return Vector3(minf(p.x, 100.0), p.y, p.z)
+	b.visible = false
+	b.alarm_pos = Vector3(108, 0, 4)
+	b.engage()
+	b.want_cover = false
+	b.cover = Vector3.INF
+	_run(b, b.hunt_delay() + 0.5)
+	for i in 60 * 20:
+		b.want_cover = false
+		_run(b, DT)
+		if b._hunt_to != Vector3.INF:
+			assert_lte(b._hunt_to.x, 100.0, "every search point is one it can reach")
+
+
+## #978: a cover spot it can not get to (wedged behind furniture) is given up
+## and another asked for, and the director is told not to hand it back.
+func test_a_cover_spot_it_can_not_get_to_is_given_up() -> void:
+	var b := _brain()
+	b.visible = false
+	b.last_seen = Vector3(80, 0, 9)
+	b.engage()
+	assert_true(b.want_cover)
+	var spot := Vector3(104, 0, 9)          # past the wall
+	b.want_cover = false
+	b.cover = spot
+	var asked := false
+	for i in 60 * 5:
+		_run_walled(b, DT, 100.0)
+		if b.want_cover:
+			asked = true
+			b.want_cover = false             # the director: nothing else
+			break
+	assert_true(asked, "asks for another spot")
+	assert_eq(b.cover, Vector3.INF, "lets that one go")
+	assert_has(b.bad_cover, spot, "and the director skips it this fight")
+	_run_walled(b, 0.2, 100.0)
+	assert_eq(b.fight, GuardBrain.Fight.OPEN, "none to be had: the open")
+
+
+## #978: a new fight starts clean: last fight's spot (against another threat)
+## does not cancel the ask for cover, and the spots it gave up on may do now.
+func test_a_new_fight_does_not_keep_last_fights_cover() -> void:
+	var b := _brain()
+	b.state = GuardBrain.State.SEARCH
+	b.cover = Vector3(90, 0, 9)
+	b.bad_cover = [Vector3(91, 0, 9)]
+	b.visible = false
+	b.last_seen = Vector3(80, 0, 9)
+	b.engage()
+	assert_eq(b.cover, Vector3.INF)
+	assert_true(b.bad_cover.is_empty())
+	_run(b, DT)
+	assert_true(b.want_cover, "still asking the director for a spot")
+

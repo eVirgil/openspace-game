@@ -17,7 +17,10 @@ extends Node
 ##
 ## Friendly fire (lan.json "friendly_fire"): your own bolts and seekers that cross
 ## another player's ship (their RemoteShip, within its radius) stop there and the
-## hit goes to their game (NetLink.send_ship_hit), in a shared fight or not.
+## hit goes to their game (NetLink.send_ship_hit), in a shared fight or not. Your
+## seekers lock on their ship too (Dogfight.friends, set before each step): put the
+## nose on it and hold. Shown to the others, a seeker locked on a player homes on
+## that player's ship, and on theirs it sets off the seeker warning.
 ##
 ## Lives at /root/NetLink/Fight (NetLink makes it). Host -> guests: fight_snap (the
 ## ships, fight_rate times a second), fight_kill, fight_over. Guests -> host:
@@ -82,7 +85,10 @@ func before_step(fight, dt: float) -> Array:
 	var out: Array = []
 	if not _live():
 		_ghosts.clear()
+		if fight.df != null:
+			fight.df.set_friends([])
 		return out
+	fight.df.set_friends(_friends())
 	if _shared(fight):
 		for g in _ghosts:
 			_add_ghost(fight, g)
@@ -363,9 +369,19 @@ func _sync_copies(fight, dt: float) -> void:
 
 # ------------------------------------------------------------------ shots
 
+## Friendly fire: the other players' ships your shots can land on now, for the
+## director's seekers to lock on (Dogfight.set_friends).
+func _friends() -> Array:
+	var out: Array = []
+	for rs in _link().ship_bodies.values():
+		if is_instance_valid(rs) and rs.hittable() and rs.is_inside_tree():
+			out.append({ "peer": int(rs.peer_id), "position": rs.global_position, "velocity": rs.velocity(),
+				"radius": rs.radius() })
+	return out
+
+
 ## Friendly fire: this step's bolts and seekers of yours that crossed another
-## player's ship. A seeker cannot lock on one (it is not in the director), so only
-## one flying straight, or after a fighter, gets there.
+## player's ship (one locked on it, one flying straight, one after a fighter).
 func _hit_players(fight) -> void:
 	var df = fight.df
 	var targets: Array = []
@@ -391,7 +407,8 @@ func _hit_players(fight) -> void:
 
 
 ## This game's shots since the last ones sent: the host's whole fight's, a guest's
-## own. [kind, team, from, velocity, range, turn rate, target (the host's id, -1: none)]
+## own. [kind, team, from, velocity, range, turn rate, target (the host's id, -1: none;
+## a seeker locked on a player's ship: lan_target(their peer id))]
 func _new_shots(fight) -> Array:
 	var df = fight.df
 	var rows: Array = []
@@ -407,7 +424,10 @@ func _new_shots(fight) -> Array:
 		if p.get("ghost", false) or (fight.net_copy and int(p.owner) != df.player_id):
 			continue
 		var tgt := int(p.target_id) if p.homing else -1
-		if fight.net_copy:
+		var pal := int(df.friend(tgt).get("peer", 0))
+		if pal > 0:
+			tgt = lan_target(pal)
+		elif fight.net_copy:
 			tgt = int(back.get(tgt, -1))
 		rows.append([str(p.kind), str(p.team), p.pos, p.vel, float(p.range_left), float(p.turn_rate), tgt])
 	fight.net_sent = top
@@ -425,14 +445,35 @@ func fight_shots(planet: String, rows: Array) -> void:
 
 
 ## One of the others' shots in this fight: it flies as theirs did (a seeker after
-## the same ship, when that ship is here) and hits nothing.
+## the same ship, when that ship is here) and hits nothing. One locked on your ship
+## homes on it and counts as an enemy's (Dogfight.TEAM_LAN): your seeker warning
+## goes off. One locked on another player's homes on their RemoteShip.
 func _add_ghost(fight, r: Array) -> void:
 	var df = fight.df
 	var tgt := int(r[6])
-	if fight.net_copy:
+	var team := str(r[1])
+	var pal := lan_peer(tgt)
+	if pal > 0:
+		if pal == _mp().get_unique_id():
+			tgt = df.player_id
+			team = Dogfight.TEAM_LAN
+		else:
+			tgt = df.friend_id(pal)
+	elif fight.net_copy:
 		tgt = int(fight.net_ids.get(tgt, -1))
-	var homing: bool = str(r[0]) == "missile" and not df.get_ship(tgt).is_empty()
+	var homing: bool = str(r[0]) == "missile" and (not df.get_ship(tgt).is_empty() or not df.friend(tgt).is_empty())
 	df.projectiles.add({ "kind": str(r[0]), "origin": r[2] as Vector3, "velocity": r[3] as Vector3,
 		"damage": 0.0, "range": float(r[4]), "homing": homing, "turn_rate": float(r[5]),
-		"target_id": tgt }, -1, str(r[1]))
+		"target_id": tgt }, -1, team)
 	df.projectiles.items.back()["ghost"] = true
+
+
+## A shot's target when it is player `peer`'s ship (fight_shots): below -1, so it
+## never reads as a ship of the fight or as none.
+static func lan_target(peer: int) -> int:
+	return -1 - peer
+
+
+## The player a shot's target names (lan_target), 0 if it names a ship of the fight.
+static func lan_peer(tgt: int) -> int:
+	return -1 - tgt if tgt <= -2 else 0

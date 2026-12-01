@@ -80,20 +80,22 @@ func exterior_steps(station: Dictionary, mats: LookMaterials) -> Array:
 		return []
 	var metal := mats.hull(-50.0, 3.0)
 	var panel := mats.hull(-50.0, 1.6)
-	var trim := mats.flat(Color("#899195"), 0.6, 0.7)
-	var dark := mats.flat(Color("#252a2d"), 0.88, 0.55)
-	var status := mats.glow(Color("#f0c77c"))
+	var trim := mats.flat(_col("trim", "#899195"), 0.6, 0.7)
+	var dark := mats.flat(_col("dark", "#252a2d"), 0.88, 0.55)
+	var status := mats.glow(_col("status", "#f0c77c"))
 	var steps: Array = []
 	for i in domes.size():
 		var dm: Dictionary = domes[i]
+		# Issue #949: a dome is four steps (its wall, its panels, its glass, its ribs), so a
+		# field's port drawn from open space keeps every frame inside its budget.
+		steps.append(func(): _mesh(_nm("RingWall", i), _cylinder(dm.c, dm.r, 0.0, wall_h, RING_SEG / 2, 1, _ring_gap.bind(dm)), metal, true))
+		steps.append(func(): _panelled_wall(_nm("RingWallExteriorPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, dm.doors, panel, trim, dark, status, 1))
 		steps.append(func():
-			_mesh(_nm("RingWall", i), _cylinder(dm.c, dm.r, 0.0, wall_h, RING_SEG / 2, 1, _ring_gap.bind(dm)), metal, true)
-			_panelled_wall(_nm("RingWallExteriorPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, dm.doors, panel, trim, dark, status, 1)
 			var dome := _mesh(_nm("Dome", i), _dome_triangles(dm), _glass(), true)
-			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_dome_ribs(dm, metal))
+			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		steps.append(func(): _dome_ribs(dm, metal))
+	steps.append(func(): _mesh("Liner", _cylinder(pit_c, pit_r, 0.0, liner_h, LINER_SEG / 2, 1, _liner_gap), metal, true))
 	steps.append(func():
-		_mesh("Liner", _cylinder(pit_c, pit_r, 0.0, liner_h, LINER_SEG / 2, 1, _liner_gap), metal, true)
 		_panelled_wall("LinerExteriorPanels", pit_c, pit_r, liner_h, LINER_SEG / 2, _liner_doors(), panel, trim, dark, status, 1)
 		_pit_shield())
 	for i in halls.size():
@@ -118,7 +120,7 @@ func _read_station(station: Dictionary) -> void:
 	halls = []
 	if st.is_empty():
 		return
-	domes.append({ "id": "town", "c": rc, "r": rw, "g": Vector2.RIGHT, "back": Vector2.ZERO, "doors": [Vector2.RIGHT] })
+	domes.append({ "id": "town", "c": rc, "r": rw, "h": dome_h, "fill": "", "g": Vector2.RIGHT, "back": Vector2.ZERO, "doors": [Vector2.RIGHT] })
 	if not hall.is_empty():
 		halls.append({ "id": "", "d": Vector2.LEFT, "s_end": pit_c.x - float(hall.end), "s_rim": pit_c.x - float(hall.rim),
 			"s_far": pit_c.x - float(hall.x0), "hw": float(hall.half), "h": float(hall.height) })
@@ -127,7 +129,9 @@ func _read_station(station: Dictionary) -> void:
 		var g := Vector2(float(w.gate[0]), float(w.gate[1])).normalized()
 		# A barracks dome's back door ("back": its way out onto the rock), as well as its gate.
 		var back := Vector2(float(w.back[0]), float(w.back[1])).normalized() if w.has("back") else Vector2.ZERO
-		domes.append({ "id": str(w.id), "c": _v(w.center), "r": float(w.radius), "g": g, "back": back,
+		# Issue #949: a bulb's own glass height over its wall (else the first dome's, to its size).
+		var h := float(w.get("dome_height", dome_h * float(w.radius) / rw))
+		domes.append({ "id": str(w.id), "c": _v(w.center), "r": float(w.radius), "h": h, "fill": str(w.get("fill", "")), "g": g, "back": back,
 			"doors": [g] if back == Vector2.ZERO else [g, back] })
 		halls.append({ "id": str(w.id), "d": Vector2(float(hb.dir[0]), float(hb.dir[1])).normalized(), "s_end": float(hb.end),
 			"s_rim": float(hb.rim), "s_far": float(hb.far), "hw": float(hb.half), "h": float(hb.height) })
@@ -170,7 +174,7 @@ func sheltered(p: Vector3) -> bool:
 
 ## The glass's height over a dome's floor `off` metres from its middle (the wall's top at its edge).
 func dome_top(dm: Dictionary, off: float) -> float:
-	return wall_h + sqrt(maxf(0.0, 1.0 - pow(minf(off / float(dm.r), 1.0), 2.0))) * dome_h * float(dm.r) / rw
+	return wall_h + sqrt(maxf(0.0, 1.0 - pow(minf(off / float(dm.r), 1.0), 2.0))) * float(dm.h)
 
 
 static func _v(a) -> Vector3:
@@ -226,7 +230,7 @@ func _dome_point(dm: Dictionary, i: int, j: int) -> Vector3:
 	var el := (PI * 0.5) * float(i) / float(DOME_RINGS)
 	var az := TAU * float(j) / float(DOME_SEG)
 	var r: float = dm.r
-	return (dm.c as Vector3) + Vector3(cos(az) * cos(el) * r, wall_h + sin(el) * dome_h * r / rw, sin(az) * cos(el) * r)
+	return (dm.c as Vector3) + Vector3(cos(az) * cos(el) * r, wall_h + sin(el) * float(dm.h), sin(az) * cos(el) * r)
 
 
 func _dome_triangles(dm: Dictionary) -> PackedVector3Array:
@@ -489,9 +493,9 @@ func dress_outside(env: LookEnvironment, mats: LookMaterials) -> void:
 		return
 	var metal := mats.hull(-50.0, 3.0)
 	var panel := mats.hull(-50.0, 1.6)
-	var trim := mats.flat(Color("#899195"), 0.6, 0.7)
-	var dark := mats.flat(Color("#252a2d"), 0.88, 0.55)
-	var status := mats.glow(Color("#f0c77c"))
+	var trim := mats.flat(_col("trim", "#899195"), 0.6, 0.7)
+	var dark := mats.flat(_col("dark", "#252a2d"), 0.88, 0.55)
+	var status := mats.glow(_col("status", "#f0c77c"))
 	status.emission_energy_multiplier = 1.8
 	var glass := _glass()
 	_dressing = { "env": env, "mats": mats, "panel": panel, "trim": trim, "dark": dark, "status": status }
@@ -552,6 +556,17 @@ func _dress_back_door(dm: Dictionary, metal: Material, trim: Material) -> void:
 	_shield("BackShield_%s" % dm.id, _dp(dm, float(dm.r), h * 0.5, 0.0), Vector3(0.08, h, gate_half * 2.0), _turn_to(u))
 
 
+## Issue #949: a colour of the station's own look (its "station" block's "look":
+## the field port's salvage and hazard paint), or the moon's.
+func _col(key: String, moon: String) -> Color:
+	return Color(str(st.get("look", {}).get(key, moon)))
+
+
+## Every lamp's energy x the look's lamp_scale (1 on the moon).
+func _lamp_scale() -> float:
+	return float(st.get("look", {}).get("lamp_scale", 1.0))
+
+
 ## The basis that turns a thing facing +x to face along `v` (x, z).
 static func _turn_to(v: Vector2) -> Basis:
 	return Basis(Vector3.UP, -atan2(v.y, v.x))
@@ -570,9 +585,10 @@ func dress_inside() -> void:
 		_panelled_wall(_nm("RingWallPanels", i), dm.c, dm.r, wall_h, RING_SEG / 2, dm.doors, d.panel, d.trim, d.dark, d.status, -1)
 	_panelled_wall("LinerPanels", pit_c, pit_r, liner_h, LINER_SEG / 2, _liner_doors(), d.panel, d.trim, d.dark, d.status, -1)
 	_station_lighting(d.env, d.status, d.trim)
+	_dress_bulbs(d.mats, d.env)
 	_dress_boulders()
 	if d.env != null:
-		(d.env as LookEnvironment).set_ambient_energy_scale(1.6 * maxf(club_dim(), 0.3))
+		(d.env as LookEnvironment).set_ambient_energy_scale(float(st.get("look", {}).get("ambient_scale", 1.6)) * maxf(club_dim(), 0.3))
 
 
 var _dressing: Dictionary = {}       ## dress_outside()'s materials, for dress_inside()
@@ -682,8 +698,8 @@ func _add_wall_lamps(center: Vector3, radius: float, height: float,
 			sin(angle) * (radius - 0.3))
 		LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.55, 0.34, 0.12)), status, at, basis)
 		var lamp := OmniLight3D.new()
-		lamp.light_color = Color("#ffe1ac")
-		lamp.light_energy = energy
+		lamp.light_color = _col("wall_lamp", "#ffe1ac")
+		lamp.light_energy = energy * _lamp_scale()
 		lamp.omni_range = range_m
 		lamp.shadow_enabled = false
 		lamp.position = at - Vector3(cos(angle) * 1.2, 0.2, sin(angle) * 1.2)
@@ -704,9 +720,10 @@ func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable:
 			roofs.append(Rect2(float(b.min[0]), float(b.min[2]), float(b.max[0]) - float(b.min[0]),
 				float(b.max[2]) - float(b.min[2])).grow(1.5))
 	var step := 15.0
-	var lamp_y := wall_h + 3.0
 	var r: float = dm.r
 	var c: Vector3 = dm.c
+	# Issue #949: hung 4 m over the bulb's highest floor (a catwalk, a terrace), not into it.
+	var lamp_y := maxf(wall_h + 3.0, _top_floor(dm) + 4.0)
 	var n := int(ceil(r / step))
 	for i in range(-n, n + 1):
 		for k in range(-n, n + 1):
@@ -725,13 +742,22 @@ func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable:
 			LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.06, top - lamp_y, 0.06)), cable, Vector3(at.x, (lamp_y + top) * 0.5, at.z))
 			LookMeshKit.mi(root, LookMeshKit.box(Vector3(1.4, 0.18, 1.4)), status, at)
 			var lamp := OmniLight3D.new()
-			lamp.light_color = Color("#f2f4f7")
-			lamp.light_energy = 2.2 * dim
+			lamp.light_color = _col("flood", "#f2f4f7")
+			lamp.light_energy = 2.2 * dim * _lamp_scale()
 			lamp.omni_range = 21.0
 			lamp.omni_attenuation = 0.7
 			lamp.shadow_enabled = false
 			lamp.position = at - Vector3(0, 0.6, 0)
 			root.add_child(lamp)
+
+
+## The highest floor top inside dome `dm` (0 for a flat one).
+func _top_floor(dm: Dictionary) -> float:
+	var top := 0.0
+	for b in demo.town.boxes():
+		if str(b.get("kind", "")) in ["floor", "ramp"] and str(b.get("zone", "")) == "dome_%s" % dm.id:
+			top = maxf(top, float(b.max[1]))
+	return top
 
 
 ## The pit floor sits 6 m under the rock with the liner's lamps far above it:
@@ -753,8 +779,8 @@ func _pit_floor_lights(status: StandardMaterial3D) -> void:
 			sin(angle) * (pit_r - 0.1))
 		LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.9, 0.3, 0.12)), status, at, basis)
 		var lamp := OmniLight3D.new()
-		lamp.light_color = Color("#ffe6bd")
-		lamp.light_energy = 1.8
+		lamp.light_color = _col("pit_lamp", "#ffe6bd")
+		lamp.light_energy = 1.8 * _lamp_scale()
 		lamp.omni_range = 20.0
 		lamp.omni_attenuation = 0.7
 		lamp.shadow_enabled = false
@@ -762,8 +788,8 @@ func _pit_floor_lights(status: StandardMaterial3D) -> void:
 		root.add_child(lamp)
 	var fill := OmniLight3D.new()
 	fill.name = "PitFill"
-	fill.light_color = Color("#fff0d8")
-	fill.light_energy = 1.4
+	fill.light_color = _col("pit_lamp", "#fff0d8") if st.get("look", {}).has("pit_lamp") else Color("#fff0d8")
+	fill.light_energy = 1.4 * _lamp_scale()
 	fill.omni_range = pit_r + 8.0
 	fill.omni_attenuation = 0.5
 	fill.shadow_enabled = false
@@ -828,23 +854,43 @@ func _shield(n: String, at: Vector3, size: Vector3, basis := Basis.IDENTITY) -> 
 
 ## Triangles as a mesh (flat normals), optionally both faces.
 func _mesh(n: String, tris: PackedVector3Array, mat: Material, both: bool) -> MeshInstance3D:
-	var stl := SurfaceTool.new()
-	stl.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Issue #949: straight into arrays (no SurfaceTool, a vertex at a time), so a
+	# dome's glass is quick enough to build in a frame from open space.
+	var per := 6 if both else 3
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	verts.resize(tris.size() / 3 * per)
+	norms.resize(verts.size())
+	var k := 0
 	for t in range(0, tris.size(), 3):
 		var a := tris[t]
 		var b := tris[t + 1]
 		var c := tris[t + 2]
 		var nrm := (b - a).cross(c - a).normalized()
-		for v in [a, b, c]:
-			stl.set_normal(-nrm)
-			stl.add_vertex(v)
+		verts[k] = a
+		verts[k + 1] = b
+		verts[k + 2] = c
+		norms[k] = -nrm
+		norms[k + 1] = -nrm
+		norms[k + 2] = -nrm
 		if both:
-			for v in [a, c, b]:
-				stl.set_normal(nrm)
-				stl.add_vertex(v)
+			verts[k + 3] = a
+			verts[k + 4] = c
+			verts[k + 5] = b
+			norms[k + 3] = nrm
+			norms[k + 4] = nrm
+			norms[k + 5] = nrm
+		k += per
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	var am := ArrayMesh.new()
+	if verts.size() > 0:
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
 	mi.name = n
-	mi.mesh = stl.commit()
+	mi.mesh = am
 	mi.material_override = mat
 	add_child(mi)
 	return mi
@@ -859,6 +905,8 @@ func _floors(mats: LookMaterials) -> void:
 		var sq := demo.get_node_or_null("Town/%s/Mesh" % ("ground" if i == 0 else "dome_%s_ground" % dm.id)) as MeshInstance3D
 		if sq != null:
 			sq.visible = false
+		elif i > 0:
+			continue                   # issue #949: a bulb with its own floors (the dug barracks): they are drawn as deck
 		var disc := MeshInstance3D.new()
 		disc.name = _nm("StationFloor", i)
 		var cm := CylinderMesh.new()
@@ -876,6 +924,11 @@ func _floors(mats: LookMaterials) -> void:
 		ids.append("hall_%s_floor" % domes[i].id)
 		if domes[i].back != Vector2.ZERO:
 			ids.append("dome_%s_apron" % domes[i].id)      # the speeders' apron outside its back door
+	# Issue #949: a bulb's own floors, catwalks, terraces and ramps are deck plate too.
+	for b in demo.town.boxes():
+		if str(b.get("kind", "")) in ["floor", "ramp"] and str(b.get("zone", "")).begins_with("dome_") \
+				and not str(b.id).ends_with("_ground"):
+			ids.append(str(b.id))
 	for id in ids:
 		var mi := demo.get_node_or_null("Town/%s/Mesh" % id) as MeshInstance3D
 		if mi != null:
@@ -1009,3 +1062,115 @@ func _dress_boulders() -> void:
 	mmi.multimesh = mm
 	mmi.material_override = m
 	add_child(mmi)
+
+
+# ------------------------------------------------------------------ issue #949: the field port's bulbs
+
+## What a bulb's parts draw that no building look does (town boxes with "draw"):
+## the salvage hall's cut-off wreck section ("wreck": a hull tube of plates round
+## its long axis, its cut ends dark with two decks showing, a hazard strip round
+## each cut) and the hydro garden's beds ("bed": a planter with a grow light hung
+## over it). Each kind is one or two batched meshes; the beds' light is a few lamps.
+func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
+	var hull := PrimBatch.new()
+	var cut := PrimBatch.new()
+	var hazard := PrimBatch.new()
+	var grow := PrimBatch.new()
+	var beds: Array = []
+	for b in demo.town.boxes():
+		var draw := str(b.get("draw", ""))
+		if draw == "":
+			continue
+		var mn := Vector3(float(b.min[0]), float(b.min[1]), float(b.min[2]))
+		var mx := Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))
+		match draw:
+			"wreck":
+				var grey := demo.get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
+				if grey != null:
+					grey.visible = false
+				_wreck_section(mn, mx, hull, cut, hazard)
+			"bed":
+				beds.append([mn, mx])
+				var top := mx.y
+				var along_x := mx.x - mn.x >= mx.z - mn.z
+				var len := (mx.x - mn.x) if along_x else (mx.z - mn.z)
+				var mid := Vector3((mn.x + mx.x) * 0.5, top + 2.4, (mn.z + mx.z) * 0.5)
+				grow.add_box(Vector3(len - 1.0, 0.18, 0.6) if along_x else Vector3(0.6, 0.18, len - 1.0), Transform3D(Basis.IDENTITY, mid))
+	var metal := mats.hull(-50.0, 3.0)
+	if not hull.is_empty():
+		_batch("WreckSection", hull, metal)
+		_batch("WreckCut", cut, mats.flat(_col("dark", "#252a2d"), 0.9, 0.3))
+		var hz := mats.glow(_col("trim", "#c9a227"))
+		hz.emission_energy_multiplier = 1.2
+		_batch("WreckHazard", hazard, hz)
+	if beds.is_empty():
+		return
+	var soil := mats.flat(Color("#3a2c1e"), 0.95, 0.0)
+	for b in demo.town.boxes():
+		if str(b.get("draw", "")) == "bed":
+			var mi := demo.get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
+			if mi != null:
+				mi.material_override = soil
+	var gl := mats.glow(_col("grow", "#9cff7a"))
+	gl.emission_energy_multiplier = 2.2
+	_batch("GrowLights", grow, gl)
+	var root := Node3D.new()
+	root.name = "GrowLamps"
+	add_child(root)
+	for bd in beds:
+		var mn: Vector3 = bd[0]
+		var mx: Vector3 = bd[1]
+		var lamp := OmniLight3D.new()
+		lamp.light_color = _col("grow", "#9cff7a").lerp(Color.WHITE, 0.5)
+		lamp.light_energy = 1.3 * _lamp_scale()
+		lamp.omni_range = 11.0
+		lamp.omni_attenuation = 0.8
+		lamp.shadow_enabled = false
+		lamp.position = Vector3((mn.x + mx.x) * 0.5, mx.y + 2.1, (mn.z + mx.z) * 0.5)
+		root.add_child(lamp)
+
+
+## A hull section filling box mn..mx: a tube of 8 plates round its long horizontal
+## axis (as wide as the box is deep, standing on the floor), its cut ends dark
+## with two decks across them, and a hazard strip round each cut.
+func _wreck_section(mn: Vector3, mx: Vector3, hull: PrimBatch, cut: PrimBatch, hazard: PrimBatch) -> void:
+	var along_x := mx.x - mn.x >= mx.z - mn.z
+	var length := (mx.x - mn.x) if along_x else (mx.z - mn.z)
+	var r := ((mx.z - mn.z) if along_x else (mx.x - mn.x)) * 0.5
+	var c := (mn + mx) * 0.5
+	c.y = mn.y + r
+	var axis := Vector3.RIGHT if along_x else Vector3.BACK
+	var side := Vector3.BACK if along_x else Vector3.RIGHT
+	var face := r * tan(PI / 8.0) * 2.0
+	for f in 8:
+		var a := TAU * (float(f) + 0.5) / 8.0
+		var out := side * cos(a) + Vector3.UP * sin(a)
+		var tang := axis.cross(out).normalized()
+		var basis := Basis(axis, out, tang) if along_x else Basis(-tang, out, axis)
+		var size := Vector3(length, 0.9, face) if along_x else Vector3(face, 0.9, length)
+		hull.add_box(size, Transform3D(basis, c + out * (r * cos(PI / 8.0) - 0.45)))
+	for e in [-1.0, 1.0]:
+		var at: Vector3 = c + axis * (length * 0.5 - 1.2) * e
+		var cap := Vector3(0.3, r * 1.75, r * 1.75) if along_x else Vector3(r * 1.75, r * 1.75, 0.3)
+		cut.add_box(cap, Transform3D(Basis.IDENTITY, at))
+		for y in [-r * 0.35, r * 0.3]:
+			var deck := Vector3(2.4, 0.3, r * 1.6) if along_x else Vector3(r * 1.6, 0.3, 2.4)
+			cut.add_box(deck, Transform3D(Basis.IDENTITY, at + axis * e * 1.0 + Vector3(0, y, 0)))
+		var edge: Vector3 = c + axis * (length * 0.5 - 0.2) * e
+		for f in 8:
+			var a := TAU * (float(f) + 0.5) / 8.0
+			var out := side * cos(a) + Vector3.UP * sin(a)
+			var tang := axis.cross(out).normalized()
+			var basis := Basis(axis, out, tang) if along_x else Basis(-tang, out, axis)
+			var size := Vector3(0.5, 0.95, face) if along_x else Vector3(face, 0.95, 0.5)
+			hazard.add_box(size, Transform3D(basis, edge + out * (r * cos(PI / 8.0) - 0.4)))
+
+
+func _batch(n: String, pb: PrimBatch, mat: Material) -> void:
+	if pb.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = n
+	mi.mesh = pb.commit()
+	mi.material_override = mat
+	add_child(mi)

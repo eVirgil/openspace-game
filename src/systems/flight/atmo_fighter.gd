@@ -225,6 +225,7 @@ func step(dt: float) -> void:
 				_reset_home()
 	defense.step(dt)
 	_sync_visual()
+	DamageSmoke.track(visual, defense.hull_hp(), defense.hull_max(), "ship")   # smokes from half hull down
 
 
 func scramble() -> bool:

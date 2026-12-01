@@ -64,7 +64,7 @@ func test_siding_with_the_remnant_gets_nothing_but_you_can_ask_again() -> void:
 	assert_false(WorldState.has_flag(WorldState.COMRADE), "no discount")
 	assert_eq(s.rebuild_price(), 500)
 	assert_eq(s.said, s._line("sided_remnant"), "buy a ship or leave him be")
-	assert_true(s.menu.options.any(func(o): return o.id == "group:ships"), "back on his menu")
+	assert_true(s.menu.options.any(func(o): return o.id == "group:buy"), "back on his menu")
 	s.menu.choose("comrade")
 	s.menu.choose("skip")
 	s.menu.choose("down")

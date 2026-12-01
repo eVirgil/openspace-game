@@ -19,19 +19,26 @@ func _builder(card_path: String) -> PromptBuilder:
 
 # ---- the chat box -------------------------------------------------------------------
 
-func test_the_chat_box_is_big_and_readable() -> void:
+## Issue #951: the chat card is small, at the left edge, clear of the middle of the
+## screen (the crosshair), and its words are still readable.
+func test_the_chat_card_is_small_and_left_of_the_middle() -> void:
+	var win := SubViewport.new()     # the default 1152 x 648 window, in logical px (text scale 1.75)
+	win.size = Vector2i(658, 370)
+	add_child_autofree(win)
 	var p := DialoguePanel.new()
-	add_child_autofree(p)
+	win.add_child(p)
 	await wait_frames(1)
-	var size := p.box_size()
-	var vp := get_viewport().get_visible_rect().size
-	assert_almost_eq(size.x, clampf(vp.x - DialoguePanel.MARGIN * 2.0, DialoguePanel.MIN_SIZE.x, DialoguePanel.WIDTH), 1.0)
-	assert_almost_eq(size.y, clampf(vp.y * 0.5, DialoguePanel.MIN_SIZE.y, DialoguePanel.HEIGHT), 1.0)
-	assert_gt(size.y, 230.0, "taller than the old 230 px box")
-	assert_gt(DialoguePanel.WIDTH, 940.0, "on a normal window, wider than the old 940 px box")
-	assert_gte(p._line.get_theme_font_size("normal_font_size"), 26, "her line is large")
-	assert_gte(p._history.get_theme_font_size("normal_font_size"), 18, "the history is readable")
-	assert_gte(p._field.get_theme_font_size("font_size"), 20, "so is what you type")
+	p.open("Oda Vell", "What'll it be?")
+	await wait_frames(2)
+	var vp := Vector2(win.size)
+	var box := p.panel_box()
+	assert_lte(box.end.x, vp.x * 0.5, "the card stays left of the middle")
+	assert_lte(box.size.x, TalkCard.num("chat_w", 380) + 1.0, "no wider than chat_w")
+	assert_lt(box.size.y, vp.y * 0.6, "a few lines, not half the screen")
+	assert_false(p.history_shown(), "the history waits for [H]")
+	assert_false(p.say_open(), "the text field waits for Say...")
+	assert_gte(p._line.get_theme_font_size("normal_font_size"), 14, "their line is readable")
+	assert_gte(p._field.get_theme_font_size("font_size"), 13, "so is what you type")
 
 
 func test_the_sale_card_only_buys_on_a_click_you_can_afford() -> void:

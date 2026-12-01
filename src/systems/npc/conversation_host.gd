@@ -362,13 +362,13 @@ func answer_first_run(on: bool) -> void:
 	set_ai_enabled(on)
 
 
-## The topic menu: with AI characters off, or once a turn in this talk was canned.
-## A topic picked in this talk is off it until the next talk. Issue #305: the
-## character's keywords (their shops) lead the row whatever the AI is doing.
+## The topic tiles (issue #951: topics first, whatever the AI is doing; "Say..."
+## opens the text field). A topic picked in this talk is off it until the next
+## talk. Issue #305: the character's keywords (their shops) lead the row.
 func _refresh_menu(s: TalkSpot) -> void:
 	var menu: Array = s.brain.topics().filter(func(t): return not _topics_used.has(str(t.id)))
 	var keys: Array = s.shortcuts.call() if s.shortcuts.is_valid() else []
-	panel.set_topics(keys + (menu if not llm.ai_on() or _offline_told else []))
+	panel.set_topics(keys + menu)
 	panel.set_notice(Disclaimers.talk_text(s.display_name()) if llm.ai_on() else "")
 
 
@@ -507,6 +507,13 @@ func _on_topic(topic: String) -> bool:
 	if s.shortcuts.is_valid() and (s.shortcuts.call() as Array).any(func(k): return str(k.id) == topic):
 		s.on_shortcut.call(topic)
 		return true
+	# Issue #951: Work lists the jobs they have for you now, as cards to pick from
+	# (the same jobs offer_job offers); with none, they say so in their own words.
+	if topic == "job":
+		var jobs: Array = s.brain.my_jobs(s.brain.rel.tier())
+		if not jobs.is_empty():
+			panel.show_jobs(jobs)
+			return true
 	for t in s.brain.topics():
 		if str(t.id) == topic:
 			_before_turn(s, str(t.say))
