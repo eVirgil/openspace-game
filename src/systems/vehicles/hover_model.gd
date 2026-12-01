@@ -83,6 +83,7 @@ var _pending: Array = []             ## events from between steps (lift), for th
 var _cmd := { "throttle": 0.0, "steer": 0.0, "boost": false }
 var _last_ride := NAN                ## the ride height last step (NAN: none yet)
 var _ground_rate := 0.0              ## how fast the ground under it was rising, m/s
+var _climb := 0.0                    ## the climb it carries off a crest (a sea swell): the best recent ground rate, less gravity since
 var _wedged := 0.0                   ## seconds pushed at while stuck inside something (see _unwedge)
 var _rest_basis := Basis.IDENTITY    ## parked: its tilt to the ground under its footprint (world)
 var _rest_lift := 0.0                ## parked: how far it is raised so no end is in the sand
@@ -233,6 +234,7 @@ func place(at: Vector3, yaw_rad: float) -> void:
 	_lift(ground_height() + p("hover_height", 1.05) - _level(position))
 	_last_ride = NAN
 	_ground_rate = 0.0
+	_climb = 0.0
 	_settle()
 	_rest_w = 1.0
 
@@ -467,6 +469,7 @@ func _unwedge(dt: float) -> void:
 	drop_lift(true)
 	_last_ride = NAN
 	_ground_rate = 0.0
+	_climb = 0.0
 	var u := up()
 	_fwd = (_fwd - u * _fwd.dot(u)).normalized()
 	events.append({ "type": "unwedged", "from": from, "to": spot })
@@ -498,6 +501,13 @@ func _clear_spot(r: float) -> Vector3:
 			if ground.hit(c, r + 0.3) == "":
 				return c
 	return Vector3(INF, INF, INF)
+
+
+## Issue #936: the ground under it rolls in crests to carry a climb off (the
+## water world's waves). Sand, rock and ramps launch as they always have.
+func _carries_crests() -> bool:
+	var s: PlanetSphere = ground.sphere() if ground != null else null
+	return s != null and s.carries_crests
 
 
 func _hover(dt: float) -> void:
@@ -546,7 +556,7 @@ func _hover(dt: float) -> void:
 		# The ground fell away faster than we can follow: off the edge, carrying
 		# the climb the ground was giving it (up a ramp, that is the jump).
 		airborne = true
-		vy = maxf(vy, _ground_rate)
+		vy = maxf(vy, maxf(_ground_rate, _climb if _carries_crests() else -INF))
 		air_time = 0.0
 		top_height = before - ride
 		events.append({ "type": "launch", "vy": vy, "speed": speed })
@@ -554,6 +564,10 @@ func _hover(dt: float) -> void:
 		_lift(vy * dt)
 		return
 	_ground_rate = rate
+	# Over a rounded crest (a sea swell, issue #936) the ground only drops away a few
+	# steps after it stopped rising, so remember the climb it gave, losing what
+	# gravity would take since: leaving the top it still has that much lift.
+	_climb = maxf(rate, _climb - p("gravity", 9.0) * dt)
 	var y := lerpf(before, ride, clampf(dt * p("follow_rate", 14.0), 0.0, 1.0))
 	if ride > y:
 		y = maxf(y, ride - 0.25)   # never sink into a rise

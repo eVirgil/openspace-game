@@ -23,6 +23,17 @@ uniform float swell_s = 7.0;
 uniform float hole_sink = 6.0;
 uniform vec4 dusk_color : source_color = vec4(0.12, 0.16, 0.24, 1.0);
 uniform float dusk_strength = 0.25;
+// Issue #936: the waves near the focus (OceanSphere.waves, line for line), set
+// each tick by PlanetTerrain: metres high, crest to crest, seconds per crest,
+// radius round the focus (world), how strong there, and the sea's clock.
+uniform float wave_m = 0.0;
+uniform float wave_len = 42.0;
+uniform float wave_s = 5.5;
+uniform float wave_radius = 90.0;
+uniform vec2 wave_dir = vec2(0.898, 0.438);
+uniform vec3 wave_focus = vec3(0.0);
+uniform float wave_k = 0.0;
+uniform float wave_t = 0.0;
 instance uniform vec4 hole_origin = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform vec3 hole_x = vec3(1.0, 0.0, 0.0);
 instance uniform vec3 hole_z = vec3(0.0, 0.0, 1.0);
@@ -30,9 +41,38 @@ instance uniform vec3 hole_z = vec3(0.0, 0.0, 1.0);
 varying vec3 wpos;
 varying vec3 wup;
 
+// The waves' lift at ball point q (direction times planet_radius, from the centre)
+// and its rate along the crests' roll (metres per radian of phase): as
+// OceanSphere.waves. Only up from the still sea.
+vec2 wave_at(vec3 q) {
+	if (wave_m <= 0.0 || wave_k <= 0.0 || planet_radius <= 0.0) {
+		return vec2(0.0);
+	}
+	vec3 f = normalize(wave_focus - planet_center) * planet_radius;
+	float e = 1.0 - smoothstep(wave_radius * 0.55, wave_radius, distance(q, f));
+	if (e <= 0.0) {
+		return vec2(0.0);
+	}
+	float ph = (q.x * wave_dir.x + q.z * wave_dir.y) * 6.2831853 / wave_len - wave_t * 6.2831853 / wave_s;
+	// OceanSphere.WAVE_BACK 0.25 (the short, steep face) and WAVE_PEAK 2.0.
+	float u = fract(ph / 6.2831853);
+	float tri = u < 0.25 ? u / 0.25 : (1.0 - u) / 0.75;
+	float dtri = u < 0.25 ? 1.0 / 0.25 : -1.0 / 0.75;
+	float a = wave_m * wave_k * e;
+	return vec2(a * tri * tri, a * 2.0 * tri * dtri / 6.2831853);
+}
+
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wup = planet_radius > 0.0 ? normalize(wpos - planet_center) : vec3(0.0, 1.0, 0.0);
+	if (wave_m > 0.0 && wave_k > 0.0 && planet_radius > 0.0 && length(wpos - planet_center) - sea_radius < 0.1) {
+		// Issue #936: open sea near the focus rises in the waves (pads never move).
+		float h = wave_at(wup * planet_radius).x;
+		if (h > 0.0) {
+			wpos += wup * h;
+			VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz;
+		}
+	}
 	if (hole_origin.w > 0.0) {
 		vec3 rel = wpos - hole_origin.xyz;
 		float edge = max(abs(dot(rel, hole_x)), abs(dot(rel, hole_z)));
@@ -51,7 +91,8 @@ float n2(vec2 p) {
 void fragment() {
 	vec3 up = normalize(wup);
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
-	float lift = planet_radius > 0.0 ? length(wpos - planet_center) - sea_radius : 0.0;
+	vec2 wave = planet_radius > 0.0 ? wave_at(up * planet_radius) : vec2(0.0);
+	float lift = planet_radius > 0.0 ? length(wpos - planet_center) - sea_radius - wave.x : 0.0;
 	// A tangent frame on the ball for the chop. Issue #937: one axis for the whole
 	// sea (its only seam at the ball's sides, kilometres from the port), where it
 	// used to swap axes 18 degrees out and turn the sea a quarter turn under you.
@@ -77,7 +118,7 @@ void fragment() {
 		METALLIC = 0.5;
 		SPECULAR = 0.3;
 	} else {
-		float t = TIME;
+		float t = wave_t > 0.0 ? wave_t : TIME;   // the sea's clock (OceanSphere.sea_time), so rollers match the ride
 		float w = 6.2831853 / max(swell_s, 0.5);
 		// Long rollers (as OceanSphere.swell) and two layers of chop drifting across.
 		// Issue #937: the rollers are OceanSphere.swell's own (two crossing, at the
@@ -97,6 +138,7 @@ void fragment() {
 		float px = length(fwidth(uv));
 		float roll_k = 1.0 - smoothstep(6.0, 24.0, px);
 		vec3 grad = (vec3(0.045, 0.0, 0.02) * cos(pa) * 0.6 + vec3(-0.015, 0.0, 0.05) * cos(pb) * 0.4) * 6.0 * roll_k;
+		grad += vec3(wave_dir.x, 0.0, wave_dir.y) * (6.2831853 / wave_len) * wave.y;   // issue #936: the waves' slopes
 		grad -= up * dot(grad, up);
 		vec2 slope = (vec2(c1, c2) - 0.5) * 0.22 + (vec2(c2, c3) - 0.5) * 0.16 * near_k;
 		vec3 n_world = normalize(up - grad - tx * slope.x - tz * slope.y);
