@@ -142,6 +142,7 @@ func distance_to(id: String) -> float:
 func _process(_dt: float) -> void:
 	if traveling == "":
 		_build_step()
+		_field_step()
 	if _gas_mats.is_empty() or _look == null or _look.sky_mat == null:
 		return
 	var haze: Color = (_look.sky_mat.get_shader_parameter("horizon_color") as Color).lerp(
@@ -245,6 +246,7 @@ func _prepare(id: String) -> void:
 	if prepared.has(id):
 		return
 	prepared.append(id)
+	FieldRocks.prepare(id)                         # issue #948: a field's layout, on a worker (else nothing)
 	if pilot != null and bool(pilot.demo.get("use_look")):
 		ModelCache.prefetch_planet(id)
 		ModelCache.prefetch(CharacterKit.outfit_textures())
@@ -839,47 +841,62 @@ static func _field(n: Dictionary) -> bool:
 	return str(t.get("ground", "")) == "ball" and str(t.get("surface", {}).get("kind", "")) == FieldRocks.KIND
 
 
-## Issue #880: an asteroid field from off: a loose cloud of its rocks (the field
-## type's body.rocks of them, the field's own rock shapes) round its dock, flat
-## like the field itself, in the body's colour, so you fly toward rocks and, past
-## its bubble, the field's own rocks take their place.
+## Issue #880: an asteroid field from off. Issue #948: the very field you arrive
+## in, from the layout its own scene builds (FieldRocks.layout_for, laid out on a
+## worker as this scene loads): its big rocks in their own material, its wrecks'
+## hulls, its town's deck and lamps (FieldRocks.far_steps), placed at its dock, so
+## nothing moves at the handoff. Built a step a frame once the layout is ready
+## (_field_step), or now when it already is (flying out of the field, it is).
 func _field_body(n: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Planet_" + str(n.id)
 	root.position = n.get("offset", n.at)
-	var body: Dictionary = PlanetGen.types().get("types", {}).get(str(n.type), {}).get("body", {})
-	var count := int(body.get("rocks", 90))
-	var spread := float(body.get("radius", 1500.0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = NameEngine.fnv(str(n.id))
-	var m := StandardMaterial3D.new()
-	m.albedo_color = n.color
-	m.albedo_texture = LookEnvironment.make_noise_texture(256, 3, 0.02)
-	m.roughness = 0.95
-	for v in FieldRocks.VARIANTS:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = FieldRocks.unit_mesh(v)
-		var xs: Array = []
-		for i in count:
-			if i % FieldRocks.VARIANTS != v:
-				continue
-			var a := rng.randf() * TAU
-			var d := sqrt(rng.randf()) * spread
-			var c := Vector3(cos(a) * d, rng.randf_range(-0.15, 0.1) * spread, sin(a) * d)
-			var r := rng.randf_range(10.0, 40.0) * (2.2 if i < 4 else 1.0)
-			var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.4, 0.4))
-			xs.append(Transform3D(b * Basis.from_scale(Vector3.ONE * r), c))
-		mm.instance_count = xs.size()
-		for i in xs.size():
-			mm.set_instance_transform(i, xs[i])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.extra_cull_margin = spread
-		root.add_child(mi)
+	var id := str(n.id)
+	FieldRocks.prepare(id)
+	if FieldRocks.is_ready(id):
+		for step in FieldRocks.far_steps(root, FieldRocks.cached(id), _mats()):
+			(step as Callable).call()
+	else:
+		_field_jobs.append({ "id": id, "root": root, "queue": [], "started": false })
 	return root
+
+
+var _field_jobs: Array = []          ## issue #948: { id, root, queue, started }: fields drawn a step a frame
+var field_step_ms := 0.0             ## issue #948: the longest frame of drawing a field so far (tests)
+var _far_mats: LookMaterials
+
+
+## Issue #948: one step a frame of the first field still to draw: waiting for its
+## layout (the worker), then a variant's rocks, the wrecks, the town.
+func _field_step() -> void:
+	if _field_jobs.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	var job: Dictionary = _field_jobs[0]
+	if not is_instance_valid(job.root):
+		_field_jobs.pop_front()
+	elif not bool(job.started):
+		if FieldRocks.is_ready(str(job.id)):
+			job.queue = FieldRocks.far_steps(job.root, FieldRocks.cached(str(job.id)), _mats())
+			job.started = true
+	elif not (job.queue as Array).is_empty():
+		((job.queue as Array).pop_front() as Callable).call()
+	else:
+		_field_jobs.pop_front()
+	field_step_ms = maxf(field_step_ms, (Time.get_ticks_usec() - t0) / 1000.0)
+
+
+## A field still being drawn here (tests).
+func field_drawing() -> bool:
+	return not _field_jobs.is_empty()
+
+
+func _mats() -> LookMaterials:
+	if pilot != null and pilot.get("demo") != null and pilot.demo.has_method("_flat_mats"):
+		return pilot.demo._flat_mats()
+	if _far_mats == null:
+		_far_mats = LookMaterials.new()
+	return _far_mats
 
 
 ## A small rocky ball (the asteroid, the lava moon: any "ball" type), not a planet.

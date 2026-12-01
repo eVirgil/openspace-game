@@ -253,8 +253,8 @@
                "volumetric": { "enabled": false } },
       "atmosphere": { "upper_start": 0.0, "cloud_deck": 200.0, "sky_black_at": 900.0, "space_altitude": 700.0 },
       "space": { "handoff": 1500.0,
-                 "note": "As the asteroid's: within handoff metres of the deck's level its own scene flies you, with no fade. From outside it is a cloud of rocks (SpaceTravel: body.rocks of them), not a ball." },
-      "body": { "radius": 1500.0, "color": "#6e5a50", "dark": "#2a2220", "rocks": 90 },
+                 "note": "As the asteroid's: within handoff metres of the deck's level its own scene flies you, with no fade. From outside it is the field itself, not a ball (issue #948: SpaceTravel draws the very layout its scene builds, FieldRocks.far_steps)." },
+      "body": { "radius": 1500.0, "color": "#6e5a50", "dark": "#2a2220" },
       "arrival": { "altitude": 400.0, "distance": 900.0 },
       "fall_text": "",
       "harmful_surface": {}
