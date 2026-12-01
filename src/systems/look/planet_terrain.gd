@@ -136,6 +136,7 @@ const GAS_SHADER := preload("res://src/systems/look/shaders/gas_giant.gdshader")
 ## colours, gloss, the pontoons' pad colour), drawn with sea.gdshader. {} = no sea.
 var sea_look := {}
 const SEA_SHADER := preload("res://src/systems/look/shaders/sea.gdshader")
+const SEA_SPACE_SHADER := preload("res://src/systems/look/shaders/sea_space.gdshader")   # issue #937: the same sea, fog-free, from another scene
 ## Issue #880: an asteroid field's ball (FieldSphere): nothing of the ball is drawn
 ## (what you see out there are the field's rocks, FieldRocks), only its collider.
 var no_mesh := false
@@ -164,18 +165,7 @@ func _ground_material(center: Vector3) -> ShaderMaterial:
 		SpaceTravel.set_gas_fog(m, gas_look.get("haze", {}), sphere.radius + sphere.elevation(Vector3.UP))
 		return m
 	if not sea_look.is_empty():
-		m.shader = SEA_SHADER              # issue #879: the round sea and its pontoons
-		for k in ["color", "deep", "foam", "pad"]:
-			if sea_look.has(k):
-				m.set_shader_parameter(k, Color(str(sea_look[k])))
-		for k in ["roughness", "metallic", "swell_s"]:
-			if sea_look.has(k):
-				m.set_shader_parameter(k, float(sea_look[k]))
-		m.set_shader_parameter("noise_tex", LookEnvironment.make_noise_texture(512, 7, 0.01))
-		m.set_shader_parameter("planet_center", center)
-		m.set_shader_parameter("planet_radius", sphere.radius)
-		m.set_shader_parameter("sea_radius", sphere.radius + (sphere as OceanSphere).sea_level())
-		return m
+		return sea_material(sea_look, center, sphere.radius, sphere.radius + (sphere as OceanSphere).sea_level())
 	var lava_sphere: AsteroidSphere = sphere as AsteroidSphere if sphere is AsteroidSphere and (sphere as AsteroidSphere).has_lava() else null
 	m.shader = LAVA_SHADER if lava_sphere != null else (SAND_SHADER if rock_look.is_empty() else ROCK_SHADER)
 	for k in rock_look:
@@ -196,6 +186,27 @@ func _ground_material(center: Vector3) -> ShaderMaterial:
 		m.set_shader_parameter("lava_level", lava_sphere.lava_level())
 		m.set_shader_parameter("safe_center", center + Vector3(0, sphere.radius, 0))   # the port, on top of the ball
 		m.set_shader_parameter("safe_radius", lava_sphere.lava_keep_clear())
+	return m
+
+
+## Issue #879, #937: the sea's material (sea.gdshader) with a water surface's
+## colours, for a ball centred at `center`. The planet's own ground, its real ball
+## seen from another scene and its far ball all use it, so the sea looks the same
+## from space, on the way down and out on the water. `from_space`: seen from
+## another scene (sea_space.gdshader, the same sea with no fog).
+static func sea_material(look: Dictionary, center: Vector3, planet_radius: float, sea_radius: float, from_space := false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SEA_SPACE_SHADER if from_space else SEA_SHADER
+	for k in ["color", "deep", "foam", "pad"]:
+		if look.has(k):
+			m.set_shader_parameter(k, Color(str(look[k])))
+	for k in ["roughness", "metallic", "swell_s"]:
+		if look.has(k):
+			m.set_shader_parameter(k, float(look[k]))
+	m.set_shader_parameter("noise_tex", LookEnvironment.make_noise_texture(512, 7, 0.01))
+	m.set_shader_parameter("planet_center", center)
+	m.set_shader_parameter("planet_radius", planet_radius)
+	m.set_shader_parameter("sea_radius", sea_radius)
 	return m
 
 
