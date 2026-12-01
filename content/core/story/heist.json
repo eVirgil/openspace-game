@@ -1,5 +1,5 @@
 {
-  "note": "IP-neutral. Heists (issue #306): rob an outpost's control room. Read by src/systems/flow/heist.gd. Issue #309: the console in every outpost's control room (src/systems/world/outpost_room.gd). Issue #722: the console is the vault: with the plasma welder drawn, hold [E] at it (or click [RMB], which keeps burning with nothing held while you stay in reach) for hack.seconds to start the breach (Breach vault; no welder out, no breach), then stay within hack.stay_m metres of the console for hack.run_s seconds (leave and the hack drops: start it again) and it drops hack.stash (count of item) at your feet, picked up like a smuggling drop (contraband: the gate's search finds it). It only has something to release while a heist names that outpost (WorldState.heist); otherwise it is locked. reach: metres from the spot in front of the console. When the hack starts, hack.wave sends a wave of the outpost's side (soldier, by whoever holds it): count of them, dist metres out from the console spread over arc_deg on the door's side, running in to kill you (the outpost's alarm goes up). One wave per heist; they never come back when killed. While the heist is on its outpost keeps its holder (the wave is theirs); cleared during it ('cleared' is toasted), it changes hands after the heist once you are well away. Issue #310: the jobs are on the board (content/core/board/bar_board.json: j_heist, the locals' side; j_general_heist, the Remnant's, free roam only). 'cut': the crew's share of the pay, off the top. 'hack_standing': on the hack, the side you robbed thinks a little less of you (the locals' heist costs Remnant standing, the general's costs the locals'). 'paid_standing': what the side that paid thinks of it. 'crew': who goes with you, by side: a soldier profile (content/core/soldiers), an assassin droid's variant (borrowed: it follows and fights like one of yours but is not in your roster, and goes home after), and the crew member's card (content/core/npcs/heist_crew_card.json). They keep 'follow' metres behind you, catch up past 'catch_up' (out of sight past 'rejoin'), and only shoot whoever is fighting you, within 'range' (so sneaking works with them along). 'barks' are their lines over their head.",
+  "note": "IP-neutral. Heists (issue #306): rob an outpost's control room. Read by src/systems/flow/heist.gd. Issue #309: the console in every outpost's control room (src/systems/world/outpost_room.gd). Issue #722: the console is the vault: with the plasma welder drawn, hold [E] at it (or click [RMB], which keeps burning with nothing held while you stay in reach) for hack.seconds to start the breach (Breach vault; no welder out, no breach), then stay within hack.stay_m metres of the console for hack.run_s seconds (leave and the hack drops: start it again) and it drops hack.stash (count of item) at your feet, picked up like a smuggling drop (contraband: the gate's search finds it). It only has something to release while a heist names that outpost (WorldState.heist); otherwise it is locked. reach: metres from the spot in front of the console. When the hack starts, hack.wave sends a wave of the outpost's side (soldier, by whoever holds it): count of them, dist metres out from the console spread over arc_deg on the door's side, running in to kill you (the outpost's alarm goes up). One wave per heist; they never come back when killed. While the heist is on its outpost keeps its holder (the wave is theirs); cleared during it ('cleared' is toasted), it changes hands after the heist once you are well away. Issue #310: the jobs are on the board (content/core/board/bar_board.json: j_heist, the locals' side; j_general_heist, the Remnant's, free roam only). 'cut': the crew's share of the pay, off the top. 'hack_standing': on the hack, the side you robbed thinks a little less of you (the locals' heist costs Remnant standing, the general's costs the locals'). 'paid_standing': what the side that paid thinks of it. 'crew': who goes with you, by side: a soldier profile (content/core/soldiers), an assassin droid's variant (borrowed: it follows and fights like one of yours but is not in your roster, and goes home after), and the crew member's card (content/core/npcs/heist_crew_card.json). They keep 'follow' metres behind you, catch up past 'catch_up' (out of sight past 'rejoin'), and only shoot whoever is fighting you, within 'range' (so sneaking works with them along). 'barks' are their lines over their head. Issue #883: on any speeder with a free rider seat they climb on with you ('ride'), get off on the other side from you, call the waves out loud ('wave' at the breach, 'speeder' for wave 3; the toasts 'wave_toast' and 'speeder_toast' only when they are down) and throw a grenade at a speeder wave ('grenade', 'grenade_hit').",
   "hack": {
     "seconds": 5.0,
     "reach": 1.4,
@@ -11,7 +11,29 @@
       "arc_deg": 150.0,
       "soldier": { "remnant": "yard_trooper", "locals": "local_guard" }
     },
-    "stash": { "item": "refined_quantonium", "count": 15 }
+    "stash": { "item": "refined_quantonium", "count": 15 },
+    "speeder_wave_note": "Issue #883: wave 3. With at_left_s left on the breach (whether or not wave 2 is dead) a speeder of the side being robbed (paint by side) spawns dist metres out on the door's side, out of sight, with count of the wave's soldier aboard, comes in at full boost (skill), parks within park_m of the outpost door and all of them step off and fight. Once a heist (the heist record's 'speeder_waved', like 'waved').",
+    "speeder_wave": {
+      "at_left_s": 30.0,
+      "dist": 500.0,
+      "count": 4,
+      "park_m": 8.0,
+      "skill": "chaser",
+      "paint": { "remnant": "remnant", "locals": "tide" }
+    }
+  },
+  "grenade_note": "Issue #883: the crew partner (alive, on foot) throws a grenade at every speeder wave once it is within range_m: a hit (hit_chance) bursts it, the riders thrown clear; a miss lands miss_m short or wide. throw_m and flight_s shape the arc (as Skrugs's).",
+  "grenade": { "range_m": 60.0, "hit_chance": 0.4, "miss_m": [8.0, 14.0], "throw_m": 45.0, "flight_s": [0.9, 1.6] },
+  "getaway_note": "Issue #883: the getaway chase. Once the vault is breached and you ride a speeder more than start_m from the outpost, a speeder of the robbed side (paint by side) with a driver and a gunner (riders by side) spawns spawn_m behind you, out of sight, and comes after you: SpeederBrain HARASS with skill (ram, tail and fire, pass, drop back; numbers in speeder_drivers.json). Its lasers stray (the skill's aim_error_deg) and a ram is a bump (ram_slow, ram_damage). More than escape_m away for give_up_s and it gives up and drives off. Get off and it pulls up within pull_up_m and both step off to fight; its speeder is left empty and rideable (a loose speeder). Burst, it is gone and they are thrown clear. Once a heist (the heist record's 'chased').",
+  "getaway": {
+    "start_m": 150.0,
+    "spawn_m": 500.0,
+    "escape_m": 260.0,
+    "give_up_s": 5.0,
+    "pull_up_m": 18.0,
+    "skill": "getaway",
+    "paint": { "remnant": "remnant", "locals": "tide" },
+    "riders": { "remnant": ["yard_trooper", "yard_trooper"], "locals": ["local_guard", "local_guard"] }
   },
   "cut": 0.2,
   "hack_standing": -3,
@@ -35,7 +57,12 @@
       "fight": ["Contact!", "They've seen us. Light them up!", "Covering you!", "Keep moving, I've got this one."],
       "hacked": ["Vault's open. Grab the stash and let's go.", "Nice work. Now get those flasks home."],
       "paid": ["Pleasure doing business.", "That's my cut. See you around."],
-      "down": ["I'm hit... keep going..."]
+      "down": ["I'm hit... keep going..."],
+      "ride": ["Nice ride, comrade."],
+      "wave": ["Here they come!", "Heads up, they're sending people!"],
+      "speeder": ["Speeder inbound!", "Speeder coming in fast!"],
+      "grenade": ["Grenade out!"],
+      "grenade_hit": ["Got that one taken care of."]
     }
   },
   "lines": {
@@ -45,7 +72,11 @@
     "draw_welder": "Draw your plasma welder [8] to breach the vault",
     "need_welder": "You need a plasma welder to breach the vault",
     "hacking": "Breaching the vault...  %d%%",
-    "started": "The breach is burning through. Stay within %d m of the vault for %d s. They're sending people.",
+    "started": "The breach is burning through. Stay within %d m of the vault for %d s.",
+    "wave_toast": "They're sending people.",
+    "speeder_toast": "A speeder full of them is coming in.",
+    "getaway_chase": "They're after you on a speeder! Boost to lose them.",
+    "getaway_gave_up": "You lost them.",
     "running": "Breaching...  %d s left. Stay within %d m of the vault.",
     "broken": "You left the vault. The breach cooled; start it again.",
     "wiped": "The vault is empty. Nothing left in it.",

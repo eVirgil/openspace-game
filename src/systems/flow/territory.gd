@@ -133,12 +133,12 @@ static func _front_of(f: String) -> Dictionary:
 	if f != HOME and not m.is_empty():
 		return { "outposts": m.get("outposts", []), "barracks": str(m.get("barracks_id", f + "_barracks")),
 			"driven_off": f + "_remnant_driven_off", "retaken": f + "_town_retaken",
-			"dead": f + "_barracks_dead", "remnant_dead": f + "_remnant_dead", "clock": false,
+			"dead": f + "_barracks_dead", "remnant_dead": f + "_remnant_dead", "cleared": f + "_barracks_cleared", "clock": false,
 			"lines": m.get("lines", {}), "posts": m.get(BARRACKS, {}).get("posts", {}), "planet": str(m.get("planet", "")),
 			"label": str(m.get("barracks_label", "Barracks")), "cruiser": str(m.get("cruiser", "")),
 			"clock_until": str(m.get("clock_until", "")) }
 	return { "outposts": Story.OUTPOSTS, "barracks": BARRACKS, "driven_off": DRIVEN_OFF, "retaken": RETAKEN,
-		"dead": "barracks_dead", "remnant_dead": "remnant_dead", "clock": true, "lines": cfg().get("lines", {}),
+		"dead": "barracks_dead", "remnant_dead": "remnant_dead", "cleared": "barracks_cleared", "clock": true, "lines": cfg().get("lines", {}),
 		"posts": cfg().get(BARRACKS, {}).get("posts", {}), "planet": "", "label": "Barracks", "cruiser": "", "clock_until": "" }
 
 
@@ -244,11 +244,32 @@ static func locals_locked(id: String) -> bool:
 	return restocked_by(f) == LOCALS and ((outposts(f) as Array).has(id) or id == barracks_of(f))
 
 
-## The Remnant on front `f` get no more troopers: the fleet beaten (the story's), or
-## for a front with a cruiser of its own, the locals holding it. Their barracks are
-## then the locals' and a dead trooper there stays dead.
+## The Remnant on front `f` get no more troopers at its barracks: the cruiser over
+## that body has fallen (issue #941: the story's once its general is dead, a front's
+## own once the locals hold it). A dead trooper there then stays dead, and the last
+## of them hands the barracks to the locals (free_town).
 static func remnant_gone_on(f: String = HOME) -> bool:
-	return Story.remnant_gone() if cruiser_of(f) == "" else cruiser_fallen(f)
+	return cruiser_fallen(f)
+
+
+## Issue #941: the barracks of front `f` are locked while the Remnant hold them and
+## the cruiser over the body is still theirs: their troopers come back.
+static func barracks_locked(f: String = HOME) -> bool:
+	return owner(barracks_of(f)) == REMNANT and not cruiser_fallen(f)
+
+
+## Issue #941: what place `id` is waiting on before it can be taken, for the map and
+## the barks: "cruiser" (a barracks whose cruiser the Remnant hold), "barracks" (an
+## outpost whose barracks they hold), or "" (open, or not the Remnant's).
+static func waits_on(id: String) -> String:
+	var f := front_of(id)
+	if id == barracks_of(f):
+		if is_station(id):
+			return "cruiser" if station_locked(id) else ""
+		return "cruiser" if barracks_locked(f) else ""
+	if outposts(f).has(id) and owner(id) == REMNANT and locked(id):
+		return "barracks"
+	return ""
 
 
 ## "remnant" or "locals".
@@ -258,9 +279,15 @@ static func owner(id: String) -> String:
 		return str(sc.get("owner", REMNANT)) if sc is Dictionary else REMNANT
 	var fc := front(front_of(id))
 	if id == str(fc.barracks):
+		# Issue #941: cleared (every trooper dead once the cruiser fell), not handed
+		# over; on the dark master's oath the locals hold them for you to clear.
 		if WorldState.has_flag(fc.driven_off):
 			return LOCALS
-		return LOCALS if remnant_gone_on(front_of(id)) and not WorldState.has_flag(fc.retaken) else REMNANT
+		if WorldState.has_flag(fc.retaken):
+			return REMNANT
+		if str(fc.cruiser) != "" and not cruiser_fallen(front_of(id)):
+			return REMNANT                    # a front's own cruiser theirs (on the oath too): they restock
+		return LOCALS if WorldState.has_flag(str(fc.cleared)) or DarkPact.joined() else REMNANT
 	if WorldState.has_flag(fc.driven_off):
 		return LOCALS
 	var c = WorldState.control.get(id, {})
@@ -285,7 +312,7 @@ static func station_locked(id: String) -> bool:
 	for f in fronts():
 		if str(front(f).barracks) == id and cruiser_of(f) != "":
 			return not cruiser_fallen(f)
-	return false
+	return locked(id)                          # issue #941: a station outpost waits on its barracks
 
 
 ## Issue #838: the locals' guards on a station deck that is a front's barracks are all
@@ -331,14 +358,16 @@ static func short(id: String) -> bool:
 		and hold_left(id) <= n("supply_warn_s", 420.0)
 
 
-## The locals' hold on front `f`'s outposts runs down: the port's only, and only
-## until the cruiser has fallen. After that the Remnant are cut off and it is
-## their clocks that run; the locals keep what they hold until their guards there
-## are all dead.
+## The locals' hold on front `f`'s outposts runs down while the Remnant hold its
+## barracks (issue #941, the belt's #838 rule for every front with a clock: the
+## port's, and any "clock_until": "barracks"). With the chain that is an older save
+## from before it, or the Remnant back in a barracks you cleared (retake_town). Once
+## the barracks fall the Remnant are cut off and it is their clocks that run; the
+## locals keep what they hold until their guards there are all dead.
 static func locals_clocked(f: String = HOME) -> bool:
-	if clocked_by_barracks(f):
-		return owner(barracks_of(f)) != LOCALS and not driven_off(f)
-	return bool(front(f).clock) and not Story.cruiser_taken()
+	if not (clocked_by_barracks(f) or bool(front(f).clock)):
+		return false
+	return owner(barracks_of(f)) != LOCALS and not driven_off(f)
 
 
 ## Issue #425: a number from territory.json "remnant" (the Remnant's clocks).
@@ -349,9 +378,7 @@ static func rn(key: String, fallback: float) -> float:
 ## The cruiser has fallen and the Remnant still hold some of the desert: their
 ## outposts run down. A front with a cruiser of its own goes by that one.
 static func remnant_cut_off(f: String = HOME) -> bool:
-	if clocked_by_barracks(f):
-		return owner(barracks_of(f)) == LOCALS and not driven_off(f)    # issue #838: cut off once the barracks fall
-	return cruiser_fallen(f) and not driven_off(f)
+	return owner(barracks_of(f)) == LOCALS and not driven_off(f)    # issues #838, #941: cut off once the barracks fall
 
 
 ## The Remnant's outposts on a clock (only once they are cut off).
@@ -365,16 +392,18 @@ static func remnant_short(id: String) -> bool:
 	return remnant_cut_off(f) and remnant_clocked(f).has(id) and hold_left(id) <= rn("warn_s", 2400.0)
 
 
-## The ranch villages' outposts (their location's "after_cruiser"): the Remnant
-## there answer to the cruiser, so killing them all hands nothing over until it
-## has fallen (Story.cruiser_taken); they come back like any outpost's. The same
-## rule as the barracks: the cruiser first, then its guards. A front with a cruiser
-## of its own (the lava moon's) has every outpost locked while the Remnant hold it.
+## Issue #941: an outpost is locked while the Remnant hold its body's barracks
+## (which are locked in turn while they hold its cruiser): killing every trooper
+## there hands nothing over and they come back. One chain everywhere: the cruiser,
+## then the barracks, then the outposts. The ranch villages' outposts ("after_cruiser")
+## wait on the cruiser too, as they always did.
 static func locked(id: String) -> bool:
 	var f := front_of(id)
-	if cruiser_of(f) != "" and outposts(f).has(id) and not clocked_by_barracks(f):
-		return not cruiser_fallen(f)
-	return not Story.cruiser_taken() and after_cruiser(id)
+	if not outposts(f).has(id):
+		return false
+	if owner(barracks_of(f)) != LOCALS:
+		return true
+	return not cruiser_fallen(f) and after_cruiser(id)
 
 
 static var _after_cruiser := {}
@@ -406,7 +435,7 @@ static func frozen(id: String) -> bool:
 ## it: no standing and no outposts_taken count.
 static func take(id: String, quiet := false) -> void:
 	var f := front_of(id)
-	if not outposts(f).has(id) or owner(id) == LOCALS or frozen(id):
+	if not outposts(f).has(id) or owner(id) == LOCALS or frozen(id) or locked(id):
 		return
 	WorldState.control[id] = { "owner": LOCALS, "hold": n("hold_s", 900.0) }
 	if f == HOME:
@@ -656,16 +685,42 @@ static func remnant_guard_died(post: String, posts: Array, f: String = HOME) -> 
 		free_town(f)
 
 
-## The locals hold the town's barracks again (every Remnant trooper there dead).
+## The locals hold the town's barracks (every Remnant trooper there dead): cleared
+## the first time (issue #941: the body's outposts open), freed again after that.
 static func free_town(f: String = HOME) -> void:
 	var fc := front(f)
-	if not WorldState.has_flag(fc.retaken) or WorldState.has_flag(fc.driven_off):
+	if owner(str(fc.barracks)) != REMNANT or WorldState.has_flag(fc.driven_off):
 		return
+	var first := not WorldState.has_flag(str(fc.cleared))
 	WorldState.set_flag(str(fc.retaken), false)
+	WorldState.set_flag(str(fc.cleared))
 	WorldState.control.erase(str(fc.remnant_dead))
 	WorldState.control.erase(str(fc.dead))
-	WorldState.change_standing("locals", int(cfg().get("standing", {}).get("town_freed", 10)), fline(f, "town_freed"))
-	WorldState.checkpoint("town_freed" if f == HOME else f + "_town_freed")
+	var key := "barracks_cleared" if first else "town_freed"
+	WorldState.change_standing("locals", int(cfg().get("standing", {}).get(key, 10)), fline(f, key))
+	if first:
+		WorldState.log_event(fline(f, key))
+	_sync_flags()
+	WorldState.checkpoint(key if f == HOME else f + "_" + key)
+
+
+## Issue #941: an older save, from before the chain, keeps what the locals held: a
+## barracks the old rules gave them (the fleet beaten for the story's cruiser, a
+## front's own cruiser fallen) is marked cleared. Saves from now on carry CHAIN.
+const CHAIN := "chain"
+
+
+static func migrate() -> void:
+	if WorldState.control.has(CHAIN):
+		return
+	for f in [HOME] + fronts():
+		var fc := front(f)
+		if is_station(str(fc.barracks)) or WorldState.has_flag(str(fc.retaken)):
+			continue
+		var old_gone := Story.remnant_gone() if cruiser_of(f) == "" else cruiser_fallen(f)
+		if old_gone:
+			WorldState.set_flag(str(fc.cleared))
+	WorldState.control[CHAIN] = 1
 
 
 ## The Remnant hold the whole planet: the town's barracks, and not one outpost lost.
@@ -864,6 +919,9 @@ static func summary() -> Array:
 		var label := str(fc.label) if id == str(fc.barracks) else Story.outpost_label(str(id)).trim_prefix("the ")
 		var who := owner(str(id))
 		var tag := str(labels.get(who, who.to_upper()))
+		var waits := waits_on(str(id))
+		if waits != "":
+			tag = str(labels.get("waits_" + waits, tag))       # issue #941: locked, waiting on the cruiser or the barracks
 		if hold_frac(str(id)) >= 0.0:
 			var left := maxf(0.0, hold_left(str(id)))
 			var low := short(str(id)) or remnant_short(str(id))

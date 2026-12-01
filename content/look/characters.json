@@ -99,6 +99,8 @@
         "pieces": true, "colors": "res://assets/characters/kit/colors/%s.png",
         "parts": { "head": ["player"], "torso": ["player"], "legs": ["player"] },
         "locked": { "guard": "quantonium_armour" },
+        "maps_note": "Issue #910: the surface maps of the colours the garment merchant's outfits wear (the worn local cloth, the cantina owner's paints), as the locals' and the barge crowd's looks have them.",
+        "maps": { "local_worn": { "orm": "res://assets/characters/kit/colors/local_worn_orm.png" }, "cantina_owner_madder": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" }, "cantina_owner_teal": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" }, "cantina_owner_slate": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" }, "cantina_owner_sand": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" } },
         "bones": {
           "pelvis": "Hips", "spine": "Spine", "chest": "Spine2", "neck": "Neck", "head": "Head",
           "l_shoulder": "LeftArm", "l_elbow": "LeftForeArm", "l_wrist": "LeftHand",
@@ -130,6 +132,7 @@
       }
     },
     "local_nuisance": {"note": "The general's nuisance (soldiers/town_nuisance.json, job j_general_nuisance): a port local in all green, super green, so you pick him out down a scope from the barracks roof or a gate tower. The local's body and kit (base: local), every piece the light cloth, and a hard green 'tint' over all of it (it multiplies every piece's colour, like the red Remnant officer's remnant_marked). No new render.", "base": "local", "tint": "#46ff3c", "robe": "#2fd13a", "hood": "#22a82c", "gloves": "#1c7a22", "wrap": "#46ff3c", "boots": "#1c6a20", "model": {"parts": {"head": ["local:lighter"], "torso": ["local:lighter"], "legs": ["local:lighter"]}}},
+    "garment_merchant": {"note": "Issue #910: the round port's garment merchant (soldiers/garment_merchant.json). The port's local body (base: local) in the locals' brightest cloth and no picks left to chance: a yellow head scarf, a red robe and blue legs, so the one who sells clothes reads as the brightest stall in the yard. No new render.", "base": "local", "robe": "#c8452e", "hood": "#d9a62a", "wrap": "#2f6fb4", "model": {"parts": {"head": ["local:yellow"], "torso": ["local:red"], "legs": ["local:blue"]}}},
     "station_local": {
       "note": "Issue #315: the space station's people (src/systems/world/station_crowd.gd). The port's local body (base: local) in the kit pieces the issue names: the cantina owner's head, and the player's or the cantina owner's upper and lower body, in their colours. Each body picks one of each part.",
       "base": "local",

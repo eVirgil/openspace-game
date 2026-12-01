@@ -4,11 +4,11 @@ extends Node3D
 ## Added by the town scene on a field, it runs what the rocks themselves do not:
 ##
 ##   - low gravity everywhere on foot (the field's "gravity", m/s/s, as the cruiser's
-##     outside), and a jetpack that refuels in the air ("jet_recharge"); your feet
-##     stick to the rock under you and you fall toward the nearest big one in
-##     reach (the ball's gravity bodies: PlanetSphere.nearest_body)
-##   - the drift: clear of every rock's reach and every zone (the deck, a wreck, an
-##     outpost) for drift_s seconds, or drift_m metres below the deck, and your
+##     outside), and a jetpack that refuels in the air ("jet_recharge"); issue
+##     #947: one down for the whole field (FieldRocks.add_gravity), toward
+##     Mathinilyra below, so a run and a jump floats you over to the next rock
+##   - the drift: out of every zone (the field's, the deck, a wreck, an outpost)
+##     for drift_s seconds, or drift_m metres below the deck, and your
 ##     ship reels you in: you are put beside it (or by the landing bay if it is not
 ##     parked out here), with the field's "pulled_back" line
 ##   - the field jobs on the bar board (content/core/board/bar_board.json, kind

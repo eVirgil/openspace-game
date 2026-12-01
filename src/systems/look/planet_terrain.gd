@@ -136,6 +136,7 @@ const GAS_SHADER := preload("res://src/systems/look/shaders/gas_giant.gdshader")
 ## colours, gloss, the pontoons' pad colour), drawn with sea.gdshader. {} = no sea.
 var sea_look := {}
 const SEA_SHADER := preload("res://src/systems/look/shaders/sea.gdshader")
+const SEA_SPACE_SHADER := preload("res://src/systems/look/shaders/sea_space.gdshader")   # issue #937: the same sea, fog-free, from another scene
 ## Issue #880: an asteroid field's ball (FieldSphere): nothing of the ball is drawn
 ## (what you see out there are the field's rocks, FieldRocks), only its collider.
 var no_mesh := false
@@ -164,18 +165,7 @@ func _ground_material(center: Vector3) -> ShaderMaterial:
 		SpaceTravel.set_gas_fog(m, gas_look.get("haze", {}), sphere.radius + sphere.elevation(Vector3.UP))
 		return m
 	if not sea_look.is_empty():
-		m.shader = SEA_SHADER              # issue #879: the round sea and its pontoons
-		for k in ["color", "deep", "foam", "pad"]:
-			if sea_look.has(k):
-				m.set_shader_parameter(k, Color(str(sea_look[k])))
-		for k in ["roughness", "metallic", "swell_s"]:
-			if sea_look.has(k):
-				m.set_shader_parameter(k, float(sea_look[k]))
-		m.set_shader_parameter("noise_tex", LookEnvironment.make_noise_texture(512, 7, 0.01))
-		m.set_shader_parameter("planet_center", center)
-		m.set_shader_parameter("planet_radius", sphere.radius)
-		m.set_shader_parameter("sea_radius", sphere.radius + (sphere as OceanSphere).sea_level())
-		return m
+		return sea_material(sea_look, center, sphere.radius, sphere.radius + (sphere as OceanSphere).sea_level())
 	var lava_sphere: AsteroidSphere = sphere as AsteroidSphere if sphere is AsteroidSphere and (sphere as AsteroidSphere).has_lava() else null
 	m.shader = LAVA_SHADER if lava_sphere != null else (SAND_SHADER if rock_look.is_empty() else ROCK_SHADER)
 	for k in rock_look:
@@ -196,6 +186,35 @@ func _ground_material(center: Vector3) -> ShaderMaterial:
 		m.set_shader_parameter("lava_level", lava_sphere.lava_level())
 		m.set_shader_parameter("safe_center", center + Vector3(0, sphere.radius, 0))   # the port, on top of the ball
 		m.set_shader_parameter("safe_radius", lava_sphere.lava_keep_clear())
+	return m
+
+
+## Issue #879, #937: the sea's material (sea.gdshader) with a water surface's
+## colours, for a ball centred at `center`. The planet's own ground, its real ball
+## seen from another scene and its far ball all use it, so the sea looks the same
+## from space, on the way down and out on the water. `from_space`: seen from
+## another scene (sea_space.gdshader, the same sea with no fog).
+static func sea_material(look: Dictionary, center: Vector3, planet_radius: float, sea_radius: float, from_space := false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SEA_SPACE_SHADER if from_space else SEA_SHADER
+	for k in ["color", "deep", "foam", "pad"]:
+		if look.has(k):
+			m.set_shader_parameter(k, Color(str(look[k])))
+	for k in ["roughness", "metallic", "swell_s"]:
+		if look.has(k):
+			m.set_shader_parameter(k, float(look[k]))
+	m.set_shader_parameter("noise_tex", LookEnvironment.make_noise_texture(512, 7, 0.01))
+	m.set_shader_parameter("planet_center", center)
+	m.set_shader_parameter("planet_radius", planet_radius)
+	m.set_shader_parameter("sea_radius", sea_radius)
+	# Issue #936: the waves' shape (OceanSphere reads the same block); where they
+	# are and how strong comes each tick (PlanetTerrain._tick_waves).
+	var w: Dictionary = look.get("waves", {})
+	for pair in [["height_m", "wave_m"], ["length_m", "wave_len"], ["period_s", "wave_s"], ["radius_m", "wave_radius"]]:
+		if w.has(pair[0]):
+			m.set_shader_parameter(pair[1], float(w[pair[0]]))
+	if w.has("dir"):
+		m.set_shader_parameter("wave_dir", Vector2(float(w.dir[0]), float(w.dir[1])).normalized())
 	return m
 
 
@@ -898,6 +917,8 @@ func _physics_process(_dt: float) -> void:
 			if current_near.is_empty() or sphere.ground_dist(m, current_near.center) >= recenter_distance:
 				var c := snapped_center(p)
 				_start("near", Vector2(c.x, c.z))
+	if sphere is OceanSphere and (sphere as OceanSphere).wave_m > 0.0:
+		_tick_waves(_target.global_position if following else Vector3(INF, INF, INF))
 	if _with_mesh:
 		var eye := _visual_eye()
 		if mid_below_agl > 0.0:
@@ -919,6 +940,22 @@ func _physics_process(_dt: float) -> void:
 	if not following and not _camera_source.is_valid() and _jobs.is_empty() and _pending_jobs.is_empty() \
 			and _ready_meshes.is_empty():
 		set_physics_process(false)
+
+
+## Issue #936: the waves follow `p` (whoever this terrain follows, world space):
+## the sea's physics (OceanSphere) and its drawing (sea.gdshader) both move them
+## there, as strong as the nearest pad allows; INF stills them.
+func _tick_waves(p: Vector3) -> void:
+	var os := sphere as OceanSphere
+	if is_finite(p.x):
+		os.set_wave_focus(to_local(p))
+	else:
+		os.clear_wave_focus()
+	if material is ShaderMaterial:
+		var m := material as ShaderMaterial
+		m.set_shader_parameter("wave_focus", p if is_finite(p.x) else Vector3.ZERO)
+		m.set_shader_parameter("wave_k", os.wave_k)
+		m.set_shader_parameter("wave_t", os.sea_time())
 
 
 ## The collider (near) is built on the main thread, `rows_per_frame` rows each

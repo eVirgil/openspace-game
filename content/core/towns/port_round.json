@@ -3168,6 +3168,50 @@
    ]
   },
   {
+   "id": "stall_49",
+   "zone": "market",
+   "kind": "cover",
+   "min": [
+    62.27,
+    0.0,
+    -56.73
+   ],
+   "max": [
+    64.28,
+    1.1,
+    -52.6
+   ],
+   "look": "stall",
+   "face": "-x",
+   "canopy_lift": 0.9,
+   "turn_deg": -15.0,
+   "fit": [
+    1.0,
+    4.0
+   ]
+  },
+  {
+   "id": "stall_49_back",
+   "zone": "market",
+   "kind": "solid",
+   "min": [
+    65.75,
+    0.0,
+    -55.8
+   ],
+   "max": [
+    67.17,
+    3.4,
+    -51.83
+   ],
+   "look": "stall_back",
+   "turn_deg": -15.0,
+   "fit": [
+    0.4,
+    4.0
+   ]
+  },
+  {
    "id": "stall_05",
    "zone": "market",
    "kind": "cover",
@@ -9306,6 +9350,22 @@
    ]
   },
   {
+   "id": "vendor_5",
+   "pos": [
+    65.01,
+    0,
+    -54.2
+   ],
+   "role": "ambient",
+   "soldier": "garment_merchant",
+   "face": [
+    55.92,
+    0,
+    -59.97
+   ],
+   "note": "Issue #910: the garment merchant at stall_49, in the sellers' yard between the fence and the gear trader (content/core/vendors/garment_merchant.json)."
+  },
+  {
    "id": "resident_w",
    "pos": [
     -57.94,
@@ -9670,7 +9730,7 @@
    "note": "A merchant behind a stall in the round port's market."
   },
   {
-   "id": "vendor_5",
+   "id": "vendor_13",
    "pos": [
     16.67,
     0,

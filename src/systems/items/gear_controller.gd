@@ -29,6 +29,11 @@ extends Node
 ##   - a gear trader (a stall with "sections") has a paged menu: Buy or Sell first,
 ##     then his goods by section (buy what you lack, upgrade or buy an extra of
 ##     what you have), each upgradeable thing's upgrades on a page of its own.
+##   - issue #910: the garment merchant (a stall with "outfits") sells whole outfits:
+##     Buy (try one on, then buy it) or Change (into anything you own). Changing,
+##     here or in the settings' Player tab, goes through change_outfit(): saved at
+##     once, and worn unless the armour is on (story), which still wins until it
+##     comes off.
 ##   - the backpack (Inventory.room_for): picking up, buying and taking gear off
 ##     all need a free slot; the pistol always holds the first of five.
 ##   - wreck field: a supply crate on each crashed starcruiser's bridge platform
@@ -100,6 +105,7 @@ var _trade_said := ""           ## the trade menu's body: the pitch, then what t
 var on_refit := Callable()      ## issue #208: () after an upgrade (the town refits the player's guns)
 var on_sold := Callable()       ## issue #703: (id) after the last one of an item is sold (the town holsters that gun)
 var _armour_look := false       ## issue #209: the desert guard's look is on (story saves)
+var _trying := ""               ## issue #910: the garment merchant's outfit being tried on ("" = none)
 var _dressed := ""              ## the outfit_note of armour just put on in free roam, said after the put-on line
 var _last_safe := Vector3.ZERO
 var _crates_built := false      ## wreck field: the site crates are out (they need `ground`)
@@ -127,7 +133,7 @@ func _ready() -> void:
 	items = ItemKit.new()
 	hud = GearHud.new()
 	add_child(hud)
-	menu = DroidMenu.new()
+	menu = TalkCard.new()     # issue #951: the small talk card
 	add_child(menu)
 	lowest_floor = _lowest_floor()
 	if player != null:
@@ -537,6 +543,8 @@ func _sellable(v: Dictionary) -> Array:
 ## A stall with "sections" (the gear traders) has pages instead: `page` is one of
 ## TOP, "buy", "sell" or "upgrade:<target>" (_paged_options).
 func trade_options(v: Dictionary, page: String = PAGE_TOP) -> Array:
+	if v.has("outfits"):
+		return _garment_options(v, page)
 	if v.has("sections"):
 		return _paged_options(v, page)
 	var sells := _sell_rows(v)
@@ -627,7 +635,7 @@ func _buy_row(v: Dictionary, id: String, what: String) -> Dictionary:
 	var text := _l("buy_goods") % [what, cost]
 	if cost > WorldState.credits:
 		text = _l("buy_goods_poor") % [what, cost, WorldState.credits]
-	return { "id": "buy:" + id, "text": text }
+	return { "id": "buy:" + id, "text": text, "art": str(content.get_item(id).get("icon", "")) }
 
 
 ## "a rifle", "an energy blade".
@@ -648,7 +656,7 @@ func _stock_rows(v: Dictionary, stock: Array) -> Array:
 		var text := _l("buy_row") % [_shown(it, str(id)), cost]
 		if cost > WorldState.credits:
 			text = _l("buy_row_poor") % [_shown(it, str(id)), cost, WorldState.credits]
-		out.append({ "id": "buy:" + str(id), "text": text })
+		out.append({ "id": "buy:" + str(id), "text": text, "art": str(it.get("icon", "")) })
 	return out
 
 
@@ -662,7 +670,7 @@ func _sell_rows(v: Dictionary) -> Array:
 		var shown := _shown(it, str(id)) + (_l("worn") if inv().in_slot(str(it.get("slot", ""))) == str(id) else "")
 		var n := inv().count(str(id))
 		var price := Inventory.sell_price(it, v)
-		var row := { "id": "sell:" + str(id),
+		var row := { "id": "sell:" + str(id), "art": str(it.get("icon", "")),
 			"text": _l("sell_row_many") % [shown, n, price] if n > 1 else _l("sell_row") % [shown, price] }
 		if run and bool(it.get("contraband", false)):
 			row["job"] = true
@@ -924,6 +932,9 @@ func _show_trade(v: Dictionary, keep_cursor: bool) -> void:
 
 
 func _on_trade(id: String, v: Dictionary) -> void:
+	if v.has("outfits"):
+		_on_garment(id, v)
+		return
 	if id == "":
 		return
 	if id == "talk":
@@ -971,6 +982,118 @@ func _turn_page(id: String, v: Dictionary) -> void:
 					_trade_said = _l("upgrades_said") % str(g.get("name", target)).to_lower()
 	last_trade = "page"
 	_show_trade(v, false)
+
+
+# ------------------------------------------------------------------ the garment merchant (issue #910)
+
+## His pages. The first: Buy or Change. Buy: each outfit you do not own yet, to try
+## on ("try:<id>"). A try-on page: buy it, or Back (your own clothes go back on).
+## Change: your own clothes and every outfit you bought, the one you wear marked.
+func _garment_options(v: Dictionary, page: String) -> Array:
+	var out: Array = []
+	if page == PAGE_TOP:
+		out.append({ "id": "page:buy", "text": _l("menu_buy") })
+		out.append({ "id": "page:change", "text": _l("menu_change") })
+		return out
+	if page == "buy":
+		for o in v.get("outfits", []):
+			if not PlayerOutfit.owned(str(o.id)):
+				out.append({ "id": "try:" + str(o.id), "text": _l("outfit_try") % [str(o.name), int(o.price)] })
+		if out.is_empty():
+			out.append({ "id": "", "note": true, "text": _l("outfit_none_left") })
+	elif page.begins_with("try:"):
+		var o := PlayerOutfit.shop_outfit(page.substr(4))
+		var price := int(o.get("price", 0))
+		if WorldState.credits >= price:
+			out.append({ "id": "outfit_buy:" + str(o.id), "text": _l("outfit_buy") % [str(o.name), price] })
+		else:
+			out.append({ "id": "outfit_buy:" + str(o.id), "text": _l("outfit_buy_poor") % [str(o.name), price, WorldState.credits] })
+	elif page == "change":
+		var worn := PlayerOutfit.worn_id(PlayerOutfit.load_outfit())
+		for o in PlayerOutfit.owned_outfits():
+			var row := _l("outfit_wearing") % str(o.name) if str(o.id) == worn else _l("outfit_wear") % str(o.name)
+			out.append({ "id": "wear:" + str(o.id), "text": row })
+	out.append({ "id": "back", "text": _l("back") })
+	return out
+
+
+## A pick on his menu. "" is walking away (Esc): a try-on comes off.
+func _on_garment(id: String, v: Dictionary) -> void:
+	if id == "":
+		_stop_trying()
+		return
+	if id.begins_with("page:"):
+		trade_page = id.substr(5)
+		_trade_said = _l("outfit_buy_said") if trade_page == "buy" else _l("outfit_change_said")
+		last_trade = "page"
+	elif id == "back":
+		_stop_trying()
+		trade_page = "buy" if trade_page.begins_with("try:") else PAGE_TOP
+		_trade_said = ""
+		last_trade = "page"
+	elif id.begins_with("try:"):
+		var o := PlayerOutfit.shop_outfit(id.substr(4))
+		trade_page = id
+		_trying = str(o.get("id", ""))
+		_show_look(o.get("outfit", {}))
+		_trade_said = _l("outfit_trying") % [str(o.get("name", "")), int(o.get("price", 0))]
+		last_trade = "trying"
+	elif id.begins_with("outfit_buy:"):
+		last_trade = buy_outfit(id.substr(11))
+		if last_trade == "bought":
+			trade_page = "change"
+	elif id.begins_with("wear:"):
+		var oid := id.substr(5)
+		var o := PlayerOutfit.own_clothes() if oid == PlayerOutfit.OWN_CLOTHES else PlayerOutfit.shop_outfit(oid)
+		if PlayerOutfit.owned(oid) and not o.is_empty():
+			change_outfit(o.get("outfit", {}))
+			_trade_said = (_l("outfit_under_armour") if _armour_look else _l("outfit_changed")) % str(o.name).to_lower()
+			last_trade = "changed"
+	_show_trade(v, last_trade != "page" and last_trade != "trying")
+
+
+## Buy outfit `id` (PlayerOutfit.buy) and wear it. Returns its answer.
+func buy_outfit(id: String) -> String:
+	var o := PlayerOutfit.shop_outfit(id)
+	var r := PlayerOutfit.buy(id)
+	if r == "bought":
+		_trying = ""
+		change_outfit(o.get("outfit", {}))
+		WorldState.log_event(_l("event_outfit") % str(o.name).to_lower())
+		_trade_said = _l("outfit_bought") % [str(o.name), int(o.price)]
+		if _armour_look:
+			_trade_said += " " + _l("outfit_under_armour") % str(o.name).to_lower()
+	elif r == "cant_afford":
+		_trade_said = _l("outfit_cant_afford") % [str(o.name), int(o.price), WorldState.credits]
+	if r in ["bought", "cant_afford"] and hud != null:
+		hud.toast(_trade_said, 4.0)
+	return r
+
+
+## Change into `outfit` (an owned one: the merchant's Change page, the settings'
+## Outfits row, the builder): saved to the save's outfit file at once, and worn
+## now unless the armour's look is on (story), which keeps it until it comes off.
+func change_outfit(outfit: Dictionary) -> void:
+	_trying = ""
+	PlayerOutfit.save_outfit(outfit)
+	if not _armour_look:
+		_show_look(PlayerOutfit.load_outfit())
+
+
+## A try-on comes off: the look you had goes back on (the armour's, if it is on).
+func _stop_trying() -> void:
+	if _trying == "":
+		return
+	_trying = ""
+	var id := inv().in_slot(SLOT_ARMOUR)
+	var item: Dictionary = content.get_item(id) if id != "" else {}
+	_show_look(item.outfit if _armour_look and item.has("outfit") else PlayerOutfit.load_outfit())
+
+
+func _show_look(outfit: Dictionary) -> void:
+	var avatar := player.get_node_or_null("Avatar") if player != null else null
+	if avatar != null and avatar.has_method("set_outfit"):
+		avatar.set_outfit(outfit)
 
 
 ## Buy one of a stall's offers. Returns GearUpgrades.buy's answer.

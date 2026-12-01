@@ -18,8 +18,10 @@ extends CanvasLayer
 ##             the main story's chapter (issue #64), time of day and a sandstorm
 ##             now (#175), the dev tools (game speed, credits, the space fight
 ##             switch, the home town's layout), new game
-##   Player    the outfit from the kit pieces (CharacterBuilder, issue #48), then
-##             the cheats: god mode, heal, jetpack, teleport and guard debug
+##   Player    the outfits you own (issue #910: your own clothes and what the
+##             garment merchant sold you), the outfit from the kit pieces
+##             (CharacterBuilder, issue #48), then the cheats: god mode, heal,
+##             jetpack, teleport and guard debug
 ##   Standing  faction standing, each individual's trust / mood / tab, and every
 ##             world flag the content reads
 ##   Options   the HUD's colour (issue #52) and text size (issue #71), volume
@@ -34,7 +36,7 @@ extends CanvasLayer
 ## it (credits, the space fight switch, standing and trust, god mode, heal, the
 ## jetpack, endless fuel, teleport, guard senses, flags) are greyed out, their
 ## section's bar saying so. Game speed, the look, HUD, sound, the AI brain and the
-## smuggler's own outfit stay the player's. A stuck player may still skip ahead a
+## smuggler's own outfit (and the outfits bought for it) stay the player's. A stuck player may still skip ahead a
 ## chapter, after a warning that points them at the characters first.
 
 signal section_opened                 ## a section's rows came into view (the outfit preview waits for its own)
@@ -64,6 +66,9 @@ var _hour_label: Label
 var _flags_box: VBoxContainer
 var _flag_new: LineEdit
 var builder: CharacterBuilder
+var outfit_pick: OptionButton     ## issue #910: the Outfits row (owned outfits)
+var _outfit_note: Label
+const OUTFIT_NOTE := "The garment merchant in the port market sells new clothes."
 var _make_builder: Callable    ## issue #696: builds the Player page's preview
 var _builder_in := -1          ## frames until it is built (-1: not waiting)
 var _god := false
@@ -77,7 +82,8 @@ var globe: GlobeView                   ## the Map page's globe
 var cruiser_view: CruiserMapView       ## the Map page's side view of the cruiser
 var station_view: StationMapView       ## the Map page's side view of a space station
 var system_view: SystemView            ## the Map page's chart of the star system
-var _map_view := ""                    ## what the Map page shows: "" here, a planet id, "cruiser:<planet>", "station:<planet>" or "system"
+var galaxy_view: GalaxyView            ## issue #942: the Map page's galaxy, the level above the chart
+var _map_view := ""                    ## what the Map page shows: "" here, a planet id, "cruiser:<planet>", "station:<planet>", "system" (this system's chart), "system:<id>" (another system's) or "galaxy"
 var _details: Array = []               ## the globe's footprints (_map_details), kept while _details_key holds
 var _details_key := ""
 var _map_auto_zoomed := false          ## the page zoomed in on the town itself when it opened there
@@ -639,7 +645,15 @@ func _map_tab() -> Control:
 	system_view.visible = false
 	system_view.body_clicked.connect(func(id: String):
 		open_map("" if id == GameFlow.current_planet_id() else id))
+	system_view.zoomed_out.connect(func(): open_map("galaxy"))
 	left.add_child(system_view)
+	galaxy_view = GalaxyView.new()
+	galaxy_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	galaxy_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	galaxy_view.visible = false
+	galaxy_view.system_clicked.connect(open_system_chart)
+	galaxy_view.zoomed_in.connect(open_system_chart)
+	left.add_child(galaxy_view)
 	_no_globe = Label.new()
 	_no_globe.text = GlobeMap.line("no_globe")
 	_no_globe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -678,7 +692,9 @@ func _map_tab() -> Control:
 	_map_you = Button.new()
 	_map_you.text = GlobeMap.line("centre_you")
 	_map_you.pressed.connect(func():
-		if _map_view == "system":
+		if _map_view == "galaxy":
+			galaxy_view.focus(PlanetGen.current_system())
+		elif _is_chart(_map_view):
 			if system_view.player != Vector3.INF:
 				system_view.focus(system_view.player)
 		elif globe.player != Vector2.INF:
@@ -687,7 +703,10 @@ func _map_tab() -> Control:
 	_map_home = Button.new()
 	_map_home.text = GlobeMap.line("home")
 	_map_home.pressed.connect(func():
-		if _map_view == "system":
+		if _map_view == "galaxy":
+			galaxy_view.reset()
+			return
+		if _is_chart(_map_view):
 			system_view.reset()
 			return
 		globe.set_zoom(1.0)
@@ -967,7 +986,8 @@ func _pin_icon(look: Dictionary, r := 5.0, glow := Callable()) -> Control:
 ## Show `view` on the Map page: "" where you are, a planet's id, a cruiser's side
 ## view ("cruiser:<planet>": the one over that planet; "cruiser" alone: this
 ## planet's), a space station's ("station:<planet>", "station" alone: this
-## planet's), or "system" (the star system's chart, as a whole).
+## planet's), "system" (the star system's chart, as a whole), "system:<id>"
+## (another system's chart) or "galaxy" (issue #942: every system on the galaxy).
 func open_map(view: String) -> void:
 	if view in ["cruiser", "station"]:
 		view = view + ":" + GameFlow.current_planet_id()
@@ -975,10 +995,28 @@ func open_map(view: String) -> void:
 	globe.set_zoom(1.0)
 	_map_auto_zoomed = false
 	_refresh_map()
-	if view == "system":
+	if _is_chart(view):
 		system_view.reset()
+	elif view == "galaxy":
+		galaxy_view.focus(PlanetGen.current_system(), 1.0)
 	elif view != "":
 		globe.focus(Vector2.ZERO)
+
+
+## Issue #942: a system's chart from the galaxy (a click, or the wheel in on it):
+## this system's own chart, or another's.
+func open_system_chart(sys: String) -> void:
+	open_map("system" if sys == PlanetGen.current_system() else "system:" + sys)
+
+
+## A system's chart: "system" (this one) or "system:<id>".
+static func _is_chart(view: String) -> bool:
+	return view == "system" or view.begins_with("system:")
+
+
+## The system a chart view shows.
+static func _chart_system(view: String) -> String:
+	return view.get_slice(":", 1) if view.begins_with("system:") else PlanetGen.current_system()
 
 
 ## What the Map page opens on: the planet you are on, or the system's chart when
@@ -997,7 +1035,9 @@ func _map_home_view() -> String:
 func _map_planet() -> String:
 	if _map_view.begins_with("cruiser:") or _map_view.begins_with("station:"):
 		return _map_view.get_slice(":", 1)
-	return _map_view if not _map_view in ["", "cruiser", "station", "system"] else GameFlow.current_planet_id()
+	if _is_chart(_map_view) or _map_view == "galaxy":
+		return GameFlow.current_planet_id()
+	return _map_view if not _map_view in ["", "cruiser", "station"] else GameFlow.current_planet_id()
 
 
 ## Rebuild the map's pins and off-planet list from the scene (the town's stops
@@ -1012,8 +1052,9 @@ func _refresh_map(centre := false) -> void:
 	var live := _map_view == ""
 	var on_cruiser := _map_view.begins_with("cruiser")
 	var on_station := _map_view.begins_with("station")
-	var on_system := _map_view == "system"
-	var flat := on_cruiser or on_station or on_system      # no globe: a side view or the chart
+	var on_system := _is_chart(_map_view)
+	var on_galaxy := _map_view == "galaxy"
+	var flat := on_cruiser or on_station or on_system or on_galaxy      # no globe: a side view, a chart or the galaxy
 	var other: Dictionary = {} if live or flat else GlobeMap.other_planet(_map_view)
 	var sphere: PlanetSphere = PlanetSphere.current if live else other.get("sphere", null)
 	var world: Dictionary = (demo.world if demo != null else {}) if live else other.get("planet", {}).get("world", {})
@@ -1024,21 +1065,26 @@ func _refresh_map(centre := false) -> void:
 	cruiser_view.visible = on_cruiser
 	station_view.visible = on_station
 	system_view.visible = on_system
+	galaxy_view.visible = on_galaxy
 	var home_view := _map_home_view()
 	_map_back.visible = _map_view != home_view
 	_map_back.text = GlobeMap.line("back") % (GlobeMap.line("system") if home_view == "system" else GlobeMap.planet_name(here))
-	_map_you.visible = live or on_system
+	_map_you.visible = live or on_system or on_galaxy
 	_map_home.visible = not on_cruiser and not on_station
-	_map_home.text = GlobeMap.line("system_reset" if on_system else "home")
+	_map_home.text = GlobeMap.line("galaxy_reset" if on_galaxy else ("system_reset" if on_system else "home"))
 	var w := WorldState.map_waypoint
 	var w_here := str(w.get("planet", "")) == shown
 	if on_cruiser:
 		_refresh_cruiser(w_here)
 	elif on_station:
 		_refresh_station(w_here)
+	elif on_galaxy:
+		_map_title.text = GlobeMap.line("galaxy_title")
+		_refresh_galaxy()
 	elif on_system:
-		_map_title.text = GlobeMap.line("system_title")
-		_refresh_system(centre)
+		var shown_sys := _chart_system(_map_view)
+		_map_title.text = GlobeMap.line("system_title") if shown_sys == PlanetGen.current_system() else PlanetGen.system_label(shown_sys)
+		_refresh_system(centre, shown_sys)
 	else:
 		_map_title.text = GlobeMap.planet_name(shown)
 	if sphere != null and not flat:
@@ -1080,7 +1126,8 @@ func _refresh_map(centre := false) -> void:
 	var bodies: Array = []
 	for b in GlobeMap.system():
 		bodies.append({ "id": b.id, "name": GlobeMap.line("system_here") % b.label if str(b.id) == here else b.label })
-	_off_planet = [{ "id": "system", "kind": "system", "label": GlobeMap.line("system"), "target": "system:" }] \
+	_off_planet = [{ "id": "galaxy", "kind": "galaxy", "label": GlobeMap.line("galaxy"), "target": "galaxy:" },
+		{ "id": "system", "kind": "system", "label": GlobeMap.line("system"), "target": "system:" }] \
 		+ GlobeMap.off_planet(bodies)
 	for c in _off_box.get_children():
 		c.queue_free()
@@ -1105,7 +1152,7 @@ func _refresh_map(centre := false) -> void:
 		b.toggle_mode = true
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var view := "cruiser:" + str(o.planet) if is_cruiser else ("system" if str(o.kind) == "system" else str(o.target).get_slice(":", 1))
+		var view := "cruiser:" + str(o.planet) if is_cruiser else (str(o.kind) if str(o.kind) in ["system", "galaxy"] else str(o.target).get_slice(":", 1))
 		if str(o.kind) == "station":
 			view = "station:" + str(o.planet)
 		if view == here:
@@ -1121,7 +1168,7 @@ func _refresh_map(centre := false) -> void:
 	_legend_texts()
 	var now := Objective.current()
 	_map_note.text = (GlobeMap.line("waypoint") % str(now.text) if now.get("key", "") != "map" else str(now.text)) \
-		if not now.is_empty() else GlobeMap.line("system_hint" if on_system else ("station_hint" if on_station else "none"))
+		if not now.is_empty() else GlobeMap.line("galaxy_hint" if on_galaxy else ("system_hint" if on_system else ("station_hint" if on_station else "none")))
 
 
 ## What opens zoomed in (GlobeView.details): the town's footprints and every
@@ -1176,11 +1223,40 @@ func _map_fit_town() -> void:
 		globe.focus(globe.player)
 
 
+## Issue #942: the galaxy: every system, yours ringed, the other LAN players by
+## the system they are in.
+func _refresh_galaxy() -> void:
+	galaxy_view.systems = GalaxyView.entries()
+	galaxy_view.here = PlanetGen.current_system()
+	galaxy_view.pickable = []
+	galaxy_view.route = false
+	galaxy_view.others = NetSession.systems_of_others()
+	galaxy_view.queue_redraw()
+
+
 ## The star system's chart: its planets, every cruiser, you and the other LAN
 ## players wherever you are (this scene's points carried into the system's frame),
 ## and the planet the pointer leads to. `centre`: the whole system, nothing moved.
-func _refresh_system(centre: bool) -> void:
+## Issue #942: another system's chart (`sys`, from the galaxy) shows its planets,
+## its sun, its cruisers and stations, and nobody: you and the waypoint are here.
+func _refresh_system(centre: bool, sys := "") -> void:
 	var here := GameFlow.current_planet_id()
+	if sys != "" and sys != PlanetGen.current_system():
+		system_view.bodies = GlobeMap.system(sys)
+		system_view.here = ""
+		system_view.cruisers = []
+		for c in GlobeMap.system_cruisers(sys):
+			system_view.cruisers.append({ "id": "cruiser:" + str(c.planet), "planet": str(c.planet), "pos": c.pos,
+				"label": GlobeMap.cruiser_label(c), "color": GlobeMap.cruiser_color(c),
+				"status": GlobeMap.line("cruiser_at") % [GlobeMap.planet_name(str(c.planet)), GlobeMap.cruiser_status(c)] })
+		system_view.stations = []
+		system_view.sun = PlanetGen.system_sun(null, sys)
+		system_view.player = Vector3.INF
+		system_view.heading = Vector2.ZERO
+		system_view.others = []
+		system_view.goal = ""
+		system_view.reset()
+		return
 	system_view.bodies = GlobeMap.system()
 	system_view.here = here
 	system_view.cruisers = []
@@ -1607,6 +1683,19 @@ func _player():
 ## The builder saves each pick itself; the player's body wears it at once.
 func _character_page(page: VBoxContainer) -> void:
 	var v := _group(page, "Outfit", "outfit", "Every piece and colour", true)
+	# Issue #910: the outfits you own (your own clothes and what the garment
+	# merchant sold you): one pick changes into one, saved and worn at once.
+	outfit_pick = OptionButton.new()
+	outfit_pick.custom_minimum_size = Vector2(240, 0)
+	outfit_pick.item_selected.connect(func(i): wear_owned_outfit(str(outfit_pick.get_item_metadata(i))))
+	_row(v, "Outfits", outfit_pick, "Your own clothes and the outfits you bought.")
+	_outfit_note = Label.new()
+	_outfit_note.text = OUTFIT_NOTE
+	_outfit_note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	_outfit_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_outfit_note)
+	fill_outfits()
+	_refreshers.append(fill_outfits)
 	# Issue #545: the outfit's turntable is a whole character (about 2.3 s to build),
 	# so it is built the first time the Player page shows, not when the panel first
 	# opens: I, M and F11 open at once. Issue #696: and not on the frame the page
@@ -1621,9 +1710,8 @@ func _character_page(page: VBoxContainer) -> void:
 		builder = CharacterBuilder.new(false, a.kit if a != null else null,
 				a.worn_outfit() if a != null else PlayerOutfit.load_outfit())
 		builder.outfit_changed.connect(func(o):
-			var av = _avatar()
-			if av != null:
-				av.set_outfit(o))
+			_change_outfit(o)
+			fill_outfits())
 		holder.add_child(builder)
 	_make_builder = make
 	var later := func():
@@ -1637,6 +1725,59 @@ func _character_page(page: VBoxContainer) -> void:
 			return
 		var a = _avatar()
 		builder.show_outfit(a.worn_outfit() if a != null else PlayerOutfit.load_outfit()))
+
+
+## Issue #910: the Outfits row: your own clothes and every outfit you bought
+## (PlayerOutfit.owned_outfits), the one you wear selected; with nothing bought, a
+## line pointing you to the garment merchant.
+func fill_outfits() -> void:
+	if outfit_pick == null:
+		return
+	outfit_pick.clear()
+	var worn := PlayerOutfit.worn_id(PlayerOutfit.load_outfit())
+	var list := PlayerOutfit.owned_outfits()
+	for o in list:
+		outfit_pick.add_item(str(o.name))
+		outfit_pick.set_item_metadata(outfit_pick.item_count - 1, str(o.id))
+		if str(o.id) == worn:
+			outfit_pick.select(outfit_pick.item_count - 1)
+	if worn == "":
+		outfit_pick.select(-1)
+	_outfit_note.visible = list.size() <= 1
+
+
+## The Outfits row's ids, in order (tests).
+func outfit_choices() -> Array:
+	var out: Array = []
+	if outfit_pick != null:
+		for i in outfit_pick.item_count:
+			out.append(str(outfit_pick.get_item_metadata(i)))
+	return out
+
+
+## Change into owned outfit `id` (the Outfits row): as at the merchant.
+func wear_owned_outfit(id: String) -> void:
+	if not PlayerOutfit.owned(id):
+		return
+	var o := PlayerOutfit.own_clothes() if id == PlayerOutfit.OWN_CLOTHES else PlayerOutfit.shop_outfit(id)
+	if o.is_empty():
+		return
+	_change_outfit(o.get("outfit", {}))
+	if builder != null:
+		builder.show_outfit(PlayerOutfit.load_outfit())
+	fill_outfits()
+
+
+## Saved and worn through the gear (the armour keeps its look while it is on);
+## with no gear (a test), saved and put straight on the avatar.
+func _change_outfit(o: Dictionary) -> void:
+	if demo != null and demo.gear != null and demo.gear.has_method("change_outfit"):
+		demo.gear.change_outfit(o)
+		return
+	PlayerOutfit.save_outfit(o)
+	var av = _avatar()
+	if av != null:
+		av.set_outfit(PlayerOutfit.load_outfit())
 
 
 ## Issue #696: count down to building the Player page's preview, a few frames after

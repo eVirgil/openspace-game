@@ -76,8 +76,8 @@ extends Node
 ##     up there when it starts (join_net_fight).
 ##   - LAN friendly fire: your cannons hit the other players' ships while they fly
 ##     (RemoteShip's hull; NetFight out in space) and theirs hit yours
-##     (lan_ship_hit). Seekers never lock on them (the lock is on the Remnant
-##     interceptor only), but one flying straight that runs into one hits it.
+##     (lan_ship_hit). Your seekers lock on their ships too (_air_lock in the sky,
+##     Dogfight.friends in space), and one flying straight that runs into one hits it.
 ##   - Hijacking (Hijack): another player on foot by the ship you sit in can take
 ##     it: thrown_out puts you on the ground beside her and stows her until they
 ##     let go (hijack_returned); theirs taken by you is a borrowed berth
@@ -154,7 +154,8 @@ var defense                      ## issue #55: ShipDefense, the flown ship's shi
 var guns                         ## issue #55: ShipLoadout, its guns in the air
 var _gun_reach := 300.0          ## where the guns cross with nothing nearer under the nose
 var shots := 0                   ## bolts the guns fired in the air (traces, tests)
-var seeker_lock                  ## MissileLock: the seekers' lock on the interceptor in the air
+var seeker_lock                  ## MissileLock: the seekers' lock in the air (the interceptor, LAN: a friend's ship)
+var _lock_node: Node3D = null    ## what that lock is on: the hull a seeker fired now turns after
 var seekers := 0                 ## seekers launched in the air (traces, tests)
 var vessel_name := ""            ## issue #15: the ship's own name (same key as in space)
 var planet_name := ""
@@ -1427,6 +1428,10 @@ func _seeker_step(dt: float) -> void:
 	# seeker of theirs after her (NpcLauncher).
 	if not threat and piloting and hull != null and is_inside_tree():
 		threat = NpcLauncher.threat_on(hull, get_tree())
+	# LAN: another player's seeker locked on her in the air, as their game shows it here.
+	if not threat and piloting and hull != null and NetSession.active() and NetSession.link != null \
+			and NetSession.link.has_method("seekers_on"):
+		threat = NetSession.link.seekers_on(hull) > 0
 	var was := seeker_warning.sounding
 	seeker_warning.update(dt, threat)
 	if seeker_warning.sounding != was:
@@ -2079,10 +2084,10 @@ func _update_hud(agl_now: float) -> void:
 	# seekers' lock on it drawn round the box).
 	var foe = _air_foe()
 	hud.target = foe.hud_target() if foe != null else {}
-	if not hud.target.is_empty() and seeker_lock != null:
+	if not hud.target.is_empty() and seeker_lock != null and int(seeker_lock.target_id) == foe.get_instance_id():
 		hud.target["lock"] = seeker_lock.fraction()
-	# LAN: the other players' ships, boxed the same way while your guns can hit them
-	# (no lock ring: seekers never lock on a friend).
+	# LAN: the other players' ships, boxed the same way while your guns can hit them,
+	# with the seekers' lock round the one it is on.
 	hud.friends = _friend_targets()
 
 
@@ -2131,19 +2136,12 @@ func _fire_guns(dt: float, trigger: bool, missile := false) -> void:
 	var v: Vector3 = atmo.flight.velocity() if atmo.state != AtmoFlight.State.PARKED else Vector3.ZERO
 	if trigger:
 		guns.convergence = _gun_cross()
-	var foe = _air_foe()
-	var foe_id := -1
-	if seeker_lock != null:
-		var to_foe := Vector3.ZERO
-		if foe != null and atmo.state == AtmoFlight.State.FLYING and not foe.hud_target().is_empty():
-			foe_id = foe.get_instance_id()
-			to_foe = foe.position() - atmo.position()
-		seeker_lock.update(dt, foe_id, atmo.flight.forward(), to_foe)
+	var lock_id := _air_lock(dt)
 	var locked: bool = seeker_lock != null and seeker_lock.is_locked()
 	var volley := false
-	for s in guns.fire(dt, atmo.transform(), v, trigger, missile, foe_id if locked else -1):
+	for s in guns.fire(dt, atmo.transform(), v, trigger, missile, lock_id if locked else -1):
 		if str(s.kind) == "missile":
-			_launch_seeker(s, foe.hull if locked else null)
+			_launch_seeker(s, _lock_node if locked else null)
 			continue
 		if str(s.kind) != "bolt":
 			continue
@@ -2159,9 +2157,40 @@ func _fire_guns(dt: float, trigger: bool, missile := false) -> void:
 		Sound.play("ship_cannon", atmo.position())
 
 
+## The seekers' lock in the air this frame: on the Remnant interceptor or (LAN
+## friendly fire) another player's flying ship, whichever the nose is on
+## (MissileLock.pick); on neither, the interceptor, as it always was. Returns the
+## lock's id; `_lock_node` is the hull a seeker fired now turns after.
+func _air_lock(dt: float) -> int:
+	if seeker_lock == null:
+		return -1
+	var foe = _air_foe()
+	var cands: Array = []
+	var fallback := -1
+	if atmo.state == AtmoFlight.State.FLYING:
+		if foe != null and not foe.hud_target().is_empty():
+			fallback = foe.get_instance_id()
+			cands.append({ "id": fallback, "pos": foe.position(), "node": foe.hull })
+		if NetSession.active() and NetSession.link != null:
+			for rs in NetSession.link.ship_bodies.values():
+				if rs != null and is_instance_valid(rs) and rs.is_inside_tree() and rs.hittable():
+					cands.append({ "id": rs.get_instance_id(), "pos": rs.global_position, "node": rs.hull })
+	var from := atmo.position()
+	var id := MissileLock.pick(int(seeker_lock.target_id), from, atmo.flight.forward(), cands,
+		seeker_lock.cone_deg, seeker_lock.lock_range, fallback)
+	_lock_node = null
+	var to := Vector3.ZERO
+	for c in cands:
+		if int(c.id) == id:
+			_lock_node = c.node
+			to = (c.pos as Vector3) - from
+	seeker_lock.update(dt, id, atmo.flight.forward(), to)
+	return id
+
+
 ## One seeker in the air: a ship bolt in the seeker's look (ships.json "bolts"
-## "missile") that turns after `seek` (the interceptor's hull, or null: straight)
-## and goes up like a vehicle where it lands, splash and all.
+## "missile") that turns after `seek` (the interceptor's hull, a friend's ship's,
+## or null: straight) and goes up like a vehicle where it lands, splash and all.
 func _launch_seeker(s: Dictionary, seek: Node3D) -> void:
 	var look: Dictionary = kit.bolts.get("missile", {}) if kit != null else {}
 	var b := ship_bolt(s, hull, content, ground, Color(str(look.get("color", "#ffd28a"))))
@@ -2180,6 +2209,10 @@ func _launch_seeker(s: Dictionary, seek: Node3D) -> void:
 		# LAN: a straight one shows to the others, out to whatever is under the nose.
 		var cross := _gun_cross()
 		cannon_fired.emit(s.origin, b.direction, cross + 2.0 if cross < _gun_reach else b.range_m, b)
+	elif seek.get_parent() is RemoteShip:
+		# LAN: one locked on a friend shows to the others homing on their ship
+		# (NetLink sends whose it is after, from the bolt's `seek`).
+		cannon_fired.emit(s.origin, b.direction, b.range_m, b)
 
 
 ## LAN: whether the others' cannons can hit the ship you fly (RemoteShip): off the
@@ -2211,11 +2244,24 @@ func _friend_targets() -> Array:
 	var speed := float(pc.get("bolt_speed", 300.0))
 	var from := atmo.position()
 	var v: Vector3 = atmo.flight.velocity() if atmo.state != AtmoFlight.State.PARKED else Vector3.ZERO
+	var lock_peer := 0
+	var lock_frac := 0.0
+	if _fight_flying() and fight.df != null:
+		lock_peer = fight.df.player_lock_peer()
+		var me: Dictionary = fight.df.get_ship(fight.df.player_id)
+		lock_frac = me.lock.fraction() if not me.is_empty() else 0.0
+	elif seeker_lock != null:
+		lock_frac = seeker_lock.fraction()
 	for rs in NetSession.link.ship_bodies.values():
 		if rs != null and is_instance_valid(rs) and rs.has_method("hud_target"):
 			var t: Dictionary = rs.hud_target(from, v, speed)
-			if not t.is_empty():
-				out.append(t)
+			if t.is_empty():
+				continue
+			var on_it: bool = int(rs.peer_id) == lock_peer if lock_peer > 0 \
+				else not _fight_flying() and seeker_lock != null and int(seeker_lock.target_id) == rs.get_instance_id()
+			if on_it:
+				t["lock"] = lock_frac
+			out.append(t)
 	return out
 
 
