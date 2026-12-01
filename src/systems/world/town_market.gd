@@ -612,7 +612,7 @@ func _items(parent: Node3D, id: String, looks: Array, lx: float, lz: float, h: f
 
 ## Strings of bulbs across the aisle, from each stall to the one facing it.
 ## Issue #946: every bulb hangs clear of the tallest walker's head (content/look/
-## dressing.json market "lights_clear_of" and "lights_clearance", heights from
+## dressing.json string_lights "clear_of" and "clearance", heights from
 ## content/look/characters.json). Where the canopy edge is too low for that, the
 ## string's ends ride up on a short iron pole, so the sag stays.
 func _string_lights(parent: Node3D, _stalls: Array) -> void:
@@ -669,12 +669,13 @@ var strings: Array = []      ## issue #946: { from, to, low (world y of the lowe
 
 
 ## Issue #946: how high above the floor the lowest bulb must be: the tallest of
-## the walkers named in the market's "lights_clear_of", plus "lights_clearance".
+## the walkers named in dressing.json string_lights "clear_of", plus "clearance".
 static func lights_low() -> float:
+	var cfg: Dictionary = Dressing.data().get("string_lights", {})
 	var tallest := 0.0
-	for arch in Dressing.palette("market").get("lights_clear_of", ["player_smuggler", "remnant_trooper"]):
+	for arch in cfg.get("clear_of", ["player_smuggler", "remnant_trooper"]):
 		tallest = maxf(tallest, CharacterKit.size_of(str(arch)).y * CharacterKit.REF_HEIGHT)
-	return tallest + float(Dressing.palette("market").get("lights_clearance", 0.45))
+	return tallest + float(cfg.get("clearance", 0.45))
 
 
 ## The back panel: planks, a cross rail, and a shelf of the stall's wares at

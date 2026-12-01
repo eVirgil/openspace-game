@@ -1,5 +1,10 @@
 {
   "note": "Issue #542: the dressings' palettes, read by src/systems/look/dressing.gd (Dressing.c(id, name, fallback) and Dressing.list(id, name, fallback)). Each palette is named colours and short lists; a list's order matters (the dressings pick by position and by seeded rngs). The scripts keep only a fallback per colour. A planet's config can name a variant, \"dressing\": \"club_moon\" (or a list), the way \"style\" names a town style: an entry of \"variants\" with \"base\" (the palette it changes) and only the names it changes, e.g. \"club_moon\": { \"base\": \"club\", \"rave_heads\": [\"#ff2bd6\", \"#2bd9ff\"] }.",
+  "string_lights": {
+    "note": "Issue #946: the market's string lights (src/systems/world/town_market.gd) hang with their lowest bulb clearance metres above the tallest of clear_of (heights in content/look/characters.json). Kept out of palettes, which hold colours only.",
+    "clear_of": ["player_smuggler", "remnant_trooper"],
+    "clearance": 0.45
+  },
   "palettes": {
     "barge": {
       "note": "The party barge (src/systems/world/barge_look.gd): hull, decks, the jazz top deck, the rave lower deck, the cruiser's console.",
@@ -164,7 +169,7 @@
       "rave_heads": ["#ff2bd6", "#2bd9ff", "#ffffff", "#7aff5a", "#ff2bd6", "#2bd9ff"]
     },
     "market": {
-      "note": "The market stalls (src/systems/world/town_market.gd), in the towns and on the station's market floors. cloths step along the row (canopies, drapes, bolts); terracotta, fruit and spice are picked by each stall's seeded rng; neons are the moon rave's stalls. Issue #946: string lights hang with their lowest bulb lights_clearance metres above the tallest of lights_clear_of (heights in content/look/characters.json).",
+      "note": "The market stalls (src/systems/world/town_market.gd), in the towns and on the station's market floors. cloths step along the row (canopies, drapes, bolts); terracotta, fruit and spice are picked by each stall's seeded rng; neons are the moon rave's stalls. Issue #946: string lights hang clear of heads (the top-level string_lights block).",
       "wood": "#6b4a32",
       "wood_top": "#8a6444",
       "iron": "#4a4440",
@@ -184,8 +189,6 @@
       "vial_cap": "#1a1a1e",
       "snack_bowl": "#26262a",
       "cable": "#2b2522",
-      "lights_clear_of": ["player_smuggler", "remnant_trooper"],
-      "lights_clearance": 0.45,
       "cloths": ["#a8322a", "#1f7a78", "#d99a2b", "#e6dccb", "#5b3f6e", "#2f5d8a"],
       "terracotta": ["#a8603a", "#c27b4a", "#8e4b2e", "#d9b48a", "#2f7f7a"],
       "fruit": ["#e08a2a", "#7aa63a", "#5a2a4a", "#b8322a", "#e2c04a"],
