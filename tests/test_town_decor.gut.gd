@@ -190,7 +190,7 @@ func test_market_stalls_have_shade_and_wares_and_differ() -> void:
 	for b in d.town.boxes():
 		if str(b.get("look", "")) == "stall":
 			stalls.append(str(b.id))
-	assert_eq(stalls.size(), 48, "the round market's 48 stalls (the square port had twelve)")
+	assert_eq(stalls.size(), 49, "the round market's 49 stalls, the garment merchant's among them (the square port had twelve)")
 	stalls.sort()
 	for id in stalls:
 		assert_true(market.wares.has(id), "%s has wares on its table" % id)

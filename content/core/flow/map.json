@@ -88,6 +88,7 @@
     "gear": { "label": "Gear trader", "legend": "Gear", "arrive": 6 },
     "fence": { "label": "Fence", "legend": "Fence", "arrive": 6 },
     "droids": { "label": "Droid merchant", "legend": "Droid merchant", "arrive": 6 },
+    "garment": { "label": "Garment merchant", "legend": "Clothes", "arrive": 6 },
     "ship_dealer": { "label": "Ship dealer", "legend": "Ship dealer", "arrive": 10 },
     "free_stall": { "label": "Build an NPC", "legend": "Build an NPC", "arrive": 5 },
     "keeper": { "label": "Stall keeper", "legend": "Your stall keeper", "arrive": 5 },
@@ -134,7 +135,8 @@
   "town_zoom": 14.0,
   "vehicle_refresh_s": 2.0,
   "vendor_kinds": { "fence": "fence", "station_fence": "fence", "lava_station_fence": "fence", "station_favela_fence": "fence",
-                    "gear_trader": "gear", "station_gear_trader": "gear", "food_stall": "food" },
+                    "gear_trader": "gear", "station_gear_trader": "gear", "food_stall": "food",
+                    "garment_merchant": "garment" },
   "wares_kinds": { "food": "food", "gear": "gear", "contraband": "fence", "droids": "droids" },
   "town": [
     { "marker": "cantina_door", "kind": "cantina", "label": "Cantina" },

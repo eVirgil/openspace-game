@@ -54,10 +54,14 @@ func test_a_locked_weapon_is_never_drawn() -> void:
 	assert_eq(h.pending, "pistol_blaster", "the wheel skips to what it may draw")
 
 
-func test_a_story_save_wears_only_the_smugglers_pieces() -> void:
+func test_a_story_save_wears_the_smugglers_pieces_plus_owned_outfits() -> void:
 	WorldState.new_game(WorldState.STORY)
-	var o := PlayerOutfit.sanitize({ "head": "player", "torso": "guard:gunmetal" })
+	var o := PlayerOutfit.sanitize({ "head": "player", "torso": "guard:gunmetal", "legs": "local:blue" })
 	assert_false(o.has("torso"), "no other character's pieces")
+	assert_false(o.has("legs"), "not an outfit you have not bought (issue #910)")
+	WorldState.set_flag("outfit_owned_port_worker")
+	assert_eq(PlayerOutfit.sanitize({ "legs": "local:blue" }).get("legs"), "local:blue", "one you bought from the garment merchant")
+	assert_false(PlayerOutfit.sanitize({ "torso": "guard:gunmetal" }).has("torso"), "never the armour's pieces")
 	assert_eq(o.get("head"), "player")
 	WorldState.new_game(WorldState.FREEPLAY)
 	WorldState.inventory.add("quantonium_armour")      # free roam opens the guard's pieces with its armour

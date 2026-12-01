@@ -2,6 +2,25 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## New clothes at the garment merchant (2026-11-29)
+
+- **A garment merchant in the port market**, in the sellers' yard between the
+  fence and the gear trader, behind a stall of cloth. He dresses in the brightest
+  colours in town and shows on the map as "Garment merchant".
+- **Try on, then buy.** His Buy page lists five outfits made from clothes the
+  town already wears: Port worker (80 cr), Worn traveller (120), Goggled runner
+  (150), Desert nomad (200) and Cantina host (300). Pick one and you see it on
+  you before you pay; walk away and your own clothes go back on. An outfit you
+  buy is yours for good, in story mode too.
+- **Change any time.** His Change page, and a new Outfits row at the top of the
+  settings' Player tab, list your own clothes and every outfit you bought. In a
+  story save the builder below it can recolour what you wear.
+- **The armour still wins.** With the quantonium armour on you look armoured,
+  whatever you picked; take it off and the outfit you last chose comes back.
+- **Oda has an opinion.** When she first sends you to the fence she says you
+  look rugged and points you to the merchant, and the optional quest "Get new
+  clothes" ends with the first outfit you buy.
+
 ## Station guards stop standing frozen on the alarm (2026-12-01)
 
 - **They search where they can get to.** On the alarm, the station's troopers

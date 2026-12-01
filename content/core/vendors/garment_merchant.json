@@ -1,0 +1,25 @@
+{
+  "id": "garment_merchant",
+  "label": "Garment Merchant",
+  "location": "port_town",
+  "marker": "vendor_5",
+  "reach": 3.5,
+  "buys": [],
+  "buy_rate": 0.0,
+  "sell_rate": 1.0,
+  "stock": [],
+  "own_clothes": "Your own clothes",
+  "outfits": [
+    { "id": "port_worker", "name": "Port worker", "price": 80,
+      "outfit": { "head": "local:blue", "torso": "local:blue", "legs": "local:blue" } },
+    { "id": "worn_traveller", "name": "Worn traveller", "price": 120,
+      "outfit": { "head": "local:worn_sand", "torso": "local:worn_sand", "legs": "local:worn_darker" } },
+    { "id": "goggled_runner", "name": "Goggled runner", "price": 150,
+      "outfit": { "head": "goggles:violet", "torso": "local:worn_red", "legs": "player:black" } },
+    { "id": "desert_nomad", "name": "Desert nomad", "price": 200,
+      "outfit": { "head": "nomad:sand", "torso": "cantina_owner:sand", "legs": "player:sand" } },
+    { "id": "cantina_host", "name": "Cantina host", "price": 300,
+      "outfit": { "head": "cantina_owner:slate", "torso": "cantina_owner:slate", "legs": "cantina_owner:slate" } }
+  ],
+  "note": "IP-neutral. Issue #910: the garment merchant in the round port's sellers' yard (vendor_5, stall_49). Sells whole outfits ('outfits': id, name, price, and an 'outfit' as CharacterKit's { part: '<piece>:<colour>' }), every piece one the kit already has on the one skeleton. His [E] menu (GearController, 'outfits'): Buy or Change. Buy lists what you do not own yet: picking one shows it on you, then Buy it or Back (Esc puts your own clothes back). Change lists your own clothes ('own_clothes', always free) and every outfit you bought; picking one dresses you and saves it (GearController.change_outfit). An outfit bought is yours for good: WorldState flag 'outfit_owned_<id>', saved with the world, and the settings' Player tab lists it too. Never the guard's pieces (the armour stays the armour's). Buying the first one is the story event 'outfit_bought' (the optional quest 'get_clothes'). Buys nothing ('buys' empty)."
+}

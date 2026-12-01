@@ -397,13 +397,13 @@
       }
     ],
     "market": {
-      "note": "The round port's market. The sellers' yard: the stalls that trade (vendor_1 to vendor_4, whose trade is in content/core/vendors and droids.json) in a loose horseshoe just past the ring road, open to the pit (yard: r, deg its middle; each seller's bearing from the pit-ward side and dist from the middle). Out of its back the lamp street: a narrow street (width) that wiggles out (leg1), then turns left toward the huts (leg2), both sides tiny huts with one or two stalls between each (one_stall: the chance of one), a lamp every lamp_every metres on alternate sides. Then the bazaar: the other stalls along wandering lanes ((r, deg) points) in broken runs (burst: the chance of a long gap), a few huts among them; the stalls the street took come off the bazaar's far ends. Every stall and hut is turned up to turn_max degrees off square (its box is the square box round it; turn_deg and fit say the turned box inside). 'stalls' counts all of them; 'merchants' stand behind stalls (the first four the traders); 'shoppers' walk the street and the lanes. keep_out: [x0, z0, x1, z1] boxes nothing is built in (the front gate and its south tower). r: nearest and farthest from the pit's middle.",
+      "note": "The round port's market. The sellers' yard: the stalls that trade (vendor_1 to vendor_5, whose trade is in content/core/vendors and droids.json; issue #910: vendor_5 is the garment merchant, a seller's 'soldier' is its keeper's profile when it is not the square port's, and its 'turn' its fixed turn in degrees, drawn from no random number, so the rest of the market keeps its layout) in a loose horseshoe just past the ring road, open to the pit (yard: r, deg its middle; each seller's bearing from the pit-ward side and dist from the middle). Out of its back the lamp street: a narrow street (width) that wiggles out (leg1), then turns left toward the huts (leg2), both sides tiny huts with one or two stalls between each (one_stall: the chance of one), a lamp every lamp_every metres on alternate sides. Then the bazaar: the other stalls along wandering lanes ((r, deg) points) in broken runs (burst: the chance of a long gap), a few huts among them; the stalls the street took come off the bazaar's far ends. Every stall and hut is turned up to turn_max degrees off square (its box is the square box round it; turn_deg and fit say the turned box inside). 'stalls' counts all of them; 'merchants' stand behind stalls (the first five the traders); 'shoppers' walk the street and the lanes. keep_out: [x0, z0, x1, z1] boxes nothing is built in (the front gate and its south tower). r: nearest and farthest from the pit's middle.",
       "seed": 237,
       "sector": [-94.0, -14.0],
       "r": [74.0, 136.5],
       "turn_max": 15.0,
       "stall": {"length": 4.0, "counter": [1.0, 1.1], "vendor": 1.3, "back": [2.6, 0.4, 3.4], "canopy_lift": 0.9},
-      "stalls": 48,
+      "stalls": 49,
       "yard": {
         "r": 82.0,
         "deg": -47.0,
@@ -412,7 +412,8 @@
           {"vendor": "vendor_1", "bearing": 72, "dist": 7.6},
           {"vendor": "vendor_4", "bearing": 128, "dist": 8.2},
           {"vendor": "vendor_3", "bearing": 228, "dist": 8.0},
-          {"vendor": "vendor_2", "bearing": 290, "dist": 7.4}
+          {"vendor": "vendor_2", "bearing": 290, "dist": 7.4},
+          {"vendor": "vendor_5", "bearing": 264, "dist": 8.6, "turn": 4, "soldier": "garment_merchant"}
         ]
       },
       "street": {
@@ -471,7 +472,7 @@
         ]
       },
       "shops": {"count": 6, "size": 7.0, "height": 4.5, "min_r": 126.5},
-      "merchants": 12,
+      "merchants": 13,
       "shoppers": 6,
       "stroll_m": 21.0,
       "stop_m": 7.0,

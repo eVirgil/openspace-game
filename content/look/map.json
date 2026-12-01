@@ -59,6 +59,7 @@
     "gear": { "shape": "rifle", "role": "merchant" },
     "fence": { "shape": "bag", "role": "merchant" },
     "droids": { "shape": "droid", "role": "droid" },
+    "garment": { "shape": "person", "role": "merchant" },
     "ship_dealer": { "shape": "ship", "role": "merchant" },
     "free_stall": { "shape": "builder", "role": "maker" },
     "keeper": { "shape": "person", "role": "maker" },

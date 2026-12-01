@@ -1,0 +1,7 @@
+{
+  "id": "garment_merchant",
+  "base": "local_merchant",
+  "label": "Garment Merchant",
+  "archetype": "garment_merchant",
+  "note": "Issue #910: the round port's garment merchant (vendor_5, content/core/vendors/garment_merchant.json). A local stall keeper like local_merchant, dressed in the locals' brightest colours (look 'garment_merchant'). Only the look differs."
+}
