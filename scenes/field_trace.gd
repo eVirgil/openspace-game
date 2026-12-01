@@ -2,9 +2,9 @@ extends SceneTree
 ## Issue #880 trace (headless, the real town scene in the asteroid field): the red
 ## system's field is its own place (FIELD_*: the field type, no ground, open space's
 ## sky, a few hundred rocks round a dock town on the biggest). On foot out there the
-## gravity is low and the jetpack refuels in the air; step off a rock and you drift,
-## slowly, onto the next one in reach (HOP_*). Drift clear of every rock and your ship
-## reels you back in (REEL_*). A ship flown into a big rock is stopped by it, and can
+## gravity is low and the jetpack refuels in the air; one down for the whole field
+## (issue #947: toward Mathinilyra below), so a run and a jump floats you over to the
+## next rock (HOP_*). Drift out of the field and your ship reels you back in (REEL_*). A ship flown into a big rock is stopped by it, and can
 ## set down on one (SHIP_*). The four Remnant outposts on the biggest rocks are a
 ## Territory front, each one taken once its troopers are dead (OUTPOST_*). The bar
 ## board's field jobs come up in the field and pay: a salvage run carried from a wreck
@@ -95,6 +95,16 @@ func _run() -> void:
 	out("FIELD_ROCK_RADIUS_M", "%d..%d" % [int(smallest), int(biggest)])
 	out("FIELD_ROCK_COLLIDERS", colliders)
 	out("FIELD_GRAVITY_BODIES", sp.gravity_bodies.size())
+	# Issue #947: one down everywhere, the deck to the furthest rock of the layer.
+	var far: Dictionary = L.home
+	for rk in L.rocks:
+		if str(rk.role) == "arm" and Vector2((rk.c as Vector3).x, (rk.c as Vector3).z).length() > Vector2((far.c as Vector3).x, (far.c as Vector3).z).length():
+			far = rk
+	var one_down := true
+	for at in [demo.town.spawn_pos(), FieldRocks.top_of(far) + Vector3(0, 1, 0), FieldRocks.top_of(far) + Vector3(0, 80, 0)]:
+		one_down = one_down and sp.up_at(at).dot(Vector3.UP) > 0.9999
+	out("FIELD_ONE_DOWN", one_down)
+	out("FIELD_FAR_ROCK_M", int(Vector2((far.c as Vector3).x, (far.c as Vector3).z).length()))
 	out("FIELD_WRECKS", (L.wrecks as Array).size())
 	out("FIELD_GRAVITY", fw.gravity)
 	var cantina := 0
@@ -122,8 +132,8 @@ func _run() -> void:
 	_write()
 
 
-## A rock and the next one along a hop path, the nearer pair; on foot from A's top,
-## a run and a jump at B: the low gravity carries you over and B's pull lands you.
+## A rock and the next one along a spiral arm or a hop path, the nearer pair; on
+## foot from A's top, a run and a jump at B: the low gravity carries you over.
 func _hop(fw: FieldWorld, L: Dictionary, sp: PlanetSphere) -> void:
 	var rocks: Array = L.rocks
 	var best := INF
@@ -132,7 +142,7 @@ func _hop(fw: FieldWorld, L: Dictionary, sp: PlanetSphere) -> void:
 	for i in rocks.size() - 1:
 		var a: Dictionary = rocks[i]
 		var b: Dictionary = rocks[i + 1]
-		if str(a.role) != "path" or str(b.role) != "path" or str(a.get("to", "")) != str(b.get("to", "")):
+		if not (str(a.role) in ["path", "arm"]) or str(b.role) != str(a.role) or str(a.get("to", "")) != str(b.get("to", "")):
 			continue
 		var gap: float = (a.c as Vector3).distance_to(b.c) - float(a.r) - float(b.r)
 		var rise: float = FieldRocks.top_of(b).y - FieldRocks.top_of(a).y
@@ -153,7 +163,7 @@ func _hop(fw: FieldWorld, L: Dictionary, sp: PlanetSphere) -> void:
 	_put_player(a_top + to_b * float(A.r) * 0.25 + a_up * 0.4)
 	player.rotation.y = 0.0
 	await frames(40)
-	out("HOP_STOOD_ON_A", player.is_on_floor() and int(sp.nearest_body(player.global_position).get("index", -1)) == pa)
+	out("HOP_STOOD_ON_A", player.is_on_floor() and _rock_under(L, player.global_position) == pa)
 	out("HOP_LOW_GRAVITY", snappedf(player.controller.gravity, 0.01))
 	WorldState.inventory.add("jetpack")
 	WorldState.inventory.attach("jetpack", demo.gear.content.get_item("jetpack"))
@@ -188,7 +198,7 @@ func _hop(fw: FieldWorld, L: Dictionary, sp: PlanetSphere) -> void:
 					player.jetpack.fuel = 0.0
 				jet_ok = jet_ok or player.jetpack.fuel > 0.0
 		elif left and air > 10:
-			landed_on = int(sp.nearest_body(player.global_position).get("index", -1))
+			landed_on = _rock_under(L, player.global_position)
 			break
 	player.set_command(Vector2.ZERO, false, false, false)
 	await frames(30)
@@ -196,15 +206,31 @@ func _hop(fw: FieldWorld, L: Dictionary, sp: PlanetSphere) -> void:
 	out("HOP_AIR_S", snappedf(air / 60.0, 0.01))
 	out("HOP_LANDED_ON_B", landed_on == pb)
 	out("HOP_LANDED_ON", "%d (A %d, B %d)" % [landed_on, pa, pb])
-	out("HOP_STILL_ON_B", player.is_on_floor() and int(sp.nearest_body(player.global_position).get("index", -1)) == pb)
+	out("HOP_STILL_ON_B", player.is_on_floor() and _rock_under(L, player.global_position) == pb)
+	out("HOP_HELD_ON_B", fw.held(player.global_position))
 	var hp1: float = float(player.health.hp)
 	out("HOP_UNHURT", hp1 >= hp0)
 	out("HOP_JETPACK_REFUELS_IN_AIR", jet_ok)
 	out("HOP_NOT_REELED", fw.pulls == 0)
 
 
-## Off into the dark, clear of every rock's reach: a while later your ship reels
-## you back in.
+## Issue #947: the index of the rock under a point (its top just below, within its
+## round), or -1: there is no rock's own pull to ask any more.
+func _rock_under(L: Dictionary, p: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for i in (L.rocks as Array).size():
+		var rk: Dictionary = L.rocks[i]
+		var top := FieldRocks.top_of(rk)
+		var flat := Vector2(p.x - top.x, p.z - top.z).length()
+		var dy := p.y - top.y
+		if flat < float(rk.r) and dy > -4.0 and dy < 6.0 and absf(dy) < best_d:
+			best_d = absf(dy)
+			best = i
+	return best
+
+
+## Off into the dark, out of the field: a while later your ship reels you back in.
 func _reel(fw: FieldWorld) -> void:
 	var p0 := fw.pulls
 	var ship := fw.ship_pos()
@@ -309,7 +335,7 @@ func _ship(L: Dictionary, ground: WorldGround) -> void:
 	var pilot: ShipPilot = demo.pilot
 	var big: Dictionary = {}
 	for rk in L.rocks:
-		if str(rk.role) in ["path", "scatter"] and (big.is_empty() or float(rk.r) > float(big.r)):
+		if str(rk.role) in ["path", "arm", "cluster"] and (big.is_empty() or float(rk.r) > float(big.r)):
 			if absf((rk.basis as Basis).y.dot(Vector3.UP)) > 0.95:
 				big = rk
 	out("SHIP_ROCK_RADIUS_M", int(big.get("r", 0)))
