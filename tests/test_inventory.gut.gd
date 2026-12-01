@@ -34,7 +34,8 @@ func test_gear_content_loads_by_id() -> void:
 		"the pit jetpack, (M15) the cache outside the gate, (#148) the wreck's red saber, the barracks rifle and the tower blade")
 	var vendors: Array = content.vendors_in("port_town").map(func(v): return str(v.id))
 	vendors.sort()
-	assert_eq(vendors, ["fence", "food_stall", "gear_trader"], "the gear trader, (M15) the fence and (#96) the food stall")
+	assert_eq(vendors, ["fence", "food_stall", "garment_merchant", "gear_trader"],
+			"the gear trader, (M15) the fence, (#96) the food stall and (#910) the garment merchant")
 
 
 func test_every_gear_reference_resolves() -> void:

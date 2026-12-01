@@ -80,7 +80,9 @@ func test_locals_are_in_the_character_builder() -> void:
 	var cat := PlayerOutfit.catalog()
 	for p in PARTS:
 		assert_true(cat[p].has("local"), "the builder offers the local " + p)
-		assert_eq(cat[p].get("local", []), ["blue", "darker", "lighter", "red", "yellow"], p + " colours")
+		# #910: two-word colours count too, so the locals' worn shades are offered.
+		assert_eq(cat[p].get("local", []), ["blue", "darker", "lighter", "red", "worn_blue", "worn_darker",
+				"worn_lighter", "worn_red", "worn_sand", "worn_yellow", "yellow"], p + " colours")
 
 
 ## Issue: the jacket collar was cut onto the player's head, the owner's breathing
