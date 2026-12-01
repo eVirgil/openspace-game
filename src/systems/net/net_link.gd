@@ -1202,7 +1202,7 @@ func wrecked(id: int, kind: String, planet: String) -> bool:
 		var n3 := b as Node3D
 		var at := n3.global_position + n3.global_transform.basis.y.normalized() * NetSession.n("wreck_lift_" + kind, 0.0)
 		ExplosionFx.big(n3.get_parent(), at, NetSession.n("wreck_boom_" + kind, 1.0))
-		Sound.play("vehicle_boom", at)
+		Sound.play("speeder_boom" if kind == "speeder" else "vehicle_boom", at)
 		wrecks_shown += 1
 	_wreck_quiet["%s:%d" % [kind, id]] = Time.get_ticks_msec() / 1000.0 + NetSession.n("wreck_quiet_s", 1.0)
 	if kind == "speeder":
