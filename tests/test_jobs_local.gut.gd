@@ -86,8 +86,12 @@ func test_a_new_kind_of_job_is_local_without_its_own_filter() -> void:
 
 func test_the_supply_run_never_points_at_another_planets_outpost() -> void:
 	var far := "remnant_outpost_far"
-	Territory.take(far)
-	Territory.take(EAST)
+	# Issue #941 (the chain): an outpost is taken only once its barracks fall, and the
+	# locals' hold runs down only while the Remnant hold them, so hold both the way a
+	# save from before the chain does (test_territory's _old_hold).
+	for id in [far, EAST]:
+		WorldState.control[id] = { "owner": Territory.LOCALS, "hold": Territory.n("hold_s", 900.0) }
+	Territory._sync_flags()
 	Territory.tick(Territory.n("hold_s", 900.0) - Territory.n("supply_warn_s", 420.0) + 1.0)
 	assert_true(Quests.toggle_waypoint(Territory.quest_id(far)), "pointed at the desert outpost's resupply")
 	GameFlow.planet_id = "ringed_giant"
