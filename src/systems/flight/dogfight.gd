@@ -31,6 +31,8 @@ static var _tune_cache: Dictionary = {}
 
 const TEAM_PLAYER := "player"
 const TEAM_HOSTILE := "hostile"
+const TEAM_LAN := "lan"          ## LAN: another player's seeker shown here (NetFight's ghost), locked on you
+const FRIEND_ID0 := 1000000      ## LAN: the first id a friend's ship gets in `friends` (no ship here has one this high)
 
 var content
 var encounter: Dictionary = {}
@@ -61,6 +63,12 @@ var wave_yaw := 0.0
 ## the host's game to apply (net_damage).
 var net_copy := false
 var _net_events: Array = []      ## hits that came in from a guest between steps (net_damage)
+## LAN friendly fire: the other players' ships your seekers may lock on, set by
+## NetFight before each step (set_friends): { id, peer, position, velocity, radius }.
+## They are not ships of the fight: nobody else here targets or hits them, and a
+## seeker of yours that reaches one is NetFight's to land (send_ship_hit).
+var friends: Array = []
+var _friend_ids := {}            ## peer -> its id in `friends`, kept while they come and go
 
 var wave_index := -1
 var _wave_timer := 0.0
@@ -326,7 +334,12 @@ func step(dt: float) -> Array:
 		var to_target := Vector3.ZERO
 		if not tg.is_empty():
 			to_target = tg.flight.position - flight.position
-		s.lock.update(dt, s.target_id if not tg.is_empty() else -1, flight.forward(), to_target)
+		var lock_id: int = s.target_id if not tg.is_empty() else -1
+		var to_lock := to_target
+		if s.is_player and not friends.is_empty():
+			lock_id = _player_lock_on(s, lock_id)
+			to_lock = _lock_pos(lock_id, flight.position) - flight.position
+		s.lock.update(dt, lock_id, flight.forward(), to_lock)
 
 		var primary := false
 		var secondary := false
@@ -372,7 +385,7 @@ func step(dt: float) -> Array:
 				stats.shots += 1
 				events.append({ "type": "shot", "id": s.id, "at": flight.position })
 
-	_resolve_hits(projectiles.step(dt, _targets()))
+	_resolve_hits(projectiles.step(dt, _targets(), _friend_aims()))
 	_check_outcome()
 	return events
 
@@ -446,6 +459,70 @@ func _pick_target(s: Dictionary, dt: float) -> void:
 	s.retarget_left = float(prof.get("retarget_interval", 1.5))
 	if s.is_player:
 		player_target_id = best
+
+
+## LAN: the player's seekers lock on the fight's target or a friend's ship, whichever
+## the nose is on (MissileLock.pick); on neither, the target, as without friends.
+func _player_lock_on(me: Dictionary, target: int) -> int:
+	var cands: Array = []
+	if target >= 0:
+		cands.append({ "id": target, "pos": get_ship(target).flight.position })
+	for f in friends:
+		cands.append({ "id": int(f.id), "pos": f.position })
+	return MissileLock.pick(int(me.lock.target_id), me.flight.position, me.flight.forward(), cands,
+		me.lock.cone_deg, me.lock.lock_range, target)
+
+
+func _lock_pos(id: int, otherwise: Vector3) -> Vector3:
+	var s := get_ship(id)
+	if not s.is_empty():
+		return s.flight.position
+	var f := friend(id)
+	return f.position if not f.is_empty() else otherwise
+
+
+func _friend_aims() -> Dictionary:
+	var out := {}
+	for f in friends:
+		out[int(f.id)] = f.position
+	return out
+
+
+## LAN: the other players' ships here now (NetFight): [{ peer, position, velocity,
+## radius }]. Each keeps its id while it is here, so a lock on it holds.
+func set_friends(rows: Array) -> void:
+	friends = []
+	for r in rows:
+		var peer := int(r.peer)
+		if not _friend_ids.has(peer):
+			_friend_ids[peer] = FRIEND_ID0 + _friend_ids.size()
+		friends.append({ "id": int(_friend_ids[peer]), "peer": peer, "position": r.position as Vector3,
+			"velocity": r.get("velocity", Vector3.ZERO) as Vector3, "radius": float(r.get("radius", 4.0)) })
+
+
+## The friend with this id in `friends`, or {}.
+func friend(id: int) -> Dictionary:
+	for f in friends:
+		if int(f.id) == id:
+			return f
+	return {}
+
+
+## The id player `peer`'s ship has in `friends` now, or -1.
+func friend_id(peer: int) -> int:
+	for f in friends:
+		if int(f.peer) == peer:
+			return int(f.id)
+	return -1
+
+
+## The player whose ship the player's seekers are locked on (or building a lock
+## on) now, 0 if none: the friend box on the HUD draws the ring for it.
+func player_lock_peer() -> int:
+	var me := get_ship(player_id)
+	if me.is_empty():
+		return 0
+	return int(friend(int(me.lock.target_id)).get("peer", 0))
 
 
 func _targets() -> Array:

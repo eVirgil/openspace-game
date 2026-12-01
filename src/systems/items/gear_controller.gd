@@ -127,7 +127,7 @@ func _ready() -> void:
 	items = ItemKit.new()
 	hud = GearHud.new()
 	add_child(hud)
-	menu = DroidMenu.new()
+	menu = TalkCard.new()     # issue #951: the small talk card
 	add_child(menu)
 	lowest_floor = _lowest_floor()
 	if player != null:
@@ -627,7 +627,7 @@ func _buy_row(v: Dictionary, id: String, what: String) -> Dictionary:
 	var text := _l("buy_goods") % [what, cost]
 	if cost > WorldState.credits:
 		text = _l("buy_goods_poor") % [what, cost, WorldState.credits]
-	return { "id": "buy:" + id, "text": text }
+	return { "id": "buy:" + id, "text": text, "art": str(content.get_item(id).get("icon", "")) }
 
 
 ## "a rifle", "an energy blade".
@@ -648,7 +648,7 @@ func _stock_rows(v: Dictionary, stock: Array) -> Array:
 		var text := _l("buy_row") % [_shown(it, str(id)), cost]
 		if cost > WorldState.credits:
 			text = _l("buy_row_poor") % [_shown(it, str(id)), cost, WorldState.credits]
-		out.append({ "id": "buy:" + str(id), "text": text })
+		out.append({ "id": "buy:" + str(id), "text": text, "art": str(it.get("icon", "")) })
 	return out
 
 
@@ -662,7 +662,7 @@ func _sell_rows(v: Dictionary) -> Array:
 		var shown := _shown(it, str(id)) + (_l("worn") if inv().in_slot(str(it.get("slot", ""))) == str(id) else "")
 		var n := inv().count(str(id))
 		var price := Inventory.sell_price(it, v)
-		var row := { "id": "sell:" + str(id),
+		var row := { "id": "sell:" + str(id), "art": str(it.get("icon", "")),
 			"text": _l("sell_row_many") % [shown, n, price] if n > 1 else _l("sell_row") % [shown, price] }
 		if run and bool(it.get("contraband", false)):
 			row["job"] = true

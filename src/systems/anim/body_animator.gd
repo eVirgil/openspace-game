@@ -70,6 +70,31 @@ const STRIKE_DEG := 12.0               ## toes up as the heel lands (walk)
 const PUSH_DEG := 26.0                 ## toes down as the foot leaves (walk; more on a run)
 const STEADY_S := 0.25                 ## steady walking this long: the legs stop smoothing
 
+## The player's gait (`player`, set by PlayerAvatar, so remote LAN players get it
+## too; NPCs keep the curve above). The walk is shared; above it the player runs
+## and sprints like a capture: a longer, lower-cadence run with a relaxed arm
+## carry, and a sprint that is its own shape (a hard lean, a big arm pump, high
+## knees and the heel kicked to the seat), not the run sped up. Speeds are the
+## controller's, untouched: only the cycle on top of them changes.
+const P_RUN_STRIDE := 3.4
+const P_SPRINT_STRIDE := 4.4
+const P_DUTY_RUN := 0.32
+const P_DUTY_SPRINT := 0.25
+## The swing foot's path (toe-off to landing) as keys of (share of the swing,
+## metres forward of the hip, metres up). "off" / "on" stand for the toe-off and
+## landing spots. Run: the heel comes up behind, passes under the hip and reaches
+## out; sprint: up to the seat, a high knee, then a paw back into the ground.
+const P_SWING_RUN := [[0.28, 0.55, 0.26], [0.55, 0.02, 0.30], [0.80, 0.10, 0.12]]
+const P_SWING_SPRINT := [[0.26, 0.45, 0.48], [0.52, 0.07, 0.47], [0.78, 0.15, 0.22]]
+const P_CENTRE_BACK := 0.08            ## running, the feet land nearer under the hips and push off further behind
+## Third person, the rigged hand bone is aimed at the thumb, so with the wrist
+## straight the fingers fan out from the thigh. Turned back in so a free hand
+## hangs with the palm to the leg (first person draws its own hands: none).
+const P_HAND_ROLL := 40.0
+## Idle, toes forward (the rig's feet stand turned out) and the arms in at the sides.
+const P_TOE_IN := 7.0
+const P_IDLE_ARM_OUT := 7.0
+
 var state := State.LOCOMOTION
 var phase := 0.0               ## gait phase, radians
 var time := 0.0
@@ -87,6 +112,10 @@ var pelvis_z := 0.0            ## the hips forward / back (metres, + = forward):
 var slide_w := 0.0
 var slide_blend_s := 0.14
 
+## The player's gait and stance (see P_*): PlayerAvatar turns it on.
+var player := false
+## Third person, a rigged skin's free hands are turned in (P_HAND_ROLL).
+var skin_hands := false
 var gait_speed := 0.0          ## issue #632: the speed the gait's shape follows (smoothed)
 var steady := 0.0              ## issue #632: 0..1, how settled the walk is (1 = legs unsmoothed)
 const GAIT_SPEED_SMOOTH := 6.0
@@ -161,7 +190,7 @@ func step(dt: float, inp: Dictionary) -> Dictionary:
 	# jumps a planted foot; the phase runs on the real speed over that same stride,
 	# so the planted foot moves back at exactly the body's speed.
 	gait_speed = lerpf(gait_speed, speed, 1.0 - exp(-GAIT_SPEED_SMOOTH * dt))
-	var stride := stride_for(gait_speed)
+	var stride := stride_for(gait_speed, player)
 	if crouch:
 		stride = 0.9
 	if state == State.LOCOMOTION and speed > 0.05:
@@ -211,7 +240,11 @@ func step(dt: float, inp: Dictionary) -> Dictionary:
 
 
 ## Issue #133: stride length (one full cycle, metres) for a ground speed.
-static func stride_for(speed: float) -> float:
+static func stride_for(speed: float, player_gait: bool = false) -> float:
+	if player_gait and speed > WALK_SPEED:
+		if speed <= RUN_SPEED:
+			return lerpf(WALK_STRIDE, P_RUN_STRIDE, (speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED))
+		return lerpf(P_RUN_STRIDE, P_SPRINT_STRIDE, clampf((speed - RUN_SPEED) / (SPRINT_SPEED - RUN_SPEED), 0.0, 1.0))
 	if speed < WALK_SPEED:
 		# Under 1 m/s the steps shrink to nothing, so a body coming to a stop ends
 		# with both feet under it.
@@ -222,7 +255,11 @@ static func stride_for(speed: float) -> float:
 
 
 ## Issue #632: share of a cycle each foot is on the ground at a speed.
-static func gait_duty(speed: float) -> float:
+static func gait_duty(speed: float, player_gait: bool = false) -> float:
+	if player_gait and speed > WALK_SPEED:
+		if speed <= RUN_SPEED:
+			return lerpf(DUTY_WALK, P_DUTY_RUN, (speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED))
+		return lerpf(P_DUTY_RUN, P_DUTY_SPRINT, clampf((speed - RUN_SPEED) / (SPRINT_SPEED - RUN_SPEED), 0.0, 1.0))
 	if speed <= 2.0:
 		return DUTY_SLOW
 	if speed <= WALK_SPEED:
@@ -241,9 +278,9 @@ static func gait_duty(speed: float) -> float:
 ## feet in metres from under the hip (z along the body's forward, x to its left,
 ## y the ankle's height over its standing height).
 static func gait_legs(phase_r: float, speed: float, fwd: float, side: float,
-		prev_pelvis_y: float, dt: float, into: Dictionary = {}) -> Dictionary:
-	var stride := stride_for(speed)
-	var duty := gait_duty(speed)
+		prev_pelvis_y: float, dt: float, into: Dictionary = {}, player_gait: bool = false) -> Dictionary:
+	var stride := stride_for(speed, player_gait)
+	var duty := gait_duty(speed, player_gait)
 	var sweep := duty * stride
 	var g := clampf(speed / 1.0, 0.0, 1.0)
 	var walk01 := clampf(speed / WALK_SPEED, 0.0, 1.0)
@@ -254,13 +291,20 @@ static func gait_legs(phase_r: float, speed: float, fwd: float, side: float,
 	var ahead := clampf(fwd * 2.0, 0.0, 1.0)
 	var roll := Vector3(STRIKE_DEG * (1.0 - run01) * ahead * g, (PUSH_DEG + 14.0 * run01) * ahead * g,
 		lerpf(0.55, 0.3, run01))
+	# The player's sprint runs on the balls of the feet: the heel is up soon after
+	# landing and the push is harder.
+	# Forward only: strafing or backing up with a gun raised keeps the plain swing.
+	var pr := run01 * ahead if player_gait else 0.0
+	if player_gait:
+		roll.y += 10.0 * dash01 * ahead * g
+		roll.z = lerpf(roll.z, 0.14, dash01)
 	var lift := g * (LIFT_WALK + 0.03 * walk01) + LIFT_RUN * run01 + (LIFT_SPRINT - LIFT_RUN) * dash01
 	var peak_exp := log(0.5) / log(lerpf(0.45, 0.3, run01))
 	# Where the foot lands and leaves (centred under the hip, a touch forward: the
 	# heel lands ahead).
 	var on := _stance_ankle(0.0, sweep, roll)
 	var off := _stance_ankle(1.0, sweep, roll)
-	var centre := -0.5 * (on.x + off.x) + 0.03 * g
+	var centre := -0.5 * (on.x + off.x) + 0.03 * g - P_CENTRE_BACK * pr
 	on.x += centre
 	off.x += centre
 	var feet := {}
@@ -279,9 +323,14 @@ static func gait_legs(phase_r: float, speed: float, fwd: float, side: float,
 			var e := 0.5 - 0.5 * cos(PI * u)
 			f = Vector3(lerpf(off.x, on.x, e), lerpf(off.y, on.y, e) + lift * sin(PI * pow(u, peak_exp)),
 				lerpf(off.z, on.z, _smooth01(u)))
+			if pr > 0.0:
+				var sp := _swing_path(u, off, on, dash01, duty, stride)
+				f.x = lerpf(f.x, sp.x, pr)
+				f.y = lerpf(f.y, sp.y, pr)
 		var z := f.x * fwd
 		var x := f.x * side
-		feet[leg] = { "z": z, "x": x, "y": f.y, "pitch": f.z * ahead, "planted": planted }
+		feet[leg] = { "z": z, "x": x, "y": f.y, "pitch": f.z * ahead, "planted": planted,
+			"swing_u": -1.0 if planted else (p - duty) / maxf(1.0 - duty, 0.001) }
 		if planted:
 			down_any = true
 			hip_max = minf(hip_max, ANKLE_REST_Y + f.y + sqrt(r * r - minf(z * z + x * x, r * r * 0.98)))
@@ -303,7 +352,13 @@ static func gait_legs(phase_r: float, speed: float, fwd: float, side: float,
 		into[leg + "_hip"] = Vector3(ik.x, 0, rad_to_deg(atan2(lat, down)) + (2.0 if leg == "l" else -2.0))
 		into[leg + "_knee"] = Vector3(ik.y, 0, 0)
 		# Foot pitch in the world (toes up +) = -(hip + knee + ankle) about X.
-		into[leg + "_ankle"] = Vector3(-float(ft.pitch) - ik.x - ik.y, 0, 0)
+		var ankle := -float(ft.pitch) - ik.x - ik.y
+		var su := float(ft.swing_u)
+		if pr > 0.0 and su >= 0.0:
+			# In the air the foot hangs off the shin, toes drawn up a little through
+			# the recovery, instead of holding its angle to the ground.
+			ankle = lerpf(ankle, lerpf(-6.0, -14.0, dash01), pr * pow(sin(PI * su), 0.6))
+		into[leg + "_ankle"] = Vector3(ankle, 0, 0)
 	return { "joints": into, "pelvis_y": py, "feet": feet }
 
 
@@ -317,6 +372,44 @@ static func leg_ik(z: float, y: float) -> Vector2:
 	var a := atan2(z, -y)                   # the hip-to-ankle line, forward of straight down
 	var b := acos(clampf((THIGH * THIGH + d * d - SHIN * SHIN) / (2.0 * THIGH * d), -1.0, 1.0))
 	return Vector2(-rad_to_deg(a + b), rad_to_deg(knee))
+
+
+## The player's running swing foot at `u` (0..1, toe-off to landing): Vector2
+## (forward m, up m), through P_SWING_RUN / P_SWING_SPRINT (blended by `dash`) as
+## a Hermite spline. It leaves still moving back and lands pawing back (each at
+## part of the ground's speed), so the stance and the swing join without a kink.
+static func _swing_path(u: float, off: Vector3, on: Vector3, dash: float, duty: float, stride: float) -> Vector2:
+	var ks: Array = [Vector3(0.0, off.x, off.y)]
+	for i in P_SWING_RUN.size():
+		var a: Array = P_SWING_RUN[i]
+		var b: Array = P_SWING_SPRINT[i]
+		var ku := lerpf(float(a[0]), float(b[0]), dash)
+		var kf := lerpf(float(a[1]), float(b[1]), dash)
+		var ky := lerpf(float(a[2]), float(b[2]), dash)
+		# The first key is a share of the way back to the toe-off spot; the others
+		# are metres ahead of the hip (the last ahead of the landing spot).
+		var fz := off.x * kf if i == 0 else (on.x + kf if i == P_SWING_RUN.size() - 1 else kf)
+		ks.append(Vector3(ku, fz, ky))
+	ks.append(Vector3(1.0, on.x, on.y))
+	var back := (1.0 - duty) * stride      # the ground's speed, in metres per swing
+	var m0 := Vector2(-0.5 * back, 1.2)
+	var m1 := Vector2(-0.35 * back, -0.8)
+	var i := 0
+	while i < ks.size() - 2 and u > ks[i + 1].x:
+		i += 1
+	var p0: Vector3 = ks[i]
+	var p1: Vector3 = ks[i + 1]
+	var h := maxf(p1.x - p0.x, 0.001)
+	var t0 := m0 if i == 0 else Vector2(ks[i + 1].y - ks[i - 1].y, ks[i + 1].z - ks[i - 1].z) / maxf(ks[i + 1].x - ks[i - 1].x, 0.001)
+	var t1 := m1 if i + 1 == ks.size() - 1 else Vector2(ks[i + 2].y - ks[i].y, ks[i + 2].z - ks[i].z) / maxf(ks[i + 2].x - ks[i].x, 0.001)
+	var t := clampf((u - p0.x) / h, 0.0, 1.0)
+	var t2 := t * t
+	var t3 := t2 * t
+	var a0 := 2.0 * t3 - 3.0 * t2 + 1.0
+	var b0 := t3 - 2.0 * t2 + t
+	var a1 := -2.0 * t3 + 3.0 * t2
+	var b1 := t3 - t2
+	return Vector2(p0.y, p0.z) * a0 + t0 * h * b0 + Vector2(p1.y, p1.z) * a1 + t1 * h * b1
 
 
 ## The planted foot's ankle at `u` (0..1 through its stance), with no centring: a
@@ -592,13 +685,20 @@ func _target(inp: Dictionary, speed: float, crouch: bool, vy: float) -> Dictiona
 			# up the walk's pace it is.
 			var g := clampf(speed / 1.0, 0.0, 1.0)
 			var strut := g * (1.0 - run01)
-			var gait := gait_legs(phase, gait_speed, fwd, side, pelvis_y, _dt, j)
+			var gait := gait_legs(phase, gait_speed, fwd, side, pelvis_y, _dt, j, player)
 			py = gait.pelvis_y
 			# Leg forwardness: + while the left leg is ahead (its heel lands at phase 0
 			# and it leaves the ground at the duty), so the hips, chest and arms turn
 			# with the steps the feet actually take.
-			var sw := cos(phase - PI * (gait_duty(gait_speed) - 0.5))
-			var stance_mid := cos(phase - PI * gait_duty(gait_speed))   # + over the left foot
+			var duty := gait_duty(gait_speed, player)
+			var sw := cos(phase - PI * (duty - 0.5))
+			var stance_mid := cos(phase - PI * duty)   # + over the left foot
+			# The player's upper body takes the walk's shape all the way up and blends
+			# to its own run / sprint carry (_player_run_upper) by run01.
+			var run_up := run01
+			if player:
+				run01 = 0.0
+				dash01 = 0.0
 			px = 0.026 * strut * stance_mid
 			j.pelvis = Vector3(0, -g * (4.0 + 4.0 * walk01) * sw, 3.0 * strut * stance_mid)
 			j.spine = Vector3(8.0 * run01 + 12.0 * dash01, 0, -1.5 * strut * stance_mid)
@@ -628,10 +728,19 @@ func _target(inp: Dictionary, speed: float, crouch: bool, vy: float) -> Dictiona
 			px += idle * 0.018 * sway
 			j.pelvis.z += idle * 2.5 * sway
 			j.chest.z -= idle * 2.0 * sway
-			j.l_knee.x += idle * 5.0 * maxf(0.0, -sway)
-			j.r_knee.x += idle * 5.0 * maxf(0.0, sway)
+			if not player:       # the player's relaxed knee comes from _player_stance
+				j.l_knee.x += idle * 5.0 * maxf(0.0, -sway)
+				j.r_knee.x += idle * 5.0 * maxf(0.0, sway)
 			j.head.y += idle * 14.0 * sin(time * 0.31) * sin(time * 0.17)
 			j.head.x += idle * 3.0 * sin(time * 0.23)
+			if player:
+				run01 = run_up
+				dash01 = clampf((speed - RUN_SPEED) / (SPRINT_SPEED - RUN_SPEED), 0.0, 1.0)
+				if run01 > 0.0:
+					var up := _player_run_upper(sw, duty, dash01)
+					for n in up:
+						j[n] = (j[n] as Vector3).lerp(up[n], run01)
+				_player_stance(j, idle, px, sway)
 			if crouch:
 				var pose := _crouch(inp, speed, s, c, fwd)
 				for n in pose.joints:
@@ -708,9 +817,81 @@ func _target(inp: Dictionary, speed: float, crouch: bool, vy: float) -> Dictiona
 			j.chest.x = j.chest.x * 0.5 - pitch_deg * 0.3 + 6.0
 			j.head.x = -pitch_deg * 0.3
 	j.chest.y += float(inp.get("twist", 0.0))
+	if skin_hands and upper == UPPER_FREE:
+		j.l_wrist.z -= P_HAND_ROLL
+		j.r_wrist.z += P_HAND_ROLL
 	if slide_w > 0.0 and upper != UPPER_FREE:
 		j.chest.x -= 14.0 * slide_w  # weapon up: still lean back, the aim pass keeps the hands
 	return { "joints": j, "pelvis_y": py, "pelvis_x": px }
+
+
+# ------------------------------------------------------------------ the player's run
+
+## The player's arms and torso at a full run (dash 0) to a full sprint (dash 1),
+## on the leg forwardness `sw` (+ while the left leg is ahead). Built like a
+## capture: the arms trail the legs a touch and the elbows trail the arms, the
+## upper arm swings further behind than in front, the elbow opens on the back
+## swing and closes on the way up, the hips and chest counter-turn and the head
+## holds the line of travel. The run carries the hands low and loose, crossing a
+## little in front; the sprint leans hard and pumps from the cheek to past the hip.
+func _player_run_upper(sw: float, duty: float, dash: float) -> Dictionary:
+	var lead := phase - PI * (duty - 0.5)
+	var arm := cos(lead - 0.28)                 # the arms trail the legs
+	var elb := cos(lead - 0.62)                 # and the elbows trail the arms
+	# Landings at phase 0 and PI: the trunk gives a little as each foot takes the weight.
+	var give := maxf(0.0, cos(2.0 * (phase - 0.35)))
+	var j := {}
+	var lean_s := lerpf(6.0, 14.0, dash)
+	var lean_c := lerpf(4.0, 7.0, dash)
+	var pel_yaw := -lerpf(5.0, 7.0, dash) * sw
+	var chest_yaw := lerpf(9.0, 10.0, dash) * arm
+	j.pelvis = Vector3(0.0, pel_yaw, 0.0)
+	j.spine = Vector3(lean_s + lerpf(1.5, 2.5, dash) * give, 0.0, 0.0)
+	j.chest = Vector3(lean_c - lerpf(1.0, 2.0, dash) * give, chest_yaw, 0.0)
+	j.neck = Vector3(-0.3 * (lean_s + lean_c), 0.0, 0.0)
+	# The head holds the line of travel against the hips' and chest's turn, and
+	# levels the eyes against most of the lean.
+	j.head = Vector3(-0.45 * (lean_s + lean_c) + lerpf(1.0, 1.5, dash) * give, -0.85 * (pel_yaw + chest_yaw), 0.0)
+	# Upper arm: further behind than in front (run), big both ways (sprint).
+	var front := lerpf(24.0, 54.0, dash)
+	var back := lerpf(44.0, 62.0, dash)
+	var bias := 0.5 * (back - front)
+	var amp := 0.5 * (back + front)
+	for leg in ["l", "r"]:
+		var sg := 1.0 if leg == "l" else -1.0
+		var f := -arm * sg                      # this arm's forwardness: + ahead
+		var fe := -elb * sg
+		var open01 := 0.5 - 0.5 * fe            # 1 at the back of the swing
+		j[leg + "_shoulder"] = Vector3(bias - amp * f,
+			-sg * lerpf(12.0, -4.0, dash) * (0.5 + 0.5 * f),       # crosses in front on a run; a sprint pumps straight
+			sg * (lerpf(9.0, 10.0, dash) + 4.0 * maxf(0.0, -f)))   # out a touch behind
+		j[leg + "_elbow"] = Vector3(-lerpf(lerpf(88.0, 108.0, dash), lerpf(76.0, 58.0, dash), open01), 0.0, 0.0)
+		j[leg + "_wrist"] = Vector3(lerpf(-10.0, -2.0, dash), 0.0, 0.0)
+	return j
+
+
+## The player standing (blended in by `idle`): toes forward, the arms in at the
+## sides with a soft elbow, the stance a little wider, and the feet planted while
+## the hips sway (`px`, `sway`): the legs lean against the hips' shift instead of
+## sliding with them, and the relaxed knee bends forward over a flat foot.
+func _player_stance(j: Dictionary, idle: float, px: float, sway: float) -> void:
+	j.l_ankle.y -= P_TOE_IN
+	j.r_ankle.y += P_TOE_IN
+	if idle <= 0.0:
+		return
+	var plant := -rad_to_deg(atan2(px, THIGH + SHIN)) * idle
+	j.l_hip.z += plant + 1.5 * idle
+	j.r_hip.z += plant - 1.5 * idle
+	for leg in ["l", "r"]:
+		var bend := idle * 7.0 * maxf(0.0, -sway if leg == "l" else sway)
+		j[leg + "_knee"].x += bend
+		j[leg + "_hip"].x -= 0.5 * bend
+		j[leg + "_ankle"].x -= 0.5 * bend
+		var sg := 1.0 if leg == "l" else -1.0
+		var sh: Vector3 = j[leg + "_shoulder"]
+		j[leg + "_shoulder"] = Vector3(lerpf(sh.x, 3.0, idle), sh.y, lerpf(sh.z, sg * P_IDLE_ARM_OUT, idle) + sg * 0.8 * idle * sin(time * 1.7))
+		j[leg + "_elbow"].x = lerpf(j[leg + "_elbow"].x, -8.0, idle)
+		j[leg + "_wrist"].x = lerpf(j[leg + "_wrist"].x, 8.0, idle)     # fingers down the seam, not reaching forward
 
 
 # ------------------------------------------------------------------ ladders

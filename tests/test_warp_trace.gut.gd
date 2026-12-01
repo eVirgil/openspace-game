@@ -92,3 +92,20 @@ func test_the_red_world_loads() -> void:
 	assert_eq(t.get("WORLD_BODIES"), "", "no home planet in its sky")
 	assert_gt(int(t.get("WORLD_TOWN_BOXES", 0)), 10)
 	_true("WORLD_PLAYER_ON_GROUND")
+
+
+## Issue #943: colour rushes past outside while warping, and clears after.
+func test_a_tunnel_of_colour_rushes_past() -> void:
+	_true("RED_TUNNEL_SEEN", "shown while warping out")
+	_true("RED_TUNNEL_ON_ARRIVAL", "still there as you drop in")
+	_true("RED_TUNNEL_CLEARED", "gone once the warp settles")
+	_true("HOME_TUNNEL_SEEN", "and from the cockpit")
+
+
+## Issue #943: in the cockpit view the frame, dash and yoke hold their shape: the
+## lens does not swing, so the frame mesh is never refitted.
+func test_the_cockpit_holds_its_shape_through_a_warp() -> void:
+	_true("HOME_COCKPIT", "the warp home is flown from the cockpit")
+	_true("HOME_COCKPIT_FRAME", "the canopy frame is up")
+	_true("HOME_COCKPIT_FRAME_SAME", "same mesh, same size, all through the warp")
+	assert_lt(float(t.get("HOME_CAM_FOV_SWING", 99)), 6.0, "a small push at most")

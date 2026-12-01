@@ -121,7 +121,7 @@ func test_the_whole_story_in_order() -> void:
 	WorldState.on_cruiser_taken("General Test", reward, "%s fell.")
 	assert_eq(WorldState.credits, c0 + int(reward.credits), "the general pays")
 	assert_true(Story.remnant_hostile(), "the Remnant turn hostile")
-	assert_false(Story.town_garrison(), "and leave town")
+	assert_true(Story.town_garrison(), "issue #941: the barracks are still theirs, to clear")
 	assert_eq(Story.chapter(), "debrief", "issue #303: go back to Oda first")
 	assert_true(WorldState.has_flag("remnant_fleet_beaten"), "the fleet is beaten at the kill")
 	oda = Story.beat("cantina_owner")
@@ -482,13 +482,15 @@ func test_roof_riflemen_come_back_on_the_roof() -> void:
 	assert_lt(back.global_position.distance_to(g.post_pos), 1.5, "back on the roof")
 
 
-func test_after_the_fleet_the_town_is_free_and_outposts_shoot_on_sight() -> void:
+func test_after_the_fleet_and_the_barracks_the_town_is_free_and_outposts_shoot_on_sight() -> void:
 	var t = _town()
 	await wait_physics_frames(2)
 	var town_troopers: int = t.npcs.filter(func(n): return not n.has_meta("outpost")).size()
 	assert_gt(town_troopers, 0)
 	Story.skip_to("fleet")
 	WorldState.on_cruiser_taken("General Test", {})
+	assert_true(Story.town_garrison(), "issue #941: the fleet's defeat alone hands nothing over")
+	Territory.free_town()                         # every trooper at the barracks dead
 	# Issue #540: the town changes hands out of sight, looked for SLOW_HZ times a
 	# second: walk past swap_dist from every trooper post and give it a check.
 	t._player.global_position += Vector3(0, 0, 2000)
@@ -508,6 +510,7 @@ func test_after_the_fleet_the_town_is_free_and_outposts_shoot_on_sight() -> void
 
 func test_a_new_town_after_the_fleet_has_no_garrison() -> void:
 	Story.skip_to("free")
+	WorldState.set_flag("barracks_cleared")       # issue #941: and the barracks cleared
 	var t = _town()
 	await wait_physics_frames(2)
 	assert_eq(t.npcs.filter(func(n): return not n.has_meta("outpost")).size(), 0)

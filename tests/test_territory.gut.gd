@@ -2,7 +2,11 @@ extends GutTest
 ## Issue #187: who holds each place (territory.gd, pure). An outpost flips to the
 ## locals, runs short, is supplied, is retaken; the gate's checkpoint and the
 ## fence change with it; holding them all drives the Remnant off and hands the
-## locals the barracks; the story's end does too; it all survives a save.
+## locals the barracks; it all survives a save. Issue #941: an outpost is taken
+## only once the cruiser has fallen and the barracks are cleared (_open_home); the
+## locals' clock runs while the Remnant hold the barracks, which a new game reaches
+## only with the town retaken, so the supply tests hold an outpost the way an older
+## save does (_old_hold).
 
 const CoreScript := preload("res://src/systems/dataload/core_content.gd")
 const NEAR := "remnant_outpost_near"
@@ -16,6 +20,20 @@ func after_all() -> void:
 	WorldState.reset()
 
 
+## Issue #941: the cruiser down and every trooper at the home barracks dead, so
+## the home outposts can be taken.
+func _open_home() -> void:
+	WorldState.set_flag("cruiser_taken")
+	_kill_remnant()
+
+
+## An outpost the locals held in a save from before the chain (issue #941): the
+## barracks still the Remnant's, so the locals' hold runs down.
+func _old_hold(id: String) -> void:
+	WorldState.control[id] = { "owner": Territory.LOCALS, "hold": Territory.n("hold_s", 900.0) }
+	Territory._sync_flags()
+
+
 func test_everything_starts_with_the_remnant() -> void:
 	for id in Territory.places():
 		assert_eq(Territory.owner(str(id)), Territory.REMNANT, str(id))
@@ -23,12 +41,19 @@ func test_everything_starts_with_the_remnant() -> void:
 	assert_eq(Territory.lost(), 0)
 
 
-func test_clearing_an_outpost_flips_it_and_it_is_retaken() -> void:
+func test_clearing_an_outpost_flips_it() -> void:
+	_open_home()
 	var before := int(WorldState.standing.locals)
 	Territory.take(NEAR)
 	assert_eq(Territory.owner(NEAR), Territory.LOCALS)
 	assert_true(WorldState.has_flag("locals_hold_outpost"))
 	assert_gt(int(WorldState.standing.locals), before, "the locals like it")
+	assert_eq(Territory.hold_frac(NEAR), -1.0, "the barracks theirs, no clock on it")
+
+
+func test_a_held_outpost_runs_short_and_is_retaken() -> void:
+	_old_hold(NEAR)
+	assert_true(WorldState.has_flag("locals_hold_outpost"))
 	assert_false(Territory.short(NEAR), "a fresh hold is not short")
 	# The hold runs down: short, then gone.
 	Territory.tick(Territory.n("hold_s", 900.0) - Territory.n("supply_warn_s", 420.0) + 1.0)
@@ -41,6 +66,7 @@ func test_clearing_an_outpost_flips_it_and_it_is_retaken() -> void:
 
 
 func test_the_locals_guards_dying_hands_it_back() -> void:
+	_open_home()
 	Territory.take(NEAR)
 	Territory.guards_lost(NEAR)
 	Territory.tick(0.1)
@@ -48,7 +74,7 @@ func test_the_locals_guards_dying_hands_it_back() -> void:
 
 
 func test_a_supply_run_from_oda_fills_the_hold() -> void:
-	Territory.take(NEAR)
+	_old_hold(NEAR)
 	assert_false(WorldState.open_jobs("confidant").any(func(j): return str(j.id) == Territory.SUPPLY_JOB),
 		"no supply job while the locals are well off")
 	Territory.tick(Territory.n("hold_s", 900.0) - 60.0)
@@ -71,8 +97,8 @@ func test_a_supply_run_from_oda_fills_the_hold() -> void:
 
 func test_after_one_supply_job_any_short_outpost_takes_supplies() -> void:
 	var far := "remnant_outpost_far"
-	Territory.take(NEAR)
-	Territory.take(far)
+	_old_hold(NEAR)
+	_old_hold(far)
 	Territory.tick(Territory.n("hold_s", 900.0) - 60.0)
 	assert_false(Territory.short_shown(NEAR), "the maps keep quiet before you take the job")
 	assert_eq(Territory.deliver(far), 0, "and nobody takes supplies yet")
@@ -100,6 +126,7 @@ func test_the_gate_and_the_fence_change_with_control() -> void:
 	var item: Dictionary = cc.get_item("holocrystals")
 	var fence := { "buys": [str(item.get("kind", ""))], "buy_rate": 0.5 }
 	var price := Inventory.sell_price(item, fence)
+	_open_home()
 	for i in int(Territory.cfg().get("gate", {}).get("strict_from", 3)):
 		Territory.take(str(Story.OUTPOSTS[i]))
 	c.strict = Territory.gate_strict()
@@ -111,23 +138,27 @@ func test_the_gate_and_the_fence_change_with_control() -> void:
 
 
 func test_holding_every_outpost_drives_the_remnant_off() -> void:
+	_open_home()
 	for id in Story.OUTPOSTS:
 		Territory.take(str(id))
 	assert_true(WorldState.has_flag(Territory.DRIVEN_OFF))
-	assert_eq(Territory.owner(Territory.BARRACKS), Territory.LOCALS, "the locals take the barracks too")
+	assert_eq(Territory.owner(Territory.BARRACKS), Territory.LOCALS, "the barracks stay the locals'")
 	assert_false(Story.town_garrison())
 	Territory.tick(100000.0)
 	assert_eq(Territory.lost(), Story.OUTPOSTS.size(), "nothing is retaken after that")
 
 
-func test_the_story_ending_hands_the_locals_the_barracks() -> void:
+func test_clearing_the_barracks_after_the_cruiser_hands_them_over() -> void:
 	WorldState.set_flag("remnant_fleet_beaten")
+	WorldState.set_flag("cruiser_taken")
+	assert_eq(Territory.owner(Territory.BARRACKS), Territory.REMNANT, "the fleet's defeat alone hands nothing over")
+	_kill_remnant()
 	assert_eq(Territory.owner(Territory.BARRACKS), Territory.LOCALS)
 	assert_eq(Territory.owner(NEAR), Territory.REMNANT, "the outposts are still to fight for")
 
 
 func test_control_is_saved() -> void:
-	Territory.take(NEAR)
+	_old_hold(NEAR)
 	Territory.tick(100.0)
 	var d := WorldState.to_save()
 	WorldState.reset()
@@ -152,14 +183,14 @@ func _kill_remnant(posts: Array = POSTS) -> void:
 		Territory.remnant_guard_died(str(post), POSTS)
 
 
-func test_before_the_fleet_is_beaten_dead_troopers_change_nothing() -> void:
+func test_before_the_cruiser_falls_dead_troopers_change_nothing() -> void:
 	_kill_remnant()
 	assert_eq(Territory.owner(Territory.BARRACKS), Territory.REMNANT)
 	assert_true(Territory.remnant_dead().is_empty(), "they respawn as before")
 
 
 func test_the_barracks_change_hands_back_and_forth() -> void:
-	WorldState.set_flag("remnant_fleet_beaten")
+	_open_home()
 	for round in 3:
 		_kill_locals()
 		assert_eq(Territory.owner(Territory.BARRACKS), Territory.REMNANT, "the Remnant back, round %d" % round)
@@ -171,7 +202,7 @@ func test_the_barracks_change_hands_back_and_forth() -> void:
 
 
 func test_every_trooper_must_die_and_the_dead_stay_dead_through_a_save() -> void:
-	WorldState.set_flag("remnant_fleet_beaten")
+	_open_home()
 	_kill_locals()
 	_kill_remnant(POSTS.slice(0, POSTS.size() - 1))
 	assert_eq(Territory.owner(Territory.BARRACKS), Territory.REMNANT, "one trooper left")
@@ -184,7 +215,7 @@ func test_every_trooper_must_die_and_the_dead_stay_dead_through_a_save() -> void
 
 
 func test_driven_off_the_remnant_come_back_only_through_the_barracks() -> void:
-	WorldState.set_flag("remnant_fleet_beaten")
+	_open_home()
 	for id in Story.OUTPOSTS:
 		Territory.take(str(id))
 	Territory.tick(100000.0)
@@ -199,19 +230,23 @@ func test_driven_off_the_remnant_come_back_only_through_the_barracks() -> void:
 	assert_true(Territory.remnant_planet())
 
 
-func test_driving_them_off_again_still_hands_the_locals_the_town() -> void:
-	WorldState.set_flag("remnant_fleet_beaten")
+func test_the_town_retaken_locks_the_outposts_again() -> void:
+	_open_home()
 	_kill_locals()
+	assert_true(Territory.locked(NEAR), "the Remnant back in the barracks: the outposts wait on them again")
 	_kill_remnant(POSTS.slice(0, 2))
-	for id in Story.OUTPOSTS:
-		Territory.take(str(id))
+	Territory.take(NEAR)
+	assert_eq(Territory.owner(NEAR), Territory.REMNANT, "not till every trooper there is dead again")
+	_kill_remnant(POSTS.slice(2))
 	assert_eq(Territory.owner(Territory.BARRACKS), Territory.LOCALS)
 	assert_true(Territory.remnant_dead().is_empty(), "the tally goes with them")
+	Territory.take(NEAR)
+	assert_eq(Territory.owner(NEAR), Territory.LOCALS)
 
 
 func test_running_short_offers_a_resupply_quest_again_and_again() -> void:
 	var q := Territory.quest_id(NEAR)
-	Territory.take(NEAR)
+	_old_hold(NEAR)
 	assert_eq(Quests.state(q), "", "not while the hold is full")
 	Territory.tick(Territory.n("hold_s", 900.0) - Territory.n("supply_warn_s", 420.0) + 1.0)
 	assert_eq(Quests.state(q), "open", "offered once they run short")
@@ -228,9 +263,9 @@ func test_running_short_offers_a_resupply_quest_again_and_again() -> void:
 
 func test_the_supply_job_goes_where_your_quest_points() -> void:
 	var far := "remnant_outpost_far"
-	Territory.take(NEAR)
+	_old_hold(NEAR)
 	Territory.tick(100.0)
-	Territory.take(far)
+	_old_hold(far)
 	Territory.tick(Territory.n("hold_s", 900.0) - Territory.n("supply_warn_s", 420.0) + 1.0)
 	assert_eq(Territory.supply_target(), NEAR, "shortest on time first")
 	assert_true(Quests.toggle_waypoint(Territory.quest_id(far)))
@@ -239,7 +274,7 @@ func test_the_supply_job_goes_where_your_quest_points() -> void:
 
 func test_a_held_outpost_has_a_clock() -> void:
 	assert_eq(Territory.hold_frac(NEAR), -1.0)
-	Territory.take(NEAR)
+	_old_hold(NEAR)
 	assert_almost_eq(Territory.hold_frac(NEAR), 1.0, 0.001)
 	Territory.tick(Territory.n("hold_s", 900.0) * 0.5)
 	assert_almost_eq(Territory.hold_frac(NEAR), 0.5, 0.001)
@@ -250,6 +285,7 @@ func test_an_outposts_ship_goes_by_its_holders_name() -> void:
 	cc.load_from()
 	var b := { "outpost": NEAR, "cfg": cc.get_ship("remnant_interceptor") }
 	assert_string_contains(ShipPilot.berth_label(b), "(Remnant)")
+	_open_home()
 	Territory.take(NEAR)
 	assert_string_contains(ShipPilot.berth_label(b), "(Local)", "the locals' once they hold the outpost")
 	assert_eq(ShipPilot.berth_label({ "cfg": { "label": "Pit ship" } }), "Pit ship", "a berth with no outpost keeps its label")
@@ -257,9 +293,10 @@ func test_an_outposts_ship_goes_by_its_holders_name() -> void:
 
 # ------------------------------------------------------------------ issue #425: the Remnant cut off
 
-## The cruiser has fallen (the flag alone: what Territory reads), one tick to start the clocks.
+## The cruiser has fallen and the barracks are cleared (issue #941: the Remnant
+## are cut off once the barracks fall), one tick to start the clocks.
 func _cut_off() -> void:
-	WorldState.set_flag("cruiser_taken")
+	_open_home()
 	Territory.tick(0.1)
 
 
@@ -284,8 +321,9 @@ func test_before_the_cruiser_falls_the_remnant_hold_for_ever() -> void:
 
 
 func test_once_cut_off_every_remnant_outpost_runs_down_one_at_a_time() -> void:
+	_open_home()
 	Territory.take(NEAR)
-	_cut_off()
+	Territory.tick(0.1)
 	assert_eq(Territory.remnant_clocked().size(), Story.OUTPOSTS.size() - 1, "every one of theirs, not the locals'")
 	assert_false(Territory.remnant_clocked().has(NEAR))
 	var lefts := {}
@@ -381,8 +419,9 @@ func test_all_of_them_running_out_drives_the_remnant_off() -> void:
 
 
 func test_one_retaken_after_the_cruiser_falls_gets_a_fresh_clock() -> void:
+	_open_home()
 	Territory.take(NEAR)
-	_cut_off()
+	Territory.tick(0.1)
 	Territory.guards_lost(NEAR)
 	Territory.tick(0.1)
 	assert_eq(Territory.owner(NEAR), Territory.REMNANT)

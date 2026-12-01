@@ -57,7 +57,7 @@ static func size_for(speed: float, on_speeder: bool) -> Array:
 	if on_speeder:
 		return [n("radius_fast", 78.0), n("range_vehicle_m", 260.0)]
 	if speed > n("fast_mps", 5.5):
-		return [n("radius_fast", 78.0), n("range_fast_m", 90.0)]
+		return [n("radius_fast", 78.0), n("range_fast_m", 160.0)]
 	return [n("radius", 58.0), n("range_m", 50.0)]
 
 

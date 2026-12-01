@@ -114,6 +114,11 @@
     "local_merchant": "tide_local_merchant",
     "local_patron": "tide_local_patron"
   },
+  "speeder_post": {
+    "note": "Issue #940: the sea town's speeder seller has their post on the speeder pad, behind the row of parked speeders: counter and display speeder facing the row and the deck, house and garage toward the sea (PlanetGen.speeder_post_site; content/core/locations/skrugs_post.json). The apron by the gate is a deck over the water, so not there.",
+    "at": [128, 0, -6.5],
+    "yaw_deg": 180
+  },
   "speeder_pad": {
     "note": "Issue #879: the speeder pad out front (PlanetTerrain.speeder_pad_site): a pontoon at the deck's level just past the deck's edge in front of the gate, length metres out from the deck and width across, its ramp ramp_m down to the sea all round. The gate's speeders ('vehicle' markers moved out here) and any you own (speeder_spot markers) park on it. loaner: a speeder waits there even when you own none.",
     "length": 34.0,
