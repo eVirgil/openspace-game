@@ -11,7 +11,7 @@
     "seeker_alarm": { "note": "The cockpit's seeker warning (SeekerWarning, played by ShipPilot): a 1 s loop of two beeps, on for 5 s while an enemy has a lock or a seeker on you.", "stream": "res://assets/audio/sfx/seeker_alarm.wav", "volume_db": -8.0 },
     "ship_hit":     { "stream": "res://assets/audio/sfx/ship_hit.wav", "volume_db": -6.0, "pitch": [0.85, 1.1], "unit_size": 40.0, "max_distance": 800.0 },
     "vehicle_boom": {
-      "note": "Every ship, speeder, barge and seeker that goes up (ExplosionFx.big) plays this. CC0 (public domain, no attribution needed): real explosion recordings from the USC Cinema / Sunset Editorial libraries on the Internet Archive. 1 'Heavy sharp explosion with reverb', 2 'Explosion with falling debris', 3 'R11-53 Explosive Blast', 4 'R09-53 Huge Explosion'. Mixed to mono, 30 Hz high-pass, trimmed to the blast, cut to 3 s with a fade, peaks at -1 dB.",
+      "note": "Every ship, barge and seeker that goes up (ExplosionFx.big) plays this (speeders have speeder_boom). CC0 (public domain, no attribution needed): real explosion recordings from the USC Cinema / Sunset Editorial libraries on the Internet Archive. 1 'Heavy sharp explosion with reverb', 2 'Explosion with falling debris', 3 'R11-53 Explosive Blast', 4 'R09-53 Huge Explosion'. Mixed to mono, 30 Hz high-pass, trimmed to the blast, cut to 3 s with a fade, peaks at -1 dB.",
       "source": ["https://archive.org/details/SSE_Library_EXPLOSIONS", "https://archive.org/details/Red_Library_Explosions"],
       "stream": [
         "res://assets/audio/sfx/vehicle_boom_1.wav",
@@ -20,6 +20,14 @@
         "res://assets/audio/sfx/vehicle_boom_4.wav"
       ],
       "volume_db": 0.0, "pitch": [0.88, 1.06], "unit_size": 80.0, "max_distance": 2000.0
+    },
+    "speeder_boom": {
+      "note": "A speeder going up (SpeederNode, its CrashWreck, a race crash-out): the two vehicle_boom recordings that hit at once and die away (1 and 2). The other two swell in (3) or rumble on (4), which up close on something speeder-sized came across as a fart.",
+      "stream": [
+        "res://assets/audio/sfx/vehicle_boom_1.wav",
+        "res://assets/audio/sfx/vehicle_boom_2.wav"
+      ],
+      "volume_db": -2.0, "pitch": [0.98, 1.08], "unit_size": 40.0, "max_distance": 1200.0
     },
     "droid_pop":    { "stream": "res://assets/audio/sfx/ship_boom.wav", "volume_db": -10.0, "pitch": [1.7, 2.1], "unit_size": 6.0, "max_distance": 90.0 },
     "speeder_laser": { "stream": "res://assets/audio/sfx/ship_laser.wav", "volume_db": -12.0, "pitch": [1.1, 1.25], "unit_size": 10.0, "max_distance": 150.0 },
