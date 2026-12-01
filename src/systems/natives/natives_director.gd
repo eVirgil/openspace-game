@@ -1161,7 +1161,7 @@ func trade_pack() -> Dictionary:
 ## menu open (Esc walks away); keep_cursor holds the cursor where it was.
 func open_trade(p: Dictionary, keep_cursor := false) -> void:
 	if menu == null:
-		menu = DroidMenu.new()
+		menu = TalkCard.new()     # issue #951: the small talk card
 		add_child(menu)
 	var opts: Array = [{ "id": "quartz", "text": _line("trade_quartz") }]
 	var cc = gear.content if gear != null else null
