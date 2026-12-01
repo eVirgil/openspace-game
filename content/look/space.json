@@ -10,5 +10,24 @@
     "atmosphere": "#f0b979"
   },
   "stars": { "count": 1400, "distance": 9000.0, "size": 9.0, "color": "#e9e6f2" },
-  "glow": { "intensity": 0.0, "bloom": 0.0 }
+  "glow": { "intensity": 0.0, "bloom": 0.0 },
+  "warp_tunnel": {
+    "note": "Issue #943: the warp's tunnel of colour (src/systems/flight/warp_tunnel.gd), drawn round the camera only while warping. palette: one streak mesh and one cloud mesh a colour; each colour drifts into the next over hue_s seconds. streaks: how many in all, on a tube radius [min, max] m round your line of flight, each length [min, max] m and width [min, max] m, spread over depth [ahead, behind] m and rushing past at speed m/s at full warp, the tube turning swirl radians a second. alpha and energy: how strongly the streaks add. clouds: blooms of colour drifting past, each cloud_r [min, max] m across at its biggest, cloud_off [min, max] m off the line, five nested shells at cloud_alpha each. Every material is the engine flame's kind (EngineFlame._plume), so nothing new compiles on the first warp.",
+    "palette": ["#ff3dd6", "#36e8ff", "#ffc23d", "#8a5cff"],
+    "hue_s": 3.0,
+    "streaks": 320,
+    "radius": [26.0, 110.0],
+    "length": [18.0, 70.0],
+    "width": [0.35, 1.4],
+    "depth": [-900.0, 80.0],
+    "speed": 1400.0,
+    "swirl": 0.7,
+    "alpha": 0.55,
+    "energy": 2.4,
+    "clouds": 9,
+    "cloud_r": [50.0, 150.0],
+    "cloud_off": [90.0, 260.0],
+    "cloud_alpha": 0.04,
+    "seed": 943
+  }
 }

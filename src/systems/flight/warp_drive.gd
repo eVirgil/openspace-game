@@ -9,8 +9,10 @@ extends Node
 ## another system (or step to it with the arrow keys and press Enter, or its number)
 ## and the warp runs on its own,
 ## no key held: the boosters' flames lengthen, the sky's stars rush out from dead
-## ahead and the camera's field of view kicks wide (render rule 13: nothing new
-## is drawn, only what is already there, pushed). It lasts at least min_s and for
+## ahead and the camera's field of view kicks wide. Issue #943: a tunnel of colour
+## (WarpTunnel) rushes past outside too, and in the cockpit view the field of view
+## stays put (space.warp.cockpit_fov_kick), so the canopy frame, dash and yoke,
+## fitted to the lens, hold their shape. It lasts at least min_s and for
 ## as long as the next system's main planet takes to get ready (PlanetGen.build,
 ## its models started on workers), then a short flash and you are in that
 ## system's open space (GameFlow.travel with a handoff), outside its main planet's
@@ -31,6 +33,7 @@ var last_travel: Dictionary = {}     ## what the last warp carried (tests, with 
 var _ready_for := ""                 ## the system whose main planet is built
 var _said := false                   ## the "why not" line, once per press
 var galaxy: GalaxyView                ## issue #942: the picker, the galaxy map
+var tunnel: WarpTunnel               ## issue #943: the colour outside, built on the first warp
 var _layer: CanvasLayer
 var _panel: PanelContainer
 var _title: Label
@@ -207,11 +210,12 @@ func _warp_step(dt: float) -> void:
 	# Spin up over the first 60% of the warp, held at full until the drop.
 	level = clampf(elapsed / maxf(min_s * 0.6, 0.01), 0.0, 1.0)
 	var e := level * level * (3.0 - 2.0 * level)
-	pilot.fov_kick = setting("fov_kick", 38.0) * e
+	pilot.fov_kick = _kick() * e
 	pilot.flame_stretch = 1.0 + (setting("flame_stretch", 2.6) - 1.0) * e
 	pilot._throttle = 1.0
 	if pilot.sky != null:
 		_rush(e)
+	_tunnel(e, dt)
 	var ready := _ready_for == target
 	var left := min_s - elapsed
 	if left <= fade_s and pilot.hud != null:
@@ -269,8 +273,9 @@ func arrived(sys: String) -> void:
 	target = sys
 	elapsed = 0.0
 	level = 1.0
-	pilot.fov_kick = setting("fov_kick", 38.0)
+	pilot.fov_kick = _kick()
 	pilot.hud.set_fade(1.0)
+	_tunnel(1.0, 0.0)
 	var main := PlanetGen.main_planet(sys)
 	var pname := PlanetGen.display_name(PlanetGen.build(main)) if main != "" else ""
 	pilot.hud.toast(GameFlow.label("warp_arrived") % [PlanetGen.system_label(sys), pname], 4.0)
@@ -290,21 +295,52 @@ func _settle_step(dt: float) -> void:
 	var settle := maxf(setting("settle_s", 1.2), 0.05)
 	level = clampf(1.0 - elapsed / settle, 0.0, 1.0)
 	var e := level * level * (3.0 - 2.0 * level)
-	pilot.fov_kick = setting("fov_kick", 38.0) * e
+	pilot.fov_kick = _kick() * e
 	pilot.flame_stretch = 1.0 + (setting("flame_stretch", 2.6) - 1.0) * e
 	if pilot.sky != null:
 		_rush(e)
+	_tunnel(e, dt)
 	pilot.hud.set_fade(clampf(1.0 - elapsed / maxf(setting("fade_s", 0.35), 0.01), 0.0, 1.0))
 	if level <= 0.0:
 		phase = Phase.IDLE
 		pilot.fov_kick = 0.0
 		pilot.flame_stretch = 1.0
 		pilot.hud.set_fade(0.0)
+		_tunnel(0.0, 0.0)
+
+
+## Issue #943: the field of view's kick at full warp. In the cockpit it stays
+## put (or nearly), so the frame fitted to the lens keeps its shape.
+func _kick() -> float:
+	var chase = pilot.get("chase") if pilot != null else null
+	if chase != null and chase.is_cockpit():
+		return setting("cockpit_fov_kick", 0.0)
+	return setting("fov_kick", 38.0)
+
+
+## Issue #943: the tunnel of colour at strength `e`, moved on by dt. Built once,
+## on the camera (on the drive itself where there is none, as in tests).
+func _tunnel(e: float, dt: float) -> void:
+	if tunnel == null or not is_instance_valid(tunnel):
+		if e <= 0.0:
+			return
+		tunnel = WarpTunnel.new()
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var host: Node = cam if cam != null else self
+	if tunnel.get_parent() != host:
+		if tunnel.get_parent() != null:
+			tunnel.get_parent().remove_child(tunnel)
+		host.add_child(tunnel)
+		tunnel.transform = Transform3D.IDENTITY
+	tunnel.set_level(e)
+	tunnel.step(dt)
 
 
 func _exit_tree() -> void:
 	if _layer != null and is_instance_valid(_layer):
 		_layer.queue_free()
+	if tunnel != null and is_instance_valid(tunnel) and tunnel.get_parent() != self:
+		tunnel.queue_free()                # it rode on the camera, outside this node
 
 
 func _build_picker() -> void:

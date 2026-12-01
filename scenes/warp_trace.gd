@@ -5,7 +5,9 @@ extends SceneTree
 ## the red system and the warp runs on its own for at least space.warp.min_s,
 ## then open space again in the red system (RED_*): only its planets hang there,
 ## none of home's. A save made out there loads at the red world (SAVE_*). Then
-## warp home the same way (HOME_*).
+## warp home the same way (HOME_*), from the cockpit view: issue #943's tunnel of
+## colour shows while warping (*_TUNNEL_*) and the cockpit frame is never refitted
+## (HOME_COCKPIT_FRAME_SAME).
 ## Writes test_results/warp_trace.txt for tests/test_warp_trace.gut.gd.
 ##
 ## Run: godot --headless --fixed-fps 60 --path . -s res://scenes/warp_trace.gd
@@ -88,15 +90,36 @@ func warp_to(sys: String, tag: String) -> float:
 	var n := 0
 	var max_fov := 0.0
 	var max_flames := 0.0
+	var tunnel_seen := false
+	var cockpit = demo.pilot.hud.cockpit
+	var frame = cockpit._frame if cockpit != null and is_instance_valid(cockpit._frame) else null
+	var frame_mesh = frame.mesh if frame != null else null
+	var frame_size: Vector3 = frame_mesh.get_aabb().size if frame_mesh != null else Vector3.ZERO
+	var frame_same := frame_mesh != null
+	var cam_fov_most := 0.0
+	var cam_fov_least := 999.0
 	while went.is_empty() and n < 60 * 30:
 		await physics_frame
 		n += 1
 		max_fov = maxf(max_fov, demo.pilot.fov_kick)
 		max_flames = maxf(max_flames, demo.pilot.flame_stretch)
+		var tun = demo.pilot.warp.tunnel
+		tunnel_seen = tunnel_seen or (tun != null and is_instance_valid(tun) and tun.is_visible_in_tree())
+		if frame != null:
+			frame_same = frame_same and frame.mesh == frame_mesh and frame.mesh.get_aabb().size.is_equal_approx(frame_size)
+		var cam: Camera3D = demo.get_viewport().get_camera_3d()
+		if cam != null:
+			cam_fov_most = maxf(cam_fov_most, cam.fov)
+			cam_fov_least = minf(cam_fov_least, cam.fov)
 	var secs := n / float(Engine.physics_ticks_per_second)
 	out(tag + "WARP_S", snappedf(secs, 0.01))
 	out(tag + "FOV_KICK_MAX", snappedf(max_fov, 0.1))
 	out(tag + "FLAMES_MAX", snappedf(max_flames, 0.01))
+	out(tag + "TUNNEL_SEEN", tunnel_seen)
+	out(tag + "COCKPIT", demo.pilot.chase.is_cockpit())
+	out(tag + "COCKPIT_FRAME", frame_mesh != null)
+	out(tag + "COCKPIT_FRAME_SAME", frame_same)
+	out(tag + "CAM_FOV_SWING", snappedf(cam_fov_most - cam_fov_least, 0.01))
 	out(tag + "LEFT", not went.is_empty())
 	out(tag + "SCENE", went[0] if not went.is_empty() else "")
 	out(tag + "TO", GameFlow.planet_id)
@@ -140,8 +163,10 @@ func _run() -> void:
 	out("RED_SETTLING", p.warp.phase == WarpDrive.Phase.ARRIVING)
 	out("RED_TOAST", p.hud.toast_label.text if p.hud.toast_label != null else "")
 	out("RED_FLYING", p.piloting and p.atmo.state == AtmoFlight.State.FLYING)
+	out("RED_TUNNEL_ON_ARRIVAL", p.warp.tunnel != null and p.warp.tunnel.visible)
 	await frames(120)
 	out("RED_SETTLED", p.warp.phase == WarpDrive.Phase.IDLE and p.fov_kick == 0.0)
+	out("RED_TUNNEL_CLEARED", p.warp.tunnel != null and not p.warp.tunnel.visible)
 	out("RED_STILL_HERE", str(demo.planet.get("id", "")) == PlanetGen.open_space_id() and went.is_empty())
 	out("RED_WENT", ",".join(went) + " to=" + GameFlow.planet_id)
 	# 3. A save made out here loads at the red world.
@@ -157,7 +182,9 @@ func _run() -> void:
 	WorldState.from_save(ws)
 	out("LOAD_SYSTEM", str(WorldState.system))
 	out("LOAD_FITTED", ShipUpgrades.unlocked(p.ship_id, "warp"))
-	# 4. Warp home.
+	# 4. Warp home, from the cockpit view (issue #943: the frame keeps its shape).
+	p.chase.set_mode(1)          # ChaseCamera.Mode.COCKPIT
+	await frames(20)
 	await warp_to("home", "HOME_")
 	await make_town()
 	p = demo.pilot
