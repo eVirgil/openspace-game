@@ -2,6 +2,20 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Station guards stop standing frozen on the alarm (2026-12-01)
+
+- **They search where they can get to.** On the alarm, the station's troopers
+  no longer pick search spots over the open middle, in a locked room or on
+  another floor and then stand at the rail for the rest of the fight. They look
+  from the rail facing that spot and move on.
+- **They give up cover they can't reach.** A trooper that gets no nearer to its
+  cover spot for 2 s crouches right there if it is close (pressed against the
+  bunk it was making for), or else picks another spot (or fights in the open),
+  and never goes back to one it gave up on in the same fight. Pressed against
+  furniture, it walks round it instead of into it.
+- **Each fight starts fresh.** Cover from the last fight no longer sends a
+  trooper back to a spot facing the wrong way.
+
 ## Heists with a partner: he rides along, calls the waves, and a getaway chase (2026-11-29)
 
 - **Your crew partner rides with you.** Climb on a speeder with a free seat and

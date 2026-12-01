@@ -555,6 +555,10 @@ func _run_brain(g: NpcBody, dt: float, ppos: Vector3) -> void:
 			var v := target_vehicle()
 			vel = v.threat_velocity() if v != null else player.velocity
 		g.brief(b, ppos, vel)
+	if tactics != null and not b.reach.is_valid():
+		# #978: search points and the last known spot are pulled to where the
+		# station's routes can actually take this body.
+		b.reach = func(p: Vector3) -> Vector3: return tactics.reach(g, p)
 	b.update(dt)
 	if b.want_cover:
 		b.want_cover = false
@@ -588,6 +592,7 @@ func _pick_cover(g: NpcBody, b: GuardBrain) -> Vector3:
 	for other in claimed:
 		if other != g and not other.dead:
 			taken.append(claimed[other])
+	taken.append_array(b.bad_cover)       # #978: spots it gave up on this fight
 	var c: Dictionary = g.profile.get("combat", {})
 	var reach := float(c.get("cover_search_radius", 28.0))
 	var side := signf(g.global_position.x - gate_pos.x)
@@ -622,6 +627,7 @@ func _station_cover(g: NpcBody, b: GuardBrain) -> Vector3:
 	for other in claimed:
 		if other != g and not other.dead:
 			taken.append(claimed[other])
+	taken.append_array(b.bad_cover)       # #978: spots it gave up on this fight
 	var p := tactics.cover(g, threat, taken)
 	if p == Vector3.INF:
 		claimed.erase(g)
