@@ -251,11 +251,15 @@ func _wrecks(fw: FieldWorld, L: Dictionary, ground: WorldGround) -> void:
 	out("WRECK_STOOD_ON_PAD", player.is_on_floor())
 
 
-## Issue #941: the field's outposts wait on the dock's barracks (and Clear the
-## rock is off the board while they all do). Hand the barracks to the locals, as
-## a game that has got that far, so the board and the outposts below can be tried.
+## Issue #941: the field's outposts wait on the dock's barracks, and the barracks
+## on the red system's cruiser (and Clear the rock is off the board while every
+## rock waits). Play a game that has got that far: the cruiser fallen and the
+## barracks cleared, so the board and the outposts below can be tried.
 func _barracks_to_locals() -> void:
-	WorldState.control[Territory.barracks_of("field")] = { "owner": Territory.LOCALS }
+	var cruiser := Territory.cruiser_of("field")
+	if cruiser != "":
+		WorldState.set_flag(str(CruiserHull.data_for(cruiser).get("flag", "")))
+	WorldState.set_flag(str(Territory.front("field").cleared))
 	Territory._sync_flags()
 	out("FIELD_BARRACKS_LOCALS", Territory.owner(Territory.barracks_of("field")) == Territory.LOCALS)
 
