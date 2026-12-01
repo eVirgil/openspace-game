@@ -136,8 +136,9 @@ func test_soldier_markers_name_real_profiles() -> void:
 				continue           # the club's band plays on the stage: no senses, no walking (#261)
 			assert_true(s.has("perception") and s.has("nav"), "%s's profile has senses and pathing" % m.id)
 	# Issue #545: the round port's garrison and its 44 locals (walkers, stall
-	# keepers, patrons, the band, dock workers).
-	assert_eq(live, 55)
+	# keepers, patrons, the band, dock workers). Issue #910: plus the garment
+	# merchant in the sellers' yard.
+	assert_eq(live, 56)
 
 
 func test_noise_events() -> void:

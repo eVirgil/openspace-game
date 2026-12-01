@@ -205,12 +205,13 @@ func test_round_port_market_is_three_times_and_taller() -> void:
 		assert_eq(str(t.get_marker(id).get("soldier", "")), str(sq.get_marker(id).get("soldier", "")), id + " is the same trader")
 
 
-## The sellers' yard: the four traders (food, gear, the fence, the droid seller)
+## The sellers' yard: the five traders (food, gear, the fence, the droid seller
+## and, issue #910, the garment merchant between the fence and the gear trader)
 ## stand together in a horseshoe by the pit, nearer it than any other merchant;
 ## past it a lamp street of tiny huts with stalls between them, then the bazaar.
 func test_round_port_sellers_yard_and_lamp_street() -> void:
 	var t := _round()
-	var traders := ["vendor_1", "vendor_2", "vendor_3", "vendor_4"]
+	var traders := ["vendor_1", "vendor_2", "vendor_3", "vendor_4", "vendor_5"]
 	var f0: Array = t.get_marker("vendor_1").face
 	var mid := Vector3(float(f0[0]), 0.0, float(f0[2]))         # the yard's middle: what they all face
 	for id in traders:
