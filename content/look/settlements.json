@@ -1,5 +1,5 @@
 {
-  "note": "Issue #877: how the mountain towns look. butte / ledge_butte: their peaks (RockMountain versions; each place lays its own radius, top_radius and seed over these: content/core/planets/port_red.json settlements). palettes: each town's colours. glass, lift and lamp: the lift's tube and car and the lit road's lamps.",
+  "note": "Issue #877: how the mountain towns look. butte / ledge_butte: their peaks (RockMountain versions; each place lays its own radius, top_radius and seed over these: content/core/planets/port_red.json settlements). rugged false: the towns' peaks keep the plain rock (issue #952). palettes: each town's colours. glass, lift and lamp: the lift's tube and car and the lit road's lamps.",
   "butte": {
     "tiers": 5,
     "first_rise": 9,
@@ -29,7 +29,8 @@
     "asym": 0.6,
     "radius": 80,
     "top_radius": 50,
-    "seed": 21
+    "seed": 21,
+    "rugged": false
   },
   "ledge_butte": {
     "tiers": 2,
@@ -60,7 +61,8 @@
     "asym": 0.6,
     "radius": 36,
     "top_radius": 21,
-    "seed": 24
+    "seed": 24,
+    "rugged": false
   },
   "palettes": {
     "pilgrim": {

@@ -251,6 +251,7 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 	# skyline's teeth), some stop short (buttresses and footholds).
 	for k in tiers.size():
 		var t: Dictionary = tiers[k]
+		var h0c := float(tiers[k - 1].top) if k > 0 else 0.0
 		for i in int(v.get("columns", 8)):
 			var ca := rng.randf() * TAU
 			if _in_arcs(ways, ca, 0.25):
@@ -260,7 +261,7 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 			var at: Vector2 = (t.centre as Vector2) + Vector2.from_angle(ca) * (wall(t, ca, h) + cr * 0.25)
 			var poly := _jagged(at, cr, 6, cr * 0.25, rng)
 			if not _blocks_way(zones, poly):
-				pieces.append({ "poly": poly, "y0": -bury, "tops": [h] })
+				pieces.append({ "poly": poly, "y0": -bury, "tops": [h], "rug": { "c": at, "vis": h0c - 1.0 if k > 0 else -bury, "size": cr } })
 
 	# Loose blocks on each shelf, between the wall above and the shelf's edge.
 	for k in range(0, tiers.size() - 1):
@@ -277,9 +278,10 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 				continue
 			var at: Vector2 = wall_at + Vector2.from_angle(ba) * room * 0.5
 			var h: float = float(below.top) + [0.45, 0.9, 1.35, 2.6, 4.0][rng.randi() % 5]
-			var poly := _jagged(at, rng.randf_range(1.4, 2.6), 6, 0.4, rng)
+			var br := rng.randf_range(1.4, 2.6)
+			var poly := _jagged(at, br, 6, 0.4, rng)
 			if not _blocks_way(zones, poly):
-				pieces.append({ "poly": poly, "y0": -bury, "tops": [h] })
+				pieces.append({ "poly": poly, "y0": -bury, "tops": [h], "rug": { "c": at, "vis": float(below.top) - 0.5, "size": br } })
 
 	# Pinnacles on the top shelf.
 	var top: Dictionary = tiers[-1]
@@ -287,16 +289,18 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		var ca := rng.randf() * TAU
 		var at: Vector2 = (top.centre as Vector2) + Vector2.from_angle(ca) * float(top.radius) * rng.randf_range(0.1, 0.5)
 		var h := float(top.top) + rng.randf_range(6.0, 16.0)
-		var poly := _jagged(at, rng.randf_range(2.5, 4.5), 7, 0.8, rng)
+		var gr := rng.randf_range(2.5, 4.5)
+		var poly := _jagged(at, gr, 7, 0.8, rng)
 		if not _blocks_way(zones, poly):
-			pieces.append({ "poly": poly, "y0": -bury, "tops": [h] })
+			pieces.append({ "poly": poly, "y0": -bury, "tops": [h], "rug": { "c": at, "vis": float(top.top) - 1.0, "size": gr } })
 
 	# The tiers themselves, with the caves cut in.
 	var cave_h := float(cave.get("height", 6.0))
 	var spring := float(tun.get("spring", 11.0))
 	var crown := float(tun.get("crown", 24.0))
 	var roofed: Array = []
-	for t in tiers:
+	for ti in tiers.size():
+		var t: Dictionary = tiers[ti]
 		var tl := { "c": t.centre, "k": float(t.shrink) / (float(t.top) + bury), "bury": bury }
 		var parts: Array = [t.poly]
 		if not t_slot.is_empty():
@@ -320,11 +324,14 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 			if float(t.top) > cave_h + 1.5:
 				for q in Geometry2D.intersect_polygons(t.poly, slot):
 					pieces.append({ "poly": q, "y0": cave_h, "tops": [float(t.top)], "lean": tl })
+		# Issue #952: where its wall shows (from just under the shelf below), for
+		# the rugged look; `tier` gives its round wall and its ways up.
+		var rug := { "c": t.centre, "vis": float(tiers[ti - 1].top) - 1.5 if ti > 0 else -bury, "tier": t }
 		for p in parts:
-			pieces.append({ "poly": p, "y0": -bury, "tops": [float(t.top)], "lean": tl })
+			pieces.append({ "poly": p, "y0": -bury, "tops": [float(t.top)], "lean": tl, "rug": rug })
 
 	var out := { "pieces": pieces, "tiers": tiers, "radius": Array(tiers[0].table).max(),
-		"height": float(top.top), "caves": caves }
+		"height": float(top.top), "caves": caves, "rugged": _rugged_cfg(v, cfg) }
 	if not t_slot.is_empty() and not roofed.is_empty():
 		var roofs: Array = roofed.map(func(t): return t.poly)
 		out["tunnel"] = { "a": t_a, "half": t_half, "spring": spring, "crown": crown,
@@ -374,6 +381,7 @@ static func range_plan(peaks: Array, path: PackedVector2Array, cfg: Dictionary, 
 		if pk.has("cliff_toward"):
 			opts["cliff_toward"] = float(pk.cliff_toward)
 		var p := plan(pk.v, cfg, opts, cache)
+		out["rugged"] = p.rugged
 		out.subplans.append({ "at": at, "plan": p })
 		out.peaks.append({ "at": at, "radius": float(p.radius) })
 		for piece in p.pieces:
@@ -411,6 +419,10 @@ static func _shifted(piece: Dictionary, at: Vector2) -> Dictionary:
 		var ln: Dictionary = (piece.lean as Dictionary).duplicate()
 		ln["c"] = (ln.c as Vector2) + at
 		out["lean"] = ln
+	if piece.has("rug"):
+		var rg: Dictionary = (piece.rug as Dictionary).duplicate()
+		rg["c"] = (rg.c as Vector2) + at
+		out["rug"] = rg
 	if piece.has("strip"):
 		var lift := Vector3(at.x, 0.0, at.y)
 		var inner := PackedVector3Array()
@@ -691,85 +703,304 @@ static func columns(sp: PlanetSphere, map: Vector2, p: Dictionary, id: String) -
 ## edges), as the mesas and boulders: broken rock, not wind-polished.
 static func build(p: Dictionary) -> Dictionary:
 	var d := build_data(p)
-	return { "mesh": LookMeshKit.mesh_of(d.arrays), "faces": d.faces }
+	var out := { "mesh": LookMeshKit.mesh_of(d.arrays), "faces": d.faces }
+	if d.has("far"):
+		out["far"] = LookMeshKit.mesh_of(d.far)
+	return out
 
 
 ## Issue #714: build() without the mesh: { arrays (the surface), faces }. Safe on
 ## a worker thread (DesertLandforms.prepare) as long as nothing writes to `p`.
+## Issue #952: with a `rugged` look, `arrays` is the rugged rock (_rugged_arrays) and
+## `far` the plain one, drawn past rugged.far_m; `faces` (the collider) is the
+## plain rock either way, so climbing, the ship's ground and the walls are the same.
 static func build_data(p: Dictionary) -> Dictionary:
+	var plain := _plain_data(p)
+	var rg: Dictionary = p.get("rugged", {})
+	if rg.is_empty():
+		return plain
+	return { "arrays": _rugged_arrays(p, rg), "far": plain.arrays, "faces": plain.faces }
+
+
+## The plain rock: every piece a prism of flat walls and a flat top, and the very
+## same triangles as the collider's faces.
+static func _plain_data(p: Dictionary) -> Dictionary:
 	var faces: Array = []
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
-	var tri := func(p0: Vector3, p1: Vector3, p2: Vector3, out: Vector3) -> void:
+	var tri := _tri_fn(st, faces)
+	for piece in p.pieces:
+		if piece.has("strip"):
+			_build_strip(piece, tri)
+		else:
+			_build_prism(piece, tri)
+	st.generate_normals()
+	return { "arrays": st.commit_to_arrays(), "faces": PackedVector3Array(faces) }
+
+
+## A triangle adder facing `out`, onto st (and its corners onto `faces`, if given).
+static func _tri_fn(st: SurfaceTool, faces = null) -> Callable:
+	return func(p0: Vector3, p1: Vector3, p2: Vector3, out: Vector3) -> void:
 		if (p1 - p0).cross(p2 - p0).dot(out) > 0.0:
 			var tmp := p1
 			p1 = p2
 			p2 = tmp
 		for q in [p0, p1, p2]:
 			st.add_vertex(q)
-			faces.append(q)
+			if faces != null:
+				faces.append(q)
+
+
+## A piece's prism: its walls from its bottom to its tops (leaning in, if it
+## leans), its top, and under a roof its ceiling.
+static func _build_prism(piece: Dictionary, tri: Callable) -> void:
+	var poly: PackedVector2Array = piece.poly
+	var n := poly.size()
+	if n < 3:
+		return
+	var y0 := float(piece.y0)
+	var tops: Array = piece.tops
+	var top_at := func(i: int) -> float: return float(tops[i] if tops.size() == n else tops[0])
+	var bots: Array = piece.get("bots", [])
+	var hide: Array = piece.get("hide", [])
+	var bot_at := func(i: int) -> float: return float(bots[i]) if bots.size() == n else y0
+	# The outline at height y: shrunk toward the lean's centre (leaning cliffs).
+	var ln: Dictionary = piece.get("lean", {})
+	var at_y := func(q: Vector2, yy: float) -> Vector2:
+		if ln.is_empty():
+			return q
+		var lc: Vector2 = ln.c
+		return lc + (q - lc) * (1.0 - float(ln.k) * (yy + float(ln.bury)))
+	for i in n:
+		if hide.size() == n and bool(hide[i]):
+			continue           # against another band of a tunnel's ceiling, or the wall
+		var j := (i + 1) % n
+		var a := poly[i]
+		var b := poly[j]
+		var out := _edge_out(poly, a, b)
+		var ya: float = bot_at.call(i)
+		var yb: float = bot_at.call(j)
+		var ab: Vector2 = at_y.call(a, ya)
+		var bb: Vector2 = at_y.call(b, yb)
+		var at_: Vector2 = at_y.call(a, top_at.call(i))
+		var bt: Vector2 = at_y.call(b, top_at.call(j))
+		var a0 := Vector3(ab.x, ya, ab.y)
+		var b0 := Vector3(bb.x, yb, bb.y)
+		var a1 := Vector3(at_.x, top_at.call(i), at_.y)
+		var b1 := Vector3(bt.x, top_at.call(j), bt.y)
+		tri.call(a0, b0, b1, out)
+		tri.call(a0, b1, a1, out)
+	var idx := Geometry2D.triangulate_polygon(poly)
+	for k in range(0, idx.size(), 3):
+		var t3: Array = []
+		for m in 3:
+			var yy: float = top_at.call(idx[k + m])
+			var q: Vector2 = at_y.call(poly[idx[k + m]], yy)
+			t3.append(Vector3(q.x, yy, q.y))
+		tri.call(t3[0], t3[1], t3[2], Vector3.UP)
+		if y0 > -0.5:      # a roof over a cave or a tunnel: its underside is the ceiling
+			var b3: Array = []
+			for m in 3:
+				var yb: float = bot_at.call(idx[k + m])
+				var q: Vector2 = at_y.call(poly[idx[k + m]], yb)
+				b3.append(Vector3(q.x, yb, q.y))
+			tri.call(b3[0], b3[1], b3[2], Vector3.DOWN)
+
+
+## The outward normal (flat, in 3D) of poly's edge a -> b.
+static func _edge_out(poly: PackedVector2Array, a: Vector2, b: Vector2) -> Vector3:
+	var e := b - a
+	var nrm := Vector2(e.y, -e.x).normalized()
+	if Geometry2D.is_point_in_polygon((a + b) * 0.5 + nrm * 0.05, poly):
+		nrm = -nrm
+	return Vector3(nrm.x, 0.0, nrm.y)
+
+
+# ---------------------------------------------------------- rugged (issue #952)
+
+## A version's rugged look: the shared `mountain.rugged` block with the version's
+## own `rugged` keys over it; {} (plain rock) when either is false or missing. The
+## mountain towns' peaks set it false (content/look/settlements.json).
+static func _rugged_cfg(v: Dictionary, cfg: Dictionary) -> Dictionary:
+	var base = cfg.get("rugged", null)
+	var own = v.get("rugged", {})
+	if not base is Dictionary or (base as Dictionary).is_empty() or own is bool and not own:
+		return {}
+	var out: Dictionary = (base as Dictionary).duplicate()
+	out.erase("note")
+	if own is Dictionary:
+		for k in own:
+			out[k] = own[k]
+	return out
+
+
+## The rugged rock: the plain rock with every piece that has a `rug` (the tiers,
+## the columns, the loose blocks, the crags) drawn by _rugged_prism instead. Ramps,
+## jump stairs, cave roofs and the tunnel's ceiling stay plain. Visual only.
+static func _rugged_arrays(p: Dictionary, rg: Dictionary) -> Array:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var tri := _tri_fn(st)
+	var noise := FastNoiseLite.new()
+	noise.seed = int(rg.get("seed", 7))
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.fractal_octaves = 3
+	noise.frequency = float(rg.get("gully_freq", 0.09))
 	for piece in p.pieces:
 		if piece.has("strip"):
 			_build_strip(piece, tri)
-			continue
-		var poly: PackedVector2Array = piece.poly
-		var n := poly.size()
-		if n < 3:
-			continue
-		var y0 := float(piece.y0)
-		var tops: Array = piece.tops
-		var top_at := func(i: int) -> float: return float(tops[i] if tops.size() == n else tops[0])
-		var bots: Array = piece.get("bots", [])
-		var hide: Array = piece.get("hide", [])
-		var bot_at := func(i: int) -> float: return float(bots[i]) if bots.size() == n else y0
-		# The outline at height y: shrunk toward the lean's centre (leaning cliffs).
-		var ln: Dictionary = piece.get("lean", {})
-		var at_y := func(q: Vector2, yy: float) -> Vector2:
-			if ln.is_empty():
-				return q
-			var lc: Vector2 = ln.c
-			return lc + (q - lc) * (1.0 - float(ln.k) * (yy + float(ln.bury)))
-		for i in n:
-			if hide.size() == n and bool(hide[i]):
-				continue           # against another band of a tunnel's ceiling, or the wall
-			var j := (i + 1) % n
-			var a := poly[i]
-			var b := poly[j]
-			var e := b - a
-			var nrm := Vector2(e.y, -e.x).normalized()
-			if Geometry2D.is_point_in_polygon((a + b) * 0.5 + nrm * 0.05, poly):
-				nrm = -nrm
-			var out := Vector3(nrm.x, 0.0, nrm.y)
-			var ya: float = bot_at.call(i)
-			var yb: float = bot_at.call(j)
-			var ab: Vector2 = at_y.call(a, ya)
-			var bb: Vector2 = at_y.call(b, yb)
-			var at_: Vector2 = at_y.call(a, top_at.call(i))
-			var bt: Vector2 = at_y.call(b, top_at.call(j))
-			var a0 := Vector3(ab.x, ya, ab.y)
-			var b0 := Vector3(bb.x, yb, bb.y)
-			var a1 := Vector3(at_.x, top_at.call(i), at_.y)
-			var b1 := Vector3(bt.x, top_at.call(j), bt.y)
-			tri.call(a0, b0, b1, out)
-			tri.call(a0, b1, a1, out)
-		var idx := Geometry2D.triangulate_polygon(poly)
-		for k in range(0, idx.size(), 3):
-			var t3: Array = []
-			for m in 3:
-				var yy: float = top_at.call(idx[k + m])
-				var q: Vector2 = at_y.call(poly[idx[k + m]], yy)
-				t3.append(Vector3(q.x, yy, q.y))
-			tri.call(t3[0], t3[1], t3[2], Vector3.UP)
-			if y0 > -0.5:      # a roof over a cave or a tunnel: its underside is the ceiling
-				var b3: Array = []
-				for m in 3:
-					var yb: float = bot_at.call(idx[k + m])
-					var q: Vector2 = at_y.call(poly[idx[k + m]], yb)
-					b3.append(Vector3(q.x, yb, q.y))
-				tri.call(b3[0], b3[1], b3[2], Vector3.DOWN)
+		elif piece.has("rug"):
+			_rugged_prism(piece, tri, noise, rg)
+		else:
+			_build_prism(piece, tri)
 	st.generate_normals()
-	return { "arrays": st.commit_to_arrays(), "faces": PackedVector3Array(faces) }
+	return st.commit_to_arrays()
+
+
+## A piece drawn as rugged rock. Its outline is cut every `cell_w` m round and
+## its wall every `cell_h` m up from where it shows (rug.vis: just under the shelf
+## below, or the buried foot), and every point is pulled in toward the piece's
+## middle where a gully runs (noise stretched up the wall): foot_in at the foot,
+## wall_in mid-wall, and at the rim lip_in plus `notch`. The rim is chamfered: it
+## drops by lip_drop (most where a gully cuts it), and the flat top starts
+## lip_pull further in. Rock only ever moves
+## in from the plain surface, never out, so nothing new stands over a shelf, a
+## ramp or a road. On a tier the pull fades to nothing along its ways up (their
+## `smooth` arcs) and on cuts well inside its foot (the tunnel, the caves), so the
+## ramps, stairs and cut walls meet the rock as before. A piece whose pulled top
+## will not triangulate is drawn plain.
+static func _rugged_prism(piece: Dictionary, tri: Callable, noise: FastNoiseLite, rg: Dictionary) -> void:
+	var poly: PackedVector2Array = piece.poly
+	var n := poly.size()
+	var tops: Array = piece.tops
+	if n < 3 or tops.size() != 1:
+		_build_prism(piece, tri)
+		return
+	var rug: Dictionary = piece.rug
+	var y0 := float(piece.y0)
+	var top := float(tops[0])
+	var vis := clampf(float(rug.vis), y0, top - 0.3)
+	var c: Vector2 = rug.c
+	var t = rug.get("tier", null)
+	var ln: Dictionary = piece.get("lean", {})
+	var cell_w := float(rg.get("cell_w", 4.0))
+	var cell_h := float(rg.get("cell_h", 3.5))
+	# How far rock may come in here: all of it on a tier, less on a small piece.
+	var scale := 1.0 if t != null else clampf(float(rug.get("size", 3.0)) / 4.0, 0.25, 1.0)
+	var wall_in := float(rg.get("wall_in", 3.0)) * scale
+	var foot_in := float(rg.get("foot_in", 0.3)) * scale
+	var notch := float(rg.get("notch", 1.2)) * scale
+	var lip_in := float(rg.get("lip_in", 0.5)) * scale
+	var pull := minf(float(rg.get("lip_pull", 1.2)), float(rug.get("size", 99.0)) * 0.3)
+	var drop_rg: Array = rg.get("lip_drop", [0.2, 1.8])
+	var shown := top - vis
+	var lip_h := minf(float(rg.get("lip_h", 2.0)), shown * 0.6)
+	var drop_hi := minf(float(drop_rg[1]), lip_h * 0.75)
+	var drop_lo := minf(float(drop_rg[0]), drop_hi)
+	var stretch := float(rg.get("stretch", 0.3))
+	# The ring: the outline cut every cell_w m, each point's parent edge's normal
+	# (for the faces' way out) and its weight (how much of the pull it takes).
+	var ring := PackedVector2Array()
+	var outs: Array = []
+	var w := PackedFloat32Array()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var m := maxi(1, ceili(a.distance_to(b) / cell_w))
+		var o := _edge_out(poly, a, b)
+		for s in m:
+			var q := a.lerp(b, float(s) / float(m))
+			ring.append(q)
+			outs.append(o)
+			w.append(_rug_weight(q, c, t))
+	var rn := ring.size()
+	var lean_at := func(q: Vector2, yy: float) -> Vector2:
+		if ln.is_empty():
+			return q
+		var lc: Vector2 = ln.c
+		return lc + (q - lc) * (1.0 - float(ln.k) * (yy + float(ln.bury)))
+	# A point of the wall at height yy pulled in by `d` toward the middle.
+	var at := func(i: int, yy: float, d: float) -> Vector3:
+		var q: Vector2 = lean_at.call(ring[i], yy)
+		var dir := q - c
+		var len := dir.length()
+		if len > 0.01:
+			q -= dir / len * minf(d, len * 0.5)
+		return Vector3(q.x, yy, q.y)
+	# The wall's levels: cell_h bands from where it shows to the lip (nothing
+	# under `vis`: that is inside the tier below, and the collider is the plain rock).
+	var levels: Array = []
+	var lip_y := top - lip_h
+	var rows := maxi(1, ceili((lip_y - vis) / cell_h))
+	for r in rows + 1:
+		levels.append(lerpf(vis, lip_y, float(r) / float(rows)))
+	# A gully's depth here (0..1): the noise runs slower up the wall than round it,
+	# so gullies run down the cliff, and they cut down through the rim too.
+	var gully := func(i: int, yy: float) -> float:
+		return smoothstep(0.3, 0.85, 0.5 + 0.9 * noise.get_noise_3d(ring[i].x, yy * stretch, ring[i].y))
+	# Each level's points: a little in at the foot, a gully's full bite mid-wall,
+	# and toward the rim as far in as the rim is.
+	var grid: Array = []
+	for yy in levels:
+		var pts := PackedVector3Array()
+		pts.resize(rn)
+		var u := clampf((float(yy) - vis) / shown, 0.0, 1.0)
+		for i in rn:
+			var g: float = gully.call(i, float(yy))
+			var d := foot_in * g + wall_in * g * sin(PI * u) + (lip_in + notch * g) * u * u
+			pts[i] = at.call(i, float(yy), w[i] * d)
+		grid.append(pts)
+	# The rim (dropped and in, most where a gully cuts it) and the top's edge (at
+	# the top, lip_pull further in).
+	var rim := PackedVector3Array()
+	var inner := PackedVector3Array()
+	var inner2 := PackedVector2Array()
+	rim.resize(rn)
+	inner.resize(rn)
+	for i in rn:
+		var g: float = gully.call(i, top)
+		var drop := w[i] * lerpf(drop_lo, drop_hi, g)
+		var d_rim := w[i] * (lip_in + notch * g)
+		rim[i] = at.call(i, top - drop, d_rim)
+		inner[i] = at.call(i, top, d_rim + w[i] * pull)
+		inner2.append(Vector2(inner[i].x, inner[i].z))
+	var idx := Geometry2D.triangulate_polygon(inner2)
+	if idx.is_empty():
+		_build_prism(piece, tri)
+		return
+	grid.append(rim)
+	grid.append(inner)
+	for L in grid.size() - 1:
+		var lo: PackedVector3Array = grid[L]
+		var hi: PackedVector3Array = grid[L + 1]
+		var cap := L == grid.size() - 2
+		for i in rn:
+			var j := (i + 1) % rn
+			var out: Vector3 = outs[i]
+			if cap:
+				out = out + Vector3.UP
+			tri.call(lo[i], lo[j], hi[j], out)
+			tri.call(lo[i], hi[j], hi[i], out)
+	for k in range(0, idx.size(), 3):
+		tri.call(inner[idx[k]], inner[idx[k + 1]], inner[idx[k + 2]], Vector3.UP)
+
+
+## How much of the rugged pull a point of a piece's outline takes (0..1). On a
+## tier: none along its ways up (fading back in over 0.1 rad) and none on a cut
+## more than 5 to 8 m inside its round foot (the tunnel's walls, a cave's slot).
+static func _rug_weight(q: Vector2, c: Vector2, t) -> float:
+	if t == null:
+		return 1.0
+	var rel := q - c
+	var a := rel.angle()
+	var w := 1.0
+	for arc in t.get("smooth", []):
+		var d := absf(wrapf(a - float(arc[0]), -PI, PI))
+		w = minf(w, smoothstep(float(arc[1]) + 0.02, float(arc[1]) + 0.12, d))
+	var inside := wall(t, a, -float(t.bury)) - rel.length()
+	return w * (1.0 - smoothstep(5.0, 8.0, inside))
 
 
 const TOP_CELL := 4.0         ## top_surface()'s grid, metres a cell
