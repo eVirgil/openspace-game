@@ -40,6 +40,30 @@ func update(dt: float, id: int, facing: Vector3, to_target: Vector3) -> void:
 		progress = maxf(0.0, progress - dt * 2.0)
 
 
+## Which of `cands` ({ id, pos }) the seekers lock on, seen from `from` looking along
+## `fwd`: the one held now (`held`) while it stays in the cone and range, else the
+## one nearest the nose inside them, else `fallback` (the lock bleeds off on it as
+## it always has). LAN: a friend's ship is a candidate beside the fight's target, so
+## it takes the lock only when you put your nose on it.
+static func pick(held: int, from: Vector3, fwd: Vector3, cands: Array, cone: float, reach: float,
+		fallback := -1) -> int:
+	var best := fallback
+	var best_ang := INF
+	for c in cands:
+		var to: Vector3 = (c.pos as Vector3) - from
+		if to.length() > reach:
+			continue
+		var ang := LeadSolver.angle_deg(fwd, to)
+		if ang > cone:
+			continue
+		if int(c.id) == held:
+			return held
+		if ang < best_ang:
+			best_ang = ang
+			best = int(c.id)
+	return best
+
+
 func is_locked() -> bool:
 	return target_id >= 0 and progress >= lock_time
 
