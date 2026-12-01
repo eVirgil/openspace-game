@@ -65,6 +65,7 @@
     "keeper": { "shape": "person", "role": "maker" },
     "spot": { "shape": "ring", "color": "#f2e2b0" },
     "system": { "shape": "sun", "color": "#ffd88a" },
+    "galaxy": { "shape": "sun", "color": "#a9c2ff" },
     "planet": { "shape": "planet", "color": "#7fb0d8" },
     "cruiser": { "shape": "cruiser", "color": "#e0573a" },
     "station": { "shape": "station", "color": "#9fd0e8" },

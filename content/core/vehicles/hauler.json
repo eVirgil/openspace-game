@@ -38,7 +38,8 @@
   "shop_groups": ["paint", "performance", "race", "lifter"],
   "scrap_base": 75,
   "seats": {
-    "driver": [-0.5, -0.1, -2.4]
+    "driver": [-0.5, -0.1, -2.4],
+    "rider": [0.5, -0.1, -2.4]
   },
   "look": {
     "length": 7.1,

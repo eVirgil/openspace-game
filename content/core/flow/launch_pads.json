@@ -72,7 +72,7 @@
     "warp_in_fight": "Break off the fight before you warp.",
     "warp_hold": "Warp drive spinning up...  hold [K]",
     "warp_pick_title": "WARP: pick a star",
-    "warp_pick_hint": "[1-9] or [Enter] to jump   [Esc] stay",
+    "warp_pick_hint": "Click a star, or [Arrows] and [Enter], to jump   [Esc] stay",
     "warp_pick_none": "No other star in reach.",
     "warp_going": "Warping to the %s...",
     "warp_arrived": "%s. %s ahead.",

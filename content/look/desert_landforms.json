@@ -167,6 +167,22 @@
     "pad": {
       "margin_m": 30.0,
       "blend_m": 50.0
+    },
+    "rugged": {
+      "note": "Issue #952: the rugged look, drawn only (the collider, the ship's ground and the ways up are the plain rock). Rock is pulled IN from the plain surface by noise, never out. cell_w / cell_h: metres a facet round and up; foot_in / wall_in / notch: how far a gully bites in at a wall's foot, mid-wall and at its rim; stretch: how much slower the noise runs up the wall than round it (gullies); lip_in, lip_drop [least, most], lip_h: the rim's chamfer (in, down where no gully to where one cuts it, over how tall); lip_pull: the flat top starts this far further in; far_m: past this the plain mesh is drawn instead (no fade). A version opts out with \"rugged\": false.",
+      "cell_w": 5.0,
+      "cell_h": 3.0,
+      "foot_in": 0.3,
+      "wall_in": 4.0,
+      "notch": 1.2,
+      "stretch": 0.3,
+      "gully_freq": 0.09,
+      "lip_in": 0.5,
+      "lip_drop": [0.2, 1.8],
+      "lip_h": 2.0,
+      "lip_pull": 1.0,
+      "far_m": 600.0,
+      "seed": 7
     }
   },
   "spire_profile": [

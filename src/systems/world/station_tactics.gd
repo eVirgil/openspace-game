@@ -124,11 +124,9 @@ func route_local(from: Vector3, to: Vector3) -> Vector3:
 	var b := where(to)
 	var rw := ring_r()
 	# Not on this floor (another floor, the other tower, the bay, outside): the
-	# walkway here, the side facing it, is as far as we go.
+	# walkway here, the side facing it, is as far as we go (reach_local).
 	if not _same_floor(a, b) or str(b.kind) in ["gap", "shut"]:
-		var c: Vector2 = a.c
-		var toward := atan2(to.z - c.y, to.x - c.x) if str(b.kind) != "shut" else float(b.a)
-		to = polar(a, toward, rw)
+		to = reach_local(from, to)
 		b = where(to)
 	var door_in := n("door_in_m", 0.8)
 	match k:
@@ -158,6 +156,31 @@ func route_local(from: Vector3, to: Vector3) -> Vector3:
 	if str(b.kind) == "walk" and absf(d) <= step:
 		return to
 	return polar(a, float(a.a) + signf(d) * minf(absf(d), step), rw)
+
+
+## Where a body at `from` can actually get to on the way to `to` (both in the
+## station's frame): `to` itself, or, for a point it can not walk to (another
+## floor, the open middle, a shut room, off the station), the walkway here on
+## the side facing it, where route_local stops. A guard told to search a spot
+## over the open middle walks to the rail facing it and looks from there,
+## instead of standing at the rail for good waiting to get there.
+func reach_local(from: Vector3, to: Vector3) -> Vector3:
+	var a := where(from)
+	if str(a.kind) in ["none", "gap"]:
+		return to
+	var b := where(to)
+	if _same_floor(a, b) and not (str(b.kind) in ["gap", "shut"]):
+		return to
+	var c: Vector2 = a.c
+	var toward := atan2(to.z - c.y, to.x - c.x) if str(b.kind) != "shut" else float(b.a)
+	return polar(a, toward, ring_r())
+
+
+## reach_local for a body in the world (`to` itself when INF or off the station).
+func reach(g: Node3D, to: Vector3) -> Vector3:
+	if to == Vector3.INF or station == null:
+		return to
+	return station.to_world(reach_local(station.to_local_point(g.global_position), station.to_local_point(to)))
 
 
 ## route_local for a body in the world: its next point, in the world (`to` itself
@@ -203,19 +226,25 @@ func around(from: Vector3, next: Vector3) -> Vector3:
 	var b := Vector2(b3.x, b3.z)
 	var grow := n("body_r", 0.45)
 	var hit: Array = []
+	var hit_test: Array = []
 	var best_t := INF
 	for box in bx:
 		if float(box.max[1]) - float(box.min[1]) < 0.3 or float(box.min[1]) > 1.2:
 			continue                                   # a mat, a shelf overhead: walked over or under
 		var r := [float(box.min[0]) - grow, float(box.min[2]) - grow, float(box.max[0]) + grow, float(box.max[2]) + grow]
+		# #978: brushing it already (pressed against a bunk, a crate): only the
+		# box itself counts, so a goal on its far side still goes round it, not
+		# into it until the body's own unsticking backs it off.
+		var test := r
 		if a.x > r[0] and a.x < r[2] and a.y > r[1] and a.y < r[3]:
-			continue                                   # brushing it already: walk on (the body's own unsticking)
-		if not CoverPicker.segment_hits_rect(a, b, r):
+			test = [float(box.min[0]), float(box.min[2]), float(box.max[0]), float(box.max[2])]
+		if not CoverPicker.segment_hits_rect(a, b, test):
 			continue
-		var t := _entry(a, b, r)
+		var t := _entry(a, b, test)
 		if t < best_t:
 			best_t = t
 			hit = r
+			hit_test = test
 	if hit.is_empty():
 		return next
 	var m := 0.2
@@ -226,7 +255,7 @@ func around(from: Vector3, next: Vector3) -> Vector3:
 		var c: Vector2 = corners[i]
 		if not _inside(w, Vector3(c.x, 0, c.y)):
 			continue
-		if CoverPicker.segment_hits_rect(a, c, hit):
+		if CoverPicker.segment_hits_rect(a, c, hit_test):
 			continue
 		var l := a.distance_to(c) + c.distance_to(b)
 		if l < best_len:

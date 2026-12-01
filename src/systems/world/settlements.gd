@@ -608,6 +608,9 @@ func _dress(s: Dictionary) -> void:
 		if lk == "shrine":
 			_shrine(kit, mats, pal, c, size, float(b.min[1]))
 			continue
+		if lk == "well":
+			_well(kit, mats, pal, c, size, float(b.min[1]))
+			continue
 		if lk != "" and kit.build(b):
 			continue
 		kit._xf = Transform3D.IDENTITY
@@ -620,10 +623,31 @@ func _dress(s: Dictionary) -> void:
 			_:
 				kit.part(kit.box(size.x, size.y, size.z), wall, c)
 	market.dress(root, stalls, backs, trades)
+	var clutter: Dictionary = cfg.get("clutter", {})
+	if TownClutter.wanted(clutter):                 # issue #944: doorsteps, goods, washing, stall signs
+		kit._xf = Transform3D.IDENTITY
+		TownClutter.new(kit, clutter, NameEngine.fnv(str(s.id)) % 100000).dress(s.lay.boxes, s.lay.markers)
 	_fire(s, kit, mats, pal)
 	_cantina_glow(s, kit, mats)
 	kit.flush_merged(root, Transform3D.IDENTITY)
 	_draw_range(root)
+
+
+## Issue #944: a village well: a round stone kerb, two posts and a beam over it
+## with a rope and a bucket. The layout's box (look "well") is its collider.
+func _well(kit, mats: LookMaterials, pal: Dictionary, c: Vector3, size: Vector3, y0: float) -> void:
+	kit._xf = Transform3D.IDENTITY
+	var stone := mats.flat(Color("#6f655b"), 0.95)
+	var trim := mats.flat(Color(str(pal.get("trim", "#8a6a44"))), 0.8)
+	var r := minf(size.x, size.z) * 0.5
+	var base := Vector3(c.x, y0, c.z)
+	kit.part(kit.ring(r - 0.25, r, 0.0, size.y), stone, base)
+	kit.part(kit.cyl(r - 0.25, r - 0.25, 0.05, 16), mats.flat(Color("#1c2226"), 0.2), base + Vector3(0, size.y - 0.3, 0))
+	for sx in [-1.0, 1.0]:
+		kit.part(kit.box(0.14, 2.2, 0.14), trim, base + Vector3(sx * (r - 0.1), 1.1, 0))
+	kit.part(kit.box(2.0 * r + 0.1, 0.14, 0.14), trim, base + Vector3(0, 2.15, 0))
+	kit.part(kit.box(0.02, 0.9, 0.02), trim, base + Vector3(0, 1.65, 0))
+	kit.part(kit.cyl(0.14, 0.11, 0.24, 8), kit.crate_woods[0], base + Vector3(0, 1.1, 0))
 
 
 ## A low stone plinth with a stone on it and two candles: the ledges' shrines.

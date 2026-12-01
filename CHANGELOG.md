@@ -21,6 +21,64 @@ Plain English, newest on top. One entry per milestone.
   look rugged and points you to the merchant, and the optional quest "Get new
   clothes" ends with the first outfit you buy.
 
+## Station guards stop standing frozen on the alarm (2026-12-01)
+
+- **They search where they can get to.** On the alarm, the station's troopers
+  no longer pick search spots over the open middle, in a locked room or on
+  another floor and then stand at the rail for the rest of the fight. They look
+  from the rail facing that spot and move on.
+- **They give up cover they can't reach.** A trooper that gets no nearer to its
+  cover spot for 2 s crouches right there if it is close (pressed against the
+  bunk it was making for), or else picks another spot (or fights in the open),
+  and never goes back to one it gave up on in the same fight. Pressed against
+  furniture, it walks round it instead of into it.
+- **Each fight starts fresh.** Cover from the last fight no longer sends a
+  trooper back to a spot facing the wrong way.
+
+## Heists with a partner: he rides along, calls the waves, and a getaway chase (2026-11-29)
+
+- **Your crew partner rides with you.** Climb on a speeder with a free seat and
+  he climbs on too ("Nice ride, comrade."). Step off and he steps off on the
+  other side. The Sand-boxer now seats four, and the racer and the box truck
+  have a rider seat.
+- **He calls the waves.** "Here they come!" when the breach starts, instead of
+  a line on screen. The screen only says it if he is down.
+- **A third wave, by speeder.** With 30 seconds left on the breach, a speeder
+  of the side you are robbing races in with four of them aboard, stops at the
+  outpost door, and they all jump off to fight. Your partner calls it in and
+  throws a grenade at it as it gets close. Sometimes it hits.
+- **The getaway is a chase.** Ride off with the vault open and a speeder of
+  theirs comes after you: it rams you, sits on your tail and shoots (badly),
+  passes, drops back and does it again. Boost away and they give up. Get off and
+  they pull up and fight you on foot, and their speeder is yours to ride away.
+- **The story's first heist stays close.** If the locals already hold the broken
+  ridge, it goes to the nearest outpost the Remnant still hold, never the dry
+  wash and never one 8 km out.
+- **The crew's lines are voiced**, so they play without an AI voice key.
+
+## Player jackets in every colour (2026-11-29)
+
+- **The player's torso colours now change the jacket and shirt.** Before, they
+  only changed the trousers and hat band (on other pieces), so every torso
+  colour looked the same. Now rust is a red-brown leather jacket, sand a tan
+  one, olive a field green, dusk a navy jacket over an amber shirt, and black a
+  black jacket over an oxblood shirt.
+- **Two new colours:** ivory (a pale jacket over a charcoal shirt, charcoal
+  trousers) and teal (a deep teal jacket).
+- Gloves, holster and trousers stay as they were, so the torso, trousers and
+  head can still be mixed. Town folk who wear the player's coat get the new
+  colours too.
+
+## Seekers lock on friends' ships (2026-11-29)
+
+- **LAN: your ship's seekers lock on another player's ship**, in the town's sky
+  and out in space, while friendly fire is on and they fly. Put the nose on it
+  and hold: the lock ring fills round their box as it does round an enemy's, and
+  a locked seeker homes on them. It takes the lock from the interceptor or the
+  fight's target only while their ship is nearer the nose.
+- **They see it coming:** in their game your seeker homes on their ship and
+  their seeker warning goes off (in a space fight too).
+
 ## Explosions: smoke at half hull, no more flips (2026-11-29)
 
 - **Hurt ships and speeders smoke.** From half hull down a trail of smoke

@@ -22,6 +22,10 @@
    {
     "name": "Ilka Vell",
     "key": "npc:station_owner"
+   },
+   {
+    "name": "Skrugs",
+    "key": "npc:skrugs"
    }
   ]
  },

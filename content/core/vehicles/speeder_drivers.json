@@ -44,6 +44,21 @@
     "pro": { "steer_gain": 3.5, "brake_time": 0.8, "corner_slow": 0.55, "min_corner": 0.5, "boost": 1.0, "wander_m": 0.25, "fire_cone_deg": 10.0, "look_ahead_s": 0.75, "avoid_margin": 2.5, "track_corner_m": 5.0 },
     "chaser": { "boost": 0.85, "hold_range": 22.0, "lead_s": 1.2, "fire_cone_deg": 8.0 },
     "runner": { "boost": 0.9, "wander_m": 3.0 },
+    "getaway": {
+      "note": "Issue #883: the heist's getaway chaser (SpeederBrain HARASS): ram, tail and fire, pass, drop back. Bad shots: a wide cone and the speeder's aim_error_deg.",
+      "boost": 0.9,
+      "ram_m": 3.5,
+      "ram_max_s": 9.0,
+      "tail_m": 14.0,
+      "tail_s": 4.0,
+      "pass_m": 25.0,
+      "phase_max_s": 14.0,
+      "close_m": 60.0,
+      "fire_cone_deg": 14.0,
+      "aim_error_deg": 6.0,
+      "ram_slow": 0.55,
+      "ram_damage": 8.0
+    },
     "valet": { "wander_m": 0.0, "boost": 0.8 }
   }
 }
