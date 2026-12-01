@@ -85,6 +85,8 @@ static var _items: Dictionary = {}         ## item id -> its content/core/items 
 
 const MAX_EVENTS := 12
 const DROP_NEAR := 15.0                    ## issue #251: the pointer lands at most this far from a drop (m)
+const HOME_TOWN := "port_town"             ## issue #939: the home port's town id (current_town_id at home)
+const HERE_KINDS := ["bounty", "supply"]  ## issue #939: jobs made where they are offered, on the planet's own outposts
 const DROPS_SOLD := "drops_sold:"            ## + a drop job id: how many of its drops reached the fence
 
 
@@ -527,7 +529,9 @@ static func job(id: String) -> Dictionary:
 
 ## Jobs the cantina owner can offer at this trust tier, not yet taken.
 ##
-## A smuggling job belongs to its town: the port's drop is offered at the port,
+## Issue #939: one gate first, for every kind of job: a job is offered only in the
+## town it belongs to (job_town), so a new kind of job is local without a filter of
+## its own. A smuggling job belongs to its town: the port's drop is offered at the port,
 ## each moon's on that moon, the space station's on the station. A contract is
 ## on this planet's own outposts (local_outposts): off the home planet it is
 ## always on the board, without waiting on the port's story, and a planet with
@@ -539,15 +543,15 @@ static func open_jobs(tier: String) -> Array:
 	for j in board():
 		if jobs_taken.has(str(j.id)):
 			continue
+		if job_town(j) != here:
+			continue                       # issue #939: every job is the town's it belongs to, whatever its kind
 		var kind := str(j.get("kind", ""))
-		if kind == "" and away:
-			continue                       # the plain jobs are the port's (its range, its pad, its droid merchant)
 		if not career_open(j):
 			continue                       # issue #901: a career's rung opens once the one below is done
-		if kind == "smuggle" and (not smuggle_ready() or offered_at(j) != here):
+		if kind == "smuggle" and not smuggle_ready():
 			continue
 		if kind == "bounty" and j.has("outposts"):
-			if not (bounty_ready() and offered_at(j) == here):
+			if not bounty_ready():
 				continue                   # issue #901: a career's hit, on its own outposts, from its own town
 		elif kind == "bounty" and not (bounty_ready() and not local_outposts().is_empty() and (away or Story.bounties_open()) \
 				and not career_town(here)):
@@ -578,6 +582,22 @@ static func open_jobs(tier: String) -> Array:
 ## "location".
 static func offered_at(j: Dictionary) -> String:
 	return str(j.get("offer_at", j.get("location", "")))
+
+
+## Issue #939: the town job `j` belongs to. Its offer_at or location (offered_at);
+## a field job's planet's town; a job made wherever it is offered (HERE_KINDS: the
+## contract and the supply run, always on the planet's own outposts) the town you
+## stand in; any other job with no town of its own, the home port's (its range, its
+## pad, its general, its droid merchant).
+## `here`: the town to read "where it is offered" as (the town you stand in).
+static func job_town(j: Dictionary, here: String = "") -> String:
+	if j.has("offer_at") or j.has("location"):
+		return offered_at(j)
+	if j.has("planet"):
+		return str(PlanetGen.build(str(j.planet)).get("town_id", ""))
+	if HERE_KINDS.has(str(j.get("kind", ""))):
+		return here if here != "" else current_town_id()
+	return HOME_TOWN
 
 
 ## The town whose fence buys drop or job `d`'s goods: its "sell_at" (issue #901),

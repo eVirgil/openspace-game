@@ -28,6 +28,47 @@ static func is_station(planet: Dictionary) -> bool:
 	return (planet.get("cfg", {}) as Dictionary).has("station_town") or str(planet.get("town", {}).get("kind", "")) == "station"
 
 
+## True for a town of domes round a landing pit (the moons'), where the club fills
+## the main dome; the others are walled towns with a cantina on the street.
+static func is_domed(planet: Dictionary) -> bool:
+	var st = planet.get("town", {}).get("station", {})
+	return st is Dictionary and (st as Dictionary).has("domes")
+
+
+## Issue #939: the kinds of work her board has in her own town (WorldState.job_town),
+## in the board's order: the smuggling run of her town, a contract where her
+## planet has Remnant outposts of its own and no fixer works the town (a career's
+## town), the supply run where her front runs its own clock, the field's jobs.
+## What her card says she gives, so she never talks up work that is not there.
+static func work_kinds(planet: Dictionary) -> Array:
+	var pid := str(planet.get("id", ""))
+	var town := str(planet.get("town_id", ""))
+	var front := Territory.front_for_planet(pid)
+	var own_outposts := front != Territory.HOME and not Territory.outposts(front).is_empty()
+	var out: Array = []
+	for j in WorldState.board():
+		var kind := str(j.get("kind", ""))
+		if out.has(kind) or WorldState.job_town(j, town) != town or not _gives(j):
+			continue
+		var ok := false
+		match kind:
+			"smuggle", "field":
+				ok = true
+			"bounty":
+				ok = not j.has("outposts") and own_outposts and not WorldState.career_town(town)
+			"supply":
+				ok = own_outposts and Territory.clocked_by_barracks(front)
+		if ok:
+			out.append(kind)
+	return out
+
+
+## Oda's jobs (the board's default giver), as each planet's Oda gives them.
+static func _gives(j: Dictionary) -> bool:
+	var g = j.get("giver", "cantina_owner")
+	return (g if g is Array else [g]).has("cantina_owner")
+
+
 ## Her card, ready for NpcBrain.
 static func card(planet: Dictionary, book: NameBook = null) -> Dictionary:
 	var b := book if book != null else WorldState.names
@@ -36,6 +77,8 @@ static func card(planet: Dictionary, book: NameBook = null) -> Dictionary:
 	# own words: what she runs, the landmarks, the work. Laid over the moons'.
 	if is_station(planet):
 		cfg.merge(cfg.get("station", {}), true)
+	elif not is_domed(planet):
+		cfg.merge(cfg.get("walled", {}), true)     # issue #939: a walled town's cantina, not a club dome
 	var c := TownGen._read(TEMPLATE).duplicate(true)
 	var pid := str(planet.get("id", "planet"))
 	var first := str(cfg.get("first_name", "Oda"))
@@ -53,6 +96,17 @@ static func card(planet: Dictionary, book: NameBook = null) -> Dictionary:
 	ctx["kind_note"] = str(cfg.get("kind_notes", {}).get(str(ctx.kind), ""))
 	if str(ctx.town) == "":
 		ctx.town = "the town"
+	# Issue #939: the work she talks up is the work on her board, and no other.
+	var kinds := work_kinds(planet)
+	var words: Dictionary = cfg.get("work", {})
+	var key := "_career" if kinds.is_empty() and WorldState.career_town(str(planet.get("town_id", ""))) else ("_none" if kinds.is_empty() else "")
+	var says: Array = kinds.map(func(k): return fill(str(words.get(k, {}).get("say", k)), ctx))
+	var offers: Array = kinds.map(func(k): return str(words.get(k, {}).get("offer", k)))
+	var wctx := ctx.duplicate()
+	wctx["work"] = _join(says, "and")
+	wctx["work_offer"] = _join(offers, "or")
+	ctx["work_line"] = fill(str(cfg.get("work_line" + key, "")), wctx)
+	ctx["work_rule"] = fill(str(cfg.get("work_rule" + key, "")), wctx)
 	c["id"] = card_id(pid)
 	c["voice_role"] = "planet_owner"   # issue #164: a woman's voice of her own, by planet
 	c["name"] = full
@@ -98,6 +152,13 @@ static func surname_for(planet_id: String, book: NameBook, kind: String = "perso
 	var n := book.name_for(kind, "surname:" + card_id(planet_id))
 	var words := n.replace("\"", "").split(" ", false)
 	return words[words.size() - 1] if words.size() > 0 else "Vell"
+
+
+## "a, b and c".
+static func _join(parts: Array, last: String) -> String:
+	if parts.size() <= 1:
+		return "".join(parts)
+	return ", ".join(parts.slice(0, parts.size() - 1)) + " " + last + " " + str(parts[-1])
 
 
 static func fill(text: String, ctx: Dictionary) -> String:

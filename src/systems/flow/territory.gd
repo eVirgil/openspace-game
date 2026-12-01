@@ -754,13 +754,15 @@ static func can_deliver(id: String) -> bool:
 ## pointed at, else the one shortest on time, or "".
 static func supply_target() -> String:
 	var best := ""
-	for id in Story.OUTPOSTS:
-		if short(str(id)) and bool(WorldState.quests.get(quest_id(str(id)), {}).get("waypoint", false)):
-			return str(id)
 	# Issue #886: each cantina sends you to its own planet's outposts: the station
-	# city's to the belt's skimmers, the port's Oda to the desert's.
+	# city's to the belt's skimmers, the port's Oda to the desert's. Issue #939: the
+	# outpost your quest points at too (a desert outpost's resupply quest pinned on
+	# the belt is not the station city's run).
 	var f := here()
 	var pool: Array = outposts(f) if clocked_by_barracks(f) else Story.OUTPOSTS
+	for id in pool:
+		if short(str(id)) and bool(WorldState.quests.get(quest_id(str(id)), {}).get("waypoint", false)):
+			return str(id)
 	for id in pool:
 		if short(str(id)) and (best == "" or hold_left(str(id)) < hold_left(best)):
 			best = str(id)
