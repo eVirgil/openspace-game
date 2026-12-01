@@ -37,6 +37,7 @@ extends RefCounted
 ## The crew (a crew member and a borrowed assassin droid) are HeistCrew's.
 ## Numbers and lines: content/core/story/heist.json.
 
+const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const PATH := "res://content/core/story/heist.json"
 const LOCALS_JOB := "j_heist"
 const REMNANT_JOB := "j_general_heist"
@@ -87,6 +88,44 @@ static func stay_m() -> float:
 ## The wave the outpost sends when the hack starts: { count, dist, arc_deg, soldier }.
 static func wave_cfg() -> Dictionary:
 	return hack_cfg().get("wave", {})
+
+
+## Issue #883: wave 3, the speeder: { at_left_s, dist, count, park_m, skill, paint }.
+static func speeder_wave_cfg() -> Dictionary:
+	return hack_cfg().get("speeder_wave", {})
+
+
+## Issue #883: the crew partner's grenade at a speeder wave.
+static func grenade_cfg() -> Dictionary:
+	return cfg().get("grenade", {})
+
+
+## Issue #883: the getaway chase.
+static func getaway_cfg() -> Dictionary:
+	return cfg().get("getaway", {})
+
+
+## Issue #883: wave 3 was sent on this run. True the first time (send it), false
+## after, across reloads (the heist record's "speeder_waved", like "waved").
+static func take_speeder_wave() -> bool:
+	return _take_once("speeder_waved")
+
+
+## Issue #883: the getaway chase ran on this run ("chased"), once a heist.
+static func take_chase() -> bool:
+	return _take_once("chased")
+
+
+static func chased() -> bool:
+	return on() and int(WorldState.heist.get("chased", -1)) == int(WorldState.heist.get("run", 0))
+
+
+static func _take_once(key: String) -> bool:
+	var run := int(WorldState.heist.get("run", 0))
+	if not on() or int(WorldState.heist.get(key, -1)) == run:
+		return false
+	WorldState.heist[key] = run
+	return true
 
 
 ## Who sends the wave: the side being robbed (the Remnant on the locals' heist,
@@ -217,12 +256,41 @@ static func targets(j: Dictionary) -> Array:
 	# front, or a station's Remnant deck, "station_<id>"); the port's, its desert's.
 	var pool: Array = j.get("targets", Story.OUTPOSTS)
 	var out: Array = pool.filter(func(o): return Territory.owner(str(o)) == want)
+	if want == Territory.REMNANT:
+		# Issue #941: the locals' crew is not sent at a place the Remnant's barracks
+		# still hold (clearing it would hand nothing over), while there is another.
+		var open := out.filter(func(o): return not Territory.locked(str(o)))
+		if not open.is_empty():
+			out = open
 	var hunted := str(WorldState.bounty_target().get("outpost", ""))
 	if out.size() > 1 and out.has(hunted):
 		out.erase(hunted)
 	if story_retry(j) and not out.has(STORY_FIRST):
 		out.append(STORY_FIRST)
+	if story_first(j) and not out.has(STORY_FIRST):
+		# Issue #883: the broken ridge is no longer theirs: the nearest outpost they
+		# do hold, never the dry wash (the first bounty and the general's end).
+		out.erase(Story.OUTPOSTS[0])
+		var near := nearest(out)
+		out = [near] if near != "" else []
 	return out
+
+
+## Issue #883: of outposts `ids`, the one nearest the port ("" for none), by the
+## home world's landmarks.
+static func nearest(ids: Array) -> String:
+	var best := ""
+	var best_d := INF
+	for lm in CoreContent.shared().world_for_town("port_town").get("landmarks", []):
+		var id := str(lm.get("location", ""))
+		var at: Array = lm.get("at", [])
+		if not ids.has(id) or at.size() < 3:
+			continue
+		var d := Vector2(float(at[0]), float(at[2])).length()
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
 
 
 ## The story's first heist was taken at STORY_FIRST and ended unpaid (downed,

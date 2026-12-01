@@ -34,6 +34,7 @@ var kit: TownBuildings        ## building variants, shared parts, batching
 var market: TownMarket        ## the stalls
 var cables: Array[MeshInstance3D] = []
 var style: TownStyle          ## issue #45: the planet's town style (null = the port's own look)
+var clutter: Dictionary = {}    ## issue #944: the planet's town_kit "clutter" (TownClutter: doorsteps, goods, washing, stall signs)
 var location_id := "port_town"   ## issue #355: whose vendors work the stalls (content/core/vendors "location")
 var barracks: BarracksLook    ## issue #321: the inside of the walk-in barracks halls (null when the town has none)
 var _rng := RandomNumberGenerator.new()
@@ -78,7 +79,9 @@ func town_steps(town) -> Array:
 		_dress_market.bind(town),
 		func():
 			_add_alley_cables(town)
-			_add_street_lamps(town),
+			_add_street_lamps(town)
+			if TownClutter.wanted(clutter):
+				TownClutter.new(kit, clutter).dress(town.boxes(), town.data.get("markers", [])),
 		func(st: StagedBuild = null):      # issue #574: over frames on a handoff
 			var parts := Node3D.new()
 			parts.name = "Buildings"

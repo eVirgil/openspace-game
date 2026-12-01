@@ -186,6 +186,11 @@ static func make(cfg: Dictionary, cc = null) -> Dictionary:
 		# moon: content/core/stations/). Moving one to another planet is moving the block.
 		world = world.duplicate()
 		world["landmarks"] = (world.get("landmarks", []) as Array) + (cfg.landmarks as Array)
+	if (cfg.get("features", []) as Array).has("speeders") and not has_landmark(world, SpeederPost.LANDMARK):
+		# Issue #940: a speeder post of its own, at an open spot in this town (not on
+		# the home layout's origin, inside its buildings).
+		world = world.duplicate()
+		world["landmarks"] = (world.get("landmarks", []) as Array) + [speeder_post_site(town, cfg)]
 	world["ground"] = str(tcfg.get("ground", "terrain"))
 	world["planet"] = id
 	if world.ground != "none" and not (world.get("detail", {}) as Dictionary).has("sight"):
@@ -223,6 +228,39 @@ static func make(cfg: Dictionary, cc = null) -> Dictionary:
 		"barge": cfg.get("barge", {}),
 		"harmful_surface": cfg.get("harmful_surface", tcfg.get("harmful_surface", {})),
 	}
+
+
+static func has_landmark(world: Dictionary, lm_id: String) -> bool:
+	for lm in world.get("landmarks", []):
+		if str(lm.get("id", "")) == lm_id:
+			return true
+	return false
+
+
+## Issue #940: where a generated town's speeder post stands (a "location" landmark
+## of content/core/locations/skrugs_post.json). The planet file's own
+## "speeder_post" { at, yaw_deg } when it has one (the tide world: on its speeder
+## pad); otherwise on the gate apron outside the front gate, to one side of the
+## road, its counter facing the gate and its garage by the wall; with no apron,
+## out past the town's bounds on that side.
+static func speeder_post_site(town: Dictionary, cfg: Dictionary) -> Dictionary:
+	var own: Dictionary = cfg.get("speeder_post", {})
+	var lm := { "id": SpeederPost.LANDMARK, "kind": "location", "location": str(own.get("location", SpeederPost.LANDMARK)) }
+	if own.has("at"):
+		lm["at"] = own.at
+		lm["yaw_deg"] = float(own.get("yaw_deg", 0.0))
+		return lm
+	var depth := 10.0         # the post's front (counter, parking) this far in from the apron's outer edge
+	var aside := 30.0         # and this far to one side of the gate's middle
+	lm["yaw_deg"] = 90.0      # its counter faces back along the apron, toward the gate
+	for b in town.get("boxes", []):
+		if str(b.get("id", "")) == "gate_apron":
+			lm["at"] = [float(b.max[0]) - depth, 0.0, (float(b.min[2]) + float(b.max[2])) * 0.5 + aside]
+			return lm
+	var bd: Dictionary = town.get("bounds", {})
+	var mx: Array = bd.get("max", [60.0, 60.0])
+	lm["at"] = [float(mx[0]) + 2.0 * depth + 6.0, 0.0, aside]
+	return lm
 
 
 ## Issue #875: the town kit a planet's town is built from: the shared kit

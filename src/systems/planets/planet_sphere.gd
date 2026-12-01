@@ -23,6 +23,10 @@ static var current: PlanetSphere = null
 
 var radius := 5000.0
 var center := Vector3(0, -5000.0, 0)
+## Issue #936: its ground rolls in crests a hover should leave still climbing
+## (OceanSphere's waves); HoverModel then carries the crest's climb into the jump.
+## Off (as on sand, rock and ramps) a launch keeps only the last step's climb.
+var carries_crests := false
 ## The tangent plateau the town stands on: flat out to `flat_radius` (map metres),
 ## "up" eases from straight up to the ball's over `up_blend` beyond it.
 var flat_radius := 350.0

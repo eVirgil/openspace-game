@@ -356,6 +356,9 @@ KINDS = {
   "patterns": [["{drift_given} {drift_family}", 8], ["{drift_given} \"{nickname}\" {drift_family}", 3],
                ["{~drift:cap} {drift_family}", 3], ["{drift_given} {~drift:cap}", 2], ["{nickname} {drift_family}", 1]],
   "min_len": 5, "max_len": 30},
+ "person_trader": {"note": "Issue #940: a trader known by one word, like the home port's speeder seller (a generated planet's speeder seller): a made-up word, now and then a given name or a nickname.",
+  "patterns": [["{~drift:cap}", 6], ["{drift_given}", 2], ["{nickname}", 1]],
+  "min_len": 4, "max_len": 12},
  "callsign": {"note": "A pilot's callsign. A number is added when the word alone is taken.",
   "patterns": [["{callsign}", 8], ["{callsign} {#2-9}", 3], ["{vessel_adj} {callsign}", 1]],
   "min_len": 3, "max_len": 22},
@@ -413,7 +416,8 @@ def main():
                    # other kind (people, callsigns, vessels) uses the game's own seed.
                    "fixed_kinds": ["town", "town_station", "town_float", "planet", "moon", "star",
                                    "equipment", "maker"],
-                   "reserved": [{"name": "Oda Vell", "key": "npc:cantina_owner"}, {"name": "Ilka Vell", "key": "npc:station_owner"}]},
+                   "reserved": [{"name": "Oda Vell", "key": "npc:cantina_owner"}, {"name": "Ilka Vell", "key": "npc:station_owner"},
+                                {"name": "Skrugs", "key": "npc:skrugs"}]},
         "deny": DENY, "deny_words": DENY_WORDS})
     bank("people.json", {"id": "people", "note": note + "Given names, family names, clans, ranks and nicknames by culture.",
         "lists": {"remnant_given": REMNANT_GIVEN, "remnant_family": REMNANT_FAMILY, "remnant_rank": REMNANT_RANK,

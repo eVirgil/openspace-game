@@ -9,6 +9,16 @@
   "lane": 4.0,
   "margin": 3.0,
   "lot": 11.0,
+  "chaos": 0.0,
+  "chaos_note": "Issue #945: how grown-not-planned the houses' lots are, 0 to 1. 0 is the grid (every lot lot x lot, lanes lane wide, rows lined up). Above 0 the houses fill out from the main street in rows that wander: each lot its own width and depth (lot x 0.85 to 1 + 0.2 chaos), a lane up to 1 + 0.3 chaos lanes wide beside it, set up to a quarter lot x chaos further back than the house in front, and the odd empty yard. Lanes are never narrower than lane. A planet turns it up in its own town_kit (port_red).",
+  "clutter": {
+    "note": "Issue #944: the lanes' and stalls' goods and clutter (src/systems/world/town_clutter.gd): a doorstep at every house door, goods by some doors (jars, crates, barrels, planters, goods_odds of them), a lamp over some (lamp_odds), washing lines between houses 2.5 to washing_reach m apart (washing_odds a pair), a hanging sign and goods behind every stall. Visual only. Off here; a planet turns it on in its town_kit and its settlements block (port_red).",
+    "on": false,
+    "goods_odds": 0.6,
+    "lamp_odds": 0.35,
+    "washing_odds": 0.3,
+    "washing_reach": 7.0
+  },
   "apron": 30.0,
   "square": 8.0,
   "bay": 16.0,

@@ -45,10 +45,12 @@ func count() -> int:
 
 
 ## Advance every projectile and return the hits this frame.
-## `targets` is an Array of { id, team, position, radius, alive }.
+## `targets` is an Array of { id, team, position, radius, alive }. `aims` (id ->
+## position) are more things a seeker may turn after but that nothing here hits
+## (LAN: another player's ship, Dogfight.friends; NetFight lands those hits).
 ## Each hit: { uid, kind, weapon_id, owner, team, target_id, damage, point,
 ## splash_radius, splash_damage, blast_size }.
-func step(dt: float, targets: Array) -> Array:
+func step(dt: float, targets: Array, aims: Dictionary = {}) -> Array:
 	var hits: Array = []
 	var by_id := {}
 	for t in targets:
@@ -56,8 +58,12 @@ func step(dt: float, targets: Array) -> Array:
 	var keep: Array = []
 	for p in items:
 		# Seekers turn toward their target, limited by turn_rate (radians/second).
+		var tpos = null
 		if p.homing and by_id.has(p.target_id) and by_id[p.target_id].alive:
-			var tpos: Vector3 = by_id[p.target_id].position
+			tpos = by_id[p.target_id].position
+		elif p.homing and aims.has(p.target_id):
+			tpos = aims[p.target_id]
+		if tpos != null:
 			var want: Vector3 = (tpos - p.pos).normalized()
 			var cur: Vector3 = (p.vel as Vector3).normalized()
 			var ang := cur.angle_to(want)
