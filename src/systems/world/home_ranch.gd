@@ -630,6 +630,11 @@ static func wakes_here() -> bool:
 	return owned() and GameFlow.current_planet_id() == PlanetGen.home_id() and not landmark().is_empty()
 
 
+## How close to the ranch's middle (metres along the ground) Z lands you on its pad.
+static func land_reach() -> float:
+	return float(cfg().get("ship", {}).get("land_reach_m", 1200.0))
+
+
 ## Within `r` metres (along the ground) of the ranch's middle.
 static func near(ground: WorldGround, p: Vector3, r: float) -> bool:
 	if landmark().is_empty() or ground == null:
