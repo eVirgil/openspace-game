@@ -4,7 +4,7 @@ extends HBoxContainer
 ## Character). A head, upper body and lower body piece, each in one of its colours
 ## (PlayerOutfit.catalog), shown on a turning model. Every change is saved at once
 ## (PlayerOutfit) and sent out as outfit_changed, so the player wears it live.
-## In free roam the guard's pieces show once the player has had its armour
+## The guard's pieces show once the player has had its armour (issue #996: story too)
 ## (PlayerOutfit.unlocked); the lists are filled again each time it is shown.
 ##
 ## Issue #147: `CharacterBuilder.new(true)` is the NPC builder's Look page: a

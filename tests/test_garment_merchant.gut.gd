@@ -1,9 +1,9 @@
 extends GutTest
 ## Issue #910: the garment merchant in the port market sells whole outfits. A story
 ## save buys one (credits go, a flag set), tries before it pays, changes at his
-## stall or in the settings' Player tab (the Outfits row), and the armour still
-## takes over while it is on. Oda's tip offers "Get new clothes"; the first outfit
-## bought finishes it.
+## stall or in the settings' Player tab (the Outfits row), the armour on or not
+## (issue #996). Oda's tip offers "Get new clothes"; the first outfit bought
+## finishes it.
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const SAVE := "user://test_garment_merchant_outfit.json"
@@ -49,12 +49,14 @@ func before_each() -> void:
 	gear.menu = DroidMenu.new()
 	add_child_autofree(gear.hud)
 	add_child_autofree(gear.menu)
+	gear.sync_gear()        # the scene's first sync: nothing worn yet
 	v = content.get_vendor("garment_merchant")
 
 
 func after_each() -> void:
 	gear.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	PlayerOutfit.clear_before()
 	PlayerOutfit.save_path = ""
 	WorldState.reset()
 
@@ -107,7 +109,7 @@ func test_his_menu_buy_try_on_and_back() -> void:
 	assert_eq(_worn("torso"), "player", "walking away takes the try-on off too")
 
 
-func test_a_story_save_buys_changes_and_the_armour_still_wins() -> void:
+func test_a_story_save_buys_and_changes_with_the_armour_on_or_off() -> void:
 	# Oda's tip offers the quest.
 	Story.event("told:smuggle_1")
 	assert_eq(Quests.state("get_clothes"), "open", "offered with smuggle_1")
@@ -131,18 +133,30 @@ func test_a_story_save_buys_changes_and_the_armour_still_wins() -> void:
 	assert_eq(_worn("torso"), "player", "your own clothes")
 	gear._on_trade("wear:port_worker", v)
 	assert_eq(_worn("legs"), "local:blue")
-	# The armour takes over while it is on, and gives the bought clothes back.
-	WorldState.inventory.add("quantonium_armour")
-	assert_eq(gear.toggle_gear(), "attached")
-	assert_eq(_worn("torso"), "guard:desert", "the armour's look")
-	gear._on_trade("wear:smuggler", v)
-	assert_eq(_worn("torso"), "guard:desert", "changing under the armour saves the choice, still armoured")
-	gear._on_trade("wear:port_worker", v)
-	assert_eq(gear.toggle_gear(), "detached")
-	assert_eq(_worn("torso"), "local:blue", "off: the outfit you last picked")
-	# The armour's pieces stay out of a story save, bought clothes or not.
+	# The armour's pieces stay out of a story save until you have had the armour.
 	assert_false(PlayerOutfit.sanitize({ "torso": "guard:gunmetal" }).has("torso"))
 	assert_false(PlayerOutfit.pickable().torso.has("guard"))
+	# Issue #996: the armour dresses you once; its protection stays whatever you wear.
+	WorldState.inventory.add("quantonium_armour")
+	assert_eq(gear.toggle_gear(), "attached")
+	assert_eq(_worn("torso"), "guard:desert", "put on: dressed in the armour's look")
+	assert_eq(player.health.max_hp, 300, "three times the health")
+	gear._on_trade("wear:smuggler", v)
+	assert_eq(gear._trade_said, "You change into your own clothes.", "no 'when the armour comes off'")
+	assert_eq(_worn("torso"), "player", "changed with the armour on: worn at once")
+	assert_eq(player.health.max_hp, 300, "and still armoured")
+	assert_eq(gear.toggle_gear(), "detached")
+	assert_eq(_worn("torso"), "player", "off after a change: you keep what you picked")
+	assert_eq(player.health.max_hp, 100)
+	gear._on_trade("wear:port_worker", v)
+	assert_eq(gear.toggle_gear(), "attached")
+	assert_eq(_worn("torso"), "guard:desert", "on again: its look again")
+	assert_eq(gear.toggle_gear(), "detached")
+	assert_eq(_worn("torso"), "local:blue", "off still in its look: the clothes from before go back on")
+	assert_eq(player.health.max_hp, 100)
+	# Had once, the armour's pieces are the story save's to pick, every colour.
+	assert_true(PlayerOutfit.pickable().torso.has("guard"))
+	assert_eq(PlayerOutfit.sanitize({ "torso": "guard:gunmetal" }).get("torso"), "guard:gunmetal")
 
 
 func test_too_dear_is_said_and_nothing_changes() -> void:

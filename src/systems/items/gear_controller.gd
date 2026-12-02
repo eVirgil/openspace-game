@@ -22,7 +22,9 @@ extends Node
 ##   - issues #208, #209: a stall's offers (GearUpgrades) from a menu on [E]: the
 ##     gear trader's gun and jetpack upgrades, and the fence's
 ##     quantonium armour once the first bounty is paid. Worn armour (slot "armour", toggled in the inventory on I) multiplies
-##     the player's health; in a story save it is the desert guard's whole look,
+##     the player's health. Issue #996: in both modes the slot is the protection and
+##     the look is yours: putting it on dresses you in it once, taking it off gives
+##     back what you wore before if you still wear its look,
 ##   - issue #210: a pickup can be "story_only", can sit "inside" a droid (no glow,
 ##     "[E] Open the cargo droid"), and reports its "event" to the story when taken.
 ##     Issue #321: or inside a console (its "prompt": "[E] Search the console").
@@ -31,9 +33,8 @@ extends Node
 ##     what you have), each upgradeable thing's upgrades on a page of its own.
 ##   - issue #910: the garment merchant (a stall with "outfits") sells whole outfits:
 ##     Buy (try one on, then buy it) or Change (into anything you own). Changing,
-##     here or in the settings' Player tab, goes through change_outfit(): saved at
-##     once, and worn unless the armour is on (story), which still wins until it
-##     comes off.
+##     here or in the settings' Player tab, goes through change_outfit(): saved and
+##     worn at once, the armour on or not.
 ##   - the backpack (Inventory.room_for): picking up, buying and taking gear off
 ##     all need a free slot; the pistol always holds the first of five.
 ##   - wreck field: a supply crate on each crashed starcruiser's bridge platform
@@ -104,9 +105,10 @@ var trade_page := PAGE_TOP      ## the gear trader's page open: PAGE_TOP, "buy",
 var _trade_said := ""           ## the trade menu's body: the pitch, then what the last trade did
 var on_refit := Callable()      ## issue #208: () after an upgrade (the town refits the player's guns)
 var on_sold := Callable()       ## issue #703: (id) after the last one of an item is sold (the town holsters that gun)
-var _armour_look := false       ## issue #209: the desert guard's look is on (story saves)
+var _dressed_by := ""           ## issue #996: the armour whose look put you in it ("" = none; PlayerOutfit.load_before)
+var _armour_seen := false       ## issue #996: the armour's look has been synced once (the save's state read)
 var _trying := ""               ## issue #910: the garment merchant's outfit being tried on ("" = none)
-var _dressed := ""              ## the outfit_note of armour just put on in free roam, said after the put-on line
+var _dressed := ""              ## the outfit_note of armour just put on, said after the put-on line
 var _last_safe := Vector3.ZERO
 var _crates_built := false      ## wreck field: the site crates are out (they need `ground`)
 var rng := RandomNumberGenerator.new()   ## the crates' prizes
@@ -746,6 +748,7 @@ func _take(node) -> String:
 	sync_gear()
 	if hud != null:
 		hud.toast(msg, 4.0)
+	_say_dressed()
 	_tips_for(id)
 	return "picked_up"
 
@@ -919,6 +922,7 @@ func buy_item(id: String, v: Dictionary) -> String:
 	_trade_said = _l("bought") % [str(it.get("label", id)), cost]
 	if hud != null:
 		hud.toast(_trade_said)
+	_say_dressed()
 	_tips_for(id)
 	return "bought"
 
@@ -1066,7 +1070,7 @@ func _on_garment(id: String, v: Dictionary) -> void:
 		var o := PlayerOutfit.own_clothes() if oid == PlayerOutfit.OWN_CLOTHES else PlayerOutfit.shop_outfit(oid)
 		if PlayerOutfit.owned(oid) and not o.is_empty():
 			change_outfit(o.get("outfit", {}))
-			_trade_said = (_l("outfit_under_armour") if _armour_look else _l("outfit_changed")) % str(o.name).to_lower()
+			_trade_said = _l("outfit_changed") % str(o.name).to_lower()
 			last_trade = "changed"
 	_show_trade(v, last_trade != "page" and last_trade != "trying")
 
@@ -1080,8 +1084,6 @@ func buy_outfit(id: String) -> String:
 		change_outfit(o.get("outfit", {}))
 		WorldState.log_event(_l("event_outfit") % str(o.name).to_lower())
 		_trade_said = _l("outfit_bought") % [str(o.name), int(o.price)]
-		if _armour_look:
-			_trade_said += " " + _l("outfit_under_armour") % str(o.name).to_lower()
 	elif r == "cant_afford":
 		_trade_said = _l("outfit_cant_afford") % [str(o.name), int(o.price), WorldState.credits]
 	if r in ["bought", "cant_afford"] and hud != null:
@@ -1090,23 +1092,20 @@ func buy_outfit(id: String) -> String:
 
 
 ## Change into `outfit` (an owned one: the merchant's Change page, the settings'
-## Outfits row, the builder): saved to the save's outfit file at once, and worn
-## now unless the armour's look is on (story), which keeps it until it comes off.
+## Outfits row, the builder): saved to the save's outfit file and worn at once.
+## Issue #996: the armour on or not; its protection stays.
 func change_outfit(outfit: Dictionary) -> void:
 	_trying = ""
 	PlayerOutfit.save_outfit(outfit)
-	if not _armour_look:
-		_show_look(PlayerOutfit.load_outfit())
+	_show_look(PlayerOutfit.load_outfit())
 
 
-## A try-on comes off: the look you had goes back on (the armour's, if it is on).
+## A try-on comes off: the look you had goes back on.
 func _stop_trying() -> void:
 	if _trying == "":
 		return
 	_trying = ""
-	var id := inv().in_slot(SLOT_ARMOUR)
-	var item: Dictionary = content.get_item(id) if id != "" else {}
-	_show_look(item.outfit if _armour_look and item.has("outfit") else PlayerOutfit.load_outfit())
+	_show_look(PlayerOutfit.load_outfit())
 
 
 func _show_look(outfit: Dictionary) -> void:
@@ -1172,24 +1171,30 @@ func toggle_item(id: String) -> String:
 		if on != "":
 			inv().detach(on)
 		if inv().attach(id, item):
-			sync_gear()
-			_dressed = _dress_in(item)
+			sync_gear()         # dresses you in armour with an "outfit" (_sync_armour_look), _dressed its note
 			return "attached"
 	return ""
 
 
-## Free roam: putting on armour with an "outfit" dresses the player in it (saved,
-## like a pick in the character builder) and says so ("outfit_note"); the
-## builder (F11, Character) changes it back. A story save's armour is its look
-## only while worn (_sync_armour). Returns the note to say ("" = none).
-func _dress_in(item: Dictionary) -> String:
-	if WorldState.story_mode() or not item.has("outfit"):
-		return ""
-	PlayerOutfit.save_outfit(item.outfit)
-	var avatar := player.get_node_or_null("Avatar") if player != null else null
-	if avatar != null and avatar.has_method("set_outfit"):
-		avatar.set_outfit(PlayerOutfit.load_outfit())
+## Issue #996: putting on armour with an "outfit" dresses the player in it once
+## (saved, like a pick in the Player tab), in both modes; what you wore is kept
+## (PlayerOutfit.save_before). Returns the note to say ("outfit_note").
+func _dress_in(id: String, item: Dictionary) -> String:
+	PlayerOutfit.save_before(id, item.outfit, PlayerOutfit.load_outfit())
+	_dressed_by = id
+	change_outfit(item.outfit)
 	return str(item.get("outfit_note", ""))
+
+
+## Issue #996: the armour that dressed you came off. Still in its look: what you
+## wore before goes back on (your own clothes when that was never kept). Changed
+## since: you keep what you picked.
+func _undress() -> void:
+	var rec := PlayerOutfit.load_before()
+	PlayerOutfit.clear_before()
+	_dressed_by = ""
+	if PlayerOutfit.same(PlayerOutfit.load_outfit(), rec.get("look", {})):
+		change_outfit(rec.get("before", {}))
 
 
 ## The outfit note, queued behind whatever the put-on said.
@@ -1289,11 +1294,12 @@ func sync_gear() -> void:
 		avatar.set_blade_color(color, hilt)
 
 
-## Issue #209: worn armour multiplies the player's health (the hurt share kept);
-## in a story save its "outfit" is the player's whole look while it is on.
+## Issue #209: worn armour multiplies the player's health (the hurt share kept),
+## in both modes, whatever the player wears (issue #996).
 func _sync_armour() -> void:
 	var id := inv().in_slot(SLOT_ARMOUR)
 	var item: Dictionary = content.get_item(id) if id != "" else {}
+	_sync_armour_look(id if item.has("outfit") else "", item)
 	if not "max_health" in player:
 		return
 	if not player.has_meta("base_health"):
@@ -1305,12 +1311,30 @@ func _sync_armour() -> void:
 		player.max_health = want
 		h.max_hp = want
 		h.hp = maxi(1, int(round(frac * want)))
-	var avatar := player.get_node_or_null("Avatar")
-	var look := WorldState.story_mode() and item.has("outfit")
-	if avatar == null or not avatar.has_method("set_outfit") or look == _armour_look:
+
+
+## Issue #996: armour with an "outfit" (`id`, "" = none on) dresses you once as it
+## goes on and hands your clothes back as it comes off (_dress_in, _undress). The
+## first sync reads the save's state: a save from before #996 with the armour on
+## has no record, so a story one is dressed in it (silently: it showed the armour's
+## look then) and a free roam one keeps its look (already yours to pick then).
+func _sync_armour_look(id: String, item: Dictionary) -> void:
+	if not _armour_seen:
+		_armour_seen = true
+		_dressed_by = str(PlayerOutfit.load_before().get("armour", ""))
+		if id != "" and _dressed_by == "":
+			if WorldState.story_mode():
+				_dress_in(id, item)
+			else:
+				PlayerOutfit.save_before(id, item.outfit, {})
+				_dressed_by = id
+			return
+	if id == _dressed_by:
 		return
-	_armour_look = look
-	avatar.set_outfit(item.outfit if look else PlayerOutfit.load_outfit())
+	if _dressed_by != "":
+		_undress()
+	if id != "":
+		_dressed = _dress_in(id, item)
 
 
 ## Issue #148: the energy sword's colour from the activated blade (the item in the

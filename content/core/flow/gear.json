@@ -59,7 +59,6 @@
     "outfit_bought": "Bought %s for %d cr. It's yours.",
     "outfit_cant_afford": "%s is %d cr. You have %d.",
     "outfit_changed": "You change into %s.",
-    "outfit_under_armour": "Saved: %s. You'll wear it when the armour comes off.",
     "event_outfit": "Bought %s at the garment stall",
     "buy_goods": "Buy %s  (%d cr)",
     "buy_goods_poor": "Buy %s  (%d cr, you have %d)",

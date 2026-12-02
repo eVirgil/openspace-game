@@ -19,6 +19,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	PlayerOutfit.save_path = SAVE
+	PlayerOutfit.clear_before()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	PlayerOutfit.save_path = ""
 	WorldState.reset()
@@ -114,6 +116,6 @@ func test_putting_a_colour_on_dresses_you_in_it() -> void:
 	PlayerOutfit.save_path = SAVE
 	var gear := _gear()
 	WorldState.inventory.add("quantonium_armour_oxblood")
-	gear._dress_in(content.get_item("quantonium_armour_oxblood"))
+	gear._dress_in("quantonium_armour_oxblood", content.get_item("quantonium_armour_oxblood"))
 	assert_eq(PlayerOutfit.load_outfit(), { "head": "guard:oxblood", "torso": "guard:oxblood", "legs": "guard:oxblood" })
 	gear.free()

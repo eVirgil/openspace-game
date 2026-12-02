@@ -1810,7 +1810,7 @@ func wear_owned_outfit(id: String) -> void:
 	fill_outfits()
 
 
-## Saved and worn through the gear (the armour keeps its look while it is on);
+## Saved and worn through the gear (worn at once, the armour on or not);
 ## with no gear (a test), saved and put straight on the avatar.
 func _change_outfit(o: Dictionary) -> void:
 	if demo != null and demo.gear != null and demo.gear.has_method("change_outfit"):
