@@ -7,7 +7,9 @@ extends CanvasLayer
 ##   - drag a piece from the palette (left) onto the yard to add it (or click it
 ##     in the palette and click where it goes),
 ##   - drag a piece to move it, R (or the Turn button) turns the picked piece a
-##     quarter turn, Delete (or the button) removes it,
+##     quarter turn, Delete (or the button) removes it, T (or the Style button)
+##     gives the home its next style (RanchHouse.styles(): a log cabin, a casa,
+##     a noir hab; the same footprint, so it always fits),
 ##   - drag a corner of the walls to make the yard bigger or smaller,
 ##   - everything snaps to the 1 m grid (the yard's "grid").
 ## A move that would leave a piece on another, outside the walls or in the gate
@@ -46,6 +48,7 @@ var info: Label
 var msg_label: Label
 var hint: Label
 var turn_btn: Button
+var style_btn: Button
 var del_btn: Button
 var save_btn: Button
 
@@ -120,6 +123,7 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 8)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	col.add_child(buttons)
+	style_btn = _button(buttons, _l("plan_style") % RanchHouse.label_of(RanchHouse.style_of({})), style_picked)
 	turn_btn = _button(buttons, "Turn (R)", turn_picked)
 	del_btn = _button(buttons, "Delete (Del)", delete_picked)
 	_button(buttons, _l("plan_cancel"), cancel)
@@ -314,6 +318,29 @@ func turn_picked() -> void:
 		turn_piece(picked)
 
 
+## The home's next style (piece `id`, a home). False for any other piece.
+func style_piece(id: String) -> bool:
+	var p := HomeRanch.piece(work, id)
+	if p.is_empty() or str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) != "home":
+		return false
+	p["style"] = RanchHouse.next_style(RanchHouse.style_of(p))
+	_say("")
+	refresh()
+	return true
+
+
+## T or the Style button: the picked piece if it is the home, else the home.
+func style_picked() -> void:
+	var p := HomeRanch.piece(work, picked)
+	if not p.is_empty() and str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) == "home":
+		style_piece(picked)
+		return
+	var homes := HomeRanch.pieces_of(work, "home")
+	if not homes.is_empty():
+		picked = str(homes[0].id)
+		style_piece(picked)
+
+
 ## Remove piece `id`. False for the pieces every ranch keeps.
 func delete_piece(id: String) -> bool:
 	var p := HomeRanch.piece(work, id)
@@ -394,6 +421,10 @@ func refresh() -> void:
 		(palette_buttons[kind] as Button).disabled = not can_add(str(kind))
 	var p := HomeRanch.piece(work, picked)
 	turn_btn.disabled = p.is_empty()
+	var homes := HomeRanch.pieces_of(work, "home")
+	style_btn.disabled = homes.is_empty()
+	if not homes.is_empty():
+		style_btn.text = _l("plan_style") % RanchHouse.label_of(RanchHouse.style_of(homes[0]))
 	del_btn.disabled = p.is_empty() or HomeRanch.kept(str(p.get("kind", "")))
 	save_btn.disabled = not bool(HomeRanch.check(work).ok)
 	plan.queue_redraw()
@@ -427,6 +458,8 @@ func _input(event: InputEvent) -> void:
 				save()
 			KEY_R:
 				turn_picked()
+			KEY_T:
+				style_picked()
 			KEY_DELETE, KEY_BACKSPACE:
 				delete_picked()
 		get_viewport().set_input_as_handled()
@@ -617,6 +650,8 @@ class Plan extends Control:
 				Icons.add(batch, icon, to_px(c), clampf(minf(f.size.x, f.size.y) * k * 0.32, 5.0, 16.0), Color(1, 1, 1, 0.92))
 			if not bool(kc.get("npc", false)) and f.size.x * k > 44.0:
 				var lbl := str(kc.get("label", kind))
+				if str(kc.get("look", "")) == "home":
+					lbl = "%s  -  %s" % [lbl, RanchHouse.label_of(RanchHouse.style_of(p))]
 				draw_string(font, to_px(c) + Vector2(-f.size.x * k * 0.5 + 3.0, f.size.y * k * 0.5 - 4.0), lbl,
 					HORIZONTAL_ALIGNMENT_LEFT, f.size.x * k - 6.0, 11, Color(0, 0, 0, 0.8))
 		batch.flush(self)

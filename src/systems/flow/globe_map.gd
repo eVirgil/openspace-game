@@ -940,7 +940,7 @@ static func to_system(p: Vector3, here: String) -> Vector3:
 ## A place's origin in the system frame: a planet's port, open space's origin.
 static func _port(id: String) -> Vector3:
 	if PlanetGen.is_open_space(id):
-		return PlanetGen.system_port(id)        # issue #576: the sun
+		return PlanetGen.system_port(id) + SpaceTravel.shift     # issue #576: the sun, plus the floating origin's move
 	var b := system_body(id)
 	return b.port if not b.is_empty() else Vector3.INF
 

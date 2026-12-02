@@ -114,6 +114,42 @@ func dress(r0: float, r1: float, ceil_y: float, k: int, fc: Dictionary) -> void:
 	_p(kit.ball(0.5, 0.8, false, 8), mats.flat(dc.call("plant", "#3f6b34"), 0.8), Vector3(r1 - 1.2, 0.9, flip * plant_z))
 
 
+## The furniture dress() puts down, as colliders: one box round each piece you
+## would walk into, the whole of it (the couch with its back and arms, the table
+## with its top, the bed with its headboard), [{ size, center }] in the room's
+## frame, center the middle of the box's foot. Rugs, lamps, stools, shelves and
+## the cupboards over the counter are left out. The same numbers as dress();
+## `hw` is its half_w (half the room's width x in from the door).
+static func furniture(r0: float, r1: float, k: int, fc: Dictionary, hw: Callable) -> Array:
+	var depth := r1 - r0
+	var flip := 1.0 if k % 2 == 0 else -1.0
+	var out: Array = []
+	var add := func(size: Vector3, at: Vector3) -> void:
+		out.append({ "size": size, "center": at })
+	var lr := r0 + depth * float(fc.get("lounge_at", 0.22))
+	add.call(Vector3(1.0, 1.0, 2.6), Vector3(lr + 1.05, 0, 0))                 # the couch, seat to back, arm to arm
+	add.call(Vector3(0.6, 0.38, 1.1), Vector3(lr - 0.35, 0, 0))                # its low table
+	var kr := r0 + depth * float(fc.get("kitchen_at", 0.45))
+	var kw := float(hw.call(kr))
+	var z := flip * (kw - 0.35)
+	add.call(Vector3(3.7, 0.95, 0.7), Vector3(kr, 0, z))                       # the counter and its top
+	add.call(Vector3(0.8, 2.0, 0.7), Vector3(kr + 2.3, 0, z))                  # the fridge
+	add.call(Vector3(1.0, 0.78, 1.0), Vector3(kr, 0, -flip * minf(1.0, kw * 0.4)))   # the table, top and all
+	var pr := r1 - float(fc.get("partition_from_window", 13.0))
+	var pw := float(hw.call(pr)) + 0.15
+	var gap := 0.9
+	var seg := (pw - gap) * 0.5
+	for s: float in [-1.0, 1.0]:
+		add.call(Vector3(0.18, 3.0, pw - gap), Vector3(pr, 0, s * (gap + seg)))
+	var br := r1 - float(fc.get("bed_from_window", 5.5))
+	add.call(Vector3(1.4, 2.2, 0.6), Vector3(br - 2.4, 0, flip * (float(hw.call(br - 2.4)) - 0.3)))   # the wardrobe
+	add.call(Vector3(2.28, 0.6, 1.8), Vector3(br - 0.04, 0, 0))                # the bed
+	add.call(Vector3(0.12, 1.08, 1.8), Vector3(br - 1.12, 0, 0))               # its headboard
+	add.call(Vector3(0.45, 0.5, 0.45), Vector3(br - 0.85, 0, -flip * 1.25))    # the nightstand
+	add.call(Vector3(0.52, 0.5, 0.52), Vector3(r1 - 1.2, 0, flip * (float(hw.call(r1 - 1.2)) - 0.5)))   # the plant's pot
+	return out
+
+
 ## Where the bed's middle is (the room's frame), and the side you wake on: a
 ## step past the nightstand's other side, in the aisle by the bed.
 static func bed_at(r1: float, fc: Dictionary) -> Vector3:

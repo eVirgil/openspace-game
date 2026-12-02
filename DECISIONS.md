@@ -34,6 +34,37 @@ Every significant technical choice, the alternative, and why. Newest on top.
   NpcBody grooves anyone with a "groove" and no bottle. Alternative: a
   rave_merchant soldier. Rejected: planets swap `local_merchant` for their own
   (red_, pilgrim_ ...) by id.
+## 2026-12-02 — Open space's origin follows the ship (floating origin)
+
+- **The bug.** In open space the ship and cockpit shook. Open space's origin is
+  the sun, and the planets sit 20-57 km out, so that's where you fly. Floats
+  there are ~4 mm apart, and the canopy frame, dash and yoke hang on the camera
+  0.3-1 m from the eye: a few pixels of wobble. From the chase camera the same
+  error is a fraction of a pixel. Putting the origin at the sun (the idea in the
+  2026-11-14 entry) does not help: the origin isn't where you fly.
+- **The fix: recentre in whole kilometres.** `SpaceTravel.recentre`: once the ship
+  is `space.recentre.far_m` (2 km) from the origin, everything in the scene moves
+  back by her position rounded to `step_m` (1 km). Whole steps are exact in
+  floats, so nothing drifts (the same flight with and without: the handoff into
+  home within 3 cm). Moved: the ship's flight state, her pads and berths, the
+  chase and cinematic cameras and the rig's override, every top-level Node3D of
+  the scene (player, bolts, others' ships), each planet's node and data (`at`,
+  `offset`, the neighbour copy that later builds read), the planet shaders'
+  world centres (`planet_center`, `center`, `safe_center`), open space's
+  bubbles (`WorldGround.void_bodies`, a copy, so the planet build's cache stays
+  as built), and the LAN's last-heard positions. Rendered in the cockpit,
+  locked straight: the struts change 9x less frame to frame.
+- **`SpaceTravel.shift` says where the origin went.** Zero on every planet and
+  reset when any SpaceTravel sets up, so a handoff into open space is computed
+  from the sun as before. The system frame of a point here is sun + shift + p
+  (`GlobeMap._port`, the chart, the objective pointers); the sky frame adds it.
+  LAN packets carry positions with the sender's shift added and the receiver
+  takes its own off, so two players in open space agree.
+- **Not done: a floating origin everywhere.** Planet scenes keep their port at the
+  origin (a bubble is at most ~13 km out, about 1 mm). Not done in open space
+  either: during a fight (none run there today), or with you out of the seat.
+  Alternative: a double-precision engine build. Rejected: a custom engine and
+  export templates for every platform, for one scene.
 
 ## 2026-11-29 — Buy a ranch: one location, a saved layout, its own colliders (issues #917-#921)
 
@@ -411,7 +442,8 @@ Every significant technical choice, the alternative, and why. Newest on top.
   there is never more than ~57 km from it (it would be up to ~94 km from home's
   port). Alternative: a floating origin that moves the planet balls. Not done:
   it touches the ship, camera, labels, sky frame and LAN positions for a few
-  millimetres of float error; KNOWN_ISSUES has it.
+  millimetres of float error; KNOWN_ISSUES has it. (Done in open space on 2026-12-02: those
+  millimetres were the cockpit's shake.)
 
 ## 2026-11-14 — The wreck field spreads round the ball and each wreck lies its own way
 

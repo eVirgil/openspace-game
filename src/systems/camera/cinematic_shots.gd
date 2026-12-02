@@ -48,6 +48,15 @@ func reset() -> void:
 	_timed = false
 
 
+## The world moved `d` back (open space's floating origin): the shot moves with it,
+## and the subject's speed does not see a jump.
+func shift(d: Vector3) -> void:
+	xform.origin -= d
+	_pos -= d
+	_look -= d
+	_last -= d
+
+
 ## Where the camera is this frame. `forward` is the subject's heading (any
 ## length, any tilt), `up` the ground's up.
 func update(dt: float, subject: Vector3, forward: Vector3, up: Vector3 = Vector3.UP) -> Transform3D:

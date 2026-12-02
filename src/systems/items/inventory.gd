@@ -12,15 +12,24 @@ extends RefCounted
 ## Lives in WorldState.inventory, so it survives town -> flight -> town and is saved
 ## with the rest of the world.
 ##
-## The backpack: what you carry fills a few slots (content/core/flow/gear.json
-## "backpack"). The pistol always holds the first; every other kind you own takes
-## one (a stack is one slot), except what is activated (worn: the jetpack on your
-## back, the armour on), which rides on the body instead. Owning more than fits
-## is possible (a story gift), but the ways you pick things up ask room_for first.
+## Three sections (issue #1012), picked by the item's data and the rules in
+## content/core/flow/gear.json "backpack":
+##   wearable  - its body slot is in "wearable_slots" (the jetpack, the armour),
+##               on or off. Free, no limit.
+##   equipment - its kind is in "equipment_kinds" (the guns, the blades, the
+##               welder), plus the "fixed" rows (the pistol). Free, no limit.
+## An item's own "section" wins over both rules (the grenades: kind "gear",
+## "section": "equipment").
+##   backpack  - everything else (contraband, food, quartz): a few slots,
+##               one kind each (a stack is one slot).
+## Owning more than fits is possible (a story gift), but the ways you pick things
+## up ask room_for first.
 
 const GEAR_PATH := "res://content/core/flow/gear.json"
+const ITEMS_DIR := "res://content/core/items/"
 
 static var _pack_cfg: Dictionary = {}
+static var _items: Dictionary = {}     ## item id -> its JSON, read once
 
 var owned: Dictionary = {}      ## item id -> count
 var attached: Dictionary = {}   ## slot -> item id ("back" -> "jetpack")
@@ -74,12 +83,12 @@ static func backpack_slots() -> int:
 	return int(backpack_cfg().get("slots", 5))
 
 
-## What always holds the first slots (the pistol), by label.
+## The rows always at the top of Equipment (the pistol), by label.
 static func fixed_slots() -> Array:
 	return backpack_cfg().get("fixed", ["Pistol"])
 
 
-## A fixed slot's icon in the Ledger (its "fixed_icons" path), or "".
+## A fixed row's icon in the Ledger (its "fixed_icons" path), or "".
 static func fixed_icon(label: String) -> String:
 	return str(backpack_cfg().get("fixed_icons", {}).get(label, ""))
 
@@ -89,41 +98,71 @@ static func full_line() -> String:
 	return str(backpack_cfg().get("full", "Your backpack is full (%d of %d slots).")) % [backpack_slots(), backpack_slots()]
 
 
-## The kinds in the backpack, in order: everything owned that is not activated.
+## An item's data (content/core/items/<id>.json), or {} for an unknown id.
+static func item_cfg(id: String) -> Dictionary:
+	if not _items.has(id):
+		var path := ITEMS_DIR + id + ".json"
+		var f := FileAccess.open(path, FileAccess.READ) if id != "" and FileAccess.file_exists(path) else null
+		var d = JSON.parse_string(f.get_as_text()) if f != null else null
+		_items[id] = d if d is Dictionary else {}
+	return _items[id]
+
+
+## Which section `id` goes in: "wearable", "equipment" or "backpack". `cfg` is the
+## item's data when the caller has it; else it is read from content/core/items.
+static func section_of(id: String, cfg: Dictionary = {}) -> String:
+	var it := cfg if not cfg.is_empty() else item_cfg(id)
+	if str(it.get("section", "")) in ["wearable", "equipment", "backpack"]:
+		return str(it.section)        # the item says so itself (the grenades)
+	if (backpack_cfg().get("wearable_slots", ["back", "armour"]) as Array).has(str(it.get("slot", ""))):
+		return "wearable"
+	if (backpack_cfg().get("equipment_kinds", ["weapon", "tool"]) as Array).has(str(it.get("kind", ""))):
+		return "equipment"
+	return "backpack"
+
+
+func wearable_ids() -> Array:
+	return item_ids().filter(func(id): return section_of(str(id)) == "wearable")
+
+
+func equipment_ids() -> Array:
+	return item_ids().filter(func(id): return section_of(str(id)) == "equipment")
+
+
+## The kinds in the backpack, in order: everything owned that is not a wearable
+## or equipment.
 func packed_ids() -> Array:
-	return item_ids().filter(func(id): return not is_attached(str(id)))
+	return item_ids().filter(func(id): return section_of(str(id)) == "backpack")
 
 
 func slots_used() -> int:
-	return fixed_slots().size() + packed_ids().size()
+	return packed_ids().size()
 
 
 func slots_free() -> int:
 	return maxi(0, backpack_slots() - slots_used())
 
 
-## Room for one more `id`: it stacks on what you have, a slot is free, or (given
-## its item data) it goes straight onto a free body slot (the caller wears it).
-func room_for(id: String, item_cfg: Dictionary = {}) -> bool:
-	if has(id) or slots_free() > 0:
-		return true
-	var slot := str(item_cfg.get("slot", ""))
-	return slot != "" and in_slot(slot) == ""
+## Room for one more `id`: wearables and equipment always fit; a backpack item
+## stacks on what you have or needs a free slot. `cfg` is the item's data when the
+## caller has it.
+func room_for(id: String, cfg: Dictionary = {}) -> bool:
+	return section_of(id, cfg) != "backpack" or has(id) or slots_free() > 0
 
 
 ## Room for all of `items` (item id -> count) at once.
 func room_for_all(items: Dictionary) -> bool:
 	var new_kinds := 0
 	for id in items:
-		if not has(str(id)) and int(items[id]) > 0:
+		if not has(str(id)) and int(items[id]) > 0 and section_of(str(id)) == "backpack":
 			new_kinds += 1
 	return new_kinds <= slots_free()
 
 
 ## Room for `id` once `paid` x `paid_id` has gone (a trade: the last of what you
-## pay with frees its slot).
+## pay with frees its slot, if it had one).
 func room_after_paying(id: String, paid_id: String, paid: int) -> bool:
-	return room_for(id) or (paid_id != id and count(paid_id) == paid)
+	return room_for(id) or (paid_id != id and count(paid_id) == paid and section_of(paid_id) == "backpack")
 
 
 # ---- attaching ------------------------------------------------------------------
