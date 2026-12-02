@@ -2,9 +2,10 @@
   "id": "grenade",
   "label": "Thermal compact",
   "kind": "gear",
+  "section": "equipment",
   "value": 40,
   "look": "grenade",
   "icon": "res://assets/ui/item_icons/grenade.svg",
   "tip": "Hold [F] to aim a grenade, let go to throw it",
-  "note": "IP-neutral. Issue #372: a counted stack of grenades (one backpack slot however many). Hold F to aim and let go to throw one (content/core/weapons/grenade.json). Every gear trader and fence sells them at 40 cr and never runs out (their 'endless_stock' and 'prices'); Remnant troopers sometimes drop one."
+  "note": "IP-neutral. Issue #372: a counted stack of grenades, in the Ledger's EQUIPMENT (its 'section', issue #1012: no backpack slot). Hold F to aim and let go to throw one (content/core/weapons/grenade.json). Every gear trader and fence sells them at 40 cr and never runs out (their 'endless_stock' and 'prices'); Remnant troopers sometimes drop one."
 }
