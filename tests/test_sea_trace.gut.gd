@@ -69,9 +69,9 @@ func test_a_speeder_crosses_a_kilometre_of_sea_and_back() -> void:
 	assert_gte(_n("RIDE_OUT_SEA_M"), 1000.0, "a kilometre of open sea")
 	assert_lt(_n("RIDE_OUT_SECONDS"), 90.0)
 	assert_gt(_n("RIDE_OUT_LOW_M"), 0.2, "never touched the water")
-	# Issue #936: the waves near it now roll up to height_m (1.6 m) on top of the
-	# gentle swell, so the sea under it ranges more than the old 2 m.
-	assert_between(_n("RIDE_SWELL_RANGE_M"), 0.1, 4.0, "it lifts and settles on the swell and the waves")
+	# Issue #936: the waves round it roll up to height_m x (1 + cross share) on top
+	# of the gentle swell, so the sea under it ranges more than the old 2 m.
+	assert_between(_n("RIDE_SWELL_RANGE_M"), 0.1, 6.0, "it lifts and settles on the swell and the waves")
 	_true("RIDE_DISMOUNT")
 	_true("RIDE_STOOD_ON_PONTOON", "stepping off on the pontoon is not stepping into the sea")
 	assert_lt(_n("RIDE_ON_PONTOON_M"), 30.0)

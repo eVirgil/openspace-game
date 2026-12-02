@@ -23,17 +23,28 @@ uniform float swell_s = 7.0;
 uniform float hole_sink = 6.0;
 uniform vec4 dusk_color : source_color = vec4(0.12, 0.16, 0.24, 1.0);
 uniform float dusk_strength = 0.25;
-// Issue #936: the waves near the focus (OceanSphere.waves, line for line), set
-// each tick by PlanetTerrain: metres high, crest to crest, seconds per crest,
-// radius round the focus (world), how strong there, and the sea's clock.
+// Issue #936: the waves round the focus (OceanSphere.waves, line for line), set
+// by PlanetTerrain: metres high, crest to crest, seconds per crest, heading; the
+// cross set (share of the height, length, period, heading); radius round the
+// focus (world); flat within calm_near of a pad's reach, full calm further out;
+// on (1) or off (0); the sea's clock; the pads near the focus (xyz: middle on the
+// ball from the centre, w: reach).
 uniform float wave_m = 0.0;
 uniform float wave_len = 42.0;
 uniform float wave_s = 5.5;
-uniform float wave_radius = 90.0;
 uniform vec2 wave_dir = vec2(0.898, 0.438);
+uniform float cross_k = 0.0;
+uniform float cross_len = 26.0;
+uniform float cross_s = 4.0;
+uniform vec2 cross_dir = vec2(0.301, -0.954);
+uniform float wave_radius = 90.0;
+uniform float wave_calm_near = 20.0;
+uniform float wave_calm = 80.0;
 uniform vec3 wave_focus = vec3(0.0);
 uniform float wave_k = 0.0;
 uniform float wave_t = 0.0;
+uniform vec4 wave_pads[16];
+uniform int wave_pad_count = 0;
 instance uniform vec4 hole_origin = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform vec3 hole_x = vec3(1.0, 0.0, 0.0);
 instance uniform vec3 hole_z = vec3(0.0, 0.0, 1.0);
@@ -41,25 +52,41 @@ instance uniform vec3 hole_z = vec3(0.0, 0.0, 1.0);
 varying vec3 wpos;
 varying vec3 wup;
 
-// The waves' lift at ball point q (direction times planet_radius, from the centre)
-// and its rate along the crests' roll (metres per radian of phase): as
-// OceanSphere.waves. Only up from the still sea.
-vec2 wave_at(vec3 q) {
-	if (wave_m <= 0.0 || wave_k <= 0.0 || planet_radius <= 0.0) {
-		return vec2(0.0);
-	}
-	vec3 f = normalize(wave_focus - planet_center) * planet_radius;
-	float e = 1.0 - smoothstep(wave_radius * 0.55, wave_radius, distance(q, f));
-	if (e <= 0.0) {
-		return vec2(0.0);
-	}
-	float ph = (q.x * wave_dir.x + q.z * wave_dir.y) * 6.2831853 / wave_len - wave_t * 6.2831853 / wave_s;
-	// OceanSphere.WAVE_BACK 0.25 (the short, steep face) and WAVE_PEAK 2.0.
-	float u = fract(ph / 6.2831853);
+// One set of crests at ball point q (OceanSphere._crest): x its height 0 to 1,
+// y its rate along d (per metre). WAVE_BACK 0.25 (the short, steep face).
+vec2 crest_at(vec3 q, vec2 d, float len, float period) {
+	float ph = (q.x * d.x + q.z * d.y) / len - wave_t / period;
+	float u = ph - floor(ph);
 	float tri = u < 0.25 ? u / 0.25 : (1.0 - u) / 0.75;
 	float dtri = u < 0.25 ? 1.0 / 0.25 : -1.0 / 0.75;
+	return vec2(tri * tri * (3.0 - 2.0 * tri), 6.0 * tri * (1.0 - tri) * dtri / len);
+}
+
+// The waves at ball point q (direction times planet_radius, from the centre), as
+// OceanSphere.waves: x the lift (metres, only up from the still sea), yz its
+// slope on the world's x/z, w how near a main crest's top it is (0 to 1).
+vec4 wave_at(vec3 q) {
+	if (wave_m <= 0.0 || wave_k <= 0.0 || planet_radius <= 0.0) {
+		return vec4(0.0);
+	}
+	vec3 f = normalize(wave_focus - planet_center) * planet_radius;
+	float e = 1.0 - smoothstep(wave_radius * 0.6, wave_radius, distance(q, f));
+	if (e <= 0.0) {
+		return vec4(0.0);
+	}
+	float near = 1e9;
+	for (int i = 0; i < wave_pad_count; i++) {
+		near = min(near, distance(q, wave_pads[i].xyz) - wave_pads[i].w);
+	}
+	e *= smoothstep(wave_calm_near, wave_calm_near + wave_calm, near);
+	if (e <= 0.0) {
+		return vec4(0.0);
+	}
 	float a = wave_m * wave_k * e;
-	return vec2(a * tri * tri, a * 2.0 * tri * dtri / 6.2831853);
+	vec2 m = crest_at(q, wave_dir, wave_len, wave_s);
+	vec2 c = cross_k > 0.0 ? crest_at(q, cross_dir, cross_len, cross_s) : vec2(0.0);
+	vec2 g = wave_dir * m.y + cross_dir * c.y * cross_k;
+	return vec4(a * (m.x + cross_k * c.x), a * g, m.x * e);
 }
 
 void vertex() {
@@ -91,7 +118,7 @@ float n2(vec2 p) {
 void fragment() {
 	vec3 up = normalize(wup);
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
-	vec2 wave = planet_radius > 0.0 ? wave_at(up * planet_radius) : vec2(0.0);
+	vec4 wave = planet_radius > 0.0 ? wave_at(up * planet_radius) : vec4(0.0);
 	float lift = planet_radius > 0.0 ? length(wpos - planet_center) - sea_radius - wave.x : 0.0;
 	// A tangent frame on the ball for the chop. Issue #937: one axis for the whole
 	// sea (its only seam at the ball's sides, kilometres from the port), where it
@@ -138,7 +165,7 @@ void fragment() {
 		float px = length(fwidth(uv));
 		float roll_k = 1.0 - smoothstep(6.0, 24.0, px);
 		vec3 grad = (vec3(0.045, 0.0, 0.02) * cos(pa) * 0.6 + vec3(-0.015, 0.0, 0.05) * cos(pb) * 0.4) * 6.0 * roll_k;
-		grad += vec3(wave_dir.x, 0.0, wave_dir.y) * (6.2831853 / wave_len) * wave.y;   // issue #936: the waves' slopes
+		grad += vec3(wave.y, 0.0, wave.z);   // issue #936: the waves' slopes
 		grad -= up * dot(grad, up);
 		vec2 slope = (vec2(c1, c2) - 0.5) * 0.22 + (vec2(c2, c3) - 0.5) * 0.16 * near_k;
 		vec3 n_world = normalize(up - grad - tx * slope.x - tz * slope.y);
@@ -151,7 +178,11 @@ void fragment() {
 		// Foam where the water laps a pad's foot (a band up its ramp, clear of the
 		// open sea's float noise: the mesh is only ever ~cm off the still sea there).
 		float lap = smoothstep(0.06, 0.14, lift) * (1.0 - smoothstep(0.2, 0.35, lift));
-		water = mix(water, foam.rgb, clamp(crest * 0.4 + lap * (0.45 + 0.35 * c3), 0.0, 1.0));
+		// Issue #936: white water broken over the big waves' tops, streaming down
+		// their steep backs, in patches (the coarse chop), fading off far.
+		float cap = smoothstep(0.72, 0.97, wave.w) * smoothstep(0.35, 0.7, c1 * 0.6 + c2 * 0.4) * (1.0 - smoothstep(150.0, 600.0, dist));
+		crest = max(crest, cap);
+		water = mix(water, foam.rgb, clamp(crest * 0.4 + cap * 0.35 + lap * (0.45 + 0.35 * c3), 0.0, 1.0));
 		ALBEDO = water;
 		ROUGHNESS = mix(mix(roughness, 0.4, crest), 0.3, smoothstep(6.0, 60.0, px));   // a broad glint from afar
 		METALLIC = metallic;
