@@ -234,7 +234,7 @@ static func other_cruiser() -> Dictionary:
 		var need := str(c.get("dock", {}).get("requires", ""))
 		if need != "" and not WorldState.has_flag(need) and not WorldState.has_flag(str(c.get("id", cid)) + "_bay_broken") \
 				and str(lines.get("objective_codes", "")) != "":
-			return { "text": str(lines.get("objective_codes", "")), "target": "" }
+			return { "text": str(lines.get("objective_codes", "")), "target": str(c.get("dock", {}).get("codes_at", "")) }
 		return { "text": str(lines.get("objective_bay", "")), "target": "cruiser:bay" }
 	return {}
 

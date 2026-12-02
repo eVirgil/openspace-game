@@ -230,6 +230,7 @@
     "quest_done":         { "head": "Quest Complete", "sound": "quest_success" },
     "quest_failed":       { "head": "Quest Failed", "sound": "quest_fail" },
     "job_taken":          { "head": "New Job", "sound": "quest_start" },
+    "new_lead":           { "head": "New Lead", "sound": "quest_start", "hint": "Follow the arrow" },
     "job_done":           { "head": "Job Complete", "sound": "quest_success" },
     "career_rung":        { "head": "Trusted With More", "sound": "quest_start" },
     "target_new":         { "head": "New Target", "sound": "quest_start" },
