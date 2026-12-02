@@ -18,7 +18,9 @@ extends RefCounted
 ##               on or off. Free, no limit.
 ##   equipment - its kind is in "equipment_kinds" (the guns, the blades, the
 ##               welder), plus the "fixed" rows (the pistol). Free, no limit.
-##   backpack  - everything else (contraband, food, quartz, grenades): a few slots,
+## An item's own "section" wins over both rules (the grenades: kind "gear",
+## "section": "equipment").
+##   backpack  - everything else (contraband, food, quartz): a few slots,
 ##               one kind each (a stack is one slot).
 ## Owning more than fits is possible (a story gift), but the ways you pick things
 ## up ask room_for first.
@@ -110,6 +112,8 @@ static func item_cfg(id: String) -> Dictionary:
 ## item's data when the caller has it; else it is read from content/core/items.
 static func section_of(id: String, cfg: Dictionary = {}) -> String:
 	var it := cfg if not cfg.is_empty() else item_cfg(id)
+	if str(it.get("section", "")) in ["wearable", "equipment", "backpack"]:
+		return str(it.section)        # the item says so itself (the grenades)
 	if (backpack_cfg().get("wearable_slots", ["back", "armour"]) as Array).has(str(it.get("slot", ""))):
 		return "wearable"
 	if (backpack_cfg().get("equipment_kinds", ["weapon", "tool"]) as Array).has(str(it.get("kind", ""))):

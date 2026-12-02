@@ -7,7 +7,7 @@
     "full": "Your backpack is full (%d of %d slots).",
     "wearable_slots": ["back", "armour"],
     "equipment_kinds": ["weapon", "tool"],
-    "note": "The player's gear in three sections (Inventory.section_of, issue #1012). WEARABLE: an item whose body 'slot' is in 'wearable_slots' (the jetpack, the armour), on or off; no limit, and taking it off never needs a backpack slot. EQUIPMENT: an item whose 'kind' is in 'equipment_kinds' (the guns, the blades, the welder), with the 'fixed' rows (the pistol) at the top; no limit. BACKPACK: everything else (contraband, food, quartz, thermal compacts), 'slots' of them, one kind each (a stack is one slot). Picking up, buying, trading and unloading a cargo droid need a free slot only for backpack items."
+    "note": "The player's gear in three sections (Inventory.section_of, issue #1012). WEARABLE: an item whose body 'slot' is in 'wearable_slots' (the jetpack, the armour), on or off; no limit, and taking it off never needs a backpack slot. EQUIPMENT: an item whose 'kind' is in 'equipment_kinds' (the guns, the blades, the welder), with the 'fixed' rows (the pistol) at the top; no limit. An item's own 'section' wins over these rules (the thermal compacts say 'equipment'). BACKPACK: everything else (contraband, food, quartz), 'slots' of them, one kind each (a stack is one slot). Picking up, buying, trading and unloading a cargo droid need a free slot only for backpack items."
   },
   "welder": {
     "note": "Issue #722: the plasma welder's prompts (src/systems/items/player_welder.gd). %s is what is being welded, %.0f the seconds to hold.",

@@ -15,7 +15,7 @@ func test_five_free_slots_for_what_you_haul() -> void:
 	var inv := Inventory.new()
 	assert_eq(Inventory.backpack_slots(), 5)
 	assert_eq(inv.slots_used(), 0, "the pistol is equipment, not a backpack slot")
-	for id in ["holocrystals", "food", "quartz", "grenade", "space_whale_teeth"]:
+	for id in ["holocrystals", "food", "quartz", "refined_quantonium", "space_whale_teeth"]:
 		assert_true(inv.room_for(id))
 		inv.add(id)
 	assert_eq(inv.slots_used(), 5)
@@ -23,15 +23,16 @@ func test_five_free_slots_for_what_you_haul() -> void:
 	assert_true(inv.room_for("food"), "a stack takes no new slot")
 	assert_true(inv.room_for("sniper_rifle"), "a gun is equipment: always room")
 	assert_true(inv.room_for("plasma_welder"), "a tool too")
+	assert_true(inv.room_for("grenade"), "grenades are equipment too")
 	assert_true(inv.room_for("quantonium_armour"), "armour is wearable: always room")
 
 
 func test_sections_come_from_the_item_data() -> void:
 	assert_eq(Inventory.section_of("jetpack"), "wearable")
 	assert_eq(Inventory.section_of("quantonium_armour_red"), "wearable")
-	for id in ["rifle_blaster", "sniper_rifle", "seeker_launcher", "energy_blade", "red_energy_saber", "plasma_welder"]:
+	for id in ["rifle_blaster", "sniper_rifle", "seeker_launcher", "energy_blade", "red_energy_saber", "plasma_welder", "grenade"]:
 		assert_eq(Inventory.section_of(id), "equipment", id)
-	for id in ["grenade", "food", "quartz", "holocrystals", "unmarked_cells", "no_such_item"]:
+	for id in ["food", "quartz", "holocrystals", "unmarked_cells", "no_such_item"]:
 		assert_eq(Inventory.section_of(id), "backpack", id)
 	assert_eq(Inventory.section_of("x", { "kind": "tool" }), "equipment", "the caller's data wins")
 
@@ -54,7 +55,7 @@ func test_room_for_all_and_paying() -> void:
 	inv.add("food", 2)
 	inv.add("holocrystals")
 	inv.add("quartz")
-	inv.add("grenade")
+	inv.add("refined_quantonium")
 	assert_true(inv.room_for_all({ "unmarked_cells": 1, "food": 3, "rifle_blaster": 1 }), "the rifle needs no slot")
 	assert_false(inv.room_for_all({ "unmarked_cells": 1, "space_whale_teeth": 1 }))
 	inv.add("space_whale_teeth")
@@ -127,7 +128,7 @@ func test_unload_stops_at_a_full_backpack() -> void:
 	inv.add("unmarked_cells")
 	r.stash(int(c.uid), inv, "holocrystals")
 	r.stash(int(c.uid), inv, "unmarked_cells")
-	for id in ["food", "quartz", "grenade", "space_whale_teeth"]:
+	for id in ["food", "quartz", "refined_quantonium", "space_whale_teeth"]:
 		inv.add(id)
 	assert_eq(inv.slots_free(), 1)
 	assert_false(r.cargo_fits(int(c.uid), inv))
@@ -155,7 +156,7 @@ func test_take_stops_at_a_full_backpack() -> void:
 	var c := r.add("cargo", "tan")
 	inv.add("holocrystals", 2)
 	r.stash(int(c.uid), inv, "holocrystals", 2)
-	for id in ["food", "quartz", "grenade", "unmarked_cells", "space_whale_teeth"]:
+	for id in ["food", "quartz", "refined_quantonium", "unmarked_cells", "space_whale_teeth"]:
 		inv.add(id)
 	assert_eq(inv.slots_free(), 0)
 	assert_eq(r.take(int(c.uid), inv, "holocrystals"), 0, "no slot for a new kind")
