@@ -998,6 +998,7 @@ func fit(ship_id: String, up: String) -> String:
 		pilot.refit()
 	_beep()
 	_say(_line("fitted") % [ShipUpgrades.label(up), ship_label(ship_id)])
+	WorldState.checkpoint("ship_fitted")    # saved now: a hard close later can't take it back
 	return "fitted"
 
 
