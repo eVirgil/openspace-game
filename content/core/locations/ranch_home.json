@@ -12,7 +12,7 @@
   "caps": { "pieces": 40, "npcs": 16 },
   "keep": ["home", "garage", "pad"],
   "refinery": { "rate_s": 54.0, "cap": 60, "item": "refined_quantonium", "style": "core", "reach": 7.5 },
-  "ship": { "call_reach_m": 220.0 },
+  "ship": { "call_reach_m": 220.0, "land_reach_m": 1200.0, "note": "call_reach_m: Call from this close to the ranch lands her on its pad. land_reach_m: flying this close to it (and nearer it than your bay), Z sets her down on its pad (ShipPilot.ranch_in_reach); the port is 2.5 km off." },
   "sleep": { "morning": "golden", "fade_s": 1.2, "reach": 2.2 },
   "palette": {
     "home": { "icon": "house", "label": "Home", "group": "keep", "look": "home", "size": [14.6, 3.8, 8.0],

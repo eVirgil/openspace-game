@@ -53,6 +53,7 @@
   "lines": {
     "killed": "{name} crushed you under its legs.",
     "woke": "You wake up in the pit, still smelling {name}.",
+    "woke_ranch": "You wake up at your ranch, still smelling {name}.",
     "provoked": "{name} swings its mandibles toward you.",
     "gave_up": "{name} has lost interest in you.",
     "slain": "{name} curls up and goes still. The locals won't believe it."

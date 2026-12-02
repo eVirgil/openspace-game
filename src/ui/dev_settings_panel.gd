@@ -1900,7 +1900,8 @@ func respawn_blocked() -> String:
 
 
 ## Back where you started: the town's spawn marker (the pit, beside your ship), the
-## same spot a new game and a wake up in the pit use. Your primary ship is brought
+## same spot a new game and a wake up in the pit use; your ranch once it is yours on
+## the home planet (ShipPilot.wake_spot), as any wake up. Your primary ship is brought
 ## to its pad as on any wake up (ShipPilot.woke_in_pit). Not while seated (ship or
 ## speeder) nor while downed (the garrison's wake up, and its fee, comes first).
 ## A story save keeps it: it gives nothing, it only gets a stuck player out.
@@ -1908,12 +1909,13 @@ func respawn() -> bool:
 	if respawn_blocked() != "":
 		return false
 	var p = _player()
-	p.global_position = demo.town.spawn_pos() + Vector3(0, 0.05, 0)
+	var pl = demo.get("pilot")
+	var at: Vector3 = pl.wake_spot() if pl != null and is_instance_valid(pl) else demo.town.spawn_pos()
+	p.global_position = at + Vector3(0, 0.05, 0)
 	if p.has_method("align_to_ground"):
 		p.call("align_to_ground", true)
 	else:
 		p.velocity = Vector3.ZERO
-	var pl = demo.get("pilot")
 	if pl != null and is_instance_valid(pl):
 		pl.woke_in_pit()
 	return true

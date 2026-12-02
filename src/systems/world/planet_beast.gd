@@ -1104,13 +1104,17 @@ func _tick_wake(dt: float) -> void:
 	_wake_left -= dt
 	if _wake_left <= 0.0:
 		_wake_left = -1.0
-		player.global_position = demo.town.spawn_pos() + Vector3(0, 0.05, 0)
+		# Issue #918: your ranch once it is yours (the home planet), with your ship and
+		# speeder there (ShipPilot.wake_spot); else the pit, as before.
+		var pl = demo.get("pilot")
+		var home: Vector3 = pl.ranch_wake() if pl != null and is_instance_valid(pl) else Vector3.INF
+		player.global_position = (home if home != Vector3.INF else demo.town.spawn_pos()) + Vector3(0, 0.05, 0)
 		if player.has_method("align_to_ground"):
 			player.call("align_to_ground", true)
 		player.revive()
 		player.locked = false
-		_toast(line("woke"))
-		var pl = demo.get("pilot")
+		var woke := line("woke_ranch") if home != Vector3.INF else ""
+		_toast(woke if woke != "" else line("woke"))
 		if pl != null and is_instance_valid(pl):
 			pl.woke_in_pit()             # issue #368: your primary ship is on the pad
 
