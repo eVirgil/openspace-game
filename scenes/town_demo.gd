@@ -1105,8 +1105,11 @@ func _build_npc(m: Dictionary, by_people := false) -> NpcBody:
 	var face := town.marker_pos("gate") if m.role == "trooper_post" else town.marker_pos("cantina_door")
 	if m.has("face"):
 		face = Vector3(float(m.face[0]), float(m.face[1]), float(m.face[2]))
-	var npc := make_soldier(soldier, here, atan2(face.x - here.x, face.z - here.z), str(m.id), key, null,
-		_community().look_for(str(m.id)))
+	var extra: Dictionary = _community().look_for(str(m.id))
+	if m.has("profile"):              # issue #392: what this spot changes in the profile (the rave's merchants move to the music)
+		extra = extra.duplicate()
+		extra.merge(m.profile, true)
+	var npc := make_soldier(soldier, here, atan2(face.x - here.x, face.z - here.z), str(m.id), key, null, extra)
 	if npc == null:
 		return null
 	_community().dressed(str(m.id), npc)          # issue #147: a player-made stall keeper's name and build

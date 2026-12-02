@@ -24,13 +24,14 @@
   },
   "grenade_note": "Issue #883: the crew partner (alive, on foot) throws a grenade at every speeder wave once it is within range_m: a hit (hit_chance) bursts it, the riders thrown clear; a miss lands miss_m short or wide. throw_m and flight_s shape the arc (as Skrugs's).",
   "grenade": { "range_m": 60.0, "hit_chance": 0.4, "miss_m": [8.0, 14.0], "throw_m": 45.0, "flight_s": [0.9, 1.6] },
-  "getaway_note": "Issue #883: the getaway chase. Once the vault is breached and you ride a speeder more than start_m from the outpost, a speeder of the robbed side (paint by side) with a driver and a gunner (riders by side) spawns spawn_m behind you, out of sight, and comes after you: SpeederBrain HARASS with skill (ram, tail and fire, pass, drop back; numbers in speeder_drivers.json). Its lasers stray (the skill's aim_error_deg) and a ram is a bump (ram_slow, ram_damage). More than escape_m away for give_up_s and it gives up and drives off. Get off and it pulls up within pull_up_m and both step off to fight; its speeder is left empty and rideable (a loose speeder). Burst, it is gone and they are thrown clear. Once a heist (the heist record's 'chased').",
+  "getaway_note": "Issue #883: the getaway chase. Once the vault is breached and you ride a speeder more than start_m from the outpost, a speeder of the robbed side (paint by side) with a driver and a gunner (riders by side) spawns spawn_m behind you, out of sight, and comes after you: SpeederBrain HARASS with skill (ram, tail and fire, pass, drop back; numbers in speeder_drivers.json). Its lasers stray (the skill's aim_error_deg) and a ram is a bump (ram_slow, ram_damage). More than escape_m away for give_up_s and it gives up and drives off. Get off and it pulls up within pull_up_m and both step off to fight (where it is, after pull_up_max_s); round the outpost's walls it drives by its walking paths (SpeederNode.nav_route); its speeder is left empty and rideable (a loose speeder). Burst, it is gone and they are thrown clear. Once a heist (the heist record's 'chased').",
   "getaway": {
     "start_m": 150.0,
     "spawn_m": 500.0,
     "escape_m": 260.0,
     "give_up_s": 5.0,
     "pull_up_m": 18.0,
+    "pull_up_max_s": 6.0,
     "skill": "getaway",
     "paint": { "remnant": "remnant", "locals": "tide" },
     "riders": { "remnant": ["yard_trooper", "yard_trooper"], "locals": ["local_guard", "local_guard"] }

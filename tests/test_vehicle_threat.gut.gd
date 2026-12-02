@@ -101,6 +101,25 @@ func test_a_trooper_noticing_a_speeder_sounds_the_alarm() -> void:
 	assert_eq(g.alarm.why, "vehicle")
 
 
+func test_in_good_standing_a_speeder_in_town_is_fine() -> void:
+	var t = _town(true)
+	var g: Garrison = t.garrison
+	WorldState.standing["imperial_remnant"] = 60       # the gate waves you through
+	var s := _ride_to(t, t.town.marker_pos("gate"))
+	assert_true(g.speeder_welcome(), "they know you")
+	var trooper: NpcBody = g.members[0]
+	g._physics_process(DT)
+	assert_null(trooper.hostile_vehicle(), "troopers leave your speeder be")
+	assert_null(g.target_vehicle())
+	trooper.perception.noticed = true
+	g._physics_process(DT)
+	assert_false(g.alarm.active(), "no alarm for riding in")
+	WorldState.standing["imperial_remnant"] = 0        # papers band: a speeder is trouble again
+	assert_false(g.speeder_welcome())
+	g._physics_process(DT)
+	assert_eq(trooper.hostile_vehicle(), s)
+
+
 func test_townsfolk_do_not_watch_vehicles() -> void:
 	var t = _town(true)
 	for n in t.locals:

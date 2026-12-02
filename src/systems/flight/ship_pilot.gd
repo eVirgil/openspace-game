@@ -2110,6 +2110,23 @@ func _tow_home(wake := true) -> void:
 		demo.pads[0].toast(GameFlow.label("towed"), 4.0)
 
 
+## Open space's origin moved `d` along (SpaceTravel.recentre): every place of hers
+## in the scene moves `d` back with it, so nothing on screen changes.
+func shift_origin(d: Vector3) -> void:
+	atmo.flight.position -= d
+	atmo.crash_point -= d
+	home -= d
+	wreck_at -= d
+	call_to -= d
+	for b in berths:
+		if b.get("home") is Vector3:
+			b.home = (b.home as Vector3) - d
+	chase.shift(d)
+	if demo != null and is_instance_valid(demo) and demo._rig != null and demo._rig.has_method("shift_override"):
+		demo._rig.shift_override(d)
+	_sync_visual()
+
+
 func _sync_visual() -> void:
 	if visual != null and is_instance_valid(visual):
 		visual.global_transform = atmo.transform() * _jolt_xf

@@ -66,6 +66,9 @@ var vehicles_anywhere := false
 ## is a target wherever it is, as at an outpost. You shot first; staying outside
 ## the town's footprint, or in a story save, is no cover (Garrison sets it each tick).
 var vehicle_fight := false
+## Your standing with its garrison's side is good enough that a speeder in town is
+## no offence (Garrison.speeder_welcome, set each tick): it does not watch yours.
+var speeder_ok := false
 ## Issue #96: a desert pack walks open ground with no navmesh: straight at its
 ## goal, along the ground (the ball's up), instead of standing still.
 var free_walk := false
@@ -992,7 +995,8 @@ func hostile_vehicle(of: Node3D = null) -> Node:
 	var v = who.get("vehicle")
 	if v == null or not is_instance_valid(v):
 		return null
-	if not v.hostile_in_town() and not ((vehicles_anywhere or vehicle_fight) and v.targetable()):
+	var town_threat: bool = v.hostile_in_town() and not (speeder_ok and v is SpeederNode)
+	if not town_threat and not ((vehicles_anywhere or vehicle_fight) and v.targetable()):
 		return null
 	return v
 
@@ -1319,6 +1323,8 @@ func _animate(dt: float, move: Vector3) -> void:
 			ClubMoves.hold(joints, 1.0)
 			if speed < 0.2:     # nodding along to the music while they stand
 				_groove(float(profile.get("groove", 0.0)))
+	elif profile.has("groove") and not drawn and action == "" and perform == "" and dance_style == "" and speed < 0.2:
+		_groove(float(profile.groove))     # issue #392: no bottle (the rave's merchants), still moving to the music
 	# Head follows what the senses have: the target while seen, else straight ahead.
 	if not _staged():
 		var look_at := Vector3.INF

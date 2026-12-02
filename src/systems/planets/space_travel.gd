@@ -56,9 +56,17 @@ var here_id := ""                    ## issue #573: the place this scene is (a p
 var open := false                    ## issue #573: this scene is open space
 var _open_body: Dictionary = {}      ## open space as a handoff target: its origin here (offset)
 var _with_looks := false
+var recentres := 0                   ## times open space's origin moved under the ship (tests, traces)
+
+## Open space's floating origin (types.json space.recentre): how far this scene's
+## origin has moved from the sun, in whole steps. Zero on every planet and at the
+## start of every open space. A point in this scene is at sun + shift + p in the
+## system frame (GlobeMap._port); LAN packets carry positions with it added.
+static var shift := Vector3.ZERO
 
 
 func setup(ship_pilot, neighbours: Array, with_looks: bool) -> void:
+	shift = Vector3.ZERO
 	pilot = ship_pilot
 	name = "SpaceTravel"
 	_with_looks = with_looks
@@ -80,11 +88,11 @@ func setup(ship_pilot, neighbours: Array, with_looks: bool) -> void:
 		var b := { "id": str(n.id), "at": n.at, "radius": float(n.radius), "type": str(n.type), "node": null,
 			"name": PlanetGen.display_name(PlanetGen.build(str(n.id))),
 			"offset": n.get("offset", n.at), "child": bool(n.get("child", true)),
-			"handoff": PlanetGen.handoff_altitude(str(n.type)), "n": n, "real": false }
+			"handoff": PlanetGen.handoff_altitude(str(n.type)), "n": n.duplicate() if open else n, "real": false }   # open: ours to move (recentre)
 		if with_looks:
 			# Issue #573: the real ball only when close; else the cheap one, upgraded on the way in.
 			var close := eye.distance_to(n.at) - float(n.radius) <= near_ok
-			b.node = _body(n, close)
+			b.node = _body(b.n, close)
 			b.real = close or not _wants_real(n)
 		bodies.append(b)
 
@@ -168,6 +176,11 @@ func _physics_process(_dt: float) -> void:
 	if not flying:
 		return
 	var pos: Vector3 = pilot.atmo.position()
+	if open and pilot.fight == null:
+		var d := recentre_step(pos)
+		if d != Vector3.ZERO:
+			recentre(d)
+			pos = pilot.atmo.position()
 	_upgrade_near(pos)
 	if not open and self_handoff > 0.0 and not _open_body.is_empty():
 		# Issue #573: far enough off this ball: open space's scene, seamlessly.
@@ -195,6 +208,117 @@ func _physics_process(_dt: float) -> void:
 		elif distance_to(b.id) <= 0.0:
 			go(b.id)
 			return
+
+
+# ------------------------------------------------------------------ floating origin (open space)
+
+## How far to move open space's origin with the ship at `pos`: her position
+## rounded to space.recentre.step_m once she is far_m out, else zero. Whole steps
+## are exact in floats, so a point moved there and back is where it was.
+static func recentre_step(pos: Vector3) -> Vector3:
+	var cfg: Dictionary = PlanetGen.space_cfg().get("recentre", {})
+	var far := float(cfg.get("far_m", 2000.0))
+	if far <= 0.0 or pos.length() < far:
+		return Vector3.ZERO
+	var step := maxf(float(cfg.get("step_m", 1000.0)), 1.0)
+	return (pos / step).round() * step
+
+
+## Move open space's origin `d` along: everything in the scene moves back by `d`
+## (the ship, her camera, the planets and their lights, bolts, the LAN's ships),
+## so nothing on screen changes but the ship is near the origin again, where
+## float positions are fine enough not to shake. Only a few Vector3 writes and
+## shader parameters: no rebuild.
+func recentre(d: Vector3) -> void:
+	if d == Vector3.ZERO:
+		return
+	shift += d
+	recentres += 1
+	for b in bodies:
+		b.at = (b.at as Vector3) - d
+		b.offset = (b.offset as Vector3) - d
+		var n: Dictionary = b.n          # this scene's own copy (setup): steps still queued read it
+		n.at = (n.at as Vector3) - d
+		if n.has("offset"):
+			n.offset = (n.offset as Vector3) - d
+	# Every planet drawn here: built, being built, or waiting to be drawn.
+	var roots := {}
+	for c in get_children():
+		if c is Node3D:
+			roots[c.get_instance_id()] = c
+	for b in bodies:
+		if b.node != null and is_instance_valid(b.node):
+			roots[b.node.get_instance_id()] = b.node
+	for job in _builds:
+		roots[(job.root as Node3D).get_instance_id()] = job.root
+	for job in _field_jobs:
+		if is_instance_valid(job.root):
+			roots[(job.root as Node3D).get_instance_id()] = job.root
+	if _own != null and is_instance_valid(_own):
+		roots[_own.get_instance_id()] = _own
+	var mats := {}
+	for r in roots.values():
+		(r as Node3D).position -= d
+		shift_centres(r, d, mats)
+	for m in _sand_bodies + _gas_mats:      # tracked ones not (yet) on a node here
+		_shift_mat(m, d, mats)
+	if pilot == null:
+		return
+	pilot.shift_origin(d)
+	var demo = pilot.demo
+	if demo == null or not is_instance_valid(demo):
+		return
+	for c in demo.get_children():
+		if c is Node3D and c != self:
+			(c as Node3D).position -= d      # the player, the pad, bolts, smoke, others' ships
+	# Open space's ground (the bubbles, altitude and up): the pilot's, and the
+	# scene's if it keeps another. A copy: the planet build's cached list stays as built.
+	var grounds := {}
+	for g in [pilot.ground, pilot.atmo.ground if pilot.atmo != null else null, demo.get("ground")]:
+		if g is WorldGround:
+			grounds[(g as WorldGround).get_instance_id()] = g
+	for g in grounds.values():
+		(g as WorldGround).void_bodies = (g as WorldGround).void_bodies.map(func(vb):
+			var m: Array = (vb as Array).duplicate()
+			m[0] = (m[0] as Vector3) - d
+			return m)
+	if NetSession.link != null and is_instance_valid(NetSession.link) and NetSession.link.has_method("shift_origin"):
+		NetSession.link.shift_origin(d)
+
+
+## Shaders that place a planet by a world point (sand, painted moons, the sea, a
+## gas giant's haze and ring, the ball's rock): that point moves `d` back too.
+const CENTRE_PARAMS := ["planet_center", "center", "safe_center"]
+
+
+static func shift_centres(root: Node, d: Vector3, done: Dictionary) -> void:
+	if root is GeometryInstance3D:
+		var g := root as GeometryInstance3D
+		_shift_mat(g.material_override, d, done)
+		if root is MeshInstance3D:
+			var mi := root as MeshInstance3D
+			for i in mi.get_surface_override_material_count():
+				_shift_mat(mi.get_surface_override_material(i), d, done)
+			if mi.mesh != null:
+				for i in mi.mesh.get_surface_count():
+					_shift_mat(mi.mesh.surface_get_material(i), d, done)
+	if root is PlanetTerrain:
+		_shift_mat((root as PlanetTerrain).material, d, done)
+	for c in root.get_children():
+		shift_centres(c, d, done)
+
+
+static func _shift_mat(m: Material, d: Vector3, done: Dictionary) -> void:
+	if not (m is ShaderMaterial) or done.has(m.get_instance_id()):
+		return
+	done[m.get_instance_id()] = true
+	var sm := m as ShaderMaterial
+	for p in CENTRE_PARAMS:
+		var v = sm.get_shader_parameter(p)
+		if v is Vector3:
+			sm.set_shader_parameter(p, (v as Vector3) - d)
+	if sm.next_pass != null:
+		_shift_mat(sm.next_pass, d, done)
 
 
 ## Issue #99: switch to planet `id`'s scene now, with no fade: the ship carries on
@@ -334,7 +458,7 @@ func _share_parent_sky(look) -> void:
 		_home_balls[home_id] = pt.sphere
 		pt.free()
 	var home_ball: PlanetSphere = _home_balls[home_id]
-	look.space_frame = func(p: Vector3) -> Basis: return home_ball.tilt_at(p - home_port)
+	look.space_frame = func(p: Vector3) -> Basis: return home_ball.tilt_at(p + shift - home_port)   # shift: open space's moved origin
 static var _home_balls: Dictionary = {}
 
 

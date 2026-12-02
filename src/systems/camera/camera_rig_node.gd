@@ -157,6 +157,18 @@ func clear_override() -> void:
 	_override = false
 
 
+## The world moved `d` back (open space's floating origin): the shot it holds and
+## the view it last drew move too, so this frame does not draw from the old place.
+func shift_override(d: Vector3) -> void:
+	_override_xf.origin -= d
+	_last_xf.origin -= d
+	_aim_xf.origin -= d
+	_glide_from.origin -= d
+	cine.shift(d)
+	if _camera.is_inside_tree():
+		_camera.global_position -= d
+
+
 func is_overridden() -> bool:
 	return _override or _override_blend > 0.001
 

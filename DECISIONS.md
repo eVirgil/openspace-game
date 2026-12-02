@@ -2,6 +2,93 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-12-02 — Speeder chasers take the town's paths; a speeder in town is fine in good standing
+
+- **NPC drivers borrow the walking nav mesh.** `SpeederBrain.route` is a
+  callable its owner may set; `SpeederNode.nav_route` is the one every owner
+  hands over (the gate chase, the heist's wave speeder and getaway chaser, bounty
+  runners, called speeders): `TownNav.path` while one end is within
+  `route_on_mesh_m` of a baked mesh (any planet's town, an outpost's yard, the
+  far side's regions), nothing on open sand. PURSUE, PARK, HARASS and FLEE drive
+  its corners only while the straight line to the
+  goal is blocked for the speeder's body (`WorldGround.hit`), and the next few
+  corners are pushed out to where a speeder fits, since the mesh is baked for
+  people (0.5 m) and hugs walls. A second, speeder-sized bake on its own map was
+  the alternative: a second bake per town and a second map for one chaser. The
+  brain stays pure (no nav calls of its own). Racers never set a route: their
+  tracks are their own (RaceCourse), and every new behaviour in the brain is
+  behind `route.is_valid()`, so they drive exactly as before.
+- **Riding into town is no offence in the "wave" band.** `Garrison.speeder_welcome`:
+  your standing with that garrison's side is in its checkpoint's
+  `speeder_ok_bands`, the alarm is down and they do not shoot on sight. Then
+  neither the garrison nor its troopers count your speeder as hostile. Each
+  garrison judges by its own side, so the Remnant can mind while the locals wave.
+  Ships lifting off in town and outposts are unchanged.
+
+## 2026-12-02 — The moon raves: a curved bar at the back, light pillars for lamps
+
+- **The curved counter is turned boxes, the straight middle keeps its name.**
+  The counter runs on a circle through its middle and its two ends (`bar` "bow"
+  in the kit), in five pieces: `bar_counter` is the straight middle, so Oda's
+  spot, bar_front, the taps, the served bottles and every other bar's dressing
+  still go by one box; the other four are turned along the curve with
+  `turn_deg` and `fit`, like the market's crooked huts, and marked `hollow`
+  because their square boxes overlap their neighbours' (TownLayout V5). The
+  curve rides on `bar_counter` ("arc") for the dressing. Alternative: one ring
+  box with gaps (RingWall). Rejected: a ring is a wall to the validator, nav and
+  the map, and its box would be a 50 m square round the bar.
+- **The curved pieces are drawn as slabs between two lines** (`CantinaDressing
+  .band_mesh`, from our own numbers): the counter's top and front, the back bar
+  along the dome wall and the canopy over both. Bottles are batched a colour
+  each, not a material and a mesh each as on the straight bar.
+- **The pillars are boxes and lights, no shader.** Each pillar is round boxes
+  between round ring boxes (touching, not overlapping), so you can land on a
+  ring. The light is a head and a tail mesh (one glow material each per pillar)
+  stepped down the column a segment at a time, three ring edges and one light
+  that rides the head, all hidden while it is dark. Alternative: a shader
+  lighting the column by height. Rejected: render rule 4, no new shaders in a
+  dressing.
+- **A club dome has no street lamps and no hanging floods.** The floods' light
+  stays (dimmed, as before) so the room is not black between shows; only their
+  cables and lamp boxes go. `TownDecor.club_fills` is the one test (no cantina
+  building, a club), shared with the door lamp.
+- **A marker can change its profile** ("profile", merged at spawn): the rave's
+  merchants take the kit's `merchant` block (the rave's bpm, a small groove), and
+  NpcBody grooves anyone with a "groove" and no bottle. Alternative: a
+  rave_merchant soldier. Rejected: planets swap `local_merchant` for their own
+  (red_, pilgrim_ ...) by id.
+## 2026-12-02 — Open space's origin follows the ship (floating origin)
+
+- **The bug.** In open space the ship and cockpit shook. Open space's origin is
+  the sun, and the planets sit 20-57 km out, so that's where you fly. Floats
+  there are ~4 mm apart, and the canopy frame, dash and yoke hang on the camera
+  0.3-1 m from the eye: a few pixels of wobble. From the chase camera the same
+  error is a fraction of a pixel. Putting the origin at the sun (the idea in the
+  2026-11-14 entry) does not help: the origin isn't where you fly.
+- **The fix: recentre in whole kilometres.** `SpaceTravel.recentre`: once the ship
+  is `space.recentre.far_m` (2 km) from the origin, everything in the scene moves
+  back by her position rounded to `step_m` (1 km). Whole steps are exact in
+  floats, so nothing drifts (the same flight with and without: the handoff into
+  home within 3 cm). Moved: the ship's flight state, her pads and berths, the
+  chase and cinematic cameras and the rig's override, every top-level Node3D of
+  the scene (player, bolts, others' ships), each planet's node and data (`at`,
+  `offset`, the neighbour copy that later builds read), the planet shaders'
+  world centres (`planet_center`, `center`, `safe_center`), open space's
+  bubbles (`WorldGround.void_bodies`, a copy, so the planet build's cache stays
+  as built), and the LAN's last-heard positions. Rendered in the cockpit,
+  locked straight: the struts change 9x less frame to frame.
+- **`SpaceTravel.shift` says where the origin went.** Zero on every planet and
+  reset when any SpaceTravel sets up, so a handoff into open space is computed
+  from the sun as before. The system frame of a point here is sun + shift + p
+  (`GlobeMap._port`, the chart, the objective pointers); the sky frame adds it.
+  LAN packets carry positions with the sender's shift added and the receiver
+  takes its own off, so two players in open space agree.
+- **Not done: a floating origin everywhere.** Planet scenes keep their port at the
+  origin (a bubble is at most ~13 km out, about 1 mm). Not done in open space
+  either: during a fight (none run there today), or with you out of the seat.
+  Alternative: a double-precision engine build. Rejected: a custom engine and
+  export templates for every platform, for one scene.
+
 ## 2026-11-29 — Buy a ranch: one location, a saved layout, its own colliders (issues #917-#921)
 
 - **One location file, the rules pure.** `ranch_home.json` holds the palette, the
@@ -378,7 +465,8 @@ Every significant technical choice, the alternative, and why. Newest on top.
   there is never more than ~57 km from it (it would be up to ~94 km from home's
   port). Alternative: a floating origin that moves the planet balls. Not done:
   it touches the ship, camera, labels, sky frame and LAN positions for a few
-  millimetres of float error; KNOWN_ISSUES has it.
+  millimetres of float error; KNOWN_ISSUES has it. (Done in open space on 2026-12-02: those
+  millimetres were the cockpit's shake.)
 
 ## 2026-11-14 — The wreck field spreads round the ball and each wreck lies its own way
 

@@ -3,10 +3,10 @@ extends HBoxContainer
 ## The Ledger (M15): a page of the settings panel, on I (DevSettingsPanel; M is its
 ## Map page). Two columns, each scrolling on its own.
 ##
-## Left, what you own: credits; the backpack (Inventory.slots_used), its numbered
-## slots, the pistol in the first, one kind of item in each of the rest, then the
-## empty ones; the gear you have on (the jetpack, the armour) with its Take off
-## button; your droids (a laser droid with its Lasers and Music buttons); your ships and what T-89 fitted to them (issue #207); your
+## Left, what you own (issue #1012): credits; WEARABLE, the jetpacks and armour
+## you own, on or off, with their Wear / Take off buttons; EQUIPMENT, the pistol
+## then the guns, blades and tools; the backpack (Inventory.slots_used), its
+## numbered slots, one kind of item in each, then the empty ones; your droids (a laser droid with its Lasers and Music buttons); your ships and what T-89 fitted to them (issue #207); your
 ## speeders and what the mechanic fitted; the fence's gear upgrades (issue #208).
 ## Each item says how many, what a vendor would pay, and CONTRABAND on what the
 ## Remnant would confiscate at the gate. Every backpack, worn, ship and speeder row
@@ -167,14 +167,30 @@ func refresh() -> void:
 	credits_label.text = "%d cr" % WorldState.credits
 	seed_label.text = Objective.line("ledger_seed") % WorldState.names.game_seed
 	var inv: Inventory = inventory if inventory != null else WorldState.inventory
-	_heading(list, "%s   %d / %d" % [Objective.line("ledger_backpack"), inv.slots_used(), Inventory.backpack_slots()])
-	var n := 0
+	# Issue #1012: WEARABLE (on or off), EQUIPMENT (the pistol first), then the
+	# backpack's numbered slots.
+	var wearable: Array = inv.wearable_ids()
+	if not wearable.is_empty():
+		_heading(list, Objective.line("ledger_worn"))
+		rows.append(Objective.line("ledger_worn"))
+		row_icons.append("")
+		for id in wearable:
+			_item_row(inv, str(id), 0)
+	_heading(list, Objective.line("ledger_equipment"))
+	rows.append(Objective.line("ledger_equipment"))
+	row_icons.append("")
 	for label in Inventory.fixed_slots():
-		n += 1
-		rows.append("[%d]  %s" % [n, str(label)])
+		rows.append(str(label))
 		var path := Inventory.fixed_icon(str(label))
 		row_icons.append(path)
-		_icon(_line(list, "%d  %s" % [n, str(label)], "", INK), path, INK)
+		_icon(_line(list, str(label), "", INK), path, INK)
+	for id in inv.equipment_ids():
+		_item_row(inv, str(id), 0)
+	var backpack_head := "%s   %d / %d" % [Objective.line("ledger_backpack"), inv.slots_used(), Inventory.backpack_slots()]
+	_heading(list, backpack_head)
+	rows.append(backpack_head)
+	row_icons.append("")
+	var n := 0
 	for id in inv.packed_ids():
 		n += 1
 		_item_row(inv, str(id), n)
@@ -182,11 +198,6 @@ func refresh() -> void:
 		rows.append("[%d]  - empty -" % (i + 1))
 		row_icons.append("")
 		_icon(_line(list, "%d  -" % (i + 1), "", Color(INK, 0.4)), "", INK)
-	var worn: Array = inv.item_ids().filter(func(id): return inv.is_attached(str(id)))
-	if not worn.is_empty():
-		_heading(list, Objective.line("ledger_worn"))
-		for id in worn:
-			_item_row(inv, str(id), 0)
 	_droid_rows()
 	_owned_rows()
 
