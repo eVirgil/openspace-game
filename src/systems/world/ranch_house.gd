@@ -44,6 +44,18 @@ static func bed_at(size: Vector3, kc: Dictionary) -> Vector3:
 	return studio_xf(size, kc) * StudioHome.bed_at(depth(size, kc), kc.get("studio", {}))
 
 
+## The bed's own frame (the house's): its middle on the floor, x toward its foot
+## (the back wall), y up, z across. BedPose and BedShot work in it.
+static func bed_xf(size: Vector3, kc: Dictionary) -> Transform3D:
+	return studio_xf(size, kc) * Transform3D(Basis.IDENTITY, StudioHome.bed_at(depth(size, kc), kc.get("studio", {})))
+
+
+## Which side of the bed (its frame's z) the aisle is on: away from the wardrobe,
+## where bed_side wakes you.
+static func bed_aisle() -> float:
+	return -1.0 if STUDIO_K % 2 == 0 else 1.0
+
+
 ## Where you wake: in the aisle beside the bed.
 static func bed_side(size: Vector3, kc: Dictionary) -> Vector3:
 	return studio_xf(size, kc) * StudioHome.bed_side(depth(size, kc), kc.get("studio", {}), STUDIO_K, half_in(size, kc))
