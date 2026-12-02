@@ -9,9 +9,11 @@ extends SceneTree
 ## Writes res://assets/ui/weapon_icons/<weapon id>.png. Run again if a model changes.
 ## Also droid_safety.png, the wheel's slot 9 (your droids' safety): the assassin
 ## droid's own model, standing, from the side.
+## The seeker launcher is in IDS too: the wheel and the Ledger read its png (it was
+## the one weapon with none, so the Ledger showed the carry case).
 
 const OUT := "res://assets/ui/weapon_icons/"
-const IDS := ["pistol_blaster", "rifle_blaster", "energy_blade", "sniper_rifle", "plasma_welder"]
+const IDS := ["pistol_blaster", "rifle_blaster", "energy_blade", "sniper_rifle", "plasma_welder", "seeker_launcher"]
 const W := 512
 const H := 256
 const MARGIN := 1.12
