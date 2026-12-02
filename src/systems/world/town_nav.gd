@@ -174,6 +174,16 @@ static func in_town(town, p: Vector3, margin: float = VEHICLE_MARGIN) -> bool:
 	return p.x >= b.position.x and p.x <= b.end.x and p.z >= b.position.z and p.z <= b.end.z
 
 
+## Where people hear a shot (WorldState.on_player_fired): in the town's footprint
+## grown by `margin`, and no more than `up` above or below its boxes. Unlike
+## in_town, a town with no boxes is nowhere, and the height counts: on a ball
+## planet the far side has x and z inside the town too.
+static func in_street(town, p: Vector3, margin: float, up: float) -> bool:
+	if town == null or town.boxes().is_empty() or not in_town(town, p, margin):
+		return false
+	return p.y >= _bounds.position.y - up and p.y <= _bounds.end.y + up
+
+
 func make_navmesh(town) -> NavigationMesh:
 	var nm := NavigationMesh.new()
 	nm.cell_size = float(settings.cell_size)

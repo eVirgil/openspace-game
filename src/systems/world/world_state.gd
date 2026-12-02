@@ -262,15 +262,22 @@ static func tick(dt: float) -> void:
 # ------------------------------------------------------------------ things that happen
 
 ## The player fired a blaster. `in_range` = on the sanctioned range in the pit.
-static func on_player_fired(in_range: bool) -> void:
+## `in_street` = in a town, where people hear it (PlayerWeapons.street_zone):
+## only there does it cost standing (content/core/story/main.json "street_shots").
+## Out in the desert, at an outpost or in space nobody minds.
+static func on_player_fired(in_range: bool, in_street: bool = true) -> void:
 	if in_range:
 		bump("range_shots")
 		return
+	if not in_street:
+		bump("open_shots")
+		return
 	bump("street_shots")
 	set_flag("shots_in_street")
-	if cooldown_ok("street_shots", 45.0):
-		change_standing("imperial_remnant", -3, "Somebody fired a blaster in the street.")
-		change_standing("locals", -1)
+	var c: Dictionary = Story.data().get("street_shots", {})
+	if cooldown_ok("street_shots", float(c.get("cooldown_s", 45.0))):
+		change_standing("imperial_remnant", int(c.get("remnant", -3)), "Somebody fired a blaster in the street.")
+		change_standing("locals", int(c.get("locals", -1)))
 
 
 ## M15: the gate checkpoint. Every outcome lands here so the cantina owner (and any

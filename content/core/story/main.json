@@ -222,6 +222,8 @@
   },
   "standing_names_note": "The factions whose standing changes show as a toast (src/ui/standing_toast.gd), and what the toast calls them. A faction not listed here (the smugglers) never shows one, and is left off the F11 Standing menu and the F1 info: its standing is still kept and saved, but nothing reads it.",
   "standing_names": { "imperial_remnant": "Remnant", "locals": "Locals" },
+  "street_shots_note": "A blaster fired where people live (WorldState.on_player_fired): the Remnant and the locals each lose a little, at most once every cooldown_s. Only in a town: the planet's own town (its boxes, margin_m past them, up_m above or below) or one of its settlements' (src/systems/world/settlements.gd). Shots out in the desert, at an outpost, on the sea or in space cost nothing; the training range never does.",
+  "street_shots": { "remnant": -3, "locals": -1, "cooldown_s": 45.0, "margin_m": 25.0, "up_m": 30.0 },
   "quest_news_note": "The big banner in the middle of the screen (src/systems/flow/quest_news.gd, src/ui/quest_banner.gd): a few words when a quest or job starts, moves on, or ends, with a sound (content/look/sound.json). Each key is what a system pushes: head (shown in capitals), sound, and an optional hint line under the subtitle.",
   "quest_news": {
     "quest_new":          { "head": "New Quest", "sound": "quest_start", "hint": "Press [I] to see new quest" },
