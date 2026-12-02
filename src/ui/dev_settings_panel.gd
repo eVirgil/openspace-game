@@ -93,6 +93,7 @@ var _map_you: Button
 var _map_home: Button
 var _off_planet: Array = []            ## GlobeMap.off_planet, last refresh
 var _off_box: VBoxContainer
+var _off_head: Label                   ## the off-planet list's heading, hidden with no cruiser or station in the system
 var _map_note: Label
 var _no_globe: Label
 var _map_page: Control
@@ -592,13 +593,17 @@ func _hud_refresh() -> void:
 
 # ------------------------------------------------------------------ map
 
-## The globe (GlobeView) with the places that stay put, and beside it the star
-## system and its planets, a legend, and the waypoint's own buttons. Not a scroll
-## page: the wheel zooms the globe. Clicking a planet opens its own map in the same
-## spot (another planet's globe, the system's chart: SystemView, or the cruiser's
-## side view: CruiserMapView), with a button back to the page's own view; a
-## waypoint set there stays on that planet. The page opens on the planet you are
-## on, or on the system's chart when you are out in space (_map_home_view).
+## The globe (GlobeView) with the places that stay put, and beside it the
+## system's cruisers and stations, a legend, and the waypoint's own buttons. Not
+## a scroll page: the wheel zooms. One map, no buttons between its levels: the
+## wheel out past a planet's whole ball goes on to its star system's chart
+## (SystemView, centred on that planet), and past the whole system to the galaxy
+## (GalaxyView); the wheel in on a star opens its chart and on a planet its globe
+## (_zoom_* below; a click does too). A cruiser or station (the side list, or its
+## badge on the chart) opens its side view (CruiserMapView, StationMapView) with a
+## button back. A waypoint set on another planet stays on that planet. The page
+## opens on the planet you are on, or on the system's chart when you are out in
+## space (_map_home_view); "Centre on you" goes back there from anywhere.
 func _map_tab() -> Control:
 	var page := VBoxContainer.new()
 	page.name = "Map"
@@ -626,6 +631,7 @@ func _map_tab() -> Control:
 	globe.town_zoom = float(GlobeMap.cfg().get("town_zoom", 14.0))
 	globe.pin_clicked.connect(map_pick)
 	globe.spot_clicked.connect(func(m): map_pick(GlobeMap.spot_pin(m)))
+	globe.zoomed_out.connect(_zoom_out_of_planet)
 	left.add_child(globe)
 	cruiser_view = CruiserMapView.new()
 	cruiser_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -645,14 +651,15 @@ func _map_tab() -> Control:
 	system_view.visible = false
 	system_view.body_clicked.connect(func(id: String):
 		open_map("" if id == GameFlow.current_planet_id() else id))
-	system_view.zoomed_out.connect(func(): open_map("galaxy"))
+	system_view.zoomed_out.connect(_zoom_out_of_chart)
+	system_view.zoomed_in.connect(_zoom_into_planet)
 	left.add_child(system_view)
 	galaxy_view = GalaxyView.new()
 	galaxy_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	galaxy_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	galaxy_view.visible = false
 	galaxy_view.system_clicked.connect(open_system_chart)
-	galaxy_view.zoomed_in.connect(open_system_chart)
+	galaxy_view.zoomed_in.connect(_zoom_into_system)
 	left.add_child(galaxy_view)
 	_no_globe = Label.new()
 	_no_globe.text = GlobeMap.line("no_globe")
@@ -660,6 +667,10 @@ func _map_tab() -> Control:
 	_no_globe.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_no_globe.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_no_globe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_no_globe.mouse_filter = Control.MOUSE_FILTER_STOP
+	_no_globe.gui_input.connect(func(e):         # no globe to zoom: the wheel out still goes up a level
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_out_of_planet())
 	left.add_child(_no_globe)
 	_map_note = Label.new()
 	_map_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -675,7 +686,7 @@ func _map_tab() -> Control:
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
 	side_scroll.add_child(side)
-	_heading(side, GlobeMap.line("off_planet"))
+	_off_head = _heading(side, GlobeMap.line("off_planet"))
 	_off_box = VBoxContainer.new()
 	side.add_child(_off_box)
 	# The legend in its groups (map.json "legend_groups": you and the vehicles,
@@ -692,9 +703,9 @@ func _map_tab() -> Control:
 	_map_you = Button.new()
 	_map_you.text = GlobeMap.line("centre_you")
 	_map_you.pressed.connect(func():
-		if _map_view == "galaxy":
-			galaxy_view.focus(PlanetGen.current_system())
-		elif _is_chart(_map_view):
+		if _map_view != _map_home_view():
+			open_map(_map_home_view())     # from another planet, a chart or the galaxy: back to where you are
+		if _is_chart(_map_view):
 			if system_view.player != Vector3.INF:
 				system_view.focus(system_view.player)
 		elif globe.player != Vector2.INF:
@@ -1001,6 +1012,49 @@ func open_map(view: String) -> void:
 		galaxy_view.focus(PlanetGen.current_system(), 1.0)
 	elif view != "":
 		globe.focus(Vector2.ZERO)
+	elif globe.player != Vector2.INF:
+		globe.focus(globe.player)
+
+
+## One map from a rock on the ground out to the galaxy, the wheel the only way
+## between its levels (no buttons). Each step lands framed on where it came from,
+## so the next wheel the same way carries on and the other way goes straight
+## back: a planet's whole ball out to its star system's chart, centred on it as
+## big as the wheel in needs; the whole chart out to the galaxy, zoomed in on its
+## star as far as the wheel in needs (GalaxyView.ENTER_ZOOM); a star in to its
+## whole chart; a planet in to its whole ball.
+const LEVEL_HOLD_MS := 300               ## the wheel rests this long on a new level (a flick stops there)
+const LEVEL_FADE_S := 0.18               ## the new level fades in over this
+
+func _zoom_out_of_planet() -> void:
+	var id := _map_planet()
+	open_system_chart(PlanetGen.system_of(id))
+	system_view.focus_body(id)
+	_level_arrived(system_view)
+
+
+func _zoom_into_planet(id: String) -> void:
+	open_map("" if id == GameFlow.current_planet_id() else id)
+	_level_arrived(globe if globe.visible else _no_globe)
+
+
+func _zoom_out_of_chart() -> void:
+	var sys := _chart_system(_map_view)
+	open_map("galaxy")
+	galaxy_view.focus(sys, GalaxyView.ENTER_ZOOM)
+	_level_arrived(galaxy_view)
+
+
+func _zoom_into_system(sys: String) -> void:
+	open_system_chart(sys)
+	_level_arrived(system_view)
+
+
+func _level_arrived(view: Control) -> void:
+	if "hold_until" in view:
+		view.set("hold_until", Time.get_ticks_msec() + LEVEL_HOLD_MS)
+	view.modulate.a = 0.0
+	create_tween().tween_property(view, "modulate:a", 1.0, LEVEL_FADE_S)
 
 
 ## Issue #942: a system's chart from the galaxy (a click, or the wheel in on it):
@@ -1067,9 +1121,9 @@ func _refresh_map(centre := false) -> void:
 	system_view.visible = on_system
 	galaxy_view.visible = on_galaxy
 	var home_view := _map_home_view()
-	_map_back.visible = _map_view != home_view
+	_map_back.visible = (on_cruiser or on_station) and _map_view != home_view     # the zoom levels have no buttons: the wheel
 	_map_back.text = GlobeMap.line("back") % (GlobeMap.line("system") if home_view == "system" else GlobeMap.planet_name(here))
-	_map_you.visible = live or on_system or on_galaxy
+	_map_you.visible = not on_cruiser and not on_station
 	_map_home.visible = not on_cruiser and not on_station
 	_map_home.text = GlobeMap.line("galaxy_reset" if on_galaxy else ("system_reset" if on_system else "home"))
 	var w := WorldState.map_waypoint
@@ -1121,14 +1175,9 @@ func _refresh_map(centre := false) -> void:
 		globe.focus(globe.player)
 		_map_fit_town()
 	globe.queue_redraw()
-	# The star system's chart, then every planet in it (this one too: its own
-	# map, where you are), then every cruiser in the system.
-	var bodies: Array = []
-	for b in GlobeMap.system():
-		bodies.append({ "id": b.id, "name": GlobeMap.line("system_here") % b.label if str(b.id) == here else b.label })
-	_off_planet = [{ "id": "galaxy", "kind": "galaxy", "label": GlobeMap.line("galaxy"), "target": "galaxy:" },
-		{ "id": "system", "kind": "system", "label": GlobeMap.line("system"), "target": "system:" }] \
-		+ GlobeMap.off_planet(bodies)
+	# Every cruiser and station in the system: their side views are not on the
+	# zoom (the galaxy, the charts and the planets are: the wheel, no buttons).
+	_off_planet = GlobeMap.off_planet([])
 	for c in _off_box.get_children():
 		c.queue_free()
 	_cruiser_icon = null
@@ -1152,19 +1201,12 @@ func _refresh_map(centre := false) -> void:
 		b.toggle_mode = true
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var view := "cruiser:" + str(o.planet) if is_cruiser else (str(o.kind) if str(o.kind) in ["system", "galaxy"] else str(o.target).get_slice(":", 1))
-		if str(o.kind) == "station":
-			view = "station:" + str(o.planet)
-		if view == here:
-			view = ""
+		var view := ("cruiser:" if is_cruiser else "station:") + str(o.planet)
 		b.set_pressed_no_signal(view == _map_view)
 		b.pressed.connect(func(): open_map(view))
 		row.add_child(b)
 		_off_box.add_child(row)
-	if _off_planet.is_empty():
-		var l := Label.new()
-		l.text = "-"
-		_off_box.add_child(l)
+	_off_head.visible = not _off_planet.is_empty()
 	_legend_texts()
 	var now := Objective.current()
 	_map_note.text = (GlobeMap.line("waypoint") % str(now.text) if now.get("key", "") != "map" else str(now.text)) \
