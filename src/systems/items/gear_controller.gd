@@ -556,10 +556,16 @@ func trade_options(v: Dictionary, page: String = PAGE_TOP) -> Array:
 	if bool(v.get("bounties", false)) and Heist.on() and Heist.mine() and Heist.pays_to() == "fence" and not Heist.holding():
 		out.append({ "id": "heist_off", "text": Heist.line("call_off") })     # issue #310
 	if v.has("offers"):
-		for o in GearUpgrades.open_offers(str(v.get("id", ""))):
-			out.append({ "id": "offer:" + str(o.id), "text": _l("offer") % [str(o.label), int(o.price), str(o.get("about", ""))] })
-		for o in GearUpgrades.locked_offers(str(v.get("id", ""))):
-			out.append({ "id": "locked:" + str(o.id), "text": _l("offer_locked") % [str(o.label), int(o.price), str(o.locked)] })
+		# Looked up by id (like GearUpgrades.upgrades_for), so a booth in another town
+		# with the port fence's offers (the station favela's) sells the same ones.
+		var sold: Array = (v.offers as Array).map(func(o): return str(o.get("id", "")))
+		for o in GearUpgrades.open_offers().filter(func(o): return sold.has(str(o.id))):
+			var it: Dictionary = content.get_item(str(o.get("item", "")))
+			out.append(_with_preview({ "id": "offer:" + str(o.id), "text": _l("offer") % [str(o.label), int(o.price), str(o.get("about", ""))],
+				"art": _art(it) }, it))
+		for o in GearUpgrades.locked_offers().filter(func(o): return sold.has(str(o.id))):
+			out.append({ "id": "locked:" + str(o.id), "text": _l("offer_locked") % [str(o.label), int(o.price), str(o.locked)],
+				"art": _art(content.get_item(str(o.get("item", "")))) })
 	return out
 
 
@@ -635,7 +641,20 @@ func _buy_row(v: Dictionary, id: String, what: String) -> Dictionary:
 	var text := _l("buy_goods") % [what, cost]
 	if cost > WorldState.credits:
 		text = _l("buy_goods_poor") % [what, cost, WorldState.credits]
-	return { "id": "buy:" + id, "text": text, "art": str(content.get_item(id).get("icon", "")) }
+	return _with_preview({ "id": "buy:" + id, "text": text, "art": _art(content.get_item(id)) }, content.get_item(id))
+
+
+## The picture on an item's card in a stall's menu: its "sample" (the armour's helmet
+## in its colour, so you see the colour before you buy it), else its icon.
+static func _art(item: Dictionary) -> String:
+	return str(item.get("sample", item.get("icon", "")))
+
+
+## A buy row's card for `item`: the sample shows big too when the card is picked.
+static func _with_preview(row: Dictionary, item: Dictionary) -> Dictionary:
+	if item.has("sample"):
+		row["preview"] = str(item.sample)
+	return row
 
 
 ## "a rifle", "an energy blade".
@@ -656,7 +675,7 @@ func _stock_rows(v: Dictionary, stock: Array) -> Array:
 		var text := _l("buy_row") % [_shown(it, str(id)), cost]
 		if cost > WorldState.credits:
 			text = _l("buy_row_poor") % [_shown(it, str(id)), cost, WorldState.credits]
-		out.append({ "id": "buy:" + str(id), "text": text, "art": str(it.get("icon", "")) })
+		out.append(_with_preview({ "id": "buy:" + str(id), "text": text, "art": _art(it) }, it))
 	return out
 
 
@@ -670,7 +689,7 @@ func _sell_rows(v: Dictionary) -> Array:
 		var shown := _shown(it, str(id)) + (_l("worn") if inv().in_slot(str(it.get("slot", ""))) == str(id) else "")
 		var n := inv().count(str(id))
 		var price := Inventory.sell_price(it, v)
-		var row := { "id": "sell:" + str(id), "art": str(it.get("icon", "")),
+		var row := { "id": "sell:" + str(id), "art": _art(it),
 			"text": _l("sell_row_many") % [shown, n, price] if n > 1 else _l("sell_row") % [shown, price] }
 		if run and bool(it.get("contraband", false)):
 			row["job"] = true

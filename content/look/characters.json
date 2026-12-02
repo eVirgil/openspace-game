@@ -98,7 +98,7 @@
         "scene": "res://assets/characters/kit/parts.glb",
         "pieces": true, "colors": "res://assets/characters/kit/colors/%s.png",
         "parts": { "head": ["player"], "torso": ["player"], "legs": ["player"] },
-        "locked": { "guard": "quantonium_armour" },
+        "locked": { "guard": ["quantonium_armour", "quantonium_armour_white", "quantonium_armour_black", "quantonium_armour_navy", "quantonium_armour_oxblood", "quantonium_armour_red"] },
         "maps_note": "Issue #910: the surface maps of the colours the garment merchant's outfits wear (the worn local cloth, the cantina owner's paints), as the locals' and the barge crowd's looks have them.",
         "maps": { "local_worn": { "orm": "res://assets/characters/kit/colors/local_worn_orm.png" }, "cantina_owner_madder": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" }, "cantina_owner_teal": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" }, "cantina_owner_slate": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" }, "cantina_owner_sand": { "orm": "res://assets/characters/kit/colors/cantina_owner_paint_orm.png" } },
         "bones": {

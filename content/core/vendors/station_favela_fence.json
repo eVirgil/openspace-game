@@ -34,6 +34,71 @@
         }
       },
       "locked": "after your first bounty is paid"
+    },
+    {
+      "id": "quantonium_armour_white",
+      "label": "White quantonium armour",
+      "about": "the same armour in white",
+      "price": 500,
+      "item": "quantonium_armour_white",
+      "endless": true,
+      "requires": {
+        "counters": {
+          "bounties_paid": 1
+        }
+      }
+    },
+    {
+      "id": "quantonium_armour_black",
+      "label": "Black quantonium armour",
+      "about": "the same armour in black",
+      "price": 500,
+      "item": "quantonium_armour_black",
+      "endless": true,
+      "requires": {
+        "counters": {
+          "bounties_paid": 1
+        }
+      }
+    },
+    {
+      "id": "quantonium_armour_navy",
+      "label": "Navy quantonium armour",
+      "about": "the same armour in navy",
+      "price": 500,
+      "item": "quantonium_armour_navy",
+      "endless": true,
+      "requires": {
+        "counters": {
+          "bounties_paid": 1
+        }
+      }
+    },
+    {
+      "id": "quantonium_armour_oxblood",
+      "label": "Oxblood quantonium armour",
+      "about": "the same armour in oxblood",
+      "price": 500,
+      "item": "quantonium_armour_oxblood",
+      "endless": true,
+      "requires": {
+        "counters": {
+          "bounties_paid": 1
+        }
+      }
+    },
+    {
+      "id": "quantonium_armour_red",
+      "label": "Red quantonium armour",
+      "about": "the same armour in red",
+      "price": 500,
+      "item": "quantonium_armour_red",
+      "endless": true,
+      "requires": {
+        "counters": {
+          "bounties_paid": 1
+        }
+      }
     }
   ],
   "pitch": "The %s pays well for things with no serial numbers",
