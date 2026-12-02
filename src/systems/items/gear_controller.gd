@@ -1138,9 +1138,10 @@ func _full() -> void:
 		hud.toast(Inventory.full_line(), 4.0)
 
 
-## Taking `id` off puts it in the backpack: false (and says so) with no slot free.
+## Taking `id` off: wearables and equipment stay in their own section (issue
+## #1012); anything else goes in the backpack, false (and says so) with no slot free.
 func _room_to_take_off(id: String) -> bool:
-	if inv().slots_free() > 0:
+	if Inventory.section_of(id, content.get_item(id)) != "backpack" or inv().slots_free() > 0:
 		return true
 	if hud != null:
 		hud.toast(_l("no_room_to_take_off") % str(content.get_item(id).get("label", id)).to_lower(), 4.0)
