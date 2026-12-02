@@ -2,6 +2,20 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Ranch homes in three styles (2026-12-02)
+
+- **Pick your home's style in T-52's plan** (the Style button, or T): the
+  **Ranch Bungalow** (wood and steel, its chimney a little refinery stack,
+  pipes running in and out), the **Lydian Casa** (stone walls, terracotta
+  roof, round windows, a patio strung with lights) or the **Noir Hab**
+  (station metal, neon runner lights, a roof full of antennas). Same size, so
+  your yard still fits.
+- **Cleaner colliders:** you bump into the whole couch, table and bed, not
+  just a seat or a leg; roofs, porch posts and the stack are solid where you
+  see them.
+- **Each style inside too:** its own floors, walls and furniture finish, and
+  the windows show from inside.
+
 ## Locals standing stops ticking down out in the field (2026-12-02)
 
 - **A shot only costs standing in a town.** Every blaster or launcher shot,
