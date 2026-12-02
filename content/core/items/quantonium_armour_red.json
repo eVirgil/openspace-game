@@ -1,0 +1,23 @@
+{
+  "id": "quantonium_armour_red",
+  "label": "Red quantonium armour",
+  "kind": "gear",
+  "slot": "armour",
+  "value": 500,
+  "look": "armour_case",
+  "icon": "res://assets/ui/item_icons/quantonium_armour.svg",
+  "sample": "res://assets/ui/armour_samples/blood.png",
+  "health_mult": 3.0,
+  "outfit": {
+    "head": "guard:blood",
+    "torso": "guard:blood",
+    "legs": "guard:blood"
+  },
+  "outfit_note": "Character set to Armor - Red. Change in settings.",
+  "note": "The fence's quantonium armour in another colour: the same armour as quantonium_armour.json (health_mult, slot, price), only its 'outfit' is the guard's 'blood' colour (content/look/character_models.json kit.part_colors guard). 'sample' is its helmet, rendered by tools/look/armour_samples.gd, shown on the fences' cards so you see the colour before you buy it. 'naming.as': it shares the desert armour's maker name.",
+  "naming": {
+    "kind": "equipment",
+    "class": "armour",
+    "as": "quantonium_armour"
+  }
+}

@@ -18,7 +18,8 @@ extends DroidMenu
 ##            item's kind, a stall's sections) and under them the picked type's
 ##            cards, each a silhouette ("art"), a name ("name", else the text less
 ##            its price) and a price ("price", else the "(400 cr)" in the text).
-##            Only the picked card shows more ("detail", "flag") and its button
+##            Only the picked card shows more ("detail", "flag", a big "preview"
+##            picture: the armour's helmet in its colour) and its button
 ##            ("verb", else content/core/talk.json "verbs" by the id's start). Rows
 ##            before the first heading with a tile (Talk) are small buttons over the
 ##            tabs; others (a job's goods) are cards over the tabs.
@@ -530,12 +531,36 @@ func _card(i: int) -> Control:
 	var detail := _label(13, DIM)
 	detail.text = "\n".join(PackedStringArray(more))
 	detail.visible = false
-	v.add_child(detail)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 4)
 	row.visible = false
-	v.add_child(row)
+	var big: Control = null
+	if str(o.get("preview", "")) != "":
+		# A big picture on the picked card, its detail and buttons beside it (the
+		# fences' armour: its helmet in its colour, so you see it before you buy).
+		big = HBoxContainer.new()
+		big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		big.add_theme_constant_override("separation", 8)
+		big.visible = false
+		var pic := TextureRect.new()
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.custom_minimum_size = Vector2.ONE * num("card_preview", 112)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture = icon(str(o.preview), int(num("card_preview", 112)))
+		big.add_child(pic)
+		var side := VBoxContainer.new()
+		side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		side.alignment = BoxContainer.ALIGNMENT_END
+		big.add_child(side)
+		side.add_child(detail)
+		side.add_child(row)
+		v.add_child(big)
+	else:
+		v.add_child(detail)
+		v.add_child(row)
 	var btns: Array = []
 	var defs: Array = o.get("buttons", [])
 	if defs.is_empty():
@@ -546,7 +571,7 @@ func _card(i: int) -> Control:
 		b.pressed.connect(choose.bind(str(d.id)))
 		row.add_child(b)
 		btns.append(b)
-	_extra[i] = { "detail": detail, "row": row, "btns": btns, "name": name, "price": price, "art": art != "" }
+	_extra[i] = { "detail": detail, "row": row, "btns": btns, "name": name, "price": price, "art": art != "", "big": big }
 	return box
 
 
@@ -616,7 +641,7 @@ func _fit() -> void:
 		var pw: float = (e.price as Control).get_combined_minimum_size().x
 		var tw: float = inner - 16.0 - 20.0 - (num("card_art", 40) + 8.0 if bool(e.art) else 0.0) - pw - 8.0
 		e.name.custom_minimum_size.x = maxf(tw, 60.0)
-		e.detail.custom_minimum_size.x = inner - 36.0
+		e.detail.custom_minimum_size.x = inner - 36.0 - (num("card_preview", 112) + 8.0 if e.big != null else 0.0)
 	var ts: Array = look().get("tile", [96, 66])
 	var cols := int(num("tile_cols", 3))
 	var tile_w := minf(float(ts[0]), (inner - 6.0 * (cols - 1) - 2.0) / cols)
@@ -663,6 +688,8 @@ func _show_cursor() -> void:
 			var e: Dictionary = _extra[i]
 			e.detail.visible = on and e.detail.text != ""
 			e.row.visible = on
+			if e.big != null:
+				e.big.visible = on
 			var btns: Array = e.btns
 			for j in btns.size():
 				_style(btns[j], on and (j == lit or (lit < 0 and j == 0)))

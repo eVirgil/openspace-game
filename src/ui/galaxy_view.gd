@@ -6,6 +6,7 @@ extends Control
 ##
 ##   the Map page's level above a system's chart (DevSettingsPanel): wheel out on
 ##       the chart to come here, click a system or wheel in on it to open its chart
+##       (the wheel zooms in on it first, till ENTER_ZOOM: one continuous map)
 ##   the warp drive's picker (WarpDrive.open_picker): click a system to jump there,
 ##       or step through them with the arrow keys and Enter (the drive's keys)
 ##
@@ -19,11 +20,12 @@ extends Control
 ## wheel zooms.
 
 signal system_clicked(id: String)
-signal zoomed_in(id: String)             ## wheel in over a system (the Map page opens its chart)
+signal zoomed_in(id: String)             ## wheel in over a system zoomed in to ENTER_ZOOM (the Map page opens its chart)
 
 const ZOOM_MIN := 1.0
 const ZOOM_MAX := 12.0
 const ZOOM_STEP := 1.25
+const ENTER_ZOOM := 4.0                  ## zoomed in this far, the wheel in on a system opens its chart (and the wheel out of a chart lands here)
 const MARGIN := 24.0
 const HIT := 14.0                        ## px round a system's dot a click still counts
 const DRAG := 4.0
@@ -37,6 +39,7 @@ var others: Dictionary = {}              ## LAN: system id -> [names of the play
 var pan := Vector2.ZERO                  ## galaxy units at the view's centre
 var zoom := 1.0
 var hover := ""
+var hold_until := 0                      ## msec: the wheel does nothing till then (just arrived from another level)
 
 var _press := Vector2.INF
 var _dragged := false
@@ -223,13 +226,15 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			var over := system_at(mb.position)
-			if over != "" and zoomed_in.get_connections().size() > 0:
-				zoomed_in.emit(over)
-			else:
-				set_zoom(zoom * ZOOM_STEP, mb.position)
+			if Time.get_ticks_msec() >= hold_until:
+				var over := system_at(mb.position)
+				if over != "" and zoom >= ENTER_ZOOM - 0.001 and zoomed_in.get_connections().size() > 0:
+					zoomed_in.emit(over)
+				else:
+					set_zoom(zoom * ZOOM_STEP, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			set_zoom(zoom / ZOOM_STEP, mb.position)
+			if Time.get_ticks_msec() >= hold_until:
+				set_zoom(zoom / ZOOM_STEP, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press = mb.position

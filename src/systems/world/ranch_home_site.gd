@@ -18,7 +18,7 @@ extends Node3D
 ##     ranch's own Townsfolk (their own alarm, Ranches.start_brains),
 ##   - T-52 at the gate (RanchDroid), the speeder stall outside (SpeederStall,
 ##     a cousin of Dorrin's),
-##   - [E] at the bed (sleep to morning, #918) and at the refinery's tank (empty
+##   - [E] at the bed (a shot of you getting into bed, then morning: BedShot, #918) and at the refinery's tank (empty
 ##     it into your inventory, #919); the house's door sliding open as you come.
 ## apply() rebuilds it after you buy it or close T-52's plan: the yard's own parts
 ## torn down and built again over a few physics ticks (render rule 8), the
@@ -278,8 +278,10 @@ func _toast(text: String) -> void:
 		gear.hud.toast(text, 4.0)
 
 
-## [E] at the bed: a short fade and it is morning. Not while anyone is fighting
-## you, nor while a story chapter holds the time.
+## [E] at the bed: a shot of you getting into bed, black, and it is morning
+## (BedShot; a short fade where there is no camera or body to film: headless,
+## the greybox). Not while anyone is fighting you, nor while a story chapter holds
+## the time.
 func sleep() -> bool:
 	if not lived:
 		return false
@@ -291,19 +293,24 @@ func sleep() -> bool:
 		return false
 	var morning := str(_cfg().get("sleep", {}).get("morning", "golden"))
 	slept += 1
+	var p = demo._player
+	var rig = demo.get("_rig")
+	var kit = demo.get("player_kit")
+	if is_inside_tree() and DisplayServer.get_name() != "headless" and p != null and rig != null \
+			and kit != null and kit.avatar != null:
+		var shot := BedShot.start(demo, p, rig, kit.avatar, (r.xf as Transform3D) * HomeRanch.bed_xf_local(lay),
+			RanchHouse.bed_aisle(), _morning.bind(morning))
+		shot.done.connect(func(): _toast(_l("slept")))
+		return true
 	var fade_s := float(_cfg().get("sleep", {}).get("fade_s", 1.2))
 	var gear = demo.get("gear")
 	var fade = gear.hud.get("fade") if gear != null and gear.hud != null else null
 	if fade != null and is_inside_tree() and DisplayServer.get_name() != "headless":
-		var p = demo._player
 		if p != null:
 			p.locked = true
 		var tw := create_tween()
 		tw.tween_property(fade, "color:a", 1.0, fade_s * 0.4)
-		tw.tween_callback(func():
-			var pre := DayClock.sleep(morning)
-			if pre != "" and demo.has_method("set_preset"):
-				demo.set_preset(pre))
+		tw.tween_callback(_morning.bind(morning))
 		tw.tween_interval(fade_s * 0.2)
 		tw.tween_property(fade, "color:a", 0.0, fade_s * 0.4)
 		tw.tween_callback(func():
@@ -311,11 +318,16 @@ func sleep() -> bool:
 				p.locked = false
 			_toast(_l("slept")))
 	else:
-		var pre := DayClock.sleep(morning)
-		if pre != "" and demo.has_method("set_preset"):
-			demo.set_preset(pre)
+		_morning(morning)
 		_toast(_l("slept"))
 	return true
+
+
+## The day starts again at `morning` (in the black).
+func _morning(morning: String) -> void:
+	var pre := DayClock.sleep(morning)
+	if pre != "" and demo.has_method("set_preset"):
+		demo.set_preset(pre)
 
 
 ## Someone is after you: an alarm up (the town's, an outpost's, the locals', the

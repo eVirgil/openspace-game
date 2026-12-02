@@ -11,7 +11,9 @@ extends Control
 ## and the enemy's ships and speeders, a "ship" or "speeder" shape), put where
 ## they are now each time the page moves them; one as the waypoint is followed.
 ##
-## Drag turns it, the wheel or the + / - buttons in its top left zoom. Zoomed in, a
+## Drag turns it, the wheel or the + / - buttons in its top left zoom; past the
+## whole ball the wheel out goes on up to the star system (`zoomed_out`: one map
+## from a rock on the ground out to the galaxy). Zoomed in, a
 ## place opens into what is in it (`details`): the town's and every location's
 ## buildings as their footprints from above, and its stops as icons with their
 ## names (the port's pin hides once the town shows, a ranch's stands show once the
@@ -36,6 +38,7 @@ extends Control
 
 signal pin_clicked(pin: Dictionary)
 signal spot_clicked(map: Vector2)
+signal zoomed_out                        ## the wheel out with the whole ball shown (up to the star system)
 
 const ZOOM_MIN := 1.0
 const ZOOM_MAX := 48.0
@@ -69,6 +72,7 @@ var selected := ""                      ## the waypoint's pin id ("" = none)
 var yaw := 0.0
 var pitch := 0.0
 var zoom := 1.0
+var hold_until := 0                     ## msec: the wheel does nothing till then (just arrived from another level)
 var hover := -1                         ## index into pins under the mouse, -1 = none
 var spot := Vector2.INF                 ## a marked spot's map position (drawn as a ring)
 var player := Vector2.INF               ## where you are (map x, z), INF = not on this planet
@@ -125,7 +129,7 @@ func _init() -> void:
 		b.text = z[0]
 		b.custom_minimum_size = Vector2(28, 28)
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): set_zoom(zoom * z[1]))
+		b.pressed.connect(func(): zoom_out() if z[0] == "-" else set_zoom(zoom * z[1]))
 		zb.add_child(b)
 
 
@@ -275,9 +279,11 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			set_zoom(zoom * ZOOM_STEP)
+			if Time.get_ticks_msec() >= hold_until:
+				set_zoom(zoom * ZOOM_STEP)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			set_zoom(zoom / ZOOM_STEP)
+			if Time.get_ticks_msec() >= hold_until:
+				zoom_out(ZOOM_STEP)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press = mb.position
@@ -300,6 +306,14 @@ func _gui_input(event: InputEvent) -> void:
 			hover = h
 		queue_redraw()
 		accept_event()
+
+
+## Zoom out a step, or, with the whole ball already shown, up to the star system.
+func zoom_out(step := BUTTON_STEP) -> void:
+	if zoom <= ZOOM_MIN + 0.001 and zoomed_out.get_connections().size() > 0:
+		zoomed_out.emit()
+	else:
+		set_zoom(zoom / step)
 
 
 func set_zoom(z: float) -> void:

@@ -7,6 +7,7 @@ extends RefCounted
 ##   soldier / ship profile   "naming": { "kind": "person_remnant", "titles": "remnant_rank" }
 ##   ship (the craft itself)  "naming": { ..., "vessel": "vessel" }
 ##   item                     "naming": { "kind": "equipment", "class": "jetpack" }
+##                            (+ "as": "<item id>" to share that item's name: a colour of it)
 ##   world                    "naming": { "town": "town", "planet": "planet" }
 ##
 ## Names go into WorldState.names (the NameBook), so they are unique across the
@@ -72,7 +73,8 @@ static func equipment(item_cfg: Dictionary, item_id: String, book: NameBook = nu
 	if naming.is_empty():
 		return ""
 	var b := book if book != null else WorldState.names
-	return b.name_for(str(naming.get("kind", "equipment")), "item:" + item_id, { "class": str(naming.get("class", "tool")) })
+	var key := str(naming.get("as", item_id))     # "as": share another item's name (the armour's colours)
+	return b.name_for(str(naming.get("kind", "equipment")), "item:" + key, { "class": str(naming.get("class", "tool")) })
 
 
 ## The town a world is built around, and the planet it is on.
