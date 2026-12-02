@@ -371,8 +371,11 @@ Stubs and fakes: things a player might expect that aren't there.
 - **Saves and menus:** only F11 > Game > Saves switches saves (no title screen);
   AI chat logs are shared between saves.
 - **Flight:** no landing gear, contrails, re-entry glow or camera shake; no
-  climb drag in open space; no floating origin (a few mm of float error ~57 km
-  from the sun); no gamepad bindings; glow is off in `content/look/space.json`.
+  climb drag in open space; the floating origin is open space's only (planet
+  scenes keep their port at the origin: up to ~1 mm of float error at a bubble's
+  edge, a pixel or so of cockpit wobble), and it waits while you're out of the
+  seat or in a fight there; no gamepad bindings; glow is off in
+  `content/look/space.json`.
 - **Small ones:** no air meter or breathing sound; the lasers run at 126 BPM, not
   the club's; the rave stalls' wares don't pulse; names are English only and the rude-word and franchise lists are
   short.

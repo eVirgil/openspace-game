@@ -161,3 +161,62 @@ func test_the_chart_centres_on_the_sun() -> void:
 		var at := v.project(b.centre)
 		assert_true(Rect2(Vector2.ZERO, v.size).has_point(at), str(b.id) + " on the chart")
 	v.free()
+
+
+# ---------------------------------------------------------------- floating origin
+
+func test_recentre_steps_are_whole_and_only_far_out() -> void:
+	assert_eq(SpaceTravel.recentre_step(Vector3(1500, 0, 0)), Vector3.ZERO, "near the origin: nothing moves")
+	var d := SpaceTravel.recentre_step(Vector3(23456.7, -6543.2, 1999.9))
+	assert_eq(d, Vector3(23000, -7000, 2000), "her position, in whole steps")
+	assert_lt((Vector3(23456.7, -6543.2, 1999.9) - d).length(), 1000.0, "she ends up near the origin")
+
+
+## The ship warped into open space ~21 km from the sun, flown into home's bubble
+## with the origin following her and without: the same flight, the same handoff.
+func _fly_in(far_m: float) -> Dictionary:
+	WorldState.reset()
+	GameFlow.reset()
+	GameFlow.change_scene = func(_p: String) -> void: pass
+	GameFlow.planet_id = PlanetGen.open_space_id()
+	GameFlow.flown_ship = "interceptor"
+	PlanetGen.space_cfg().get("recentre", {})["far_m"] = far_m
+	GameFlow.arrival = { "mode": "handoff", "from": "port_desert", "to": PlanetGen.open_space_id(), "ship": "interceptor",
+		"name": "", "pad": "", "hour": 10.0, "preset": "", "handoff": WarpDrive.arrival("home") }
+	var demo = TownDemo.new()
+	demo.use_look = false
+	demo.with_body = false
+	demo.with_bar = false
+	demo.npc_brains = false
+	add_child_autofree(demo)
+	var f := 0
+	while (demo.get("pilot") == null or demo.pilot.travel == null) and f < 300:
+		await get_tree().physics_frame
+		f += 1
+	var travel: SpaceTravel = demo.pilot.travel
+	travel.change = false
+	var far := 0.0
+	f = 0
+	while travel.last_handoff.is_empty() and f < 3000:
+		await get_tree().physics_frame
+		f += 1
+		if travel.recentres > 0:
+			far = maxf(far, (demo.pilot.atmo.position() as Vector3).length())
+	PlanetGen.space_cfg().get("recentre", {})["far_m"] = 2000.0
+	return { "handoff": travel.last_handoff.get("handoff", {}), "recentres": travel.recentres, "far": far,
+		"shift": SpaceTravel.shift }
+
+
+func test_open_space_follows_the_ship_and_the_flight_is_the_same() -> void:
+	var on: Dictionary = await _fly_in(2000.0)
+	var off: Dictionary = await _fly_in(0.0)
+	assert_gt(int(on.recentres), 0, "the origin moved under her")
+	assert_lt(float(on.far), 2000.0, "she stayed near the origin")
+	assert_eq(int(off.recentres), 0)
+	assert_false((on.handoff as Dictionary).is_empty(), "handed off into home with it")
+	assert_false((off.handoff as Dictionary).is_empty(), "and without")
+	if not (on.handoff as Dictionary).is_empty() and not (off.handoff as Dictionary).is_empty():
+		assert_lt((on.handoff.position as Vector3).distance_to(off.handoff.position), 0.25, "into home at the same spot")
+		assert_almost_eq(float(on.handoff.speed), float(off.handoff.speed), 1.0, "at the same speed")
+	GameFlow.reset()
+	SpaceTravel.shift = Vector3.ZERO

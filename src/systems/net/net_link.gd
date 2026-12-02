@@ -328,7 +328,7 @@ func state(pkt: Array) -> void:
 	if pkt.size() < 12 or (_mp().is_server() and not roster.has(id)):
 		return
 	states[id] = {
-		"planet": str(pkt[0]), "pos": pkt[1] as Vector3, "yaw": float(pkt[2]), "vel": pkt[3] as Vector3,
+		"planet": str(pkt[0]), "pos": (pkt[1] as Vector3) - SpaceTravel.shift, "yaw": float(pkt[2]), "vel": pkt[3] as Vector3,
 		"flags": int(pkt[4]), "weapon": str(pkt[5]), "drawn": float(pkt[6]), "pitch": float(pkt[7]),
 		"tilt": pkt[8] as Quaternion, "aim_at": pkt[9] as Vector3,
 		"sword": pkt[10] if pkt[10] is Dictionary else {}, "reload": float(pkt[11]),
@@ -439,7 +439,7 @@ func town_state() -> Array:
 		if weapon != "" and weapon != "energy_blade" and w != null and w.has_method("aim_point"):
 			aim_at = av.aim_target if av.aim_target != Vector3.INF else w.aim_point()
 	var tilt = body.get("tilt")
-	return [GameFlow.current_planet_id(), body.global_position, rig.yaw if rig != null else body.rotation.y,
+	return [GameFlow.current_planet_id(), body.global_position + SpaceTravel.shift, rig.yaw if rig != null else body.rotation.y,
 		body.velocity, flags, weapon, drawn, rig.pitch if rig != null else 0.0,
 		(tilt as Basis).get_rotation_quaternion() if tilt is Basis else Quaternion.IDENTITY,
 		aim_at, sword, reload, blade,
@@ -533,7 +533,7 @@ func _hook_shots() -> void:
 		_hooked_pilot = pilot
 		pilot.cannon_fired.connect(func(origin: Vector3, dir: Vector3, reach: float, b: Node):
 			if _connected() and (_mp().is_server() or welcomed_in):
-				var pkt := [GameFlow.current_planet_id(), origin, dir, float(b.speed), b.color, reach,
+				var pkt := [GameFlow.current_planet_id(), origin + SpaceTravel.shift, dir, float(b.speed), b.color, reach,
 					float(b.streak_length), float(b.streak_radius)]
 				var seek = b.get("seek")
 				var after = seek.get_parent() if seek != null and is_instance_valid(seek) else null
@@ -549,7 +549,7 @@ func _hook_shots() -> void:
 		w.threw.connect(_send_grenade)
 	w.bolt_fired.connect(func(origin: Vector3, dir: Vector3, reach: float, b: Node):
 		if _connected() and (_mp().is_server() or welcomed_in):
-			shot.rpc([GameFlow.current_planet_id(), origin, dir, float(b.speed), b.color, reach, float(b.streak_length)]))
+			shot.rpc([GameFlow.current_planet_id(), origin + SpaceTravel.shift, dir, float(b.speed), b.color, reach, float(b.streak_length)]))
 
 
 ## Every player -> every other: a bolt I fired, from, which way, how fast, its
@@ -582,9 +582,9 @@ func shot(pkt: Array) -> void:
 	if not from_ship and b.shooter != null and is_instance_valid(b.shooter) and b.shooter.avatar != null:
 		b.shooter.avatar.fire_kick()       # their gun kicks and flashes here too
 	scene.add_child(b)
-	b.global_position = pkt[1] as Vector3
+	b.global_position = (pkt[1] as Vector3) - SpaceTravel.shift
 	if not from_ship:
-		NoiseEvents.emit(pkt[1] as Vector3, 45.0, "shot_guest")   # issue #605: bystanders here hear it
+		NoiseEvents.emit((pkt[1] as Vector3) - SpaceTravel.shift, 45.0, "shot_guest")   # issue #605: bystanders here hear it
 	b.monitoring = false               # a picture of the shot, never a hit
 	b.collision_mask = 0
 	b.remove_from_group("bolts")       # your blade does not deflect it either
@@ -909,7 +909,7 @@ func town_ship() -> Array:
 		return []
 	var xf := (v as Node3D).global_transform
 	_ship_sent = v.get_instance_id()
-	return [GameFlow.current_planet_id(), str(v.get_meta("look_id", "")), xf.origin,
+	return [GameFlow.current_planet_id(), str(v.get_meta("look_id", "")), xf.origin + SpaceTravel.shift,
 		xf.basis.orthonormalized().get_rotation_quaternion(), bool(pilot.lan_flying()), float(pilot.lan_hull()),
 		pilot.piloting and bool(pilot.can_be_hijacked())]
 
@@ -920,10 +920,26 @@ func ship_state(pkt: Array) -> void:
 	var id := _mp().get_remote_sender_id()
 	if pkt.size() < 4 or not roster.has(id) or _quiet("ship", id):
 		return
-	ships[id] = { "planet": str(pkt[0]), "look": str(pkt[1]), "pos": pkt[2] as Vector3,
+	ships[id] = { "planet": str(pkt[0]), "look": str(pkt[1]), "pos": (pkt[2] as Vector3) - SpaceTravel.shift,
 		"rot": pkt[3] as Quaternion, "flying": pkt.size() > 4 and bool(pkt[4]),
 		"hull": float(pkt[5]) if pkt.size() > 5 else 1.0, "seated": pkt.size() > 6 and bool(pkt[6]),
 		"t": Time.get_ticks_msec() / 1000.0 }
+
+
+## Open space's origin moved `d` along here (SpaceTravel.recentre): where the others
+## were last heard moves `d` back with everything else. Packets carry positions
+## with this game's SpaceTravel.shift added, so each side's own origin cancels out.
+func shift_origin(d: Vector3) -> void:
+	var here := GameFlow.current_planet_id()
+	for heard in [states, ships, rides]:
+		for id in heard:
+			var e: Dictionary = heard[id]
+			if str(e.get("planet", "")) == here and e.get("pos") is Vector3:
+				e.pos = (e.pos as Vector3) - d
+	for id in ship_bodies:
+		var b = ship_bodies[id]
+		if b != null and is_instance_valid(b):
+			b.shift_origin(d)          # the node itself moved with the scene (SpaceTravel.recentre)
 
 
 ## A ship in this town for every other player whose ship is on this planet. One not

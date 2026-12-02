@@ -2,6 +2,17 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The ship stops shaking in open space (2026-12-02)
+
+- **A steady cockpit between the planets.** Out in open space the canopy frame,
+  dash and yoke wobbled a few pixels every frame. You fly 20-57 km from the
+  middle of the scene there, and the game's positions are only about 4 mm
+  apart that far out. Now the whole scene quietly moves back under the ship
+  every couple of kilometres, so she always flies near the middle. Nothing on
+  screen jumps when it does, trips take the same time, and you come into each
+  planet at the same spot as before.
+- Numbers: `space.recentre` in `content/core/planets/types.json`.
+
 ## Ranch homes in three styles (2026-12-02)
 
 - **Pick your home's style in T-52's plan** (the Style button, or T): the
