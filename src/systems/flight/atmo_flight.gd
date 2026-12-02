@@ -393,7 +393,7 @@ func _collide(before: Vector3, dt: float) -> void:
 	var hit_id := ground.hit(pos, body_radius)
 	if hit_id != "":
 		last_hit = hit_id
-		if flight.speed > p("crash_speed", 32.0):
+		if flight.speed > p("crash_speed", 32.0) and not ground.soft_hits.has(hit_id):
 			_crash(pos, hit_id)
 			return
 		flight.position = before                  # bumped: stop against it
@@ -437,7 +437,7 @@ func _step_adrift(dt: float) -> void:
 	var hit_id := ground.hit(flight.position, body_radius)
 	if hit_id != "":
 		last_hit = hit_id
-		if flight.speed > p("crash_speed", 32.0):
+		if flight.speed > p("crash_speed", 32.0) and not ground.soft_hits.has(hit_id):
 			_crash(flight.position, hit_id)
 			return
 		flight.position = before                  # against it: only fall from here

@@ -34,6 +34,9 @@ var lethal_below := -INF     ## a gas ball (world "lethal_below"): this far belo
 ## banks against it), so a speeder rides up a low one and launches off it; one
 ## taller than RAMP_MAX is also a wall a speeder or ship hits.
 var boulders: Array = []
+## Box ids a ship bumps off at any speed instead of crashing into (AtmoFlight):
+## a shield, not a wall (the red cruiser's bay shield while it is shut to you).
+var soft_hits: Dictionary = {}
 const RAMP_MAX := 3.0
 const RAMP_SPREAD := 1.6
 ## Issue #573: open space (world "ground": "none"): nothing to hit or land on,
