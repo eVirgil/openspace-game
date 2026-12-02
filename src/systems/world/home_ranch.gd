@@ -570,6 +570,16 @@ static func bed_local(l: Dictionary = {}) -> Vector3:
 	return piece_xf(homes[0]) * RanchHouse.bed_at(size_of("home"), kind_cfg("home"))
 
 
+## The bed's frame (ranch frame): RanchHouse.bed_xf where the home stands.
+static func bed_xf_local(l: Dictionary = {}) -> Transform3D:
+	if l.is_empty():
+		l = layout()
+	var homes := pieces_of(l, "home")
+	if homes.is_empty():
+		return Transform3D.IDENTITY
+	return piece_xf(homes[0]) * RanchHouse.bed_xf(size_of("home"), kind_cfg("home"))
+
+
 ## [middle (ranch frame), yaw (in the ranch's frame)] of the first piece of
 ## `kind` ([] when there is none): the pad, the garage, the refinery.
 static func spot_local(kind: String, l: Dictionary = {}) -> Array:
