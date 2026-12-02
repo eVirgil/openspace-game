@@ -777,7 +777,7 @@ func _market_stock(t: Dictionary, f: Dictionary, fc: Dictionary, lanes: Array) -
 					for j in 4:
 						_barrel(Vector3((j % 2) * 0.65 - 0.3, 0, (j / 2) * 0.65 - 0.3), drums[(j + k) % drums.size()])
 				2:
-					var sack := mats.canvas(_dc("sack", "#a08a62"))
+					var sack := mats.woven(_dc("sack", "#a08a62"), StallTextures.SACK_TILE)    # burlap, like the spice stalls' sacks (StallGoods.sack)
 					for j in 5:
 						_p(kit.ball(0.4, 0.45, false, 8), sack, Vector3((j % 3) * 0.6 - 0.6, 0.22 + (j / 3) * 0.38, (j / 3) * 0.2 - 0.1))
 					_p(kit.box(1.0, 0.8, 1.0), kit.crate_woods[k % 3], Vector3(0.4, 0.4, 0.9), true)
