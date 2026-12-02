@@ -52,6 +52,9 @@ static var race: Dictionary = {}
 ## out there (RemnantOutposts sets it each tick; INF otherwise). Within the bounty
 ## data's mark_near_m the pointer moves from the outpost to the officer.
 static var bounty_dist := INF
+## Issue #902: set by a cruiser's boss fight while its boss's shield is up:
+## { text, target: "cruiser:bank", key } (the nearest bank still to cut), {} otherwise.
+static var boss: Dictionary = {}
 
 
 static func current() -> Dictionary:
@@ -224,10 +227,13 @@ static func other_cruiser() -> Dictionary:
 			continue
 		var lines: Dictionary = c.get("lines", {})
 		if WorldState.has_flag(str(c.get("id", cid)) + "_boarded"):
+			if not boss.is_empty():
+				return { "text": str(boss.get("text", "")), "target": str(boss.get("target", "")) }
 			return { "text": str(lines.get("objective_general", "%s")) % Story.cruiser_general_name(c), "target": "cruiser:general" }
 		# Issue #902: a bay shut without its boarding codes says where to get them.
 		var need := str(c.get("dock", {}).get("requires", ""))
-		if need != "" and not WorldState.has_flag(need) and str(lines.get("objective_codes", "")) != "":
+		if need != "" and not WorldState.has_flag(need) and not WorldState.has_flag(str(c.get("id", cid)) + "_bay_broken") \
+				and str(lines.get("objective_codes", "")) != "":
 			return { "text": str(lines.get("objective_codes", "")), "target": "" }
 		return { "text": str(lines.get("objective_bay", "")), "target": "cruiser:bay" }
 	return {}

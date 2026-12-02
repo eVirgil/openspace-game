@@ -441,8 +441,12 @@ func add_to_ground(ground: WorldGround) -> void:
 		return
 	for i in domes.size():
 		var dm: Dictionary = domes[i]
+		# Solid to ships as the glass is shaped (WorldGround.column_top): the wall's
+		# height at the rim, the crown's at the middle. A flat cylinder at the crown's
+		# height stood tens of metres over the curving glass round the rim: a ship
+		# lifting out of the pit and turning over a dome hit nothing you could see.
 		ground.columns.append({ "id": _nm("glass_dome", i), "kind": "glass", "center": dm.c, "radius": dm.r,
-			"top": dome_top(dm, 0.0) })
+			"top": (dm.c as Vector3).y + dome_top(dm, 0.0), "dome": { "wall": wall_h, "rise": float(dm.h) } })
 
 
 func ground_at(x: float, z: float) -> float:

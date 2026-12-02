@@ -76,6 +76,11 @@ var _flames: Array = []                ## the engines' flame nodes (Node3D), to 
 var holo: CruiserHolo                  ## the bridge's planet map, built the first time you are near it
 var fight: BossFight                   ## issue #902: the bridge's boss fight, when its general is a boss
 var _refused_said := false             ## issue #902: the "no boarding codes" toast, once an approach
+var door_hp := 0.0                     ## the bay shield's strength while it is shut to you (dock "shield")
+var _door_box: Dictionary = {}         ## its ground box while shut (ships bump off it)
+var _door_quiet := 0.0                 ## seconds since it was last hit
+var _bounce_said := false              ## the "it throws you back" toast, once an approach
+var _shield_look: MeshInstance3D
 
 static var _meshes: Dictionary = {}    ## finish -> ArrayMesh, built once a session
 
@@ -248,10 +253,109 @@ func in_dock_reach(p: Vector3) -> bool:
 
 
 ## Issue #902: a cruiser whose dock "requires" a flag (the red cruiser's boarding
-## codes) opens its bay to you only with it; once taken, to everyone.
+## codes) opens its bay to you only with it, or once you shot its bay shield down;
+## once taken, to everyone.
 func let_aboard() -> bool:
 	var need := str(dock_cfg().get("requires", ""))
-	return need == "" or WorldState.has_flag(need) or taken()
+	return need == "" or WorldState.has_flag(need) or taken() or WorldState.has_flag(door_flag())
+
+
+## The flag shooting the bay shield down sets (saved with the world: it stays down).
+func door_flag() -> String:
+	return id + "_bay_broken"
+
+
+## The bay shield's numbers (dock "shield"): {} for a cruiser whose shield never shuts.
+func door_cfg() -> Dictionary:
+	return dock_cfg().get("shield", {})
+
+
+## The bay shield is shut to you: a wall your ship bumps off and your guns can
+## bring down (a dock that "requires" codes you do not have, and a "shield" block).
+func door_shut() -> bool:
+	return not door_cfg().is_empty() and not let_aboard()
+
+
+func door_id() -> String:
+	return id + "/bay_shield"
+
+
+## A hit on the shut bay shield (BayShieldBody: your ship's bolts and missiles,
+## your blaster from outside; never the crew's own). Down to nothing, it blows.
+func door_hit(amount: float, shooter: Node = null) -> void:
+	if not door_shut() or amount <= 0.0:
+		return
+	if shooter != null and is_instance_valid(shooter) and str(shooter.get("faction")) == "remnant":
+		return
+	door_hp -= amount
+	_door_quiet = 0.0
+	if door_hp <= 0.0:
+		_break_door()
+
+
+func door_frac() -> float:
+	return clampf(door_hp / maxf(1.0, float(door_cfg().get("hp", 2400.0))), 0.0, 1.0)
+
+
+## Your ship (or you) in the bay's mouth, where the shut shield's wall would stand.
+func _in_doorway() -> bool:
+	var pts: Array = []
+	var pl = demo.get("pilot") if demo != null else null
+	if pl != null and pl.atmo != null:
+		pts.append(pl.atmo.position())
+	var p = demo.get("_player") if demo != null else null
+	if p != null and is_instance_valid(p):
+		pts.append(p.global_position)
+	var z := CruiserHull.BAY_Z
+	var x := CruiserHull.BAY_X.y + 0.5
+	var reach := float(door_cfg().get("depth", 6.0)) * 0.5 + 12.0
+	for at in pts:
+		var l := inv * (at as Vector3)
+		if absf(l.x - x) < reach and l.z > z.x - 12.0 and l.z < z.y + 12.0 and absf(l.y) < 26.0:
+			return true
+	return false
+
+
+func _break_door() -> void:
+	door_hp = 0.0
+	WorldState.set_flag(door_flag())
+	_sync_door()
+	_toast(line("bay_broken"), 5.0)
+	if demo.use_look:
+		var z := CruiserHull.BAY_Z
+		for k in 3:
+			ExplosionFx.big(demo, frame * Vector3(CruiserHull.BAY_X.y + 0.5, -6.0 + k * 6.0, lerpf(z.x, z.y, 0.2 + k * 0.3)), 2.0, true)
+
+
+## While shut: a ground box across the bay's mouth (soft: ships bump off it),
+## bolts stop on the shield, and it heals after a quiet spell. Open: as before.
+func _sync_door(dt: float = 0.0) -> void:
+	if _shield == null:
+		return
+	var shut := door_shut()
+	if shut and _door_box.is_empty() and _in_doorway():
+		shut = false                     # not over your ship's head: it waits till the mouth is clear
+	if shut and _door_box.is_empty():
+		var z := CruiserHull.BAY_Z
+		var depth := float(door_cfg().get("depth", 6.0))
+		var x := CruiserHull.BAY_X.y + 0.5
+		ground.add_box(door_id(), "wall", Vector3(x - depth * 0.5, -14.0, z.x), Vector3(x + depth * 0.5, 14.0, z.y), "", false, frame)
+		_door_box = ground.boxes.back()
+		ground.soft_hits[door_id()] = true
+		_shield.remove_meta("bolts_pass")
+		door_hp = float(door_cfg().get("hp", 2400.0))
+	elif not shut and not _door_box.is_empty():
+		ground.boxes.erase(_door_box)
+		ground.invalidate_index()
+		ground.soft_hits.erase(door_id())
+		_door_box = {}
+		_shield.set_meta("bolts_pass", true)
+	if shut and dt > 0.0:
+		_door_quiet += dt
+		if _door_quiet > float(door_cfg().get("regen_after_s", 15.0)):
+			door_hp = minf(float(door_cfg().get("hp", 2400.0)), door_hp + float(door_cfg().get("regen_per_s", 150.0)) * dt)
+	if _shield_look != null:
+		_shield_look.visible = not WorldState.has_flag(door_flag())
 
 
 ## The world points the docking autopilot flies through from `p` (CruiserHull.dock_path).
@@ -279,7 +383,8 @@ func escort_id() -> String:
 
 ## Where the objective arrow points: the bay from outside, the general once aboard;
 ## or `part` by name: "bay" (the dock pad), "stairs" (the foot of the ramp stack),
-## "general" (him alive, else his place on the bridge), or a place on the F11 map's
+## "general" (him alive, else his place on the bridge), "bank" (the nearest shield
+## bank still to cut in a boss fight, else the general), or a place on the F11 map's
 ## side view ("armoury", "crew", "bridge": CruiserHull.map_places).
 func objective_point(from: Vector3, part: String = "") -> Vector3:
 	var alive := general != null and is_instance_valid(general) and not general.dead
@@ -289,6 +394,12 @@ func objective_point(from: Vector3, part: String = "") -> Vector3:
 		"stairs":
 			return frame * CruiserHull.stairs_foot()
 		"general":
+			return general.global_position if alive else frame * WorldGround._v3(cfg.get("general", {}).get("at", [0, 58, 219]))
+		"bank":
+			# Issue #902: the warlord's shield is up: the nearest of its banks still to cut.
+			var b: Vector3 = fight.bank_point(from) if fight != null else Vector3.INF
+			if b.is_finite():
+				return b
 			return general.global_position if alive else frame * WorldGround._v3(cfg.get("general", {}).get("at", [0, 58, 219]))
 		"armoury", "crew", "bridge":
 			return frame * CruiserHull.map_place(part)
@@ -302,6 +413,7 @@ func objective_point(from: Vector3, part: String = "") -> Vector3:
 # ------------------------------------------------------------------ frame
 
 func _physics_process(_dt: float) -> void:
+	_sync_door(_dt)
 	var p: Node3D = demo._player if demo != null else null
 	if p == null or not is_instance_valid(p):
 		return
@@ -694,11 +806,14 @@ func _solid_ship(root: Node3D, ship: Node3D, a: AABB, s: float, pad_id: String) 
 ## Across the bay's mouth: a ship flies straight through, and so do bolts both
 ## ways (your ship's guns into the bay, theirs out), and so do you on foot (_float
 ## lets the player through: out to jetpack round the hull). The crew it holds in.
+## Issue #902 follow-up: while it is shut to you (door_shut: no boarding codes)
+## your ship bumps off it and your bolts stop on it and wear it down (_sync_door).
 func _build_shield() -> void:
 	var z := CruiserHull.BAY_Z
 	var size := Vector3(0.4, 28.0, z.y - z.x)
 	var at := Vector3(CruiserHull.BAY_X.y + 0.5, 0.0, (z.x + z.y) * 0.5)
-	var body := StaticBody3D.new()
+	var body := BayShieldBody.new()
+	body.cruiser = self
 	body.name = "BayShield"
 	body.set_meta("bolts_pass", true)
 	var cs := CollisionShape3D.new()
@@ -720,6 +835,20 @@ func _build_shield() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_hull.add_child(mi)
 	mi.position = at
+	_shield_look = mi
+
+
+## The bay shield's body: bolts call these (bolt.gd) when it is not "bolts_pass".
+class BayShieldBody extends StaticBody3D:
+	var cruiser
+
+	func apply_damage_from(amount: float, shooter: Node) -> void:
+		if cruiser != null:
+			cruiser.door_hit(amount, shooter)
+
+	func apply_damage(amount: float) -> void:
+		if cruiser != null:
+			cruiser.door_hit(amount, null)
 
 
 # ------------------------------------------------------------------ the look
@@ -1043,12 +1172,18 @@ func _process(_dt: float) -> void:
 		text = line("dock_hint") % [text, d / 1000.0]
 	elif in_dock_reach(pilot.atmo.position()) and line("dock_refused") != "":
 		text = line("dock_refused") % [text, d / 1000.0]     # issue #902: no boarding codes
+		if door_shut() and line("bay_shield") != "":
+			text += line("bay_shield") % roundi(100.0 * door_frac())
 		if not _refused_said:
 			_refused_said = true
 			_toast(line("refused"), 6.0)
+		if door_shut() and pilot.atmo.last_hit == door_id() and not _bounce_said:
+			_bounce_said = true
+			_toast(line("bay_bounced"), 4.0)
 	else:
 		text += "  %.1f km" % (d / 1000.0)
 		_refused_said = false
+		_bounce_said = false
 	_label.text = text
 	_label.position = cam.unproject_position(at) + Vector2(14, -10)
 	_label.visible = true

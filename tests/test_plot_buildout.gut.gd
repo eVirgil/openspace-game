@@ -384,16 +384,20 @@ func test_armour_after_the_bounty_triples_health() -> void:
 	WorldState.bump("bounties_paid")
 	assert_eq(GearUpgrades.buy("quantonium_armour"), "bought")
 	assert_eq(WorldState.credits, 500)
+	PlayerOutfit.save_path = "user://test_plot_buildout_outfit.json"    # putting it on dresses you (issue #996)
 	var gear := GearController.new()
 	gear.content = content
 	var p := FakePlayer.new()
 	add_child_autofree(p)
 	gear.player = p
+	gear.sync_gear()
 	assert_eq(gear.toggle_item("quantonium_armour"), "attached")
 	assert_eq(p.health.max_hp, 300)
 	assert_eq(gear.toggle_item("quantonium_armour"), "detached")
 	assert_eq(p.health.max_hp, 100)
 	gear.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayerOutfit.save_path))
+	PlayerOutfit.save_path = ""
 	WorldState.from_save(WorldState.to_save())
 	assert_true(WorldState.inventory.has("quantonium_armour"))
 	# He never runs out: sell it back to him and buy it again, as often as you like.

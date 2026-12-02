@@ -3,6 +3,8 @@ extends GutTest
 ## and new equipment or a weapon toasts the key to press.
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
+const SAVE := "user://test_gear_g_outfit.json"
+const DESERT := { "head": "guard:desert", "torso": "guard:desert", "legs": "guard:desert" }
 
 var content
 var gear: GearController
@@ -18,6 +20,9 @@ class FakePlayer extends CharacterBody3D:
 
 
 func before_each() -> void:
+	PlayerOutfit.save_path = SAVE
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	PlayerOutfit.clear_before()
 	WorldState.new_game(WorldState.STORY)
 	content = CoreContent.new()
 	content.load_from()
@@ -33,10 +38,14 @@ func before_each() -> void:
 	add_child_autofree(gear.menu)
 	WorldState.inventory.add("jetpack")
 	WorldState.inventory.add("quantonium_armour")
+	gear.sync_gear()        # the scene's first sync: nothing worn yet
 
 
 func after_each() -> void:
 	gear.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	PlayerOutfit.clear_before()
+	PlayerOutfit.save_path = ""
 	WorldState.reset()
 
 
@@ -177,14 +186,104 @@ func test_the_move_hint_shows_once_when_you_are_free() -> void:
 
 
 func test_free_roam_armour_sets_the_character_and_says_so() -> void:
-	PlayerOutfit.save_path = "user://test_gear_g_outfit.json"
 	WorldState.mode = WorldState.FREEPLAY
 	WorldState.inventory.remove("jetpack")
 	assert_eq(gear.toggle_gear(), "attached")
-	assert_eq(PlayerOutfit.load_outfit(), { "head": "guard:desert", "torso": "guard:desert", "legs": "guard:desert" },
-		"saved as the player's outfit (changed back in the builder)")
+	assert_eq(PlayerOutfit.load_outfit(), DESERT, "saved as the player's outfit (changed back in the builder)")
 	assert_string_contains(gear.hud.toast_label.text, "off", "the put-on line first")
 	gear.hud._process(10.0)
 	assert_eq(gear.hud.toast_label.text, "Character set to Armor - Desert. Change in settings.")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayerOutfit.save_path))
-	PlayerOutfit.save_path = ""
+
+
+# ------------------------------------------------------------------ issue #996: the slot protects, the look is yours
+
+func test_story_armour_dresses_you_once_and_says_so_too() -> void:
+	WorldState.inventory.remove("jetpack")
+	assert_eq(gear.toggle_gear(), "attached")
+	assert_eq(PlayerOutfit.load_outfit(), DESERT, "the story's armour dresses you the same way")
+	gear.hud._process(10.0)
+	assert_eq(gear.hud.toast_label.text, "Character set to Armor - Desert. Change in settings.")
+
+
+func test_story_change_under_the_armour_keeps_its_protection() -> void:
+	WorldState.inventory.remove("jetpack")
+	gear.toggle_gear()
+	gear.change_outfit({})                       # the Player tab: your own clothes
+	gear.sync_gear()
+	assert_eq(PlayerOutfit.load_outfit(), {}, "your own clothes, the armour on")
+	assert_eq(player.health.max_hp, 300, "still three times the health")
+	assert_eq(gear.toggle_gear(), "detached")
+	assert_eq(player.health.max_hp, 100)
+	assert_eq(PlayerOutfit.load_outfit(), {}, "nothing to give back: you changed")
+	gear.toggle_gear()
+	assert_eq(PlayerOutfit.load_outfit(), DESERT, "on again: its look again")
+	assert_eq(player.health.max_hp, 300)
+
+
+func test_taking_it_off_in_its_look_gives_the_clothes_back() -> void:
+	for mode in [WorldState.STORY, WorldState.FREEPLAY]:
+		WorldState.mode = mode
+		WorldState.inventory.remove("jetpack")
+		PlayerOutfit.save_outfit({ "torso": "player:rust" })
+		assert_eq(gear.toggle_item("quantonium_armour"), "attached")
+		assert_eq(PlayerOutfit.load_outfit(), DESERT, mode)
+		assert_eq(gear.toggle_item("quantonium_armour"), "detached")
+		assert_eq(PlayerOutfit.load_outfit(), { "torso": "player:rust" }, mode + ": what you wore before")
+		assert_eq(PlayerOutfit.load_before(), {}, mode + ": the record goes with the armour")
+
+
+func test_the_clothes_to_give_back_survive_a_load() -> void:
+	WorldState.inventory.remove("jetpack")
+	PlayerOutfit.save_outfit({ "torso": "player:rust" })
+	gear.toggle_item("quantonium_armour")
+	var saved := WorldState.to_save()
+	gear.free()
+	WorldState.from_save(saved)
+	gear = _fresh_gear()
+	gear.sync_gear()                             # the loaded scene's first sync
+	assert_eq(PlayerOutfit.load_outfit(), DESERT, "loads in the armour's look")
+	assert_eq(player.health.max_hp, 300)
+	assert_eq(gear.toggle_item("quantonium_armour"), "detached")
+	assert_eq(PlayerOutfit.load_outfit(), { "torso": "player:rust" }, "and still gives the clothes back")
+
+
+func test_an_old_story_save_with_the_armour_on_loads_in_its_look() -> void:
+	WorldState.inventory.remove("jetpack")
+	PlayerOutfit.save_outfit({ "torso": "player:rust" })     # before #996 a story save never saved the armour's look
+	WorldState.inventory.attach("quantonium_armour", content.get_item("quantonium_armour"))
+	gear.free()
+	gear = _fresh_gear()
+	gear.sync_gear()
+	assert_eq(PlayerOutfit.load_outfit(), DESERT, "shown as it was")
+	assert_eq(gear._dressed, "", "nothing said: it was already on")
+	assert_eq(player.health.max_hp, 300)
+	gear.toggle_item("quantonium_armour")
+	assert_eq(PlayerOutfit.load_outfit(), { "torso": "player:rust" }, "off: your clothes from before")
+
+
+func test_an_old_free_roam_save_with_the_armour_on_keeps_its_look() -> void:
+	WorldState.mode = WorldState.FREEPLAY
+	WorldState.inventory.remove("jetpack")
+	PlayerOutfit.save_outfit({ "torso": "player:rust" })     # changed after it went on, before #996
+	WorldState.inventory.attach("quantonium_armour", content.get_item("quantonium_armour"))
+	gear.free()
+	gear = _fresh_gear()
+	gear.sync_gear()
+	assert_eq(PlayerOutfit.load_outfit(), { "torso": "player:rust" }, "the look picked stays")
+	gear.toggle_item("quantonium_armour")
+	assert_eq(PlayerOutfit.load_outfit(), { "torso": "player:rust" }, "not in its look: kept")
+	gear.toggle_item("quantonium_armour")
+	gear.toggle_item("quantonium_armour")
+	assert_eq(PlayerOutfit.load_outfit(), { "torso": "player:rust" }, "a record from now on")
+
+
+func _fresh_gear() -> GearController:
+	var g := GearController.new()
+	g.content = content
+	g.player = player
+	g.labels = CoreContent.read_json(GearController.LABELS_PATH).get("labels", {})
+	g.hud = GearHud.new()
+	g.menu = DroidMenu.new()
+	add_child_autofree(g.hud)
+	add_child_autofree(g.menu)
+	return g

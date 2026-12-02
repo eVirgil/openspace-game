@@ -33,10 +33,10 @@
     "fight_gap": 8
   },
   "vitals": {
-    "note": "The footer's bars (VitalBars): health, stamina and jetpack fuel as rows of thin ticks. ticks: how many each bar has. low: at or under this fraction every lit tick of that bar turns the low colour. colors: each bar's own colour and the low one; empty: how bright an unlit tick is (0..1 of its colour). tick_w, gap, tick_h: one tick's size and spacing in px (text_scale sizes them).",
+    "note": "The footer's bars (VitalBars): health, stamina and jetpack fuel as rows of thin ticks. ticks: how many each bar has. low: at or under this fraction every lit tick of that bar turns the low colour. colors: each bar's own colour and the low one (throttle: the flight HUD's throttle ticks, orange beside boost's yellow fuel colour); empty: how bright an unlit tick is (0..1 of its colour). tick_w, gap, tick_h: one tick's size and spacing in px (text_scale sizes them).",
     "ticks": { "hp": 30, "sta": 20, "fuel": 20 },
     "low": 0.25,
-    "colors": { "hp": "#4dff88", "sta": "#3fa9ff", "fuel": "#ffd23f", "low": "#ff3b30" },
+    "colors": { "hp": "#4dff88", "sta": "#3fa9ff", "fuel": "#ffd23f", "throttle": "#ff9a2e", "low": "#ff3b30" },
     "empty": 0.2,
     "tick_w": 3,
     "gap": 2,

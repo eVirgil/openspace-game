@@ -966,8 +966,11 @@ func station_aboard(p: Vector3):
 	return null
 
 
-## What Z flies her into from here: the cruiser in reach, else a space station in
-## reach (both answer can_dock, dock_path, dock_yaw, dock_cfg and line), else null.
+## What Z flies her into from here: the cruiser in reach, else the nearest space
+## station in reach (both answer can_dock, dock_path, dock_yaw, dock_cfg and line),
+## else null. A station only wins over your own bay when its pad is the nearer:
+## the asteroid field's outposts reach 1500 m and stand about 900 m from the dock,
+## so the first one listed used to take Z from right over your bay.
 func dock_target():
 	if not piloting or atmo.state != AtmoFlight.State.FLYING:
 		return null
@@ -975,10 +978,24 @@ func dock_target():
 	var c = cruiser()
 	if c != null and c.can_dock(p):
 		return c
-	for s in stations():
-		if s.can_dock(p):
-			return s
-	return null
+	return nearest_dock(p, stations(), home if near_bay() else Vector3.INF)
+
+
+## The station in reach of `p` whose dock pad is nearest, or null; null too when
+## `bay` (your own pad, Vector3.INF for none in reach) is nearer than that pad.
+static func nearest_dock(p: Vector3, list: Array, bay: Vector3):
+	var best = null
+	var best_d := INF
+	for s in list:
+		if not s.can_dock(p):
+			continue
+		var d := p.distance_to(s.dock_point())
+		if d < best_d:
+			best = s
+			best_d = d
+	if best != null and bay != Vector3.INF and p.distance_to(bay) <= best_d:
+		return null
+	return best
 
 
 func near_dock() -> bool:
