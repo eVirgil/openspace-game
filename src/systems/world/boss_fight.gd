@@ -15,7 +15,15 @@ extends Node
 ##   over the great window, "lights": "lockdown" turns the bridge's lights red,
 ##   "shield" raises a shield nothing gets through (NpcBody.guard_hit) until both
 ##   shield banks are held for "hold_s" ([E], as at an outpost console); it then
-##   stays down "down_s" seconds and comes back if the boss still stands.
+##   stays down "down_s" seconds and comes back if the boss still stands. While
+##   it is up glowing wires run along the floor from his shield to each bank (the
+##   cruiser's "wires"; a cut bank's goes dark), and the objective pointer leads
+##   to the nearest bank still to cut (Objective.boss).
+## - A "wave" comes from the cruiser's "wave_from" (the top landing behind the
+##   door), or the cruiser's list its "from" names ("wave_below": two landings
+##   down the ramp shaft, so it climbs up behind you), with "droids" Remnant droids
+##   (the cruiser's "droid_wave": up its "climb", then round its "loop") and a
+##   "toast" (a cruiser line) to warn you.
 ## - The boss moves between the bridge's cover spots every "cover_every_s" (its
 ##   brain's hold point), shouts "say" as a phase starts and "lines" between.
 ## - Downed aboard: you wake by your ship in the bay (Garrison.wake_at), and the
@@ -26,6 +34,8 @@ extends Node
 ##
 ## step() is the whole rule with no input or scene (the tests drive it); _process
 ## reads the player and the HUD each frame and calls it.
+
+const WIRE_MAX := 16                 ## segments in one wire (with its bank's frame)
 
 var cruiser                          ## RemnantCruiser
 var warlord: NpcBody
@@ -41,7 +51,8 @@ var consoles: Array = []             ## [{ at: Vector3 (cruiser frame), held: fl
 var doors_open := true
 var shutters_down := false
 var lights_red := false
-var wave: Array = []                 ## NpcBody, the call's troopers
+var wave: Array = []                 ## NpcBody, the waves' troopers
+var wave_droids: Array = []          ## DroidUnit, the waves' droids
 var cover_i := 0                     ## the cover spot the boss holds
 var resets := 0                      ## times you went down and it started again
 var last_said := ""
@@ -60,6 +71,10 @@ var _lights_was: Dictionary = {}     ## OmniLight3D -> [color, energy]
 var _bar_up := false
 var _prompt_up := false
 var _retry_note := false
+var _wires: Array = []               ## MultiMeshInstance3D, a wire to each bank (cruiser frame)
+var _wire_mat: StandardMaterial3D    ## the glow; a cut bank's wire wears the trim
+var _wire_at := Vector3.INF          ## where the boss stood when the wires were last laid (cruiser frame)
+var _wire_t := 0.0
 
 
 ## Whether general `g`'s profile makes a boss fight of its bridge.
@@ -133,7 +148,10 @@ func step(dt: float, p: Vector3, held: bool) -> String:
 		_enter(phase + 1)
 	_tick_cover(dt, local)
 	_tick_lines(dt)
-	return _tick_shield(dt, local, held)
+	_tick_droids()
+	var state := _tick_shield(dt, local, held)
+	_point(local)
+	return state
 
 
 ## The fight starts: the door seals behind you.
@@ -227,6 +245,34 @@ func console_point(i: int) -> Vector3:
 	return cruiser.to_world(consoles[i].at)
 
 
+## The nearest bank still to cut from world point `from` (INF: none, or no shield).
+func bank_point(from: Vector3) -> Vector3:
+	if not shield or done:
+		return Vector3.INF
+	var best := Vector3.INF
+	for c in consoles:
+		if c.cut:
+			continue
+		var at: Vector3 = cruiser.to_world(c.at)
+		if best == Vector3.INF or from.distance_to(at) < from.distance_to(best):
+			best = at
+	return best
+
+
+## The objective pointer (Objective.boss) while the shield is up: to the nearest
+## bank still to cut, and how many are left; nothing otherwise (the general again).
+func _point(_local: Vector3) -> void:
+	var left := consoles.filter(func(k): return not k.cut).size()
+	if shield and not done and left > 0 and line("objective_bank") != "":
+		Objective.boss = { "text": line("objective_bank") % left, "target": "cruiser:bank", "key": "cruiser" }
+	elif not Objective.boss.is_empty():
+		Objective.boss = {}
+
+
+func _exit_tree() -> void:
+	Objective.boss = {}
+
+
 ## NpcBody.guard_hit: nothing gets through the shield.
 func _guard(amount: float, _shooter: Node, _by_blade: bool) -> float:
 	return 0.0 if shield else amount
@@ -290,27 +336,75 @@ func _say(text: String) -> void:
 
 # ------------------------------------------------------------------ the wave
 
-## The call: troopers from the top landing behind the door, on the cruiser's alarm.
+## A wave: troopers from the cruiser's list the wave's "from" names (the top
+## landing behind the door, or down the ramp shaft), its droids with them, on the
+## cruiser's alarm.
 func _send_wave(w: Dictionary) -> void:
 	var demo = cruiser.demo
-	var from: Array = cfg.get("wave_from", [])
+	var from: Array = cfg.get(str(w.get("from", "wave_from")), [])
 	if demo == null or not demo.has_method("make_soldier") or from.is_empty():
 		return
+	_toast(line(str(w.get("toast", ""))))
 	var toward: Vector3 = cruiser.to_world(_home)
+	var n := wave.size()             # names stay unique past the first wave
 	for i in maxi(0, int(w.get("count", 4))):
 		var at: Vector3 = cruiser.to_world(WorldGround._v3(from[i % from.size()]) + Vector3(0, 0, 1.5 * (i / from.size())))
 		var g: NpcBody = demo.make_soldier(str(w.get("soldier", "cruiser_trooper")), at + Vector3(0, 0.05, 0),
-			atan2(toward.x - at.x, toward.z - at.z), "%s/boss_wave_%d_%d" % [cruiser.id, resets, i],
-			"npc:%s/boss_wave/%d#%d" % [cruiser.id, resets, i], cruiser)
+			atan2(toward.x - at.x, toward.z - at.z), "%s/boss_wave_%d_%d" % [cruiser.id, resets, n + i],
+			"npc:%s/boss_wave/%d#%d" % [cruiser.id, resets, n + i], cruiser)
 		if g == null:
 			continue
 		g.set_meta("boss_wave", resets)
 		cruiser._enlist(g)
 		wave.append(g)
+	_send_droids(maxi(0, int(w.get("droids", 0))))
 	var gar = cruiser.garrison
 	var p = _player()
 	if gar != null and is_instance_valid(gar) and p != null:
 		gar.join_alarm(p.global_position, "boss")
+
+
+## The wave's droids (the cruiser's "droid_wave"): hostile, on its garrison, up
+## the climb; _tick_droids puts them on the loop once they are through the door.
+func _send_droids(count: int) -> void:
+	var dc = cruiser.demo.get("droids") if cruiser.demo != null else null
+	var dw: Dictionary = cfg.get("droid_wave", {})
+	var starts: Array = dw.get("at", [])
+	var climb: Array = (dw.get("climb", []) as Array).map(func(r): return cruiser.to_world(WorldGround._v3(r)))
+	if dc == null or count <= 0 or starts.is_empty() or climb.is_empty():
+		return
+	for i in count:
+		var spec := { "kind": str(dw.get("kind", "assassin")), "variant": str(dw.get("variant", "remnant")),
+			"hp": int(dw.get("hp", 60)), "site": cruiser.id, "hostile": true, "respawn": false }
+		if dw.has("gun"):
+			spec["gun"] = (dw.gun as Dictionary).duplicate(true)
+		if cruiser.garrison != null:
+			spec["garrison"] = cruiser.garrison
+		# The patrol starts where it stands, so the first leg is the climb's first point.
+		spec["patrol"] = [cruiser.to_world(WorldGround._v3(starts[i % starts.size()]))] + climb
+		var u = dc.spawn_site_unit(spec)
+		if u == null:
+			continue
+		u.set_meta("boss_wave", resets)
+		cruiser.units.append(u)
+		wave_droids.append(u)
+
+
+## A wave droid past the end of the climb walks the loop on the walkway from then
+## on (a patrol goes round, and the climb's round would take it back down).
+func _tick_droids() -> void:
+	var dw: Dictionary = cfg.get("droid_wave", {})
+	for u in wave_droids:
+		if not is_instance_valid(u) or u.dead or u.has_meta("boss_loop"):
+			continue
+		if int(u.patrol_i) == 0 and float(u.get_meta("boss_climbed", 0.0)) > 0.0:
+			var loop: Array = (dw.get("loop", []) as Array).map(func(r): return cruiser.to_world(WorldGround._v3(r)))
+			if not loop.is_empty():
+				u.patrol = loop
+				u.patrol_i = 0
+			u.set_meta("boss_loop", true)
+		elif int(u.patrol_i) == (u.patrol as Array).size() - 1:
+			u.set_meta("boss_climbed", 1.0)      # on the last leg: the next wrap is the end of the climb
 
 
 # ------------------------------------------------------------------ going down, and the end
@@ -346,6 +440,15 @@ func on_player_downed() -> void:
 				cruiser.demo.npcs.erase(g)
 			g.queue_free()
 	wave.clear()
+	var dc = cruiser.demo.get("droids") if cruiser.demo != null else null
+	for u in wave_droids:
+		if not is_instance_valid(u):
+			continue
+		cruiser.units.erase(u)
+		if not u.dead and dc != null:
+			dc.remove_site_unit(u)
+	wave_droids.clear()
+	Objective.boss = {}
 	_retry_note = true
 	_hide_hud()
 
@@ -367,6 +470,7 @@ func finish() -> int:
 		return 0
 	done = true
 	shield = false
+	Objective.boss = {}
 	doors_open = true
 	shutters_down = false
 	_red(false)
@@ -447,13 +551,125 @@ func _build() -> void:
 		_ward.position = Vector3(0, float(ws[1]) * 0.5, 0)
 		_ward.visible = false
 		warlord.add_child(_ward)
+	_build_wires()
 	_animate(0.0, true)
+
+
+## The wires from the shield to the banks: one MultiMesh of thin boxes a bank (a
+## draw each, made once, shown only while the shield is up), under _root in the
+## cruiser's frame and laid again when the boss moves (_tick_wires).
+func _build_wires() -> void:
+	var wc: Dictionary = cfg.get("wires", {})
+	if wc.is_empty() or _root == null or not cruiser.demo.use_look:
+		return
+	var c := Color(str(wc.get("color", "#ff5a2a")))
+	_wire_mat = RemnantCruiser._emissive(c, float(wc.get("energy", 3.0)))
+	var w := float(wc.get("width", 0.16))
+	var box := BoxMesh.new()
+	box.size = Vector3(w, w, 1.0)
+	for i in consoles.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = box
+		mm.instance_count = WIRE_MAX
+		mm.visible_instance_count = 0
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "ShieldWire_%d" % i
+		mi.multimesh = mm
+		mi.material_override = _wire_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		_root.add_child(mi)
+		_wires.append(mi)
+
+
+## Bank `i`'s wire with the boss at `boss_local` (cruiser frame): up from his
+## shield's middle, down to the floor under him, along the floor to the dais's
+## edge (by the hub when he is off the dais), then the bank's own route.
+func wire_path(i: int, boss_local: Vector3) -> PackedVector3Array:
+	var wc: Dictionary = cfg.get("wires", {})
+	var routes: Array = wc.get("routes", [])
+	var pts := PackedVector3Array()
+	if i < 0 or i >= routes.size():
+		return pts
+	var hub := WorldGround._v3(wc.get("hub", [0, 58.05, 225.2]))
+	pts.append(boss_local + Vector3(0, 0.9, 0))
+	pts.append(Vector3(boss_local.x, hub.y, boss_local.z))
+	if boss_local.z > hub.z + 0.5:
+		pts.append(hub)
+	for r in routes[i]:
+		pts.append(WorldGround._v3(r))
+	return pts
+
+
+## What bank `i`'s wire draws: [from, to] pairs, the path's legs and the glowing
+## frame round the bank's screen (the cruiser's wires "frames": its middle, and
+## half its height and length, in the y-z plane facing into the pit).
+func wire_segments(i: int, boss_local: Vector3) -> Array:
+	var pts := wire_path(i, boss_local)
+	var segs: Array = []
+	for k in range(pts.size() - 1):
+		segs.append([pts[k], pts[k + 1]])
+	var frames: Array = cfg.get("wires", {}).get("frames", [])
+	if i < frames.size():
+		var fr: Dictionary = frames[i]
+		var c := WorldGround._v3(fr.get("at", [0, 0, 0]))
+		var hh := float(fr.get("half_h", 0.8))
+		var hl := float(fr.get("half_l", 2.4))
+		var corners := [c + Vector3(0, hh, -hl), c + Vector3(0, hh, hl), c + Vector3(0, -hh, hl), c + Vector3(0, -hh, -hl)]
+		for k in 4:
+			segs.append([corners[k], corners[(k + 1) % 4]])
+	return segs
+
+
+func _lay_wire(mi: MultiMeshInstance3D, segs: Array) -> void:
+	var mm := mi.multimesh
+	var n := mini(segs.size(), WIRE_MAX)
+	for k in n:
+		var a: Vector3 = segs[k][0]
+		var d: Vector3 = (segs[k][1] as Vector3) - a
+		var l := d.length()
+		if l < 0.01:
+			mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), a))
+			continue
+		var z := d / l
+		var x := (Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT).cross(z).normalized()
+		mm.set_instance_transform(k, Transform3D(Basis(x, z.cross(x), z * l), a + d * 0.5))
+	mm.visible_instance_count = n
+
+
+## The wires show while the shield is up (a cut bank's in the trim, dark), follow
+## the boss, and pulse.
+func _tick_wires(dt: float) -> void:
+	if _wires.is_empty():
+		return
+	var on := shield and not done and warlord != null and is_instance_valid(warlord) and not warlord.dead
+	for i in _wires.size():
+		var mi: MultiMeshInstance3D = _wires[i]
+		mi.visible = on and (not consoles[i].cut or cruiser._mats.has("trim"))
+		if on:
+			mi.material_override = cruiser._mats["trim"] if consoles[i].cut and cruiser._mats.has("trim") else _wire_mat
+	if not on:
+		_wire_at = Vector3.INF
+		return
+	var at: Vector3 = cruiser.to_local_point(warlord.global_position)
+	if not _wire_at.is_finite() or at.distance_to(_wire_at) > 0.15:
+		_wire_at = at
+		for i in _wires.size():
+			_lay_wire(_wires[i], wire_segments(i, at))
+	_wire_t += dt
+	var wc: Dictionary = cfg.get("wires", {})
+	var c := Color(str(wc.get("color", "#ff5a2a")))
+	var pulse := 0.8 + 0.2 * sin(_wire_t * 5.0)
+	_wire_mat.albedo_color = Color(c.r * pulse, c.g * pulse, c.b * pulse)
+	_wire_mat.emission_energy_multiplier = float(wc.get("energy", 3.0)) * pulse
 
 
 ## The door slides and the shutters drop toward where the fight has them.
 func _animate(dt: float, snap := false) -> void:
 	if _ward != null and is_instance_valid(_ward):
 		_ward.visible = shield and not done
+	_tick_wires(dt)
 	var d: Dictionary = cfg.get("door", {})
 	if not d.is_empty() and not _door_shapes.is_empty():
 		var slide := float(d.get("slide", 12.0))
