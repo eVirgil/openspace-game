@@ -279,7 +279,8 @@ func escort_id() -> String:
 
 ## Where the objective arrow points: the bay from outside, the general once aboard;
 ## or `part` by name: "bay" (the dock pad), "stairs" (the foot of the ramp stack),
-## "general" (him alive, else his place on the bridge), or a place on the F11 map's
+## "general" (him alive, else his place on the bridge), "bank" (the nearest shield
+## bank still to cut in a boss fight, else the general), or a place on the F11 map's
 ## side view ("armoury", "crew", "bridge": CruiserHull.map_places).
 func objective_point(from: Vector3, part: String = "") -> Vector3:
 	var alive := general != null and is_instance_valid(general) and not general.dead
@@ -289,6 +290,12 @@ func objective_point(from: Vector3, part: String = "") -> Vector3:
 		"stairs":
 			return frame * CruiserHull.stairs_foot()
 		"general":
+			return general.global_position if alive else frame * WorldGround._v3(cfg.get("general", {}).get("at", [0, 58, 219]))
+		"bank":
+			# Issue #902: the warlord's shield is up: the nearest of its banks still to cut.
+			var b: Vector3 = fight.bank_point(from) if fight != null else Vector3.INF
+			if b.is_finite():
+				return b
 			return general.global_position if alive else frame * WorldGround._v3(cfg.get("general", {}).get("at", [0, 58, 219]))
 		"armoury", "crew", "bridge":
 			return frame * CruiserHull.map_place(part)

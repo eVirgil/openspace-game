@@ -9,7 +9,7 @@
     "titles": "remnant_warlord_rank",
     "nameplate_range": 40.0
   },
-  "note": "Issue #902: the warlord who runs the red reach, in place of the red cruiser's general (content/core/cruiser/red_cruiser.json 'general'). A boss: the bridge's BossFight (src/systems/world/boss_fight.gd) runs the 'phases' below, each starting once the warlord's health falls to its 'at' (a fraction of hp). 'duel' is the start: the warlord and the honour guards on the dais, the warlord moving between the bridge's cover spots (the cruiser's 'boss.cover') every 'cover_every_s'. 'call' opens the bridge doors and sends 'wave' (count of soldier, from the cruiser's 'boss.wave_from'). 'lockdown' drops the shutters over the great window, turns the bridge's lights red and raises the 'shield': nothing hurts the warlord until both shield consoles (the cruiser's 'boss.consoles') are held for 'hold_s'; then it stays down 'down_s' seconds and comes back if the warlord still stands. 'say' is the warlord's shout as a phase starts, 'lines' the shouts in between (every 'line_every_s'). Never comes back.",
+  "note": "Issue #902: the warlord who runs the red reach, in place of the red cruiser's general (content/core/cruiser/red_cruiser.json 'general'). A boss: the bridge's BossFight (src/systems/world/boss_fight.gd) runs the 'phases' below, each starting once the warlord's health falls to its 'at' (a fraction of hp). 'duel' is the start: the warlord and the honour guards on the dais, the warlord moving between the bridge's cover spots (the cruiser's 'boss.cover') every 'cover_every_s'. 'call' opens the bridge doors and sends 'wave' (count of soldier, from the cruiser's 'boss.wave_from'). 'reinforce' (just before the lockdown) sends a second 'wave' up the ramp shaft from the cruiser's 'boss.wave_below' (two landings down, behind you) with 'droids' Remnant droids (the cruiser's 'boss.droid_wave'), timed to reach the bridge about when the shield goes up ('toast' names the cruiser's line that warns you). 'lockdown' drops the shutters over the great window, turns the bridge's lights red and raises the 'shield': nothing hurts the warlord until both shield consoles (the cruiser's 'boss.consoles': glowing wires run to them from his shield, and the pointer leads to the nearest) are held for 'hold_s'; then it stays down 'down_s' seconds and comes back if the warlord still stands. 'say' is the warlord's shout as a phase starts, 'lines' the shouts in between (every 'line_every_s'). Never comes back.",
   "hp": 1100,
   "kill_reward": 0,
   "weapon": {
@@ -51,11 +51,18 @@
       "lines": ["Flank them!", "Pin them down by the holo table!", "You will not leave this ship."]
     },
     {
+      "id": "reinforce",
+      "at": 0.45,
+      "wave": { "count": 5, "soldier": "cruiser_trooper", "from": "wave_below", "droids": 2, "toast": "reinforce" },
+      "say": "Bring the reserve up from below!",
+      "lines": ["They're coming up the stairs for you!", "Hold until the reserve gets here!", "You will not leave this ship."]
+    },
+    {
       "id": "lockdown",
       "at": 0.33,
       "shutters": true,
       "lights": "lockdown",
-      "shield": { "hold_s": 3.0, "down_s": 18.0 },
+      "shield": { "hold_s": 4.0, "down_s": 12.0 },
       "say": "Seal the bridge! Raise my shield!",
       "lines": ["Nothing gets through this.", "Stay away from those banks!", "The red reach is mine!"]
     }
