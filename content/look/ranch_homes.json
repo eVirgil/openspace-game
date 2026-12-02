@@ -1,5 +1,5 @@
 {
-  "note": "The ranch home's three styles (src/systems/world/ranch_house.gd for the room, its colliders and its inside; src/systems/world/ranch_house_looks.gd for each style's outside). Which styles there are, their labels and the porch's depth are gameplay (content/core/locations/ranch_home.json palette 'home'); this is how each looks. 'windows': [metres in from the door's inside face, side] for each window down the house's long walls, side +1 the kitchen's wall (StudioHome's +z), chosen clear of the furniture inside. Per style: 'roof' (rise: metres from the wall tops to the ridge; overhang: how far it reaches past the walls; flat: a flat slab, slab its thickness), 'colors' (the outside's colours by name; 'stone' is the rock shader's three colours [light, mid, dark]; 'core' and 'mark' are the refinery's quantonium glow and teal band (content/look/refinery.json)), 'floors' (a station room finish and colour per room: lounge, kitchen, bedroom), 'lining' and 'ceiling' (the inside walls and ceiling), 'furniture' (what the studio's 'trim', 'wall' and 'hull' finishes become) and 'fabrics' (the couch, rug and shelf cloth; StudioHome picks [0] and [3]). A finish is [kind, colour]: kind 'wood' (the stalls' planks), 'plaster' (the town's plaster) or a station room finish (veneer, tile, plate, carpet, rubber, wall, trim, hull, woodfloor...). 'aged' is how a house nobody lives in is weathered: its colours lerped this far toward 'grey' and darkened by 'dark'.",
+  "note": "The ranch home's three styles (src/systems/world/ranch_house.gd for the room, its colliders and its inside; src/systems/world/ranch_house_looks.gd for each style's outside). Which styles there are, their labels and the porch's depth are gameplay (content/core/locations/ranch_home.json palette 'home'); this is how each looks. 'windows': [metres in from the door's inside face, side] for each window down the house's long walls, side +1 the kitchen's wall (StudioHome's +z), chosen clear of the furniture inside. Per style: 'stair' (the Lookout House's spiral up to its roof: 'at' [metres in from the door, across toward the kitchen's wall] of its middle, 'r' its radius, 'core' its column's, 'foot_deg' the way its foot faces in the house's frame (0 out the door, 90 across: 180 faces the room, so you step on from the living room under a full turn of headroom), 'turns' how many turns up to the roof (1.75: the top comes out facing the terrace at 90, between the lookout's posts, about 28 degrees of slope and 2 m under the turn above), 'turret' the lookout's height over the roof, 'per_turn' ramp pieces a turn), 'roof' (parapet: a flat roof's wall height; rise: metres from the wall tops to the ridge; overhang: how far it reaches past the walls; flat: a flat slab, slab its thickness), 'colors' (the outside's colours by name; 'stone' is the rock shader's three colours [light, mid, dark]; 'core' and 'mark' are the refinery's quantonium glow and teal band (content/look/refinery.json)), 'floors' (a station room finish and colour per room: lounge, kitchen, bedroom), 'lining' and 'ceiling' (the inside walls and ceiling), 'furniture' (what the studio's 'trim', 'wall' and 'hull' finishes become) and 'fabrics' (the couch, rug and shelf cloth; StudioHome picks [0] and [3]). A finish is [kind, colour]: kind 'wood' (the stalls' planks), 'plaster' (the town's plaster) or a station room finish (veneer, tile, plate, carpet, rubber, wall, trim, hull, woodfloor...). 'aged' is how a house nobody lives in is weathered: its colours lerped this far toward 'grey' and darkened by 'dark'.",
   "windows": [
     [
       1.3,
@@ -22,6 +22,85 @@
     "grey": "#6e6a64",
     "lerp": 0.4,
     "dark": 0.25
+  },
+  "lookout": {
+    "roof": {
+      "flat": true,
+      "parapet": 0.95
+    },
+    "stair": {
+      "at": [
+        1.2,
+        2.5
+      ],
+      "r": 1.2,
+      "core": 0.15,
+      "foot_deg": 180,
+      "turns": 1.75,
+      "turret": 2.6,
+      "per_turn": 24
+    },
+    "colors": {
+      "plaster": "#d8c2a0",
+      "plaster_dark": "#c4a882",
+      "cap": "#b89a72",
+      "band": "#1f7a72",
+      "awning": "#b4432e",
+      "awning_stripe": "#e6d3ae",
+      "shade": "#2f6f8a",
+      "pole": "#4a4440",
+      "pot": "#b07a52",
+      "jar": "#9a6a48",
+      "foliage": "#4f7a3c",
+      "foliage_light": "#6a9a4a",
+      "blossom": "#e0b040",
+      "ramp": "#7a5232",
+      "seat": "#8a6440",
+      "cable": "#2b2522",
+      "beacon": "#ff4a32",
+      "glass_dark": "#1c2024",
+      "glass_in": "#b4ccd8"
+    },
+    "floors": {
+      "lounge": [
+        "rug",
+        "#8a4a32"
+      ],
+      "kitchen": [
+        "tile",
+        "#c9c2b4"
+      ],
+      "bedroom": [
+        "carpet",
+        "#6a4a5a"
+      ]
+    },
+    "lining": [
+      "plaster",
+      "#e6d6bc"
+    ],
+    "ceiling": [
+      "plaster",
+      "#efe4cc"
+    ],
+    "furniture": {
+      "trim": [
+        "wood",
+        "#5a3a26"
+      ],
+      "wall": [
+        "wood",
+        "#a8805a"
+      ]
+    },
+    "fabrics": [
+      "#1f7a72",
+      "#c8a050",
+      "#b4432e",
+      "#8a3a2a",
+      "#e0b040",
+      "#4f7a3c"
+    ]
   },
   "bungalow": {
     "roof": {

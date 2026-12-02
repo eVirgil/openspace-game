@@ -256,9 +256,10 @@ Checked by bots, headless runs and stills only; the numbers are first guesses.
 
 - **The ranch (#917-#920):** checked by a headless test and rendered stills, not
   played through by hand. The refinery's 54 s a unit is the issue's number. The
-  home's three styles (bungalow, casa, noir hab) were checked by rendered stills
-  and a headless collider check, not walked through by hand; T-52's Style button
-  was not shot.
+  home's four styles (lookout, bungalow, casa, noir hab) were checked by rendered
+  stills and a headless collider check, not walked through by hand: nobody has
+  climbed the Lookout House's spiral yet (its slope, 28 degrees, and headroom,
+  2.0 m, are worked out, not felt). T-52's Style button was not shot.
 - **Sandstorms on LAN and the guards' storm sight:** the storm sync was checked by
   a headless script, never on two machines; the 0.45 sight cut is a first guess.
   Frame cost measured on the Mac only, not on a Windows share build.

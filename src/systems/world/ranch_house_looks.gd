@@ -149,6 +149,8 @@ static func _h(kit, mats: LookMaterials, size: Vector3, kc: Dictionary, lk: Dict
 static func dress(kit, mats: LookMaterials, size: Vector3, kc: Dictionary, style: String, lk: Dictionary, lived: bool) -> void:
 	var h := _h(kit, mats, size, kc, lk, lived)
 	match style:
+		"lookout":
+			_lookout(h)
 		"casa":
 			_casa(h)
 		"noir":
@@ -160,12 +162,34 @@ static func dress(kit, mats: LookMaterials, size: Vector3, kc: Dictionary, style
 static func dress_inside(kit, mats: LookMaterials, size: Vector3, kc: Dictionary, style: String, lk: Dictionary, lived: bool) -> void:
 	var h := _h(kit, mats, size, kc, lk, lived)
 	_windows_in(h, style)
+	var stw := stair_of(h)
+	if not stw.is_empty():
+		# The ceiling round the stairwell (RanchHouse leaves it to us).
+		var ceil_m := RanchHouse.surface(mats, lk.get("ceiling", ["plaster", "#efe4cc"]), lived)
+		for rp in roof_parts(h, stw):
+			var rs: Vector3 = rp[0]
+			h.box(rs.x, 0.04, rs.z, ceil_m, (rp[1] as Vector3) + Vector3(0, -0.02, 0))
 	if not lived:
 		return
 	var sx := RanchHouse.studio_xf(size, kc)
 	var d := RanchHouse.depth(size, kc)
 	var ceil := size.y - h.w
 	match style:
+		"lookout":
+			var st := stair_of(h)
+			var ramp := h.wood("ramp")
+			for b in ramp_boxes(st):
+				var bs: Vector3 = b.size
+				h.box(bs.x, bs.y, bs.z, ramp, b.center, b.basis)
+			var cc: Vector3 = st.c
+			h.cyl(float(st.rc), size.y, h.plaster("plaster_dark"), cc + Vector3(0, size.y * 0.5, 0), Basis.IDENTITY, 8)
+			# A rail round the stair's open side, at hand height above each piece.
+			for b in ramp_boxes(st):
+				var bc: Vector3 = b.center
+				var rad := Vector3(bc.x - cc.x, 0, bc.z - cc.z).normalized()
+				var bs: Vector3 = b.size
+				var top_p := cc + rad * float(st.rc + 0.06) + Vector3(0, bc.y + 0.95, 0)
+				h.box(0.04, 0.04, bs.z * 0.95, h.flat("pole", 0.6, 0.4), top_p, b.basis)
 		"bungalow":
 			var steel := h.mats.painted(h.col("steel"), 0.5, 0.6)
 			var black := h.flat("black", 0.7, 0.3)
@@ -222,6 +246,8 @@ static func solids(size: Vector3, kc: Dictionary, style: String, lk: Dictionary)
 		out.append({ "id": id, "size": s, "center": c, "nav": nav })
 	var roof: Dictionary = lk.get("roof", {})
 	match style:
+		"lookout":
+			_lookout_solids(add, h)
 		"casa":
 			_gable_solids(add, h, float(roof.get("rise", 1.2)), h.bx, h.dx, 3)
 			for p: Vector3 in _pergola_posts(h):
@@ -267,10 +293,17 @@ static func _gable_solids(add: Callable, h: H, rise: float, x0: float, x1: float
 
 
 static func inside_solids(size: Vector3, kc: Dictionary, style: String) -> Array:
-	var h := _h(null, null, size, kc, {}, true)
+	var h := _h(null, null, size, kc, RanchHouse.look_of(style), true)
 	var sx := RanchHouse.studio_xf(size, kc)
 	var d := RanchHouse.depth(size, kc)
 	var out: Array = []
+	var st := stair_of(h)
+	if not st.is_empty():
+		for b in ramp_boxes(st):
+			var bs: Vector3 = b.size
+			out.append({ "size": bs, "center": (b.center as Vector3) - Vector3(0, bs.y * 0.5, 0), "basis": b.basis })
+		var cc: Vector3 = st.c
+		out.append({ "size": Vector3(st.rc * 2.0, h.top, st.rc * 2.0), "center": cc })
 	match style:
 		"bungalow":
 			out.append({ "size": Vector3(0.36, 1.15, 1.5), "center": sx * Vector3(d - 0.17, 0, 0) })
@@ -285,11 +318,18 @@ static func inside_solids(size: Vector3, kc: Dictionary, style: String) -> Array
 ## The room's walls and roof (OutpostRoom.shell) in `mat`, their feet a little
 ## under the sand.
 static func _shell(h: H, mat: Material) -> void:
+	var st := stair_of(h)
 	for part in OutpostRoom.shell(RanchHouse.room_b("home", h.size, h.kc)):
+		if not st.is_empty() and str(part.id).ends_with("_roof"):
+			continue                       # cut for the stairwell: roof_parts below
 		var s := WorldGround._v3(part.size)
 		var p := WorldGround._v3(part.position)
 		var under := 0.4 if p.y < 0.01 else 0.0
 		h.box(s.x, s.y + under, s.z, mat, p + Vector3(0, (s.y - under) * 0.5, 0))
+	if not st.is_empty():
+		for rp in roof_parts(h, st):
+			var rs: Vector3 = rp[0]
+			h.box(rs.x, rs.y, rs.z, mat, (rp[1] as Vector3) + Vector3(0, rs.y * 0.5, 0))
 
 
 ## A footing round the room's foot: `tall` high (from 0.4 under the sand), as
@@ -1019,6 +1059,220 @@ static func _noir_module(h: H) -> Array:
 
 static func _noir_vents(h: H) -> Array:
 	return [Vector3(h.dx - 2.0, 0, -2.4), Vector3(h.dx - 2.0, 0, 2.4)]
+
+
+# ------------------------------------------------------------------ the lookout house
+
+## The Lookout House's spiral (from the look's "stair"): { c (its middle on the
+## floor, house frame), r (its outer radius, clear of the walls), rc (its column),
+## rise (metres a turn), th0 and th1 (its foot's and top's angles, unwrapped:
+## 0 out the door, +90 degrees across), turret (the lookout's height over the
+## roof), n (its pieces), hole (the stairwell cut in the ceiling and roof, x and
+## z) }, or {} for a style with none.
+static func stair_of(h: H) -> Dictionary:
+	var sd: Dictionary = h.lk.get("stair", {})
+	if sd.is_empty():
+		return {}
+	var at: Array = sd.get("at", [1.2, 2.5])
+	var c: Vector3 = RanchHouse.studio_xf(h.size, h.kc) * Vector3(float(at[0]), 0, float(at[1]))
+	var r := float(sd.get("r", 1.2)) - 0.03
+	var turns := float(sd.get("turns", 1.75))
+	var rise := h.top / turns
+	var th0 := deg_to_rad(float(sd.get("foot_deg", 180.0)))
+	var th1 := th0 + TAU * turns
+	var hr := r + 0.08
+	var inner := Rect2(h.bx + h.w, -h.hz + h.w, h.rs.x - 2.0 * h.w, h.size.z - 2.0 * h.w)
+	var hole := Rect2(c.x - hr, c.z - hr, hr * 2.0, hr * 2.0).intersection(inner)
+	return { "c": c, "r": r, "rc": float(sd.get("core", 0.15)), "rise": rise, "th0": th0, "th1": th1,
+		"turret": float(sd.get("turret", 2.6)), "n": int(ceil(turns * float(sd.get("per_turn", 24)))), "hole": hole }
+
+
+## Rect `a` less rect `b` (inside it), as up to four rects.
+static func _rect_minus(a: Rect2, b: Rect2) -> Array:
+	var out: Array = []
+	if b.position.x > a.position.x:
+		out.append(Rect2(a.position.x, a.position.y, b.position.x - a.position.x, a.size.y))
+	if b.end.x < a.end.x:
+		out.append(Rect2(b.end.x, a.position.y, a.end.x - b.end.x, a.size.y))
+	var x0 := maxf(a.position.x, b.position.x)
+	var x1 := minf(a.end.x, b.end.x)
+	if b.position.y > a.position.y:
+		out.append(Rect2(x0, a.position.y, x1 - x0, b.position.y - a.position.y))
+	if b.end.y < a.end.y:
+		out.append(Rect2(x0, b.end.y, x1 - x0, a.end.y - b.end.y))
+	return out.filter(func(r): return (r as Rect2).size.x > 0.01 and (r as Rect2).size.y > 0.01)
+
+
+## The room's roof with the stairwell cut out: [[size, foot middle]] (house frame).
+static func roof_parts(h: H, st: Dictionary) -> Array:
+	var inner := Rect2(h.bx + h.w, -h.hz + h.w, h.rs.x - 2.0 * h.w, h.size.z - 2.0 * h.w)
+	var out: Array = []
+	for r: Rect2 in _rect_minus(inner, st.hole):
+		out.append([Vector3(r.size.x, h.w, r.size.y), Vector3(r.get_center().x, h.top - h.w, r.get_center().y)])
+	return out
+
+
+## The spiral's pieces: [{ size, center (the box's own middle), basis }] in the
+## house frame. Each a slab tilted up the turn, as wide as the ramp, as long as
+## its outer edge (so the pieces meet there and overlap inside), its top the
+## walking surface at its middle. Drawn and collided the same.
+static func ramp_boxes(st: Dictionary) -> Array:
+	var out: Array = []
+	var c: Vector3 = st.c
+	var r: float = st.r
+	var rc: float = st.rc
+	var th0: float = st.th0
+	var th1: float = st.th1
+	var n: int = st.n
+	var total := th1 - th0
+	var height: float = float(st.rise) * total / TAU
+	var rm := (r + rc) * 0.5
+	var t := 0.14
+	for i in n:
+		var a0 := th0 + total * float(i) / n
+		var a1 := th0 + total * float(i + 1) / n
+		var am := (a0 + a1) * 0.5
+		var da := a1 - a0
+		var y0 := height * float(i) / n
+		var y1 := height * float(i + 1) / n
+		var slope := (y1 - y0) / (rm * da)
+		var radial := Vector3(cos(am), 0, sin(am))
+		var tangent := Vector3(-sin(am), 0, cos(am))
+		var z := (tangent + Vector3.UP * slope).normalized()
+		var y := z.cross(radial)
+		var length := r * da * 1.06 * sqrt(1.0 + slope * slope)
+		var mid := c + radial * rm + Vector3(0, (y0 + y1) * 0.5, 0) - y * (t * 0.5)
+		out.append({ "size": Vector3(r - rc, t, length), "center": mid, "basis": Basis(radial, y, z) })
+	return out
+
+
+static func _lookout(h: H) -> void:
+	var roof: Dictionary = h.lk.get("roof", {})
+	var par := float(roof.get("parapet", 0.95))
+	var st := stair_of(h)
+	var wall := h.plaster("plaster")
+	var dark := h.plaster("plaster_dark")
+	var cap := h.plaster("cap")
+	var band := h.flat("band", 0.8)
+	var pole := h.flat("pole", 0.6, 0.4)
+	# A battered plinth, the room in the town's plaster, buttresses at the corners,
+	# the locals' painted band round the top.
+	_footing(h, dark, 0.55, 0.14)
+	_shell(h, wall)
+	for xc: float in [h.bx, h.dx]:
+		for sz: float in [-1.0, 1.0]:
+			var p := Vector3(xc, 0, sz * h.hz)
+			h.kit.part(h.kit.frustum(0.9, 0.9, h.top * 0.75, 0.35), dark, p + Vector3(0, h.top * 0.375, 0))
+	for s: float in [-1.0, 1.0]:
+		h.box(h.rs.x + 0.06, 0.32, 0.03, band, Vector3(h.rm.x, h.top - 0.55, s * (h.hz + 0.015)))
+	h.box(0.03, 0.32, h.size.z + 0.06, band, Vector3(h.bx - 0.015, h.top - 0.55, 0))
+	for s: float in [-1.0, 1.0]:
+		h.box(0.03, 0.32, h.hz - h.dw * 0.5 - 0.6, band, Vector3(h.dx + 0.015, h.top - 0.55, s * (h.hz + h.dw * 0.5 + 0.6) * 0.5))
+	# The roof terrace: a paved deck round the stairwell, a parapet with a cap and
+	# the band, a bench and a table under a canvas shade, the town's antenna relays.
+	var paving := h.mats.paving(1.2)
+	for rp in roof_parts(h, st):
+		var rs: Vector3 = rp[0]
+		h.box(rs.x, 0.04, rs.z, paving, (rp[1] as Vector3) + Vector3(0, h.w + 0.02, 0))
+	var pt := 0.3
+	for s: float in [-1.0, 1.0]:
+		h.box(h.rs.x + 0.1, par, pt, wall, Vector3(h.rm.x, h.top + par * 0.5, s * (h.hz - pt * 0.5 + 0.05)))
+		h.box(h.rs.x + 0.2, 0.1, pt + 0.12, cap, Vector3(h.rm.x, h.top + par + 0.05, s * (h.hz - pt * 0.5 + 0.05)))
+	for x: float in [h.bx - 0.05 + pt * 0.5, h.dx + 0.05 - pt * 0.5]:
+		h.box(pt, par, h.size.z - 2.0 * pt, wall, Vector3(x, h.top + par * 0.5, 0))
+		h.box(pt + 0.12, 0.1, h.size.z - 2.0 * pt, cap, Vector3(x, h.top + par + 0.05, 0))
+	var tb := h.bx + 0.6
+	h.box(0.5, 0.45, 2.6, dark, Vector3(tb, h.top + 0.225, 0.4))
+	h.box(0.56, 0.06, 2.66, h.wood("seat"), Vector3(tb, h.top + 0.48, 0.4))
+	var tc := Vector3(h.bx + 2.0, h.top, 0.6)
+	h.cyl(0.45, 0.06, h.wood("seat"), tc + Vector3(0, 0.72, 0), Basis.IDENTITY, 12)
+	h.cyl(0.06, 0.7, pole, tc + Vector3(0, 0.35, 0), Basis.IDENTITY, 6)
+	for e: float in [-1.0, 1.0]:
+		h.cyl(0.2, 0.45, h.mats.cloth(h.col("awning")), tc + Vector3(0.1, 0.225, e * 0.85), Basis.IDENTITY, 8)
+	var shade := Rect2(h.bx + 0.35, -1.0, 3.0, 3.2)
+	for px: float in [shade.position.x, shade.end.x]:
+		for pz: float in [shade.position.y, shade.end.y]:
+			h.cyl(0.04, 2.4, pole, Vector3(px, h.top + 1.2, pz), Basis.IDENTITY, 6)
+	h.box(shade.size.x + 0.2, 0.04, shade.size.y + 0.2, h.mats.canvas(h.col("shade")),
+		Vector3(shade.get_center().x, h.top + 2.42, shade.get_center().y), Basis(Vector3.BACK, -0.06))
+	h.kit.antennas(Vector3(h.bx + 0.9, h.top, -h.hz + 1.0), 3.4, 0.4)
+	h.kit.antennas(Vector3(h.rm.x + 0.8, h.top, h.hz - 0.9), 2.4, -0.3)
+	# The lookout over the stair: posts round the stairwell, a ringed dome on them,
+	# the column running up to it, a whip and a beacon on top.
+	var c: Vector3 = st.c
+	var tr: float = st.turret
+	var r: float = st.r
+	for i in 6:
+		var a := TAU * float(i) / 6.0          # a post every 60 degrees from 0: the top comes out at 90, between two
+		h.box(0.18, tr, 0.18, wall, Vector3(c.x + cos(a) * (r + 0.02), h.top + tr * 0.5, c.z + sin(a) * (r + 0.02)))
+	h.cyl(r + 0.3, 0.2, cap, Vector3(c.x, h.top + tr + 0.1, c.z), Basis.IDENTITY, 16)
+	h.cyl(r + 0.32, 0.08, band, Vector3(c.x, h.top + tr + 0.06, c.z), Basis.IDENTITY, 16)
+	h.kit.part(h.kit.ball(r + 0.2, (r + 0.2) * 0.8, true, 16), wall, Vector3(c.x, h.top + tr + 0.2, c.z))
+	h.cyl(float(st.rc), tr, dark, Vector3(c.x, h.top + tr * 0.5, c.z), Basis.IDENTITY, 8)
+	var dome_top := h.top + tr + 0.2 + (r + 0.2) * 0.8
+	h.cyl(0.02, 1.4, h.kit.metal, Vector3(c.x, dome_top + 0.7, c.z), Basis.IDENTITY, 5)
+	h.ball(0.07, h.lit("beacon", 3.2), Vector3(c.x, dome_top + 1.42, c.z), 6)
+	h.box(0.12, 0.3, 0.12, cap, Vector3(c.x, dome_top + 0.1, c.z))
+	# The windows: the town's (a framed amber pane with a visor), boarded on the wreck.
+	for wd in RanchHouse.windows(h.size, h.kc):
+		var fr := _wall_fr(wd[0], wd[1], 1.75)
+		if h.lived:
+			h.kit.window(fr, 1.3, 0.75)
+		else:
+			h.at(fr, h.kit.box(0.3, 0.99, 1.54), h.kit.trim, Vector3.ZERO)
+			h.at(fr, h.kit.box(0.04, 0.75, 1.3), h.dark(), Vector3(0.16, 0, 0))
+			for e: float in [-1.0, 1.0]:
+				h.at(fr, h.kit.box(0.04, 0.15, 1.5), h.kit.crate_woods[2], Vector3(0.2, 0, 0), Basis(Vector3.RIGHT, e * 0.45))
+	# The doorway in the town's arched frame (lit while it is yours), boarded on the wreck.
+	if h.lived:
+		h.kit.door(TownBuildings.on_wall(h.dx + 0.02, 0, 0), h.dw / 1.5, true, false)
+	if not h.lived:
+		for i in 4:
+			h.box(0.06, 0.22, h.dw + 0.5, h.kit.crate_woods[i % h.kit.crate_woods.size()],
+				Vector3(h.dx + 0.24, 0.5 + i * 0.6, 0), Basis(Vector3.RIGHT, 0.06 * (i - 1.5)))
+	# The porch: paved, a striped awning on two poles over the door, pots and jars.
+	h.box(h.porch, 0.2, h.size.z, paving, Vector3((h.dx + h.fx) * 0.5, -0.04, 0))
+	var aw := 4.2
+	var ay0 := h.top - 0.5
+	var ay1 := 2.55
+	var ax1 := h.fx - 0.15
+	var alen := Vector2(ax1 - h.dx, ay0 - ay1).length()
+	var ang := atan2(ay0 - ay1, ax1 - h.dx)
+	for i in 6:
+		var stripe := h.mats.canvas(h.col("awning") if i % 2 == 0 else h.col("awning_stripe"))
+		h.box(alen + 0.1, 0.03, aw / 6.0, stripe, Vector3((h.dx + ax1) * 0.5, (ay0 + ay1) * 0.5, -aw * 0.5 + (i + 0.5) * aw / 6.0),
+			Basis(Vector3.BACK, -ang))
+	for s: float in [-1.0, 1.0]:
+		h.cyl(0.04, ay1, pole, Vector3(ax1, ay1 * 0.5, s * aw * 0.5), Basis.IDENTITY, 6)
+	h.box(0.08, 0.08, aw, pole, Vector3(ax1, ay1, 0))
+	for s: float in [-1.0, 1.0]:
+		_pot(h, Vector3(h.dx + 0.45, 0.06, s * 1.6), 0.28, 0.55)
+		var jz := s * (h.hz - 0.7)
+		h.ball(0.26, h.plaster("jar"), Vector3(h.dx + 0.4, 0.4, jz), 10)
+		h.ball(0.2, h.plaster("jar"), Vector3(h.dx + 0.5, 0.3, jz - s * 0.45), 10)
+
+
+## The Lookout House's colliders beyond the room: the parapet, the lookout's
+## posts and dome, the bench up top, the awning's poles, the pots by the door.
+static func _lookout_solids(add: Callable, h: H) -> void:
+	var st := stair_of(h)
+	var par := float(h.lk.get("roof", {}).get("parapet", 0.95))
+	var pt := 0.3
+	for s: float in [-1.0, 1.0]:
+		add.call("parapet_%d" % int(s), Vector3(h.rs.x + 0.1, par, pt), Vector3(h.rm.x, h.top, s * (h.hz - pt * 0.5 + 0.05)), false)
+	add.call("parapet_back", Vector3(pt, par, h.size.z - 2.0 * pt), Vector3(h.bx - 0.05 + pt * 0.5, h.top, 0), false)
+	add.call("parapet_front", Vector3(pt, par, h.size.z - 2.0 * pt), Vector3(h.dx + 0.05 - pt * 0.5, h.top, 0), false)
+	var c: Vector3 = st.c
+	var r: float = st.r
+	var tr: float = st.turret
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		add.call("lookout_post_%d" % i, Vector3(0.18, tr, 0.18), Vector3(c.x + cos(a) * (r + 0.02), h.top, c.z + sin(a) * (r + 0.02)), false)
+	add.call("lookout_dome", Vector3(r * 2.0 + 0.6, (r + 0.2) * 0.8 + 0.2, r * 2.0 + 0.6), Vector3(c.x, h.top + tr, c.z), false)
+	add.call("terrace_bench", Vector3(0.56, 0.5, 2.66), Vector3(h.bx + 0.6, h.top, 0.4), false)
+	for s: float in [-1.0, 1.0]:
+		add.call("awning_pole_%d" % int(s), Vector3(0.1, 2.55, 0.1), Vector3(h.fx - 0.15, 0, s * 2.1))
+		add.call("pot_%d" % int(s), Vector3(0.6, 0.6, 0.6), Vector3(h.dx + 0.45, 0, s * 1.6))
 
 
 # ------------------------------------------------------------------ inside

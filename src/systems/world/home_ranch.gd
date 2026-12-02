@@ -453,7 +453,7 @@ static func home_inside_solids(l: Dictionary) -> Array:
 	for p in pieces_of(l, "home"):
 		var xf := piece_xf(p)
 		for b in RanchHouse.inside_solids(size_of("home"), kind_cfg("home"), RanchHouse.style_of(p)):
-			out.append({ "size": b.size, "center": xf * (b.center as Vector3), "basis": xf.basis })
+			out.append({ "size": b.size, "center": xf * (b.center as Vector3), "basis": xf.basis * (b.get("basis", Basis.IDENTITY) as Basis) })
 	return out
 
 

@@ -166,9 +166,18 @@ static func windows(size: Vector3, kc: Dictionary) -> Array:
 static func solids(id: String, size: Vector3, kc: Dictionary, style: String, shut: bool) -> Array:
 	var out: Array = []
 	var b := room_b(id, size, kc)
+	var stair := Looks.stair_of(Looks._h(null, null, size, kc, look_of(style), true))
 	for part in OutpostRoom.shell(b):
+		if not stair.is_empty() and str(part.id).ends_with("_roof"):
+			continue
 		out.append({ "id": str(part.id), "size": WorldGround._v3(part.size), "center": WorldGround._v3(part.position),
 			"nav": bool(part.get("nav", true)) })
+	if not stair.is_empty():               # the roof round the stairwell (the terrace you stand on)
+		var h := Looks._h(null, null, size, kc, look_of(style), true)
+		var k := 0
+		for rp in Looks.roof_parts(h, stair):
+			out.append({ "id": "%s_roof_%d" % [id, k], "size": rp[0], "center": rp[1], "nav": false })
+			k += 1
 	if shut:
 		var w := OutpostRoom.wall(b)
 		out.append({ "id": id + "_door", "size": Vector3(0.12, OutpostRoom.door_height(b), OutpostRoom.door_width(b)),
@@ -179,16 +188,17 @@ static func solids(id: String, size: Vector3, kc: Dictionary, style: String, shu
 	return out
 
 
-## The furniture's colliders (the house's frame, [{ size, center }], the middle
-## of each box's foot): every piece you would walk into as one box round all of
-## it. Only while lived in (the wreck is bare).
+## The furniture's colliders (the house's frame, [{ size, center, basis? }], the
+## middle of each box's foot, turned by its basis): every piece you would walk
+## into as one box round all of it, and the Lookout House's stair (its slabs
+## tilted up the turn). Only while lived in (the wreck is bare).
 static func inside_solids(size: Vector3, kc: Dictionary, style: String) -> Array:
 	var sx := studio_xf(size, kc)
 	var out: Array = []
 	var half := half_in(size, kc)
 	for f in StudioHome.furniture(0.0, depth(size, kc), STUDIO_K, kc.get("studio", {}), func(_x: float) -> float: return half):
 		var sz: Vector3 = f.size
-		out.append({ "size": Vector3(sz.x, sz.y, sz.z), "center": sx * (f.center as Vector3) })
+		out.append({ "size": Vector3(sz.x, sz.y, sz.z), "center": sx * (f.center as Vector3), "basis": sx.basis })
 	for f in Looks.inside_solids(size, kc, style):
 		out.append(f)
 	return out
@@ -300,7 +310,8 @@ static func dress_inside(kit, mats: LookMaterials, at: Transform3D, size: Vector
 	for side: float in [-1.0, 1.0]:
 		kit.part(kit.box(0.04, top, jamb), lining, Vector3(0.02, top * 0.5, side * (dw * 0.5 + jamb * 0.5)))
 	kit.part(kit.box(0.04, top - dh, dw), lining, Vector3(0.02, dh + (top - dh) * 0.5, 0))
-	kit.part(kit.box(d, 0.04, hz * 2.0), surface(mats, lk.get("ceiling", ["wall", "#d8d2c6"]), lived), Vector3(d * 0.5, top - 0.02, 0))
+	if not lk.has("stair"):                # the Lookout House cuts its stairwell (RanchHouseLooks)
+		kit.part(kit.box(d, 0.04, hz * 2.0), surface(mats, lk.get("ceiling", ["wall", "#d8d2c6"]), lived), Vector3(d * 0.5, top - 0.02, 0))
 	kit._xf = at
 	Looks.dress_inside(kit, mats, size, kc, style, lk, lived)
 	if not lived:
