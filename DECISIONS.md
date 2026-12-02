@@ -2,6 +2,38 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-12-02 — The moon raves: a curved bar at the back, light pillars for lamps
+
+- **The curved counter is turned boxes, the straight middle keeps its name.**
+  The counter runs on a circle through its middle and its two ends (`bar` "bow"
+  in the kit), in five pieces: `bar_counter` is the straight middle, so Oda's
+  spot, bar_front, the taps, the served bottles and every other bar's dressing
+  still go by one box; the other four are turned along the curve with
+  `turn_deg` and `fit`, like the market's crooked huts, and marked `hollow`
+  because their square boxes overlap their neighbours' (TownLayout V5). The
+  curve rides on `bar_counter` ("arc") for the dressing. Alternative: one ring
+  box with gaps (RingWall). Rejected: a ring is a wall to the validator, nav and
+  the map, and its box would be a 50 m square round the bar.
+- **The curved pieces are drawn as slabs between two lines** (`CantinaDressing
+  .band_mesh`, from our own numbers): the counter's top and front, the back bar
+  along the dome wall and the canopy over both. Bottles are batched a colour
+  each, not a material and a mesh each as on the straight bar.
+- **The pillars are boxes and lights, no shader.** Each pillar is round boxes
+  between round ring boxes (touching, not overlapping), so you can land on a
+  ring. The light is a head and a tail mesh (one glow material each per pillar)
+  stepped down the column a segment at a time, three ring edges and one light
+  that rides the head, all hidden while it is dark. Alternative: a shader
+  lighting the column by height. Rejected: render rule 4, no new shaders in a
+  dressing.
+- **A club dome has no street lamps and no hanging floods.** The floods' light
+  stays (dimmed, as before) so the room is not black between shows; only their
+  cables and lamp boxes go. `TownDecor.club_fills` is the one test (no cantina
+  building, a club), shared with the door lamp.
+- **A marker can change its profile** ("profile", merged at spawn): the rave's
+  merchants take the kit's `merchant` block (the rave's bpm, a small groove), and
+  NpcBody grooves anyone with a "groove" and no bottle. Alternative: a
+  rave_merchant soldier. Rejected: planets swap `local_merchant` for their own
+  (red_, pilgrim_ ...) by id.
 ## 2026-12-02 — Open space's origin follows the ship (floating origin)
 
 - **The bug.** In open space the ship and cockpit shook. Open space's origin is

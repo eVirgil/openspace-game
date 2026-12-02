@@ -377,23 +377,69 @@ func _club_dome(dome: Rect2, opts: Dictionary = {}) -> void:
 		_markers.append({ "id": "raver_walk_%d" % w, "pos": [pts[0][0], 0, pts[0][1]], "role": "ambient", "soldier": "local_raver",
 			"patrol": rid })
 		w += 1
-	_dome_bar(c, k, floor_mid, opts)
+	_dome_bar(c, k, floor_mid, opts, dome.size.x * 0.5)
 	_dome_lounge(c, k)
+	_dome_pillars(c, k)
 	if bool(opts.get("club_dome", {}).get("vip_room", false)):
 		_dome_vip(c, k)
 	_dome_stalls(c, k, bool(opts.get("club_dome", {}).get("droid_merchant", false)))
 
 
-## Issue #392: the bar across the dance floor from the stage (the kit's "bar"): a
-## long counter, Oda behind it, bar_front in front of it, the armed patrons round it.
-func _dome_bar(c: Vector2, k: Dictionary, floor_mid: Vector2, opts: Dictionary) -> void:
+## Issue #392: the bar across the dance floor from the stage (the kit's "bar"), at
+## the back of the dome: a counter bowed toward the room on a circle through its
+## middle and its two ends (`bar_arc`), in pieces: bar_counter the straight middle
+## one (Oda, bar_front and every bar's dressing go by it), the rest turned along the
+## curve ("turn_deg" and "fit", as the market's crooked huts). Oda behind it,
+## bar_front in front, the armed patrons along it. The curve rides on bar_counter
+## ("arc") for the dressing: the counter's circle, its ends and the dome's wall the
+## back bar stands against.
+func _dome_bar(c: Vector2, k: Dictionary, floor_mid: Vector2, opts: Dictionary, wall_r := 36.0) -> void:
 	var b: Dictionary = k.get("bar", {})
 	var at := c + _v2(b.get("at", [0.0, 12.0]))
-	var hl := float(b.get("length", 12.0)) * 0.5
 	var hd := float(b.get("depth", 3.0)) * 0.5
+	var h := float(b.get("height", 1.1))
 	var front := signf(floor_mid.y - at.y) if not is_equal_approx(floor_mid.y, at.y) else -1.0   # +1: its front faces +z
-	_layout_box("bar_counter", "cantina", "counter", [at.x - hl, 0, at.y - hd], [at.x + hl, float(b.get("height", 1.1)), at.y + hd],
-		{ "front": "+z" if front > 0.0 else "-z", "note": "Issue #392: the rave's long bar, across the floor from the stage." })
+	var arc := bar_arc(at, Vector2(0.0, -front), float(b.get("length", 12.0)), float(b.get("bow", 0.0)))
+	var pieces := maxi(1, int(b.get("pieces", 1)))
+	if float(arc.r) <= 0.0 or pieces < 3:
+		# Straight: one box, as long as the kit says.
+		var hl := float(b.get("length", 12.0)) * 0.5
+		_layout_box("bar_counter", "cantina", "counter", [at.x - hl, 0, at.y - hd], [at.x + hl, h, at.y + hd],
+			{ "front": "+z" if front > 0.0 else "-z", "note": "Issue #392: the rave's long bar, across the floor from the stage." })
+	else:
+		var r := float(arc.r)
+		var half := float(arc.half)
+		var mid_half := asin(clampf(float(b.get("middle", 4.0)) * 0.5 / r, 0.0, 1.0))
+		var side := (pieces - 1) / 2
+		var step := (half - mid_half) / side
+		# The middle one: straight across the curve's middle, centred between its
+		# middle and its ends so the curve runs through it.
+		var hm := r * sin(mid_half)
+		var sag := r * (1.0 - cos(mid_half)) * 0.5
+		var mc: Vector2 = at + (arc.back as Vector2) * sag
+		var ac: Vector2 = arc.c
+		_layout_box("bar_counter", "cantina", "counter", [snappedf(mc.x - hm, 0.01), 0, snappedf(mc.y - hd, 0.01)],
+			[snappedf(mc.x + hm, 0.01), h, snappedf(mc.y + hd, 0.01)],
+			{ "front": "+z" if front > 0.0 else "-z", "note": "Issue #392: the rave's bar, the straight middle of its curve.",
+				"arc": { "c": [snappedf(ac.x, 0.001), snappedf(ac.y, 0.001)], "r": snappedf(r, 0.001), "half_deg": snappedf(rad_to_deg(half), 0.01),
+					"back": [arc.back.x, arc.back.y], "depth": hd * 2.0,
+					"wall": [c.x, c.y, wall_r - float(b.get("back_in", 0.9))], "back_span": float(b.get("back_span", 8.0)) } })
+		var pn := 1
+		for s in [-1.0, 1.0]:
+			for i in side:
+				var a0 := mid_half + step * i
+				var a1 := a0 + step
+				var am: float = s * (a0 + a1) * 0.5
+				var p := bar_point(arc, am, 0.0)
+				var along := bar_tangent(arc, am)
+				var chord := 2.0 * r * sin(step * 0.5) + hd * 2.0 * tan(step * 0.5)    # meet on the front face too
+				var ex := absf(along.x) * chord * 0.5 + absf(along.y) * hd
+				var ez := absf(along.y) * chord * 0.5 + absf(along.x) * hd
+				_layout_box("bar_counter_%d" % pn, "cantina", "counter", [snappedf(p.x - ex, 0.01), 0, snappedf(p.y - ez, 0.01)],
+					[snappedf(p.x + ex, 0.01), h, snappedf(p.y + ez, 0.01)],
+					{ "turn_deg": snappedf(rad_to_deg(atan2(-along.y, along.x)), 0.01), "fit": [snappedf(chord, 0.001), hd * 2.0],
+						"hollow": true, "note": "Issue #392: a piece of the bar's curve, turned along it (its square box overlaps its neighbours')." })
+				pn += 1
 	var oz := at.y - front * (hd + float(b.get("owner", 2.0)))
 	var owner := { "id": "cantina_owner", "pos": [at.x, 0, oz], "role": "npc", "npc": "cantina_owner",
 		"face": [at.x, 0, at.y] }
@@ -404,11 +450,45 @@ func _dome_bar(c: Vector2, k: Dictionary, floor_mid: Vector2, opts: Dictionary) 
 	_marker("bar_front", [at.x, 0, at.y + front * (hd + float(b.get("front", 2.5)))], "interact")
 	var n := 1
 	for p in k.get("patrons", []):
-		var q := c + Vector2(float(p[0]), float(p[1]))
-		var f := c + Vector2(float(p[2]), float(p[3]))
-		_markers.append({ "id": "patron_%d" % n, "pos": [q.x, 0, q.y], "role": "ambient", "soldier": "local_patron",
-			"face": [f.x, 0, f.y] })
+		var q: Vector2
+		var f: Vector2
+		if float(arc.r) > 0.0:
+			# [degrees round the curve, metres out from its front edge] for both.
+			q = bar_point(arc, deg_to_rad(float(p[0])), hd + float(p[1]))
+			f = bar_point(arc, deg_to_rad(float(p[2])), hd + float(p[3]))
+		else:
+			q = c + Vector2(float(p[0]), float(p[1]))
+			f = c + Vector2(float(p[2]), float(p[3]))
+		_markers.append({ "id": "patron_%d" % n, "pos": [snappedf(q.x, 0.01), 0, snappedf(q.y, 0.01)], "role": "ambient", "soldier": "local_patron",
+			"face": [snappedf(f.x, 0.01), 0, snappedf(f.y, 0.01)] })
 		n += 1
+
+
+## The bar's curve: a circle through its middle `at` and its two ends, `length`
+## apart and `bow` metres further toward `back` (the way to the wall, away from the
+## room), so it bows toward the room. { c: the circle's centre, r, half: the angle
+## either side of the middle to an end, back }; r 0 when it is straight.
+static func bar_arc(at: Vector2, back: Vector2, length: float, bow: float) -> Dictionary:
+	if bow <= 0.001:
+		return { "c": at, "r": 0.0, "half": 0.0, "back": back }
+	var r := (length * length * 0.25 + bow * bow) / (2.0 * bow)
+	return { "c": at + back * r, "r": r, "half": asin(clampf(length * 0.5 / r, 0.0, 1.0)), "back": back }
+
+
+## A point on the bar's curve `ang` radians round from its middle (+ toward the
+## side to the right of `back`), `out` metres off its middle line toward the room.
+static func bar_point(arc: Dictionary, ang: float, out: float) -> Vector2:
+	var back: Vector2 = arc.back
+	var right := Vector2(back.y, -back.x)
+	var rr := float(arc.r) + out
+	return (arc.c as Vector2) - back * rr * cos(ang) + right * rr * sin(ang)
+
+
+## The way along the bar's curve at `ang` (toward + angles).
+static func bar_tangent(arc: Dictionary, ang: float) -> Vector2:
+	var back: Vector2 = arc.back
+	var right := Vector2(back.y, -back.x)
+	return (back * sin(ang) + right * cos(ang)).normalized()
 
 
 ## Issue #392: the lounge round the bar: booths, each with a low table in front,
@@ -442,6 +522,37 @@ func _dome_lounge(c: Vector2, k: Dictionary) -> void:
 			people += 1
 			_lounge_patron(people, t + Vector2.from_angle(deg_to_rad(float(tb.get("turn", 0.0))) + TAU * i / maxf(count, 1)) * stand, t)
 		n += 1
+	# The pockets of couches either side of the bar: a booth along the back and one
+	# down each side, round one low table, open on one side; people at the mouth.
+	n = 1
+	for pk in l.get("pockets", []):
+		var t := c + _v2(pk.at)
+		var size := _v2(pk.get("size", [2.8, 3.0]))
+		var open_s := str(pk.get("open", "-z"))
+		var open := _face(open_s)
+		var across := Vector2(-open.y, open.x)
+		var depth := float(bk.get("depth", 0.7))
+		var hw := size.x * 0.5
+		var hz := size.y * 0.5
+		var back_s := str({ "+z": "-z", "-z": "+z", "+x": "-x", "-x": "+x" }.get(open_s, "+z"))
+		# The back booth's seat back is the nook's far edge plus its seat; it looks out.
+		_pocket_booth("lounge_pocket_%d_back" % n, t - open * (hz + depth), open_s, size.x + depth * 2.0, bk)
+		# Each side's seat back is on the nook's side; they look across at each other.
+		# Short of the back booth, so the boxes only touch.
+		var side_len := size.y - 0.1
+		for sd in [-1.0, 1.0]:
+			var face_v: Vector2 = -across * float(sd)
+			_pocket_booth("lounge_pocket_%d_%s" % [n, "l" if sd < 0.0 else "r"], t + across * sd * (hw + depth) + open * 0.05,
+				_face_of(face_v), side_len, bk)
+		var tr := float(bk.get("table_r", 0.38))
+		_layout_box("lounge_pocket_%d_table" % n, "cantina", "cover", [t.x - tr, 0, t.y - tr], [t.x + tr, float(bk.get("table_h", 0.72)), t.y + tr],
+			{ "shape": "round", "note": "A pocket of couches' low table (%s side open)." % open_s })
+		var count := int(pk.get("people", 0))
+		for i in count:
+			people += 1
+			var u := 0.0 if count == 1 else lerpf(-0.5, 0.5, float(i) / (count - 1))
+			_lounge_patron(people, t + open * (hz + 0.3) + across * u * hw * 0.9, t)
+		n += 1
 
 
 ## A leather booth (box `id`, its seat's back on `at`, looking `face`, `length`
@@ -460,6 +571,48 @@ func _dome_booth(id: String, table_id: String, at: Vector2, face_s: String, leng
 	_layout_box(table_id, "cantina", "cover", [t.x - tr, 0, t.y - tr], [t.x + tr, float(bk.get("table_h", 0.72)), t.y + tr],
 		{ "shape": "round" })
 	return t
+
+
+## A booth with no table of its own (a pocket's): its seat's back on `at`, looking
+## `face_s`, `length` along the back.
+func _pocket_booth(id: String, at: Vector2, face_s: String, length: float, bk: Dictionary) -> void:
+	var face := _face(face_s)
+	var across := Vector2(-face.y, face.x)
+	var a := at - across * length * 0.5
+	var e := at + across * length * 0.5 + face * float(bk.get("depth", 0.7))
+	_layout_box(id, "cantina", "cover", [snappedf(minf(a.x, e.x), 0.01), 0, snappedf(minf(a.y, e.y), 0.01)],
+		[snappedf(maxf(a.x, e.x), 0.01), float(bk.get("height", 1.2)), snappedf(maxf(a.y, e.y), 0.01)],
+		{ "face": face_s, "back": [snappedf(at.x, 0.01), snappedf(at.y, 0.01)], "booth": true })
+
+
+## The kit's "pillars": four tall light pillars, each a round column in pieces
+## between thin round rings (a lip to land on), all boxes, so they block and
+## hold you up. ClubDressing draws them (RavePillars) and runs their light.
+func _dome_pillars(c: Vector2, k: Dictionary) -> void:
+	var pk: Dictionary = k.get("pillars", {})
+	if pk.is_empty():
+		return
+	var r := float(pk.get("r", 0.45))
+	var lip := float(pk.get("lip", 0.3))
+	var t := float(pk.get("ring_t", 0.12)) * 0.5
+	var top := float(pk.get("height", 20.0))
+	var rings: Array = pk.get("rings", [])
+	var n := 1
+	for p in pk.get("at", []):
+		var q := c + _v2(p)
+		var y0 := 0.0
+		var kk := 1
+		for ry in rings + [top + t]:
+			var y1 := float(ry) - t
+			_layout_box("rave_pillar_%d_%d" % [n, kk], "cantina", "solid", [q.x - r, snappedf(y0, 0.01), q.y - r], [q.x + r, snappedf(y1, 0.01), q.y + r],
+				{ "shape": "round", "pillar": n, "note": "A rave light pillar, between its rings." })
+			if kk <= rings.size():
+				_layout_box("rave_pillar_%d_ring_%d" % [n, kk], "cantina", "solid", [q.x - r - lip, snappedf(y1, 0.01), q.y - r - lip],
+					[q.x + r + lip, snappedf(float(ry) + t, 0.01), q.y + r + lip], { "shape": "round", "standable": true, "pillar": n,
+						"note": "A thin ring round a rave light pillar: a lip to stand on." })
+			y0 = float(ry) + t
+			kk += 1
+		n += 1
 
 
 ## Issue #905: the VIP back room (the kit's "club_dome.vip_room"), on a planet whose
@@ -575,8 +728,11 @@ func _dome_stall(id: String, keeper: String, at: Vector2, face_s: String, k: Dic
 	_layout_box(id + "_back", "cantina", "solid", [bc.x - bext.x, 0, bc.y - bext.y], [bc.x + bext.x, float(sk.get("back_h", 2.6)), bc.y + bext.y],
 		{ "look": "stall_back" })
 	var m := at - face * float(sk.get("keeper", 1.8))
-	_markers.append({ "id": keeper, "pos": [snappedf(m.x, 0.01), 0, snappedf(m.y, 0.01)], "role": "ambient", "soldier": "local_merchant",
-		"face": [snappedf(at.x + face.x * 4.0, 0.01), 0, snappedf(at.y + face.y * 4.0, 0.01)] })
+	var mk := { "id": keeper, "pos": [snappedf(m.x, 0.01), 0, snappedf(m.y, 0.01)], "role": "ambient", "soldier": "local_merchant",
+		"face": [snappedf(at.x + face.x * 4.0, 0.01), 0, snappedf(at.y + face.y * 4.0, 0.01)] }
+	if k.has("merchant"):
+		mk["profile"] = (k.merchant as Dictionary).duplicate()      # issue #392: they move to the music
+	_markers.append(mk)
 
 
 ## "+x" / "-x" / "+z" / "-z" as a direction on the (x, z) floor.

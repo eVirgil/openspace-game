@@ -2,6 +2,20 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The moon raves: a curved bar at the back and light pillars (2026-12-02)
+
+- **The bar moved to the back of the dome.** Its back bar curves along the dome
+  wall and the counter bows the other way, toward the room, with stools all
+  along it and a curved neon canopy over both. A pocket of couches round a low
+  table sits either side of it, and couches and high tables stand in front.
+- **Four tall light pillars replace the street lamps**, round the front of the
+  dance floor, each with three thin rings you can just about stand on. They are
+  dark most of the time; every 15 s there is a 5 s show of light falling down
+  them from top to bottom in turn, a different pattern and colours each time.
+  The hanging flood lamps are gone from the club too (their light stays, low).
+- **The merchants move to the music** instead of standing stock still.
+- Both moons (the grey moon and the lava moon). Numbers: `club_dome` in
+  `content/core/planets/town_kit.json`.
 ## The ship stops shaking in open space (2026-12-02)
 
 - **A steady cockpit between the planets.** Out in open space the canopy frame,

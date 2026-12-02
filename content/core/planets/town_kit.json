@@ -41,32 +41,40 @@
       [[-12.0, -8.0], [0.0, -8.0], [0.0, -14.0], [-12.0, -14.0], [-12.0, -8.0]],
       [[-24.0, -4.0], [-14.0, -4.0], [-14.0, 5.0], [-24.0, 5.0], [-24.0, -4.0]]
     ],
-    "bar_note": "Issue #392: the bar is across the dance floor from the stage. 'at' is the counter's centre, 'length' along x and 'depth' along z (metres); its front faces the dance floor. Oda stands 'owner' metres behind its back edge, bar_front is 'front' metres out from its front edge, and the lit canopy covers the counter and Oda's side. Slim (1.2 m deep, its back edge where it always was, so Oda and the back bar stay put) with bar_front 1.2 m off it: standing at the counter you are in reach of her, and the stools and the patrons along it are 1.8 m nearer her than when it was 3 m deep.",
-    "bar": { "at": [2.0, 15.9], "length": 12.0, "depth": 1.2, "height": 1.1, "owner": 2.0, "front": 1.2 },
-    "patrons_note": "Armed patrons (local_patron: bottle in hand, holdout pistol, the town's brain) round the bar, scattered along it: [x, z, face x, face z].",
+    "bar_note": "Issue #392, reworked: the bar at the back of the dome, its back bar curved along the dome wall and the counter bowed the other way, toward the room. 'at' is the middle of the counter's middle line, 'length' the straight line from end to end and 'bow' how far its ends sit back toward the wall, so the counter runs on a circle through the three. It is 'pieces' boxes, 'depth' deep (TownGen._dome_bar): bar_counter, the straight 'middle' one, faces the dance floor; the rest are turned along the curve. Oda stands 'owner' metres behind its back edge, bar_front is 'front' metres out from its front edge. The back bar stands 'back_in' metres in from the dome's wall, 'back_span' metres either side of the middle, and the lit canopy covers the counter and her side of it.",
+    "bar": { "at": [0.0, 30.4], "length": 14.0, "bow": 1.0, "middle": 4.4, "pieces": 5, "depth": 1.2, "height": 1.1, "owner": 2.0, "front": 1.2, "back_in": 0.9, "back_span": 8.5 },
+    "patrons_note": "Armed patrons (local_patron: bottle in hand, holdout pistol, the town's brain) along the curved bar: [degrees round the counter's curve (0 its middle, + toward +x), metres out from its front edge, and the same two for the point they face].",
     "patrons": [
-      [-2.6, 14.3, -1.4, 14.0], [-1.4, 14.0, -2.6, 14.3], [4.6, 14.4, 4.6, 15.8],
-      [6.8, 14.0, 7.8, 14.6], [7.8, 14.6, 6.8, 14.0], [-4.8, 15.9, -3.0, 15.9], [8.8, 15.6, 7.0, 15.6]
+      [-13.0, 1.2, -10.5, 1.3], [-10.5, 1.3, -13.0, 1.2], [-4.0, 1.2, -4.0, 0.0],
+      [3.5, 1.3, 6.0, 1.25], [6.0, 1.25, 3.5, 1.3], [11.0, 1.2, 11.0, 0.0], [14.0, 1.3, 12.0, 1.6]
     ],
-    "lounge_note": "The lounge round the bar: the port club's leather booths ('face' is the way the seat looks, its back to the other side; 'length' along the back) each with a low table 'table_at' metres in front, and high cocktail tables. Each table has 'people' patrons standing round it 'stand' metres from its middle, facing it, starting 'turn' degrees round. Booths and tables are boxes (they block), drawn in rave colours by ClubDressing.",
+    "lounge_note": "The lounge round the bar: the port club's leather booths ('face' is the way the seat looks, its back to the other side; 'length' along the back) each with a low table 'table_at' metres in front, and high cocktail tables. Each table has 'people' patrons standing round it 'stand' metres from its middle, facing it, starting 'turn' degrees round. 'pockets': a nook of couches either side of the bar against the wall, a booth along the back and one down each side round one low table: 'at' the table's middle, 'size' (across, deep) the floor inside the booths, open on its 'open' side, 'people' standing at its mouth. Booths and tables are boxes (they block), drawn in rave colours by ClubDressing.",
     "lounge": {
       "stand": 1.25,
       "booth": { "depth": 0.7, "height": 1.2, "table_at": 1.15, "table_r": 0.38, "table_h": 0.72 },
       "table": { "r": 0.4, "h": 1.08 },
       "booths": [
-        { "at": [-8.5, 23.0], "face": "-z", "length": 3.0, "people": 2, "turn": 200 },
-        { "at": [12.5, 23.0], "face": "-z", "length": 3.0, "people": 2, "turn": 200 },
-        { "at": [-15.0, 15.5], "face": "+x", "length": 3.0, "people": 0 }
+        { "at": [-6.5, 20.6], "face": "+z", "length": 3.0, "people": 2 },
+        { "at": [6.5, 20.6], "face": "+z", "length": 3.0, "people": 2 },
+        { "at": [-16.0, 20.0], "face": "+x", "length": 3.0, "people": 0 },
+        { "at": [16.0, 18.0], "face": "-x", "length": 3.0, "people": 1 }
       ],
       "tables": [
-        { "at": [-9.0, 11.0], "people": 3, "turn": 30 },
-        { "at": [-11.0, 17.5], "people": 2, "turn": 90 },
-        { "at": [13.0, 11.0], "people": 3, "turn": 10 },
-        { "at": [15.5, 16.5], "people": 2, "turn": 60 }
+        { "at": [-3.0, 24.2], "people": 2, "turn": 20 },
+        { "at": [3.0, 24.2], "people": 3, "turn": 70 },
+        { "at": [-12.0, 24.6], "people": 2, "turn": 120 },
+        { "at": [12.0, 24.6], "people": 2, "turn": 40 },
+        { "at": [-10.0, 13.5], "people": 3, "turn": 30 },
+        { "at": [12.5, 12.5], "people": 3, "turn": 10 }
+      ],
+      "pockets": [
+        { "at": [-11.6, 30.6], "size": [2.8, 2.8], "open": "-z", "people": 2 },
+        { "at": [11.6, 30.6], "size": [2.8, 2.8], "open": "-z", "people": 2 }
       ]
     },
-    "stalls_note": "A stall is a counter 'size' metres (along, deep) centred on 'at', its customers on its 'face' side, a back panel 'back' metres behind, the merchant 'keeper' metres behind (between them). 'fence': the fence's stall (vendor_1, content/core/vendors/station_fence.json), on the path from the hallway to the bar. 'rave': set dressing round the edge of the room, a merchant at each and nothing to buy (TownMarket's 'rave' wares, each its own mix).",
+    "stalls_note": "A stall is a counter 'size' metres (along, deep) centred on 'at', its customers on its 'face' side, a back panel 'back' metres behind, the merchant 'keeper' metres behind (between them). 'fence': the fence's stall (vendor_1, content/core/vendors/station_fence.json), on the path from the hallway to the bar. 'rave': set dressing round the edge of the room, a merchant at each and nothing to buy (TownMarket's 'rave' wares, each its own mix). 'merchant' is merged into every stall keeper's profile in the dome: they bounce to the music like a raver ('groove', smaller) instead of standing stock still.",
     "stall": { "size": [4.0, 1.0], "height": 1.1, "back": 3.3, "back_h": 2.6, "keeper": 1.8 },
+    "merchant": { "bpm": 126.0, "groove": 0.35 },
     "fence": { "at": [20.0, 9.0], "face": "-z" },
     "droid_vendor_note": "The droid merchant's stall (droid_vendor_club, droids.json 'club_vendor': floating droids and the laser rig), only on a planet whose 'club_dome' has 'droid_merchant': true (the moon).",
     "droid_vendor": { "at": [22.0, -17.5], "face": "+z" },
@@ -76,6 +84,8 @@
       { "at": [-20.0, -21.5], "face": "+z" },
       { "at": [22.0, 22.5], "face": "-z" }
     ],
+    "pillars_note": "Four tall light pillars in a rectangle round the front of the dance floor and the way in, either side of the main street where its lamps stood (a club dome has no street lamps). 'at' each pillar's middle (metres from the ring's centre, in the order the light runs round them), 'r' its radius, 'height' how tall, 'rings' the heights of the thin rings round it, each a lip 'lip' metres wide and 'ring_t' thick, barely enough to stand on. The pillars are the lights (ClubDressing, RavePillars), 'seg' metres a light: dark most of the time, then a show, 'quiet_s' seconds dark and 'show_s' seconds of light falling top to bottom down them in turn, a different pattern and colours each time. Boxes rave_pillar_<n>_<k> (the column between the rings) and rave_pillar_<n>_ring_<k>, round: they block, and you can land on a ring.",
+    "pillars": { "at": [[-2.0, -6.2], [18.0, -6.2], [18.0, 6.2], [-2.0, 6.2]], "r": 0.45, "height": 24.0, "rings": [6.0, 12.0, 18.0], "lip": 0.3, "ring_t": 0.12, "seg": 0.8, "quiet_s": 10.0, "show_s": 5.0 },
     "vip_room_note": "Issue #905: the VIP back room, only on a planet whose 'club_dome' has 'vip_room': true (the lava moon, cinder_station.json). A roped corner at the back of the dome beside the stage: 'at' its middle and 'size' (x, z) in metres from the ring's centre, the 'open' side (the front, toward the dance floor) roped with a 'gap' metres wide in the middle, the other two sides roped too and a velvet curtain along the back. Rails are 'rail' [thickness, height], the curtain 'curtain_h' tall. A Rave Dancer on each round podium ('podium' r and h, 'podiums' their centres, 'dancers' the soldier on each in turn: soldiers/rave_dancer*.json, one body each), leather booths along the sides (as the lounge's: 'at' the middle of the seat's back, 'face' the way it looks, 'length'; the lounge's booth sizes), and the bouncer (soldiers/rave_bouncer.json) at 'bouncer', just outside the gap, looking out. Boxes and people: TownGen._dome_vip; drawn in rave colours by ClubDressing._rave_vip.",
     "vip_room": {
       "at": [-6.5, -25.0], "size": [13.0, 10.0], "open": "+z", "gap": 2.6,

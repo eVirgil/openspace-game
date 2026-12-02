@@ -64,6 +64,11 @@ func dress(town, materials: LookMaterials) -> void:
 	var lc := local_counter(counter)
 	var cmin: Vector3 = lc[0]
 	var cmax: Vector3 = lc[1]
+	if counter.has("arc"):
+		counter_min = cmin
+		counter_max = cmax
+		_dress_arc(town, counter)
+		return
 	# Issue #261: with no building (the moon's dome rave) the back bar stands on
 	# its own behind her, on a panel of its own.
 	var back_x := float(wall_w.max[0]) + 0.05 if not wall_w.is_empty() else cmin.x - 3.4
@@ -163,6 +168,200 @@ func dress(town, materials: LookMaterials) -> void:
 		l.position = p + Vector3(0, -0.25, 0)
 		add_child(l)
 	_add_fill(town, back_x, ceiling, dim)
+
+
+# ------------------------------------------------------------------ the curved bar
+
+## Issue #392: the moon rave's bar at the back of the dome (TownGen._dome_bar):
+## the counter bowed toward the room in pieces, its curve on bar_counter's "arc".
+## A top along the whole curve, a brass foot rail and stools along its front, and
+## the back bar (cabinet, three shelves of bottles, a panel and the framed deck)
+## curved along the dome's wall behind her. Batched: one mesh a material (the
+## bottles one a colour). The taps stand on the straight middle, where she is.
+func _dress_arc(town, counter: Dictionary) -> void:
+	var a: Dictionary = counter.arc
+	var arc := { "c": TownGen._v2(a.c), "r": float(a.r), "back": TownGen._v2(a.back) }
+	var half := deg_to_rad(float(a.half_deg))
+	var hd := float(a.get("depth", 1.2)) * 0.5
+	var top_y := counter_max.y
+	var world := Node3D.new()        # its children in the scene's space
+	world.name = "CurvedBar"
+	world.transform = transform.affine_inverse()
+	add_child(world)
+	var wood := mats.flat(Color("#5a3a24"), 0.7)
+	var dark_wood := mats.flat(Color("#3a2618"), 0.75)
+	var brass := mats.flat(Color("#b08e50"), 0.35, 0.8)
+	var top := mats.flat(Color("#2e2620"), 0.35, 0.2)
+	var steps := 32
+	var bar_pts := func(out: float, extra := 0.0) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		for i in steps + 1:
+			pts.append(TownGen.bar_point(arc, lerpf(-half - extra, half + extra, float(i) / steps), out))
+		return pts
+	# The top, a hand past the counter all round.
+	LookMeshKit.mi(world, band_mesh(bar_pts.call(hd + 0.1, 0.004), bar_pts.call(-hd - 0.1, 0.004), top_y, top_y + 0.06), top, Vector3.ZERO)
+	# Foot rail and stools along the front.
+	var rail := PrimBatch.new()
+	var rail_pts: PackedVector2Array = bar_pts.call(hd + 0.25)
+	for i in rail_pts.size() - 1:
+		rail.add(LookMeshKit.cyl(0.03, 0.03, rail_pts[i].distance_to(rail_pts[i + 1]) + 0.02, 8), _along(rail_pts[i], rail_pts[i + 1], 0.2))
+	var poles := PrimBatch.new()
+	var seats := PrimBatch.new()
+	var r_stool := float(arc.r) + hd + 0.75
+	var n_stools := int(2.0 * half * r_stool / 1.2)
+	for i in n_stools:
+		var p := TownGen.bar_point(arc, lerpf(-half, half, (i + 0.5) / n_stools), hd + 0.75)
+		poles.add(LookMeshKit.cyl(0.03, 0.03, 0.76, 10), Transform3D(Basis.IDENTITY, Vector3(p.x, 0.38, p.y)))
+		seats.add(LookMeshKit.cyl(0.2, 0.2, 0.07, 10), Transform3D(Basis.IDENTITY, Vector3(p.x, 0.78, p.y)))
+	LookMeshKit.mi(world, rail.commit(), brass, Vector3.ZERO)
+	LookMeshKit.mi(world, poles.commit(), brass, Vector3.ZERO)
+	LookMeshKit.mi(world, seats.commit(), mats.flat(Color("#6a2a24"), 0.8), Vector3.ZERO)
+	# The back bar, along the wall behind her.
+	var w: Array = a.get("wall", [])
+	if w.size() >= 3:
+		var wc := Vector2(float(w[0]), float(w[1]))
+		var rb := float(w[2])
+		var mid := TownGen.bar_point(arc, 0.0, 0.0)
+		var d0 := (mid - wc).normalized()
+		var r0 := Vector2(d0.y, -d0.x)
+		var bh := asin(clampf(float(a.get("back_span", 8.0)) / rb, 0.0, 1.0))
+		var wall_pts := func(rr: float) -> PackedVector2Array:
+			var pts := PackedVector2Array()
+			for i in steps + 1:
+				var t := lerpf(-bh, bh, float(i) / steps)
+				pts.append(wc + d0 * rr * cos(t) + r0 * rr * sin(t))
+			return pts
+		LookMeshKit.mi(world, band_mesh(wall_pts.call(rb), wall_pts.call(rb + 0.16), 0.0, 3.8), dark_wood, Vector3.ZERO)     # its panel
+		LookMeshKit.mi(world, band_mesh(wall_pts.call(rb - 0.7), wall_pts.call(rb), 0.0, 1.0), wood, Vector3.ZERO)          # the cabinet
+		var shelves := PrimBatch.new()
+		var glass: Dictionary = {}       # colour -> PrimBatch
+		var cols := [Color("#7fb07a"), Color("#c98a3a"), Color("#6a2a24"), Color("#c9b896"), Color("#4a6a8a"), Color("#e0a050")]
+		for k in 3:
+			var y := 1.2 + k * 0.55
+			LookMeshKit.mi(world, band_mesh(wall_pts.call(rb - 0.4), wall_pts.call(rb), y - 0.025, y + 0.025), dark_wood, Vector3.ZERO)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 11 + k
+			var arc_len := 2.0 * bh * (rb - 0.2)
+			var u := 0.25
+			while u < arc_len - 0.2:
+				var t := lerpf(-bh, bh, u / arc_len)
+				var hb := rng.randf_range(0.22, 0.38)
+				var ci := rng.randi() % cols.size()
+				var rr := rb - 0.2 + rng.randf_range(-0.08, 0.08)
+				var p := wc + d0 * rr * cos(t) + r0 * rr * sin(t)
+				var br := rng.randf_range(0.035, 0.055)
+				if not glass.has(ci):
+					glass[ci] = PrimBatch.new()
+				(glass[ci] as PrimBatch).add(LookMeshKit.cyl(br, br, hb, 10), Transform3D(Basis.IDENTITY, Vector3(p.x, y + 0.025 + hb * 0.5, p.y)))
+				(glass[ci] as PrimBatch).add(LookMeshKit.cyl(0.015, 0.015, 0.1, 10), Transform3D(Basis.IDENTITY, Vector3(p.x, y + 0.025 + hb + 0.05, p.y)))
+				u += rng.randf_range(0.14, 0.3)
+		for ci in glass:
+			var col: Color = cols[ci]
+			var g := StandardMaterial3D.new()
+			g.albedo_color = Color(col.r, col.g, col.b, 0.75)
+			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			g.roughness = 0.15
+			g.emission_enabled = true
+			g.emission = col
+			g.emission_energy_multiplier = 0.25
+			LookMeshKit.mi(world, (glass[ci] as PrimBatch).commit(), g, Vector3.ZERO)
+		# The framed card deck, her famous cursed deck, on the panel in the middle.
+		var dp := wc + d0 * (rb - 0.03)
+		var face := Basis(Vector3.UP, atan2(-d0.x, -d0.y))      # +z out to the room
+		LookMeshKit.mi(world, LookMeshKit.box(Vector3(0.8, 0.5, 0.04)), brass, Vector3(dp.x, 2.95, dp.y), face)
+		var dq := wc + d0 * (rb - 0.06)
+		LookMeshKit.mi(world, LookMeshKit.box(Vector3(0.72, 0.42, 0.02)), mats.flat(Color("#1c1816"), 0.9), Vector3(dq.x, 2.95, dq.y), face)
+		for k in 4:
+			var cq := Vector3(dq.x, 2.95 + (k % 2) * 0.06 - 0.03, dq.y) + face.z * 0.015 + face.x * (-0.24 + k * 0.16)
+			LookMeshKit.mi(world, LookMeshKit.box(Vector3(0.11, 0.16, 0.01)), mats.flat(Color("#e8dcc0"), 0.8), cq, face)
+	# Taps on the straight middle (the bar's own frame, as every bar's).
+	for z in [-1.5, -1.1, -0.7]:
+		LookMeshKit.mi(self, LookMeshKit.cyl(0.025, 0.025, 0.34, 10), brass, Vector3(counter_min.x + 0.4, top_y + 0.2, z))
+		LookMeshKit.mi(self, LookMeshKit.box(Vector3(0.05, 0.1, 0.03)), dark_wood, Vector3(counter_min.x + 0.4, top_y + 0.4, z))
+	# Warm lamps over her side of the counter, hung from the canopy.
+	var ceiling := 4.2
+	var dim := float(town.data.get("club", {}).get("dim", 1.0))
+	var lamp_glow := mats.glow(Color("#ffb060"))
+	lamp_glow.emission_energy_multiplier = 3.0
+	for u in [-0.6, 0.0, 0.6]:
+		var q := TownGen.bar_point(arc, half * u, -hd - 0.5)
+		var p := Vector3(q.x, 3.3, q.y)
+		LookMeshKit.mi(world, LookMeshKit.cyl(0.008, 0.008, ceiling - p.y, 10), brass, Vector3(p.x, (p.y + ceiling) * 0.5, p.z))
+		LookMeshKit.mi(world, LookMeshKit.cyl(0.22, 0.22, 0.18, 10), mats.flat(Color("#2a2420"), 0.6, 0.5), p)
+		var bulb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.07
+		sm.height = 0.14
+		bulb.mesh = sm
+		bulb.material_override = lamp_glow
+		bulb.position = p + Vector3(0, -0.1, 0)
+		world.add_child(bulb)
+		var l := OmniLight3D.new()
+		l.light_color = Color("#ffb070")
+		l.light_energy = LAMP_ENERGY * dim
+		l.omni_range = 10.0
+		l.omni_attenuation = 1.0
+		l.shadow_enabled = false
+		l.position = p + Vector3(0, -0.25, 0)
+		world.add_child(l)
+
+
+## A rod lying from `a` to `b` (floor points), `y` up: an upright cylinder turned onto its side.
+static func _along(a: Vector2, b: Vector2, y: float) -> Transform3D:
+	var d := Vector3(b.x - a.x, 0, b.y - a.y).normalized()
+	var x := Vector3.UP.cross(d).normalized()
+	return Transform3D(Basis(x, d, x.cross(d)), Vector3((a.x + b.x) * 0.5, y, (a.y + b.y) * 0.5))
+
+
+## A slab between two lines on the floor drawn side by side (`front` and `back`,
+## as many points each), from `y0` to `y1`: its top, bottom, both long sides and
+## both ends. The curved bar's top, panel, cabinet and shelves, and the rave's
+## canopy over it. Built from its own numbers (render rule 5).
+static func band_mesh(front: PackedVector2Array, back: PackedVector2Array, y0: float, y1: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var nm := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var quad := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3) -> void:
+		# Two triangles, wound so `n` is their front (clockwise seen from n's side).
+		for t in [[p0, p1, p2], [p0, p2, p3]]:
+			var a: Vector3 = t[0]
+			var b: Vector3 = t[1]
+			var c: Vector3 = t[2]
+			if (b - a).cross(c - a).dot(n) > 0.0:
+				var sw := b
+				b = c
+				c = sw
+			for q in [a, b, c]:
+				v.append(q)
+				nm.append(n)
+				uv.append(Vector2(q.x + q.y * 0.3, q.z + q.y * 0.3) * 0.5)
+	var n := mini(front.size(), back.size())
+	for i in n - 1:
+		var f0 := front[i]
+		var f1 := front[i + 1]
+		var b0 := back[i]
+		var b1 := back[i + 1]
+		quad.call(Vector3(f0.x, y1, f0.y), Vector3(f1.x, y1, f1.y), Vector3(b1.x, y1, b1.y), Vector3(b0.x, y1, b0.y), Vector3.UP)
+		quad.call(Vector3(f0.x, y0, f0.y), Vector3(f1.x, y0, f1.y), Vector3(b1.x, y0, b1.y), Vector3(b0.x, y0, b0.y), Vector3.DOWN)
+		var out := Vector2(f1.y - f0.y, f0.x - f1.x).normalized()        # across the front line, away from the back one
+		if out.dot(f0 - b0) < 0.0:
+			out = -out
+		quad.call(Vector3(f0.x, y0, f0.y), Vector3(f1.x, y0, f1.y), Vector3(f1.x, y1, f1.y), Vector3(f0.x, y1, f0.y), Vector3(out.x, 0, out.y))
+		quad.call(Vector3(b0.x, y0, b0.y), Vector3(b1.x, y0, b1.y), Vector3(b1.x, y1, b1.y), Vector3(b0.x, y1, b0.y), Vector3(-out.x, 0, -out.y))
+	for e in [[0, 1], [n - 1, n - 2]]:
+		var f := front[e[0]]
+		var b := back[e[0]]
+		var nx := front[e[0]] - front[e[1]]
+		var en := Vector3(nx.x, 0, nx.y).normalized()
+		quad.call(Vector3(f.x, y0, f.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(f.x, y1, f.y), en)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = nm
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## Soft warm light from under the roof over the four quarters of the room, so the

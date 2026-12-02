@@ -621,6 +621,8 @@ func _edge_toward(a: Dictionary, b: Dictionary, y: float) -> Vector3:
 ## Lamp posts down both sides of the main street. Glowing lanterns only (no
 ## omni lights), so they light up at dusk with the windows.
 func _add_street_lamps(town) -> void:
+	if club_fills(town):
+		return                     # the moon rave: its light pillars stand where these would (RavePillars)
 	var street: Dictionary = {}
 	for z in town.zones():
 		if str(z.id) == "main_street":
@@ -685,8 +687,13 @@ func _lamp_at(parent: Node3D, pos: Vector3) -> void:
 static func door_lamp_wanted(town) -> bool:
 	if town.get_marker("cantina_door").is_empty():
 		return false
+	return not club_fills(town)
+
+
+## A club with no cantina building: the whole dome is the club (the moon raves).
+static func club_fills(town) -> bool:
 	var building: bool = not (town.get_box("cantina_wall_w").is_empty() and town.get_box("cantina_body").is_empty())
-	return building or not town.data.has("club")
+	return town.data.has("club") and not building
 
 
 func _add_lamps(town) -> void:
