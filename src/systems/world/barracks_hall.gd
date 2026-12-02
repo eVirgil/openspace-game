@@ -57,11 +57,15 @@ static func halls(boxes: Array) -> Array:
 # ------------------------------------------------------------------ stamping
 
 ## Stamp every hall in `town` (a town's data: boxes, markers, routes) with the
-## template, in place. Twice is the same as once (a stamped hall is a "shell").
+## template, in place. Twice is the same as once (a stamped hall is a "shell"),
+## and a town with nothing to stamp is not written to at all, so a stamped town
+## can be handed to a worker thread (TownCheck.precheck) and read there safely.
 static func stamp(town: Dictionary) -> void:
 	if town.is_empty():
 		return
 	var boxes: Array = town.get("boxes", [])
+	if not boxes.any(func(b): return is_hall(b) and str(b.get("kind", "")) != "shell"):
+		return
 	var markers: Array = town.get("markers", [])
 	var routes: Array = town.get("routes", [])
 	for b in boxes.duplicate():
