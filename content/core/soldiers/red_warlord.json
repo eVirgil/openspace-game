@@ -62,7 +62,7 @@
       "at": 0.33,
       "shutters": true,
       "lights": "lockdown",
-      "shield": { "hold_s": 4.0, "down_s": 12.0 },
+      "shield": { "hold_s": 6.0, "down_s": 12.0 },
       "say": "Seal the bridge! Raise my shield!",
       "lines": ["Nothing gets through this.", "Stay away from those banks!", "The red reach is mine!"]
     }

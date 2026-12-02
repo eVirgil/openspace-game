@@ -61,7 +61,7 @@ func _hurt_to(g: NpcBody, frac: float) -> void:
 
 func _cut(f: BossFight, i: int) -> String:
 	var state := ""
-	for k in 40:
+	for k in 80:
 		state = f.step(0.1, f.console_point(i), true)
 		if state in ["cut", "broken"]:
 			break
