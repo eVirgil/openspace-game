@@ -1,8 +1,8 @@
 class_name BedPose
 extends RefCounted
-## Getting into bed, and out of it in the morning: the player's own body (so it is
+## Getting into bed: the player's own body (so it is
 ## whatever they wear), posed by hand. Pure, like BodyAnimator.sit_pose: BedShot
-## puts the avatar where it says. Out of bed is the same moves run backwards.
+## puts the avatar where it says.
 ##
 ## The bed's frame (RanchHouse.bed_xf): its middle on the floor at the origin, x
 ## toward its foot, y up, z across; `side` (+1 or -1) is the aisle you get in
@@ -72,11 +72,6 @@ static func at(t: float, side: float, d: Dictionary) -> Dictionary:
 		_:
 			p = _lie(k, side)
 	return _place(p, side)
-
-
-## Getting out: `t` seconds into the morning's moves (`d`), the climb in backwards.
-static func out_at(t: float, side: float, d: Dictionary) -> Dictionary:
-	return at(total(d) - t, side, d)
 
 
 # ------------------------------------------------------------------ the keys

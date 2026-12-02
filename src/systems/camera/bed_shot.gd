@@ -2,10 +2,10 @@ class_name BedShot
 extends Node
 ## Going to sleep in the ranch's bed: one shot of you getting into bed (your own
 ## body, so whatever you wear: BedPose's moves) while the camera backs slowly out
-## of the bedroom through the partition's doorway; the screen goes black and the
-## time moves to morning (`on_black`); then a short shot of you getting up, the
-## black lifting, and the camera glides back to you. `done` fires as it hands
-## back. It runs where [E] was pressed, so each player sees their own.
+## from the bed's foot to the bedroom's doorway; the screen goes black and the
+## time moves to morning (`on_black`); in the black you are put back on your feet
+## beside the bed, your camera your own again, and the black lifts. `done` fires
+## once it has. It runs where [E] was pressed, so each player sees their own.
 ##
 ## While it runs you are locked and your body is the shot's: the player node stops
 ## processing (as on a speeder's seat), the avatar is set apart from it
@@ -28,7 +28,7 @@ var bed := Transform3D.IDENTITY  ## the bed's frame in the world (RanchHouse.bed
 var side := -1.0                 ## the aisle's side of the bed (BedPose)
 var on_black := Callable()       ## called once, in the black: the morning
 var t := 0.0                     ## seconds into the part on screen
-var part := "sleep"              ## "sleep", "black", "wake", "back"
+var part := "sleep"              ## "sleep", "black", "lift"
 var finished := false
 var _layer: CanvasLayer
 var _black: ColorRect
@@ -97,7 +97,6 @@ func step(dt: float) -> void:
 		return
 	t += dt
 	var sl: Dictionary = cfg.get("sleep", {})
-	var wk: Dictionary = cfg.get("wake", {})
 	match part:
 		"sleep":
 			_pose(BedPose.at(t, side, cfg.get("in", {})), t - BedPose.total(cfg.get("in", {})))
@@ -109,32 +108,20 @@ func step(dt: float) -> void:
 				if on_black.is_valid():
 					on_black.call()
 		"black":
-			if t >= float(sl.get("hold_s", 0.7)):
-				_go("wake")
-				_wake_pose(0.0)
-				_camera(wk, 0.0, true)
-		"wake":
-			_wake_pose(t)
-			_camera(wk, t, false)
-			_black.color.a = 1.0 - clampf(t / maxf(float(wk.get("fade_s", 1.0)), 0.01), 0.0, 1.0)
-			if t >= _wake_total() + float(wk.get("tail_s", 0.25)):
+			if t >= float(sl.get("hold_s", 0.5)):
+				_go("lift")
 				_hand_back()
+		"lift":
+			_black.color.a = 1.0 - clampf(t / maxf(float(sl.get("lift_s", 0.8)), 0.01), 0.0, 1.0)
+			if _black.color.a <= 0.0:
+				finished = true
+				done.emit()
+				queue_free()
 
 
 func _go(p: String) -> void:
 	part = p
 	t = 0.0
-
-
-func _wake_total() -> float:
-	var wk: Dictionary = cfg.get("wake", {})
-	return float(wk.get("lie_s", 0.6)) + BedPose.total(cfg.get("out", {}))
-
-
-## Lying still for lie_s (breathing), then getting up.
-func _wake_pose(tt: float) -> void:
-	var lie := float((cfg.get("wake", {}) as Dictionary).get("lie_s", 0.6))
-	_pose(BedPose.out_at(maxf(tt - lie, 0.0), side, cfg.get("out", {})), tt + 1.0 if tt < lie else 0.0)
 
 
 ## The body where the pose puts it, in the bed's frame; `asleep` seconds lying
@@ -160,9 +147,7 @@ func _pose(p: Dictionary, asleep := 0.0) -> void:
 func _camera(c: Dictionary, tt: float, snap: bool) -> void:
 	if rig == null or not is_instance_valid(rig):
 		return
-	var dur := float(c.get("s", 0.0))
-	if dur <= 0.0:
-		dur = _wake_total()
+	var dur := maxf(float(c.get("s", 5.8)), 0.01)
 	var u := clampf(tt / dur, 0.0, 1.0)
 	var k := u * u * (3.0 - 2.0 * u)
 	var pos := _v(c.get("from", [-2, 2, 0])).lerp(_v(c.get("to", [-6, 2.4, 0])), k)
@@ -182,22 +167,20 @@ func _v(a: Array) -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2]) * side)
 
 
-## You stand in the aisle, facing out of it, your own again; the camera glides back
-## to you from the shot's (looking the way the shot did).
+## In the black: you stand in the aisle, your own again, the camera behind you
+## (a cut, not a glide: the black hides it), looking out toward the bed's foot
+## and the aisle so the room over the bed is behind you: nothing pulls it in.
 func _hand_back() -> void:
-	finished = true
-	var look_dir: Vector3 = -(rig.call("camera") as Camera3D).global_basis.z if rig != null and is_instance_valid(rig) else Vector3.ZERO
 	_restore()
 	if rig != null and is_instance_valid(rig):
+		rig.set("_override_blend", 0.0)
 		var tilt = player.get("tilt")
 		var tb: Basis = tilt if tilt is Basis else Basis.IDENTITY
-		var d := tb.inverse() * look_dir
+		var d := tb.inverse() * (bed.basis * Vector3(0.6, 0.0, 0.8 * side))
 		var r = rig.get("rig")
-		if r != null and Vector2(d.x, d.z).length() > 0.01:
+		if r != null:
 			r.yaw = atan2(d.x, d.z)
-			r.pitch = clampf(asin(clampf(d.y, -1.0, 1.0)), -0.4, 0.2)
-	done.emit()
-	queue_free()
+			r.pitch = -0.15
 
 
 ## Everything as it was, you standing beside the bed.
@@ -230,6 +213,6 @@ func _restore() -> void:
 
 
 func _exit_tree() -> void:
-	if not finished:
+	if not finished and part != "lift":
 		finished = true
 		_restore()
