@@ -28,6 +28,7 @@ extends PlatformWorld
 ## "station" in content/core/planets/types.json). Colliders are built in the
 ## greybox too (the traces walk it); dress() adds the looks.
 
+const TownDecor := preload("res://src/systems/world/town_decor.gd")
 const RING_SEG := 128
 const LINER_SEG := 96
 const DOME_SEG := 64
@@ -682,7 +683,9 @@ func _station_lighting(env: LookEnvironment, status: StandardMaterial3D, cable: 
 		var dm: Dictionary = domes[i]
 		var dim := club_dim() if i == 0 else 1.0
 		_add_wall_lamps(dm.c, dm.r, wall_h, 8, dm.doors, status, 1.45 * dim, 15.0, _nm("StationLamps_%d" % int(dm.r), i))
-		_town_floods(dm, dim, status, cable, _nm("TownFloods", i))
+		# The moon rave's dome: the floods' light stays, low, but their lamps and
+		# cables do not hang over the club (its light pillars are its lamps).
+		_town_floods(dm, dim, status, cable, _nm("TownFloods", i), not (i == 0 and TownDecor.club_fills(demo.town)))
 	_add_wall_lamps(pit_c, pit_r, liner_h, 8, _liner_doors(), status, 1.6, 22.0, "StationLamps_%d" % int(pit_r))
 	_pit_floor_lights(status)
 
@@ -714,7 +717,7 @@ func _add_wall_lamps(center: Vector3, radius: float, height: float,
 ## the sun is low or gone half the day, and the wall lamps only reach the edge.
 ## Flood lamps hang from the dome on cables over a grid across the whole floor
 ## (none over a roof), so the streets, the square and the homes stay lit.
-func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable: Material, node_name: String) -> void:
+func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable: Material, node_name: String, fixtures := true) -> void:
 	var root := Node3D.new()
 	root.name = node_name
 	add_child(root)
@@ -743,8 +746,9 @@ func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable:
 			if over_roof:
 				continue
 			var top := dome_top(dm, off.length())
-			LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.06, top - lamp_y, 0.06)), cable, Vector3(at.x, (lamp_y + top) * 0.5, at.z))
-			LookMeshKit.mi(root, LookMeshKit.box(Vector3(1.4, 0.18, 1.4)), status, at)
+			if fixtures:
+				LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.06, top - lamp_y, 0.06)), cable, Vector3(at.x, (lamp_y + top) * 0.5, at.z))
+				LookMeshKit.mi(root, LookMeshKit.box(Vector3(1.4, 0.18, 1.4)), status, at)
 			var lamp := OmniLight3D.new()
 			lamp.light_color = _col("flood", "#f2f4f7")
 			lamp.light_energy = 2.2 * dim * _lamp_scale()

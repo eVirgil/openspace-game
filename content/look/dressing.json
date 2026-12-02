@@ -166,7 +166,10 @@
       "vip_podium": "#141418",
       "vip_podium_rim": "#ff2bd6",
       "vip_spots": ["#ff2bd6", "#2bd9ff"],
-      "rave_heads": ["#ff2bd6", "#2bd9ff", "#ffffff", "#7aff5a", "#ff2bd6", "#2bd9ff"]
+      "rave_heads": ["#ff2bd6", "#2bd9ff", "#ffffff", "#7aff5a", "#ff2bd6", "#2bd9ff"],
+      "pillar_glass": "#0e0e12",
+      "pillar_metal": "#2a2a30",
+      "rave_pillars": ["#ff2bd6", "#2bd9ff", "#9d4bff", "#7aff5a", "#ffb12b", "#ffffff"]
     },
     "market": {
       "note": "The market stalls (src/systems/world/town_market.gd), in the towns and on the station's market floors. cloths step along the row (canopies, drapes, bolts); terracotta, fruit and spice are picked by each stall's seeded rng; neons are the moon rave's stalls. Issue #946: string lights hang clear of heads (the top-level string_lights block).",

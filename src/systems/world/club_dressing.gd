@@ -17,9 +17,10 @@ extends Node3D
 ##         with a laser droid hovering over it (shoot it and the lasers stop),
 ##         moving heads behind it, a hologram wall behind the DJ, rave speaker
 ##         stacks with strobes on top, an LED dance floor that
-##         ripples on the beat, neon rings round the dome wall, a mirror ball
-##         and a lit canopy over the bar. The dome's own lights are turned down
-##         (AsteroidWorld.club_dim).
+##         ripples on the beat, neon rings round the dome wall, a mirror ball,
+##         four tall light pillars (RavePillars) and a lit canopy over the curved
+##         bar at the back. The dome's own lights are turned down and hang
+##         unseen (AsteroidWorld.club_dim).
 ##
 ## Visual only (no collision): the town's boxes are what block. Positions come
 ## from the cantina's wall, stage, table and counter boxes.
@@ -450,7 +451,9 @@ func _rave(town, scene: Node, sb: StagedBuild = null) -> void:
 	await StagedBuild.slice_of(sb)
 	_rave_walls(centre, radius, wall_h)
 	await StagedBuild.slice_of(sb)
-	_rave_bar(town)
+	_rave_bar(town, scene)
+	await StagedBuild.slice_of(sb)
+	_rave_pillars(scene, centre, k.get("pillars", {}))
 	await StagedBuild.slice_of(sb)
 	var ceil_at := func(p: Vector3) -> float:
 		var d := Vector2(p.x - centre.x, p.z - centre.z).length()
@@ -623,9 +626,12 @@ func _rave_walls(centre: Vector3, radius: float, wall_h: float) -> void:
 ## A canopy over the bar for its lamps to hang from, edged in neon: over the
 ## counter and the owner's side of it (issue #392: it grows with the counter, and
 ## follows it wherever the owner stands), posts at the owner's corners.
-func _rave_bar(town) -> void:
+func _rave_bar(town, scene: Node = null) -> void:
 	var counter: Dictionary = town.get_box("bar_counter")
 	if counter.is_empty():
+		return
+	if counter.has("arc"):
+		_rave_bar_arc(town, scene, counter)
 		return
 	var r := Rect2(float(counter.min[0]), float(counter.min[2]), float(counter.max[0]) - float(counter.min[0]),
 		float(counter.max[2]) - float(counter.min[2])).grow(1.0)
@@ -671,6 +677,93 @@ func _rave_bar(town) -> void:
 		props.cycles.append([l, 0.04, float(i) / n])
 
 
+## Issue #392: the curved bar at the back of the dome (TownGen._dome_bar, its curve
+## on bar_counter's "arc"; CantinaDressing draws its top, stools and back bar).
+## Its pieces' greybox goes: one dark counter front along the whole curve with a
+## neon line under the lip and one along its foot, a canopy from just in front of
+## the counter back to the dome's wall, edged in neon, on four slim posts (two at
+## the ends, two behind her), and lamps hanging over the counter, each its own
+## colour, cycling slowly.
+func _rave_bar_arc(town, scene: Node, counter: Dictionary) -> void:
+	for b in town.boxes():
+		if str(b.id).begins_with("bar_counter"):
+			_hide_box(scene, str(b.id))
+	var a: Dictionary = counter.arc
+	var arc := { "c": TownGen._v2(a.c), "r": float(a.r), "back": TownGen._v2(a.back) }
+	var half := deg_to_rad(float(a.half_deg))
+	var hd := float(a.get("depth", 1.2)) * 0.5
+	var top_y := float(counter.max[1])
+	var steps := 32
+	var line := func(out: float, extra: float, n: int) -> PackedVector3Array:
+		var pts := PackedVector3Array()
+		for i in n + 1:
+			var q := TownGen.bar_point(arc, lerpf(-half - extra, half + extra, float(i) / n), out)
+			pts.append(Vector3(q.x, 0, q.y))
+		return pts
+	var flat := func(pts: PackedVector3Array) -> PackedVector2Array:
+		var o := PackedVector2Array()
+		for q in pts:
+			o.append(Vector2(q.x, q.z))
+		return o
+	var base := ClubTextures.brushed(Dressing.c("club", "bar_base", "#1a1a1e"), 0.6)
+	props._put(props, CantinaDressing.band_mesh(flat.call(line.call(hd, 0.0, steps)), flat.call(line.call(-hd, 0.0, steps)), 0.0, top_y), Vector3.ZERO, base)
+	for row in [[top_y - 0.1, Dressing.c("club", "bar_neon", "#2bd9ff")], [0.08, Dressing.c("club", "bar_shade", "#ff2bd6")]]:
+		var pts: PackedVector3Array = line.call(hd + 0.02, -0.004, 16)
+		for i in pts.size():
+			pts[i].y = float(row[0])
+		props.neon(pts, row[1], false, 0.018, 4.0)
+	# The canopy: from 0.6 m in front of the counter straight back to the wall.
+	var w: Array = a.get("wall", [])
+	var wc := Vector2(float(w[0]), float(w[1])) if w.size() >= 3 else TownGen._v2(a.c)
+	var wall_r := float(w[2]) + 0.75 if w.size() >= 3 else float(a.r)      # its panel's spot back out to the wall's face, less a hand
+	var front2: PackedVector2Array = flat.call(line.call(hd + 0.6, 0.06, steps))
+	var back2 := PackedVector2Array()
+	for q in front2:
+		back2.append(wc + (q - wc).normalized() * wall_r)
+	props._put(props, CantinaDressing.band_mesh(front2, back2, 4.2, 4.4), Vector3.ZERO, base)
+	var edge: PackedVector3Array = line.call(hd + 0.6, 0.06, 16)
+	for i in edge.size():
+		edge[i].y = 4.18
+	props.neon(edge, Dressing.c("club", "bar_neon", "#2bd9ff"), false, 0.025, 5.0)
+	var steel := ClubTextures.brushed(Dressing.c("club", "bar_steel", "#b8b8bc"))
+	for post in [[-half - 0.03, hd + 0.45], [half + 0.03, hd + 0.45], [-half * 0.5, -hd - 0.15], [half * 0.5, -hd - 0.15]]:
+		var q := TownGen.bar_point(arc, float(post[0]), float(post[1]))
+		props._rod(props, Vector3(q.x, 0, q.y), Vector3(q.x, 4.2, q.y), 0.06, steel)
+	# Lamps hanging over the counter, cycling slowly through the colours.
+	var n := 5
+	for i in n:
+		var u := (i + 0.5) / n
+		var q := TownGen.bar_point(arc, lerpf(-half, half, u) * 0.92, 0.0)
+		var p := Vector3(q.x, 3.0, q.y)
+		props._rod(props, p, Vector3(p.x, 4.2, p.z), 0.008, steel)
+		var shade := ClubTextures.glow(Dressing.c("club", "bar_shade", "#ff2bd6"), 3.0)
+		props._cone(props, 0.06, 0.2, 0.22, p - Vector3(0, 0.11, 0), shade)
+		props.cycles.append([shade, 0.04, float(i) / n])
+		var l := OmniLight3D.new()
+		l.omni_range = 3.5
+		l.light_energy = 0.9
+		l.shadow_enabled = false
+		l.position = p - Vector3(0, 0.4, 0)
+		props.add_child(l)
+		props.cycles.append([l, 0.04, float(i) / n])
+
+
+## The four light pillars (TownGen._dome_pillars' boxes, their greybox hidden):
+## RavePillars draws them and runs their show on this props' clock rule.
+func _rave_pillars(scene: Node, centre: Vector3, pk: Dictionary) -> void:
+	if pk.is_empty():
+		return
+	var at: Array = []
+	for p in pk.get("at", []):
+		at.append(centre + Vector3(float(p[0]), 0.0, float(p[1])))
+	for c in (scene.get_node_or_null("Town").get_children() if scene != null and scene.get_node_or_null("Town") != null else []):
+		if str(c.name).begins_with("rave_pillar_"):
+			_hide_box(scene, str(c.name))
+	var pillars := RavePillars.new()
+	props.add_child(pillars)
+	pillars.build(props, pk, at)
+
+
 ## Issue #392: the lounge round the bar (TownGen's lounge boxes, their greybox
 ## hidden): the port club's leather booths in black and purple leather with a
 ## neon line along the back, a low table in front of each, and high cocktail
@@ -686,7 +779,7 @@ func _rave_lounge(town, scene: Node) -> void:
 		var mx := Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))
 		var hue := Color.from_hsv(fposmod(0.83 + k * 0.29, 1.0), 0.85, 1.0)
 		k += 1
-		if (id.begins_with("lounge_booth_") and not id.begins_with("lounge_booth_table_")) \
+		if bool(b.get("booth", false)) or (id.begins_with("lounge_booth_") and not id.begins_with("lounge_booth_table_")) \
 				or (id.begins_with("vip_booth_") and not id.begins_with("vip_booth_table_")):
 			var face := str(b.get("face", "-z"))
 			var dir: Vector3 = { "+x": Vector3.RIGHT, "-x": Vector3.LEFT, "+z": Vector3.BACK, "-z": Vector3.FORWARD }.get(face, Vector3.FORWARD)
