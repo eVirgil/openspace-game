@@ -274,8 +274,9 @@ static func for_planet(planet: Dictionary) -> PlanetTerrain:
 	# Issue #716: content only, so worked out once a session per ball (~17 ms on
 	# every arrival's switch frame before).
 	if not _flat_kept.has(pt.cache_key):
-		_flat_kept[pt.cache_key] = droid_flat_sites(planet, pt.sphere) + camp_flat_sites(planet, pt.sphere) \
-			+ outpost_flat_sites(planet, pt.sphere) + speeder_pad_site(planet, pt.sphere) \
+		var outposts := outpost_flat_sites(planet, pt.sphere)
+		_flat_kept[pt.cache_key] = droid_flat_sites(planet, pt.sphere, outposts) + camp_flat_sites(planet, pt.sphere) \
+			+ outposts + speeder_pad_site(planet, pt.sphere) \
 			+ DesertLandforms.mountain_flat_sites(planet, pt.sphere) \
 			+ RaceCourse.flat_sites(str(planet.get("world", {}).get("id", "")), pt.sphere)
 	pt.configure_flat_sites(_flat_kept[pt.cache_key])       # (it takes a copy)
@@ -303,7 +304,11 @@ static func speeder_pad_site(planet: Dictionary, _sp: PlanetSphere) -> Array:
 ## Keep the droid relay yards from inheriting dune slopes (the home planet only).
 ## The height is sampled before registering the pad, so each one stays at the
 ## terrain's original level.
-static func droid_flat_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
+## A relay standing on a bigger pad ("on": the outposts' and ranches', e.g. the
+## Ridgeback relay by the home ranch's gate) gets none of its own: its pad comes
+## first in the list (the first site a point is inside wins), so at the raw dune
+## height it cut a square pit with hard walls into the ranch's level ground.
+static func droid_flat_sites(planet: Dictionary, sp: PlanetSphere, on: Array = []) -> Array:
 	if str(planet.get("id", "")) != PlanetGen.home_id():
 		return []
 	var sites: Array = []
@@ -312,6 +317,8 @@ static func droid_flat_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
 		if not location_id.begins_with("droid_post_"):
 			continue
 		var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
+		if on.any(func(s): return (s.get("rect", Rect2()) as Rect2).has_point(Vector2(at.x, at.z))):
+			continue             # already level: it stands on that pad
 		sites.append({
 			"rect": Rect2(at.x - 10.0, at.z - 10.0, 20.0, 20.0),
 			"y": sp.elevation(sp.map_dir(at.x, at.z)),
