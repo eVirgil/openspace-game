@@ -30,6 +30,7 @@ extends RefCounted
 
 const TownBuildings := preload("res://src/systems/world/town_buildings.gd")
 const TownMarket := preload("res://src/systems/world/town_market.gd")
+const Goods := preload("res://src/systems/world/stall_goods.gd")
 const StationRemnant := preload("res://src/systems/world/station_remnant.gd")
 const Ladders := preload("res://src/systems/world/ladders.gd")
 const UP := Vector3.UP
@@ -1112,9 +1113,9 @@ func _booth(xf: Transform3D, d: float, w: float, seed: int, curio := false) -> v
 		var z := (float(k) + 0.5) / n * (w - 0.8) - (w - 0.8) * 0.5
 		var c: Color = fabrics[(k + seed) % fabrics.size()]
 		if k % 2 == 0:
-			_p(kit.box(0.3, 0.22, 0.3), mats.flat(c, 0.7), Vector3(d * 0.5 - 0.4, 1.11, z))
+			Goods.folded(kit, Vector3(d * 0.5 - 0.4, 1.0, z), Vector3(0.3, 0.22, 0.3), c)
 		else:
-			_p(kit.ball(0.14, 0.24, false, 8), mats.flat(c.lightened(0.2), 0.6), Vector3(d * 0.5 - 0.4, 1.12, z))
+			Goods.jar(kit, Vector3(d * 0.5 - 0.4, 1.0, z), 0.14, 0.25, c.lightened(0.2))
 	_count("booth")
 
 

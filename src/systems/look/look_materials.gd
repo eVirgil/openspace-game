@@ -253,6 +253,43 @@ func painted(color: Color, roughness: float = 0.6, metallic: float = 0.4) -> Sta
 	return StallTextures.painted(color, roughness, metallic)
 
 
+## The wares' finishes (StallTextures: glazed pottery, weave, rolled tin, natural
+## mottle, a patterned rug), coloured through the town's style like flat().
+func glazed(color: Color, roughness: float = 0.7) -> StandardMaterial3D:
+	var p := _prop(color, roughness, 0.0)
+	return StallTextures.glaze(p[0], p[1])
+
+
+func woven(color: Color, tile: float = StallTextures.WEAVE_TILE) -> StandardMaterial3D:
+	var p := _prop(color, 0.95, 0.0)
+	return StallTextures.weave(p[0], tile, p[1])
+
+
+func tin(color: Color, roughness: float = 0.45, metallic: float = 0.55) -> StandardMaterial3D:
+	var p := _prop(color, roughness, metallic)
+	return StallTextures.tin(p[0], p[1], p[2])
+
+
+func mottled(color: Color, roughness: float = 0.7) -> StandardMaterial3D:
+	var p := _prop(color, roughness, 0.0)
+	return StallTextures.mottle(p[0], p[1])
+
+
+func rug(color: Color) -> StandardMaterial3D:
+	return StallTextures.rug(style.band(color) if _styled() else color)
+
+
+## [colour, roughness, metallic] run through the town's style, as flat() does.
+func _prop(color: Color, roughness: float, metallic: float) -> Array:
+	if _styled():
+		color = style.prop(color)
+		if style.metallic >= 0.0:
+			metallic = maxf(metallic, style.metallic * 0.6)
+		if style.roughness >= 0.0:
+			roughness = lerpf(roughness, style.roughness, 0.5)
+	return [color, roughness, metallic]
+
+
 ## An energy shield on a mesh `size` across (a box, or a disc `size.x` wide): the
 ## cruiser bay's look, scan lines rolling along `lines` and a rim glowing `rim`
 ## metres in from each face (0 on an axis = no rim there). Not cached: each is sized.
