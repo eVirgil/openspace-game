@@ -20,15 +20,20 @@ extends Control
 ## a click opening its side view ("station:<planet>").
 ## The planet or cruiser the waypoint leads to has the waypoint's ring. Drag moves the chart, the wheel or the + / -
 ## buttons zoom; issue #942: the wheel out once the whole system shows goes up to
-## the galaxy (`zoomed_out`). Colours: content/look/map.json "system".
+## the galaxy (`zoomed_out`), and the wheel in on a planet, once it is big on
+## screen (ENTER_FRAC of the globe's ball), goes down to its globe (`zoomed_in`):
+## one map from a rock on the ground out to the galaxy, no buttons between.
+## Colours: content/look/map.json "system".
 
 signal body_clicked(id: String)
 signal zoomed_out                        ## issue #942: the wheel out with the whole system shown (up to the galaxy)
+signal zoomed_in(id: String)             ## the wheel in on a planet big enough on screen (down to its globe)
 
 const ZOOM_MIN := 1.0
 const ZOOM_MAX := 40.0
 const ZOOM_STEP := 1.25
 const BUTTON_STEP := 2.0
+const ENTER_FRAC := 0.5                  ## a planet's disc this much of the globe's ball: the wheel in opens its globe
 const HIT := 8.0                         ## px past a planet's disc a click still counts
 const DRAG := 4.0
 const MARGIN := 34.0                     ## px kept clear round the fitted chart (the names under the edge planets)
@@ -47,6 +52,7 @@ var here := ""                          ## the planet whose scene you are in
 var pan := Vector2.ZERO                 ## the chart's (x, z) at the view's centre, metres
 var zoom := 1.0
 var hover := ""                         ## the body under the mouse ("cruiser:<planet>" too), "" = none
+var hold_until := 0                     ## msec: the wheel does nothing till then (just arrived from another level)
 
 var _press := Vector2.INF
 var _dragged := false
@@ -68,7 +74,7 @@ func _init() -> void:
 		b.text = z[0]
 		b.custom_minimum_size = Vector2(28, 28)
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): set_zoom(zoom * z[1]))
+		b.pressed.connect(func(): zoom_out() if z[0] == "-" else set_zoom(zoom * z[1]))
 		zb.add_child(b)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -147,6 +153,51 @@ func focus(p: Vector3) -> void:
 	queue_redraw()
 
 
+## The planet `id` on this chart ({} = not on it).
+func body(id: String) -> Dictionary:
+	for b in bodies:
+		if str(b.id) == id:
+			return b
+	return {}
+
+
+## The disc (px) at which the wheel in on a planet opens its globe: ENTER_FRAC of
+## the ball the globe draws at its widest (GlobeView.scale_px at zoom 1).
+func enter_px() -> float:
+	return (minf(size.x, size.y) * 0.5 - 10.0) * ENTER_FRAC
+
+
+## Centre on planet `id`, zoomed in till its disc is enter_px() across (the chart
+## the wheel out from its globe lands on: one more wheel in goes back down).
+func focus_body(id: String) -> void:
+	var b := body(id)
+	if b.is_empty():
+		return
+	var per_zoom := scale_px() / zoom
+	zoom = clampf(enter_px() / maxf(float(b.radius) * per_zoom, 0.001), ZOOM_MIN, ZOOM_MAX)
+	focus(b.centre)
+
+
+## The wheel in over screen point `at`: down to the planet's globe when it is big
+## enough on screen (or the chart can zoom no further), else zoom in about it.
+func zoom_in(at: Vector2, step := ZOOM_STEP) -> void:
+	var id := body_at(at)
+	var b := body(id)          # a planet's, not a cruiser's or a station's badge
+	if not b.is_empty() and zoomed_in.get_connections().size() > 0 \
+			and (disc_px(b) >= enter_px() * 0.999 or zoom >= ZOOM_MAX - 0.001):
+		zoomed_in.emit(id)
+	else:
+		set_zoom(zoom * step, at)
+
+
+## Zoom out a step, or, with the whole system already shown, up to the galaxy.
+func zoom_out(step := BUTTON_STEP, about := Vector2.INF) -> void:
+	if zoom <= ZOOM_MIN + 0.001:
+		zoomed_out.emit()
+	else:
+		set_zoom(zoom / step, about)
+
+
 func set_zoom(z: float, about := Vector2.INF) -> void:
 	var at := about if about != Vector2.INF else size * 0.5
 	var before := unproject(at)
@@ -205,12 +256,11 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			set_zoom(zoom * ZOOM_STEP, mb.position)
+			if Time.get_ticks_msec() >= hold_until:
+				zoom_in(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			if zoom <= ZOOM_MIN + 0.001:
-				zoomed_out.emit()
-			else:
-				set_zoom(zoom / ZOOM_STEP, mb.position)
+			if Time.get_ticks_msec() >= hold_until:
+				zoom_out(ZOOM_STEP, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press = mb.position
