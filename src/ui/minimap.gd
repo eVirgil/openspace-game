@@ -5,6 +5,11 @@ extends Control
 ## rim. It shows who and what is nearest (people, speeders, parked ships, LAN
 ## players, the objective); anyone fighting you is a red dot, kept on the rim when
 ## just out of range. It grows, and sees farther, when you sprint or ride a speeder.
+## On a speeder it zooms right out (range_vehicle_m at rest, out to
+## range_vehicle_max_m at vehicle_top_mps) while the circle keeps its size, and
+## the F11 Map's places (GlobeMap.pins: the port, outposts, camps, villages,
+## wrecks, traders) show as their Map icons, upright; plain people drop off once
+## it sees farther than people_far_m (fighters still show).
 ## While an alarm is up near you a red ring pulses out from the rim, until the
 ## alarm stops or you are far enough away.
 ##
@@ -12,7 +17,11 @@ extends Control
 ## the alarm keepers (Garrison, Townsfolk) and ObjectiveHud's target. Hidden in a
 ## ship (the flight HUD has that corner) and while you talk. Numbers and colours:
 ## content/look/ui.json "minimap". Render rules: the dots are one batch, redrawn
-## every refresh_s on a card that only turns in between.
+## every refresh_s on a card that only turns in between. The place icons are one
+## more batch on an unturned layer, redrawn on refresh and while the view turns;
+## the place list is read once per planet and on climbing aboard.
+
+const MapIcons := preload("res://src/ui/map_icons.gd")
 
 const NPC_GROUP := "npc_bodies"
 const ALARM_GROUP := "alarm_keepers"
@@ -32,6 +41,12 @@ var _left := 0.0
 var _pulse := 0.0
 var _speed := 0.0
 var _drawn_at := Vector2.INF
+var places: Array = []                ## [{ at (px, north up), shape, col }] in range, as last read
+var _marks: Control                   ## the place icons, upright (not turned with the card)
+var _place_list: Array = []           ## [{ pos: Vector3, shape, col }] this planet's places (GlobeMap.pins)
+var _place_key := ""                  ## which planet _place_list is for
+var _riding := false
+var _marks_heading := INF
 
 
 static func cfg() -> Dictionary:
@@ -52,10 +67,12 @@ static func to_map(rel: Vector3, reach: float, radius_px: float, on_rim := false
 	return p.normalized() * (radius_px - 3.0) if on_rim else Vector2.INF
 
 
-## [radius px, range m] wanted on foot at `speed` m/s, or on a speeder.
+## [radius px, range m] wanted on foot at `speed` m/s, or on a speeder. On a
+## speeder the circle stays put and only the range grows with speed.
 static func size_for(speed: float, on_speeder: bool) -> Array:
 	if on_speeder:
-		return [n("radius_fast", 78.0), n("range_vehicle_m", 260.0)]
+		var t := clampf(absf(speed) / maxf(n("vehicle_top_mps", 56.0), 1.0), 0.0, 1.0)
+		return [n("radius_fast", 78.0), lerpf(n("range_vehicle_m", 600.0), n("range_vehicle_max_m", 2000.0), t)]
 	if speed > n("fast_mps", 5.5):
 		return [n("radius_fast", 78.0), n("range_fast_m", 160.0)]
 	return [n("radius", 58.0), n("range_m", 50.0)]
@@ -85,6 +102,10 @@ func _ready() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.draw.connect(_draw_card)
 	add_child(_card)
+	_marks = Control.new()
+	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marks.draw.connect(_draw_marks)
+	add_child(_marks)
 	for i in LETTERS.size():
 		var l := Label.new()
 		l.text = LETTERS[i]
@@ -125,9 +146,16 @@ func _process(dt: float) -> void:
 		return
 	var here := _here(p)
 	var up := _tilt(here).y
-	var vel: Vector3 = (p as CharacterBody3D).velocity
-	_speed = (vel - up * vel.dot(up)).length()        # over the ground: a fall is not a sprint
-	var want := size_for(_speed, p.vehicle is SpeederNode)
+	var riding: bool = p.vehicle is SpeederNode
+	if riding and p.vehicle.model != null:
+		_speed = absf(float(p.vehicle.model.speed))   # the rider's own body does not move
+	else:
+		var vel: Vector3 = (p as CharacterBody3D).velocity
+		_speed = (vel - up * vel.dot(up)).length()    # over the ground: a fall is not a sprint
+	if riding and not _riding:
+		_place_key = ""                               # climbing aboard: read the places afresh
+	_riding = riding
+	var want := size_for(_speed, riding)
 	var k := minf(1.0, dt / maxf(n("grow_s", 0.35), 0.01) * 3.0)
 	var was := radius
 	radius = lerpf(radius, float(want[0]), k)
@@ -138,6 +166,7 @@ func _process(dt: float) -> void:
 		_left = n("refresh_s", 0.1)
 		_read(p, here)
 		_card.queue_redraw()
+		_marks.queue_redraw()
 	if absf(radius - was) > 0.01:
 		_card.queue_redraw()
 		queue_redraw()
@@ -146,6 +175,8 @@ func _process(dt: float) -> void:
 		queue_redraw()
 	if c_moved():
 		queue_redraw()
+	if not places.is_empty() and absf(angle_difference(heading, _marks_heading)) > 0.004:
+		_marks.queue_redraw()                         # upright icons move round as the view turns
 	_place()
 
 
@@ -172,6 +203,7 @@ func _place() -> void:
 	var c := center()
 	_card.position = c
 	_card.rotation = -heading
+	_marks.position = c
 	for i in _letters.size():
 		var l: Label = _letters[i]
 		var a := float(i) * PI * 0.5 - heading - PI * 0.5
@@ -189,6 +221,8 @@ func _read(p, here: Vector3) -> void:
 		var body := b as NpcBody
 		if body == null or body.dead or not body.is_visible_in_tree():
 			continue
+		if not body.hostile and range_m > n("people_far_m", 400.0):
+			continue                  # zoomed out on a speeder: only fighters
 		var rel := inv * (body.global_position - here)
 		var chasing := body.hostile and Vector2(rel.x, rel.z).length() <= range_m * n("rim_ranges", 3.0)
 		var at := to_map(rel, range_m, radius, chasing)       # a fight just past the edge shows on the rim
@@ -215,11 +249,59 @@ func _read(p, here: Vector3) -> void:
 	if goal != Vector3.INF:
 		dots.append({ "at": to_map(inv * (goal - here), range_m, radius, true), "kind": "goal",
 			"col": Color(str(cfg().get("goal", "#e0a050"))) })
+	_read_places(inv, here)
 	var was := alarm_on
 	alarm_on = _alarm_near(here)
 	if was != alarm_on:
 		_pulse = 0.0
 		queue_redraw()
+
+
+## The places in range, while riding a speeder.
+func _read_places(inv: Basis, here: Vector3) -> void:
+	places.clear()
+	if not _riding:
+		return
+	_ensure_place_list()
+	var px := n("place_icon_px", 6.0)
+	var reach := radius - px * float(GlobeMap.look().get("icon_scale", 1.3))
+	for pl in _place_list:
+		var at := to_map(inv * ((pl.pos as Vector3) - here), range_m, radius)
+		if at != Vector2.INF and at.length() <= reach and at.length() > px * 1.5:   # inside the rim, not under your mark
+			places.append({ "at": at, "shape": pl.shape, "col": pl.col })
+	var most := int(n("max_places", 24.0))
+	if places.size() > most:
+		places.sort_custom(func(a, b): return a.at.length_squared() < b.at.length_squared())
+		places.resize(most)
+
+
+## This planet's places (the F11 Map's pins), as world positions, read once per
+## planet (and again each time you climb aboard: who holds an outpost changes).
+func _ensure_place_list() -> void:
+	var d = _demo()
+	var sp := PlanetSphere.current
+	if d == null or sp == null:
+		_place_list = []
+		return
+	var planet: Dictionary = d.get("planet") if d.get("planet") is Dictionary else {}
+	var world: Dictionary = d.get("world") if d.get("world") is Dictionary else {}
+	var key := "%s/%s" % [str(planet.get("id", "")), str(world.get("id", ""))]
+	if key == _place_key:
+		return
+	_place_key = key
+	_place_list = []
+	if planet.is_empty() or world.is_empty():
+		return
+	for pin in GlobeMap.pins(world, planet):
+		if not (pin.get("map") is Vector2) or str(pin.get("kind", "")) == "spot":
+			continue
+		var look := GlobeView.pin_look(pin)
+		var shape := str(look.get("shape", ""))
+		if not MapIcons.has(shape):
+			continue                  # only the silhouettes (the drawn marks are the Map's own)
+		var m: Vector2 = pin.map
+		_place_list.append({ "pos": sp.center + sp.map_dir(m.x, m.y) * sp.radius, "shape": shape,
+			"col": Color(str(look.get("color", "#f2e2b0"))) })
 
 
 ## An alarm is up and it is about here: where it last saw you, or its nearest
@@ -287,6 +369,18 @@ func _draw_card() -> void:
 			_:
 				_diamond(pts, cols, at, 2.6, d.col)
 	CockpitDash.tris(_card, pts, cols)
+
+
+## The place icons, upright: each spot on the north-up card turned by the view.
+func _draw_marks() -> void:
+	_marks_heading = heading
+	if places.is_empty():
+		return
+	var b := MapIcons.Batch.new()
+	var r := n("place_icon_px", 6.0) * float(GlobeMap.look().get("icon_scale", 1.3))
+	for pl in places:
+		MapIcons.add(b, str(pl.shape), (pl.at as Vector2).rotated(-heading), r, pl.col)
+	b.flush(_marks)
 
 
 static func _quad(pts: PackedVector2Array, cols: PackedColorArray, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
