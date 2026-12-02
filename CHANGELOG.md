@@ -2,6 +2,32 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## New version is 1.7.8 (2026-12-02)
+
+- Share builds are **OpenSpace V1.7.8**, rebuilt on Dec 2 with everything
+  below, down to "New version is 1.7.7". Besides the entries just below, the
+  rebuild adds:
+- **Ledger:** every item has its own icon; Wearable and Equipment, then a
+  5-slot backpack for what you haul; grenades go in Equipment; Sell one /
+  Sell all on a stack.
+- **Armour:** the slot gives the protection and the look is yours, in story
+  too; fences sell the quantonium armour in six colours.
+- **Ranch:** Z lands you on its pad and home respawns wake you there with your
+  ship and speeder; a shot of you getting into bed; the droid merchant by the
+  gate stands on the ground.
+- **Red system:** a New Lead naming the fixer when you first land; the red
+  cruiser's bay shield is shut without boarding codes and can be shot down;
+  the warlord fight shows glowing wires and a waypoint to the shield banks;
+  Z in the asteroid field lands in your bay; a crash in the scatter field and
+  red-system open space is fixed.
+- **Flying and driving:** the map zooms in one go from the ground to the
+  galaxy; throttle shows as orange ticks; station domes are solid to ships
+  only where the glass is; the speeder minimap zooms out with speed; NPC
+  speeders drive round walls, and good standing lets you ride into town.
+- **World:** big rolling waves on the tide world; a sandstorm hides the ringed
+  giant; patterned wares on every market stall; T-89 saves the game as soon
+  as you buy a ship upgrade.
+
 ## The moon raves: a curved bar at the back and light pillars (2026-12-02)
 
 - **The bar moved to the back of the dome.** Its back bar curves along the dome
@@ -16,6 +42,7 @@ Plain English, newest on top. One entry per milestone.
 - **The merchants move to the music** instead of standing stock still.
 - Both moons (the grey moon and the lava moon). Numbers: `club_dome` in
   `content/core/planets/town_kit.json`.
+
 ## The ship stops shaking in open space (2026-12-02)
 
 - **A steady cockpit between the planets.** Out in open space the canopy frame,
@@ -59,11 +86,6 @@ Plain English, newest on top. One entry per milestone.
   now only your shots, your droids' and your sword count. Someone else shooting
   a Remnant droid no longer sounds the garrison's alarm against you either.
 - Numbers: `street_shots` in `content/core/story/main.json`.
-
-## New version is 1.7.8 (2026-12-02)
-
-- Share builds are now **OpenSpace V1.7.8**. Everything below, down to "New
-  version is 1.7.7", is in it.
 
 ## The second system, fixed up (2026-11-29)
 
