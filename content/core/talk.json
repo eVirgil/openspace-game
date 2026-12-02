@@ -68,6 +68,8 @@
   "hint_tiles": "[WASD] Move   [Enter] Pick   [Esc] %s",
   "hint_cards": "[W]/[S] Move   [Q]/[E] Type   [Enter] %s   [Esc] %s",
   "hint_cards_one": "[W]/[S] Move   [Enter] %s   [Esc] %s",
+  "hint_cards_buttons": "[W]/[S] Move   [Q]/[E] Type   [A]/[D] Button   [Enter] %s   [Esc] %s",
+  "hint_cards_one_buttons": "[W]/[S] Move   [A]/[D] Button   [Enter] %s   [Esc] %s",
   "esc_leave": "Leave",
   "esc_back": "Back",
   "say_placeholder": "Say something, then [Enter].  [Esc] stops typing.",
