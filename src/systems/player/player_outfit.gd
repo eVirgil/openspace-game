@@ -18,8 +18,8 @@ extends RefCounted
 ## bought from the garment merchant (issue #910); the colours stay free.
 ##
 ## In free roam a piece in the model's "locked" ({ piece: item id }) can not be
-## worn until the player has had that item (the guard's armour: the quantonium
-## armour). Then every part and colour of it is open, for good (a flag), even
+## worn until the player has had that item, or one of a list of them (the guard's
+## armour: the quantonium armour, in any of its colours). Then every part and colour of it is open, for good (a flag), even
 ## once the item is sold.
 ##
 ## Issue #910: the garment merchant (content/core/vendors/garment_merchant.json)
@@ -188,13 +188,22 @@ static func _owned_pieces() -> Dictionary:
 static func unlocked(piece: String, model: Dictionary = {}) -> bool:
 	if model.is_empty():
 		model = _model()
-	var item := str(model.get("locked", {}).get(piece, ""))
-	if item == "" or WorldState.has_flag(UNLOCK_FLAG % piece):
+	var items := _openers(model, piece)
+	if items.is_empty() or WorldState.has_flag(UNLOCK_FLAG % piece):
 		return true
-	if WorldState.inventory == null or not WorldState.inventory.has(item):
+	if WorldState.inventory == null or not items.any(func(id): return WorldState.inventory.has(id)):
 		return false
 	WorldState.set_flag(UNLOCK_FLAG % piece)
 	return true
+
+
+## The items that open locked piece `piece`: its "locked" entry, one item id or a
+## list of them (the guard's armour in every colour the fences sell). [] = not locked.
+static func _openers(model: Dictionary, piece: String) -> Array:
+	var v = model.get("locked", {}).get(piece, "")
+	if v is Array:
+		return (v as Array).map(func(id): return str(id))
+	return [] if str(v) == "" else [str(v)]
 
 
 ## The items that would open the pieces still locked in this save (none in a
@@ -205,9 +214,9 @@ static func locked_items() -> Array:
 		return out
 	var model := _model()
 	for piece in model.get("locked", {}):
-		var item := str(model.locked[piece])
-		if not unlocked(piece, model) and not out.has(item):
-			out.append(item)
+		var openers := _openers(model, piece)    # the first names it (the desert armour)
+		if not openers.is_empty() and not unlocked(piece, model) and not out.has(openers[0]):
+			out.append(openers[0])
 	return out
 
 
