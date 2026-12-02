@@ -2,6 +2,11 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## New version is 1.7.8 (2026-12-02)
+
+- Share builds are now **OpenSpace V1.7.8**. Everything below, down to "New
+  version is 1.7.7", is in it.
+
 ## The second system, fixed up (2026-11-29)
 
 Epic #935, one pull request per fix (#961, #963 to #975).
