@@ -17,16 +17,21 @@ extends RefCounted
 ## pieces (its model's "parts") can be worn there, plus the pieces of the outfits
 ## bought from the garment merchant (issue #910); the colours stay free.
 ##
-## In free roam a piece in the model's "locked" ({ piece: item id }) can not be
-## worn until the player has had that item (the guard's armour: the quantonium
-## armour). Then every part and colour of it is open, for good (a flag), even
-## once the item is sold.
+## A piece in the model's "locked" ({ piece: item id }) can not be worn until the
+## player has had that item (the guard's armour: the quantonium armour). Then
+## every part and colour of it is open, for good (a flag), even once the item is
+## sold. Issue #996: in a story save too, on top of the smuggler's own pieces.
 ##
 ## Issue #910: the garment merchant (content/core/vendors/garment_merchant.json)
 ## sells whole outfits. One bought is the player's for good (OWNED_FLAG), and in
 ## a story save its pieces open too, every colour of them: the smuggler's own
 ## pieces plus the owned outfits' are what a story save can wear. Never the
 ## guard's: the merchant does not sell them, so they stay the armour's.
+##
+## Issue #996: armour with an "outfit" dresses you in it once when it goes on
+## (GearController). What you wore before is kept beside the outfit file
+## (save_before) and goes back on when the armour comes off, if you still wear
+## the armour's look.
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 
@@ -73,7 +78,8 @@ static func catalog() -> Dictionary:
 
 
 ## What can be picked in this save: the catalog without the pieces still locked,
-## or in a story save only the archetype's own pieces and the owned outfits' ones. `locks` false leaves the
+## or in a story save only the archetype's own pieces, the owned outfits' ones and
+## (issue #996) the locked pieces opened. `locks` false leaves the
 ## locks out (another player's outfit, heard over the network: theirs to open).
 static func pickable(locks := true) -> Dictionary:
 	if not WorldState.story_mode() and not locks:
@@ -81,13 +87,17 @@ static func pickable(locks := true) -> Dictionary:
 	var model := _model()
 	var own: Dictionary = model.get("parts", {})
 	var bought := _owned_pieces() if WorldState.story_mode() else {}
+	var locked: Dictionary = model.get("locked", {})
 	var out := {}
 	for part in catalog():
 		var names: Array = (own.get(part, []) as Array).map(func(c): return split(str(c))[0])
 		names += bought.get(part, [])
 		var pieces := {}
 		for piece in catalog()[part]:
-			if (names.has(piece) if WorldState.story_mode() else unlocked(piece, model)):
+			var ok := unlocked(piece, model)
+			if WorldState.story_mode():
+				ok = names.has(piece) or (locked.has(piece) and ok)
+			if ok:
 				pieces[piece] = catalog()[part][piece]
 		out[part] = pieces
 	return out
@@ -197,12 +207,9 @@ static func unlocked(piece: String, model: Dictionary = {}) -> bool:
 	return true
 
 
-## The items that would open the pieces still locked in this save (none in a
-## story save: its own lock is the archetype's parts).
+## The items that would open the pieces still locked in this save.
 static func locked_items() -> Array:
 	var out: Array = []
-	if WorldState.story_mode():
-		return out
 	var model := _model()
 	for piece in model.get("locked", {}):
 		var item := str(model.locked[piece])
@@ -285,3 +292,36 @@ static func save_outfit(outfit: Dictionary) -> bool:
 		return false
 	f.store_string(JSON.stringify(sanitize(outfit), "  "))
 	return true
+
+
+# ------------------------------------------------------------------ under the armour (issue #996)
+
+## Beside the outfit file: { armour, look, before } while armour put on dressed you,
+## gone once it comes off.
+static func before_path() -> String:
+	return path().get_basename() + "_before_armour.json"
+
+
+## Armour `armour` (its "outfit" `look`) went on over `before`.
+static func save_before(armour: String, look: Dictionary, before: Dictionary) -> void:
+	var f := FileAccess.open(before_path(), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({ "armour": armour, "look": look, "before": sanitize(before) }, "  "))
+
+
+## { armour, look, before }, or {} when no armour dressed you.
+static func load_before() -> Dictionary:
+	if not FileAccess.file_exists(before_path()):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(before_path()))
+	return d if d is Dictionary else {}
+
+
+static func clear_before() -> void:
+	if FileAccess.file_exists(before_path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(before_path()))
+
+
+## Two outfits look the same once every part is filled in.
+static func same(a: Dictionary, b: Dictionary) -> bool:
+	return _filled(sanitize(a)) == _filled(sanitize(b))

@@ -139,6 +139,21 @@ func test_free_roam_locks_the_guards_pieces_until_you_have_its_armour() -> void:
 	assert_true(PlayerOutfit.pickable().head.has("guard"), "and after a load")
 
 
+func test_story_opens_the_guards_pieces_once_you_have_its_armour_too() -> void:
+	WorldState.new_game(WorldState.STORY)
+	for part in PlayerOutfit.PARTS:
+		assert_false(PlayerOutfit.pickable()[part].has("guard"), part + ": not without the armour (issue #996)")
+	assert_eq(PlayerOutfit.locked_items(), [ARMOUR], "the builder says what opens them")
+	assert_true(PlayerOutfit.pickable().torso.has("player"), "the smuggler's own pieces as ever")
+	WorldState.inventory.add(ARMOUR)
+	for part in PlayerOutfit.PARTS:
+		assert_eq(PlayerOutfit.pickable()[part].get("guard"), GUARD_COLOURS, part + ": every colour once you have it")
+	assert_false(PlayerOutfit.pickable().torso.has("local"), "still not an outfit you never bought")
+	WorldState.inventory.remove(ARMOUR)
+	assert_true(PlayerOutfit.pickable().legs.has("guard"), "open for good, even once it is sold")
+	assert_eq(PlayerOutfit.locked_items(), [])
+
+
 func test_builder_shows_the_guard_once_the_armour_is_had() -> void:
 	WorldState.reset()
 	var b := CharacterBuilder.new()
