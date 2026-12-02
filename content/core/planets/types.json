@@ -43,6 +43,7 @@
     "hysteresis": 300.0,
     "bubble_margin": 1000.0,
     "real_ball_within": 6000.0,
+    "recentre": { "far_m": 2000.0, "step_m": 1000.0, "note": "Open space's floating origin (src/systems/planets/space_travel.gd recentre): once the ship is far_m from the scene's origin, the whole scene (the ship, the camera, the planets, everything in it) moves back by her position rounded to step_m, so she flies near the origin and nothing shakes. Float positions are about 4 mm apart 50 km out, enough to shake the cockpit; under 2 km they are a tenth of a millimetre. step_m keeps every move a whole number of metres, so nothing drifts. far_m 0 turns it off." },
     "note": "Issue #573: space between the planets is its own place (open_space, a planet file with the open_space type) with no planet loaded. hysteresis: metres past a bubble (a type's space.handoff) before leaving it, so flying along the edge does not flip-flop. bubble_margin: the least open space between any two planets' bubbles, hysteresis included (tests/test_planets.gut.gd checks the data). sun (issue #576): the name a planet's 'near' gives to orbit the sun ('at' is then from the sun's centre); the sun is not a place, only the system chart's centre and the middle of open space's frame. real_ball_within: a ball planet with a bubble is drawn as its real coarse ball (terrain and station outside, SpaceTravel._ball_body) only within this many metres of its surface; further off it is the cheap ball, swapped for the real one on the way in."
   },
   "detail": {

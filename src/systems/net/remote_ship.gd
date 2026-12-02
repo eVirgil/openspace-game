@@ -159,6 +159,13 @@ func hear(look: String, pos: Vector3, rot: Quaternion, in_air := false, hull := 
 		_set_solid()
 
 
+## Open space's origin moved `d` along here: the spot last heard moves `d` back
+## (the node moved with the scene), so its speed does not see a jump.
+func shift_origin(d: Vector3) -> void:
+	if _pos != Vector3.INF:
+		_pos -= d
+
+
 func _physics_process(dt: float) -> void:
 	if not _placed:
 		return
