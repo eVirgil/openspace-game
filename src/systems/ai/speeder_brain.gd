@@ -23,8 +23,9 @@ extends RefCounted
 ##              back behind it and fire again, and round again (HARASS_PHASES)
 ## Every mode steers round `avoid` (beasts, other speeders) and round whatever
 ## WorldGround.hit says is ahead, and backs off and tries again when stuck.
-## PURSUE and PARK also take the long way round when a wall stands between it
-## and its goal, if the owner gave it a `route` (a town's walking paths).
+## PURSUE, PARK, HARASS and FLEE also take the long way round when a wall
+## stands between it and its goal, if the owner gave it a `route`
+## (SpeederNode.nav_route: a town's or an outpost's walking paths).
 ##
 ## How well it drives is a skill block: content/core/vehicles/speeder_drivers.json.
 
@@ -87,9 +88,10 @@ var on_track := false
 var off_track_m := 0.0                 ## how far it is off its track, past the track's room there (tests, traces)
 var room := PackedFloat32Array()       ## per track point: m it may stray and stay clear (RaceCourse.track_room)
 ## A way round walls: (from, to) -> PackedVector3Array of walkable corners, from
-## the owner (GateChase: the town's nav mesh). Unset, it drives straight at its
-## goal. Set, PURSUE and PARK drive the corners whenever the straight line to the
-## goal is blocked, instead of pressing into the wall between.
+## the owner (SpeederNode.nav_route: whatever nav mesh is baked there). Unset, it
+## drives straight at its goal. Set, PURSUE, PARK, HARASS and FLEE drive the
+## corners whenever the straight line to the goal is blocked, instead of pressing
+## into the wall between.
 var route: Callable
 var path := PackedVector3Array()       ## the corners it is driving, lifted to ride height (tests, traces)
 var path_i := 0                        ## the corner it is driving at
@@ -489,6 +491,10 @@ func _harass(dt: float) -> void:
 	if target_pos == Vector3.INF:
 		return
 	harass_t += dt
+	var via := _routed(target_pos)
+	if via != target_pos:
+		_drive_to(via, _corner_want(via, _top()), false)   # round a wall to it first; the pattern waits
+		return
 	var to := _flat(target_pos - model.position)
 	var dist := to.length()
 	var heading := _flat(target_vel)
@@ -536,7 +542,12 @@ func _flee() -> void:
 	away = away.normalized() if away.length() > 0.01 else model.forward()
 	# Keep a heading it can hold: away from the target, bent toward where it faces.
 	var dir := (away * 2.0 + model.forward()).normalized()
-	_drive_to(model.position + dir * 80.0 + _side() * _wander, _top() * pace, pace >= 0.99)
+	var goal := model.position + dir * 80.0 + _side() * _wander
+	var via := _routed(goal)
+	if via != goal:
+		_drive_to(via, _corner_want(via, _top() * pace), false)   # out round the walls
+		return
+	_drive_to(goal, _top() * pace, pace >= 0.99)
 
 
 func _park() -> void:
@@ -648,7 +659,10 @@ func _unstick(dt: float) -> void:
 		command.boost = false
 		command.fire = false
 		return
-	if float(command.throttle) >= 0.3 and absf(model.speed) < 1.5 and not model.airborne:
+	# A driver rounding corners on a route turns tight on a crawl of throttle, so
+	# any push that gets it nowhere counts (racers and the rest keep the old 0.3).
+	var push := 0.05 if route.is_valid() else 0.3
+	if float(command.throttle) >= push and absf(model.speed) < 1.5 and not model.airborne:
 		_stuck_t += dt
 		if _stuck_t >= rule("stuck_s", 1.6):
 			_stuck_t = 0.0

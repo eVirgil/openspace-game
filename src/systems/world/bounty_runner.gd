@@ -81,6 +81,7 @@ func run() -> bool:
 	if not speeder.seat_npc(target, "driver"):
 		return false
 	speeder.brain = SpeederBrain.new(speeder.model, str(cfg.get("skill", "runner")), 614)
+	speeder.brain.route = speeder.nav_route     # out of the outpost's yard round its walls
 	speeder.brain.flee()
 	state = State.FLEE
 	_t = 0.0

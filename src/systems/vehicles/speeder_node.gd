@@ -268,6 +268,38 @@ func set_external_command(c: Dictionary) -> void:
 	_external = c
 
 
+## A way round walls for this speeder's NPC driver (SpeederBrain.route): the
+## walking paths of whatever is baked where it is going (any planet's town, an
+## outpost's yard, the far side's regions), while one end is on that mesh. Out on
+## open sand there is none and it drives straight. Owners hand it over in one
+## line: `sp.brain.route = sp.nav_route`.
+func nav_route(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var nav = demo.get("nav") if demo != null else null
+	if nav == null or not is_instance_valid(nav) or not nav.is_ready:
+		return PackedVector3Array()
+	var on := SpeederBrain.rule("route_on_mesh_m", 8.0)
+	var a: Vector3 = nav.closest(from)
+	var b: Vector3 = nav.closest(to)
+	var near_a := a.is_finite() and a.distance_to(from) <= on
+	var near_b := b.is_finite() and b.distance_to(to) <= on
+	if not (near_a or near_b):
+		return PackedVector3Array()
+	return nav.path(from, to)
+
+
+## Where its driver pulls up for someone at `target`: `dist` short of them on its
+## own side, moved onto walkable ground when that spot is in a wall or a pillar.
+func pull_up_spot(target: Vector3, dist: float) -> Vector3:
+	var away := model.position - target
+	away.y = 0.0
+	var stop := target + (away.normalized() if away.length() > 0.1 else Vector3.RIGHT) * dist
+	var nav = demo.get("nav") if demo != null else null
+	if nav == null or not is_instance_valid(nav) or not nav.is_ready:
+		return stop
+	var on_mesh: Vector3 = nav.closest(stop)
+	return on_mesh if on_mesh.is_finite() and on_mesh.distance_to(stop) <= SpeederBrain.rule("route_on_mesh_m", 8.0) else stop
+
+
 ## Issue #55: ridden inside town, the garrison treats it as hostile and shoots
 ## the hull. Out in the desert nobody minds it.
 func hostile_in_town() -> bool:
