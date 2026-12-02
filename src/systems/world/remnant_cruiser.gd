@@ -297,6 +297,21 @@ func door_frac() -> float:
 	return clampf(door_hp / maxf(1.0, float(door_cfg().get("hp", 2400.0))), 0.0, 1.0)
 
 
+## The first time you are on foot on this planet without the boarding codes (out
+## of your ship, off the cruiser): a "New Lead" banner and a toast naming who deals
+## in them (dock "lead_flag", lines "lead_banner" and "lead"), once a world. The
+## objective points at them from then (Objective.other_cruiser, dock "codes_at").
+func _lead(p: Node3D) -> void:
+	var flag := str(dock_cfg().get("lead_flag", ""))
+	if flag == "" or WorldState.has_flag(flag) or let_aboard() or WorldState.opening_due():
+		return
+	if p.get("piloting") == true or p.get("is_downed") == true or aboard(p.global_position):
+		return
+	WorldState.set_flag(flag)
+	QuestNews.push("new_lead", line("lead_banner"))
+	_toast(line("lead"), 9.0)
+
+
 ## Your ship (or you) in the bay's mouth, where the shut shield's wall would stand.
 func _in_doorway() -> bool:
 	var pts: Array = []
@@ -428,6 +443,7 @@ func _physics_process(_dt: float) -> void:
 	_fall_guard(p)
 	_float(p)
 	_steps(p)
+	_lead(p)
 	if demo.look != null:
 		demo.look.set_shadow_cap(float(cfg.get("aboard_shadow_distance", 0.0)) if aboard(at) else 0.0)
 
