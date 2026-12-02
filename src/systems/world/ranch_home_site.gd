@@ -213,8 +213,7 @@ func _tick_door(local: Vector3) -> void:
 	var homes := HomeRanch.pieces_of(lay, "home")
 	if homes.is_empty():
 		return
-	var s := HomeRanch.size_of("home")
-	var at := HomeRanch.piece_xf(homes[0]) * Vector3(s.x * 0.5, 0, 0)
+	var at := HomeRanch.home_door_local(homes[0])
 	var want := 1.0 if Vector2(local.x - at.x, local.z - at.z).length() < DOOR_OPEN_M else 0.0
 	var dt := get_physics_process_delta_time()
 	_door_k = move_toward(_door_k, want, dt * 2.5)
@@ -365,7 +364,8 @@ func empty_tank() -> int:
 # ------------------------------------------------------------------ colliders
 
 ## One body for the walls, the gate and every piece's boxes (HomeRanch.all_solids),
-## in the ranch's frame. Built with the look off too.
+## in the ranch's frame, and the house's furniture while it is yours (whole
+## pieces: HomeRanch.home_inside_solids). Built with the look off too.
 func _build_solids() -> void:
 	body = StaticBody3D.new()
 	body.name = "RanchSolids"
@@ -376,6 +376,14 @@ func _build_solids() -> void:
 		cs.shape = sh
 		cs.position = (b.center as Vector3) + Vector3(0, (b.size as Vector3).y * 0.5, 0)
 		body.add_child(cs)
+	if lived:
+		for b in HomeRanch.home_inside_solids(lay):
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = b.size
+			cs.shape = sh
+			cs.transform = Transform3D(b.basis, (b.center as Vector3) + Vector3(0, (b.size as Vector3).y * 0.5, 0))
+			body.add_child(cs)
 	for p in HomeRanch.pieces_of(lay, "camp"):         # the crates round the fire, to sit on
 		var xf := HomeRanch.piece_xf(p)
 		for i in 4:
@@ -443,13 +451,11 @@ func _dress() -> void:
 		var s := HomeRanch.size_of(k)
 		match str(kc.get("look", "")):
 			"home":
-				RanchHouse.dress(kit, mats, xf, s, kc, wall, cap, lived)
-				homes.append([xf, s, kc])
-				if not lived:
-					kit._xf = xf
-					kit.door(TownBuildings.on_wall(s.x * 0.5 + 0.02, 0, 0), OutpostRoom.door_width({ "room": kc.get("room", {}) }) / 1.5, false, true)
-				elif demo.use_look:
-					_make_door(kit, xf, s, kc)
+				var style := RanchHouse.style_of(p)
+				RanchHouse.dress(kit, mats, xf, s, kc, style, lived)     # the wreck's doorway boarded or locked
+				homes.append([xf, s, kc, style])
+				if lived and demo.use_look:
+					_make_door(kit, mats, xf, s, kc, style)
 			"garage":
 				_garage(kit, mats, xf, s, wall, cap)
 			"pad":
@@ -520,7 +526,7 @@ func _dress() -> void:
 		var inside := Node3D.new()
 		inside.name = "HomeInside"
 		look_root.add_child(inside)
-		RanchHouse.dress_inside(kit, mats, h[0], h[1], h[2], wall, lived)
+		RanchHouse.dress_inside(kit, mats, h[0], h[1], h[2], h[3], lived)
 		kit.flush_merged(inside, Transform3D.IDENTITY)
 		for n in inside.find_children("*", "GeometryInstance3D", true, false):
 			var gi := n as GeometryInstance3D
@@ -530,10 +536,11 @@ func _dress() -> void:
 	ranches._draw_range(look_root)
 
 
-## The house's own door while it is yours: a panel that slides along the inside
-## of its front wall as you come (_tick_door). Drawn only, no collider.
-func _make_door(kit, xf: Transform3D, s: Vector3, kc: Dictionary) -> void:
-	var b := { "room": kc.get("room", {}), "size": [s.x, s.y, s.z] }
+## The house's own door while it is yours: a panel in the style's finish (planks,
+## or the station's panel) that slides along the inside of its front wall as you
+## come (_tick_door). Drawn only, no collider.
+func _make_door(kit, mats: LookMaterials, xf: Transform3D, s: Vector3, kc: Dictionary, style: String) -> void:
+	var b := RanchHouse.room_b("home", s, kc)
 	var w := OutpostRoom.wall(b)
 	var dw := OutpostRoom.door_width(b)
 	var dh := OutpostRoom.door_height(b)
@@ -542,8 +549,8 @@ func _make_door(kit, xf: Transform3D, s: Vector3, kc: Dictionary) -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.08, dh, dw)
 	door.mesh = bm
-	door.material_override = kit.panel
-	_door_shut = xf * Transform3D(Basis.IDENTITY, Vector3(s.x * 0.5 - w - 0.06, dh * 0.5, 0))
+	door.material_override = RanchHouse.door_mat(kit, mats, style)
+	_door_shut = xf * Transform3D(Basis.IDENTITY, Vector3(RanchHouse.door_x(s, kc) - w - 0.1, dh * 0.5, 0))   # clear of the lining
 	door.transform = _door_shut
 	look_root.add_child(door)
 

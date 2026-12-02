@@ -1,0 +1,233 @@
+{
+  "note": "The ranch home's three styles (src/systems/world/ranch_house.gd for the room, its colliders and its inside; src/systems/world/ranch_house_looks.gd for each style's outside). Which styles there are, their labels and the porch's depth are gameplay (content/core/locations/ranch_home.json palette 'home'); this is how each looks. 'windows': [metres in from the door's inside face, side] for each window down the house's long walls, side +1 the kitchen's wall (StudioHome's +z), chosen clear of the furniture inside. Per style: 'roof' (rise: metres from the wall tops to the ridge; overhang: how far it reaches past the walls; flat: a flat slab, slab its thickness), 'colors' (the outside's colours by name; 'stone' is the rock shader's three colours [light, mid, dark]; 'core' and 'mark' are the refinery's quantonium glow and teal band (content/look/refinery.json)), 'floors' (a station room finish and colour per room: lounge, kitchen, bedroom), 'lining' and 'ceiling' (the inside walls and ceiling), 'furniture' (what the studio's 'trim', 'wall' and 'hull' finishes become) and 'fabrics' (the couch, rug and shelf cloth; StudioHome picks [0] and [3]). A finish is [kind, colour]: kind 'wood' (the stalls' planks), 'plaster' (the town's plaster) or a station room finish (veneer, tile, plate, carpet, rubber, wall, trim, hull, woodfloor...). 'aged' is how a house nobody lives in is weathered: its colours lerped this far toward 'grey' and darkened by 'dark'.",
+  "windows": [
+    [
+      1.3,
+      1
+    ],
+    [
+      9.7,
+      1
+    ],
+    [
+      3.2,
+      -1
+    ],
+    [
+      10.0,
+      -1
+    ]
+  ],
+  "aged": {
+    "grey": "#6e6a64",
+    "lerp": 0.4,
+    "dark": 0.25
+  },
+  "bungalow": {
+    "roof": {
+      "rise": 1.9,
+      "overhang": 0.45
+    },
+    "colors": {
+      "plank": "#9a6c44",
+      "plank_dark": "#7e5636",
+      "trim": "#4a3220",
+      "deck": "#7d5c3e",
+      "door": "#5b3a24",
+      "shutter": "#6a4a30",
+      "steel": "#5d6168",
+      "steel_dark": "#3a3d42",
+      "black": "#141416",
+      "roof": "#6a6460",
+      "rib": "#4e4a48",
+      "drum": "#7a3a2a",
+      "mark": "#2f8a7c",
+      "core": "#ffb347",
+      "flowers": [
+        "#c8432e",
+        "#e0b040",
+        "#e8e0d0"
+      ],
+      "foliage": "#4f7a3c",
+      "glass_dark": "#1c2024",
+      "glass_in": "#a9c4d4"
+    },
+    "floors": {
+      "lounge": [
+        "woodfloor",
+        "#8a6440"
+      ],
+      "kitchen": [
+        "woodfloor",
+        "#7a5638"
+      ],
+      "bedroom": [
+        "woodfloor",
+        "#8a6440"
+      ]
+    },
+    "lining": [
+      "wood",
+      "#9c6e46"
+    ],
+    "ceiling": [
+      "wood",
+      "#7a5638"
+    ],
+    "furniture": {
+      "trim": [
+        "wood",
+        "#4e3422"
+      ],
+      "wall": [
+        "wood",
+        "#8a6440"
+      ],
+      "hull": [
+        "hull",
+        "#ffffff"
+      ]
+    },
+    "fabrics": [
+      "#7a2e22",
+      "#c9a26a",
+      "#3e5a3a",
+      "#6a3a26",
+      "#8a5a2a",
+      "#2f4a6a"
+    ]
+  },
+  "casa": {
+    "roof": {
+      "rise": 1.2,
+      "overhang": 0.55
+    },
+    "colors": {
+      "stone": [
+        "#d6bf9c",
+        "#b89a78",
+        "#8a6e54"
+      ],
+      "stucco": "#efe3cb",
+      "terracotta": "#b4552e",
+      "terracotta_dark": "#93401f",
+      "terracotta_light": "#c96d3f",
+      "patio": "#b8643a",
+      "beam": "#4a2e1e",
+      "wood": "#5a3826",
+      "door": "#4a2a1a",
+      "iron": "#2b2522",
+      "cable": "#2b2522",
+      "pot": "#b4602e",
+      "foliage": "#4f7a3c",
+      "foliage_light": "#6a9a4a",
+      "blossom": "#c8327a",
+      "lantern": "#ffb860",
+      "glass_dark": "#1c2024",
+      "glass_in": "#b4ccd8"
+    },
+    "floors": {
+      "lounge": [
+        "tile",
+        "#b8643a"
+      ],
+      "kitchen": [
+        "tile",
+        "#a85a34"
+      ],
+      "bedroom": [
+        "tile",
+        "#b8643a"
+      ]
+    },
+    "lining": [
+      "plaster",
+      "#efe4cc"
+    ],
+    "ceiling": [
+      "plaster",
+      "#e6d8bc"
+    ],
+    "furniture": {
+      "trim": [
+        "wood",
+        "#4a2e1e"
+      ],
+      "wall": [
+        "wood",
+        "#7a5232"
+      ]
+    },
+    "fabrics": [
+      "#d8c8a8",
+      "#2f5d8a",
+      "#4f7a3c",
+      "#b4552e",
+      "#c8327a",
+      "#e0b040"
+    ]
+  },
+  "noir": {
+    "roof": {
+      "flat": true,
+      "slab": 0.35,
+      "overhang": 0.6
+    },
+    "colors": {
+      "hull": "#6a6e7a",
+      "trim": "#5a5e68",
+      "deck": "#6a6e78",
+      "hazard": "#ffffff",
+      "screen": "#ffffff",
+      "neon_a": "#ff2bd6",
+      "neon_b": "#2bd9ff",
+      "slit": "#38e1ff",
+      "amber": "#ffb04a",
+      "sign_dark": "#140a18",
+      "cable": "#16171a",
+      "glass_dark": "#0e1418",
+      "glass_in": "#1e3440",
+      "beacon": "#ff3b2f"
+    },
+    "floors": {
+      "lounge": [
+        "plate",
+        "#4a4e56"
+      ],
+      "kitchen": [
+        "rubber",
+        "#2c2e33"
+      ],
+      "bedroom": [
+        "carpet",
+        "#2a2340"
+      ]
+    },
+    "lining": [
+      "wall",
+      "#4a4e58"
+    ],
+    "ceiling": [
+      "wall",
+      "#2e3138"
+    ],
+    "furniture": {
+      "trim": [
+        "trim",
+        "#ffffff"
+      ],
+      "wall": [
+        "wall",
+        "#9a9ea8"
+      ]
+    },
+    "fabrics": [
+      "#2a2340",
+      "#ff2bd6",
+      "#2bd9ff",
+      "#3a1f2a",
+      "#1b1a1f",
+      "#38e1ff"
+    ]
+  }
+}

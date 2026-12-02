@@ -255,8 +255,10 @@ each PR checked and measured, are in the archive under "The per-PR log".
 Checked by bots, headless runs and stills only; the numbers are first guesses.
 
 - **The ranch (#917-#920):** checked by a headless test and rendered stills, not
-  played through by hand. The house's furniture collides only with the look on
-  (as the station's homes). The refinery's 54 s a unit is the issue's number.
+  played through by hand. The refinery's 54 s a unit is the issue's number. The
+  home's three styles (bungalow, casa, noir hab) were checked by rendered stills
+  and a headless collider check, not walked through by hand; T-52's Style button
+  was not shot.
 - **Sandstorms on LAN and the guards' storm sight:** the storm sync was checked by
   a headless script, never on two machines; the 0.45 sight cut is a first guess.
   Frame cost measured on the Mac only, not on a Windows share build.
