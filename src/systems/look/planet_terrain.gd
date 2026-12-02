@@ -210,11 +210,18 @@ static func sea_material(look: Dictionary, center: Vector3, planet_radius: float
 	# Issue #936: the waves' shape (OceanSphere reads the same block); where they
 	# are and how strong comes each tick (PlanetTerrain._tick_waves).
 	var w: Dictionary = look.get("waves", {})
-	for pair in [["height_m", "wave_m"], ["length_m", "wave_len"], ["period_s", "wave_s"], ["radius_m", "wave_radius"]]:
+	for pair in [["height_m", "wave_m"], ["length_m", "wave_len"], ["period_s", "wave_s"], ["radius_m", "wave_radius"],
+			["calm_near_m", "wave_calm_near"], ["calm_m", "wave_calm"]]:
 		if w.has(pair[0]):
 			m.set_shader_parameter(pair[1], float(w[pair[0]]))
 	if w.has("dir"):
 		m.set_shader_parameter("wave_dir", Vector2(float(w.dir[0]), float(w.dir[1])).normalized())
+	var c: Dictionary = w.get("cross", {})
+	for pair in [["share", "cross_k"], ["length_m", "cross_len"], ["period_s", "cross_s"]]:
+		if c.has(pair[0]):
+			m.set_shader_parameter(pair[1], float(c[pair[0]]))
+	if c.has("dir"):
+		m.set_shader_parameter("cross_dir", Vector2(float(c.dir[0]), float(c.dir[1])).normalized())
 	return m
 
 
@@ -949,6 +956,9 @@ func _physics_process(_dt: float) -> void:
 		set_physics_process(false)
 
 
+var _wave_pads_sent := PackedVector3Array([Vector3.INF])
+
+
 ## Issue #936: the waves follow `p` (whoever this terrain follows, world space):
 ## the sea's physics (OceanSphere) and its drawing (sea.gdshader) both move them
 ## there, as strong as the nearest pad allows; INF stills them.
@@ -963,6 +973,17 @@ func _tick_waves(p: Vector3) -> void:
 		m.set_shader_parameter("wave_focus", p if is_finite(p.x) else Vector3.ZERO)
 		m.set_shader_parameter("wave_k", os.wave_k)
 		m.set_shader_parameter("wave_t", os.sea_time())
+		# The pads the waves calm round (OceanSphere picks the nearest the focus),
+		# sent only when that list changes.
+		if os.wave_pads != _wave_pads_sent:
+			_wave_pads_sent = os.wave_pads.duplicate()
+			var pads: Array[Vector4] = []
+			for i in os.wave_pads.size():
+				var q: Vector3 = os.wave_pads[i]
+				pads.append(Vector4(q.x, q.y, q.z, os.wave_pad_reach[i]))
+			pads.resize(OceanSphere.WAVE_PADS)
+			m.set_shader_parameter("wave_pads", pads)
+			m.set_shader_parameter("wave_pad_count", os.wave_pads.size())
 
 
 ## The collider (near) is built on the main thread, `rows_per_frame` rows each
