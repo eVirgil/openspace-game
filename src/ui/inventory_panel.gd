@@ -11,7 +11,8 @@ extends HBoxContainer
 ## Each item says how many, what a vendor would pay, and CONTRABAND on what the
 ## Remnant would confiscate at the gate. Every backpack, worn, ship and speeder row
 ## starts with its silhouette (the item's, ship file's or vehicle file's "icon";
-## the pistol's is gear.json "fixed_icons"; a missing item icon is the carry case).
+## the pistol's is gear.json "fixed_icons"; a missing item icon is a tied
+## sack, and tests/test_item_icons.gut.gd keeps every item off it).
 ##
 ## Right, the quests by type: a row of buttons, one a type, each with its icon and
 ## how many are open (content/look/menu.json "quest_types"); the list under them
@@ -35,7 +36,7 @@ const AMBER := Color("#e0a050")
 const RED := Color("#ff6a55")
 const DIM := 0.55                 ## alpha of the second line under a name, done quests, the tally
 const ICON_BOX := Vector2(44, 34)  ## the most an item's silhouette takes, left of its name
-const ICON_FALLBACK := "res://assets/ui/item_icons/item.svg"   ## an item with no "icon" of its own
+const ICON_FALLBACK := "res://assets/ui/item_icons/item.svg"   ## an item with no "icon" of its own (a tied sack)
 const SHIP_FALLBACK := "res://assets/ui/vehicle_icons/interceptor.png"   ## a ship file with no "icon"
 const SPEEDER_FALLBACK := "res://assets/ui/vehicle_icons/speeder.png"    ## a vehicle file with no "icon"
 const MenuIcons := preload("res://src/ui/menu_icons.gd")

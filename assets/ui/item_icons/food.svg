@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="104" height="100" viewBox="17 9 104 100"><g fill="#fff" fill-rule="evenodd">
-<ellipse cx="54" cy="74" rx="38" ry="28" transform="rotate(-38 54 74)"/>
-<path d="M74 50 L96 26 L104 34 L82 58 Z"/>
-<circle cx="96" cy="20" r="9"/>
-<circle cx="110" cy="34" r="9"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="104" viewBox="8 8 112 104"><g fill="#fff" fill-rule="evenodd">
+<path d="M80 42 C66 30 38 34 22 54 C8 72 14 102 40 108 C66 114 90 94 94 66 C95 56 90 48 80 42 Z M28 66 Q30 94 56 100 Q34 90 28 66 Z M44 52 Q56 46 68 50 Q56 50 44 58 Z"/>
+<path d="M78 48 L98 26 L106 34 L86 56 Z"/>
+<circle cx="99" cy="18" r="9"/>
+<circle cx="113" cy="32" r="9"/>
 </g></svg>
