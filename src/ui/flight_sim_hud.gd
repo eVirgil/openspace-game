@@ -203,16 +203,17 @@ static func tick_bar(ci: CanvasItem, r: Rect2, frac: float, col: Color, vertical
 	CockpitDash.tris(ci, pts, cols)
 
 
-## Throttle and boost as upright bars, hull and shield as ticked ones beside them,
-## every one named in full with its reading, clear of the footer under them.
+## Throttle and boost as upright ticked bars (throttle orange, boost yellow), hull and
+## shield as ticked ones beside them, every one named in full with its reading, clear
+## of the footer under them and of the screen's left edge.
 func _draw_bars(vp: Vector2, font: Font, fs: int) -> void:
 	var h := 120.0
-	var base := Vector2(34.0, vp.y - 104.0)
+	var base := Vector2(48.0, vp.y - 104.0)
 	var on := bool(values.get("ability_on", false))
 	var ab := str(values.get("ability", "boost")).to_upper()
-	_vbar(base, h, _v("throttle"), "THROTTLE", "%d%%" % int(round(_v("throttle") * 100.0)), ink(0.9), false, font, fs)
+	_vbar(base, h, _v("throttle"), "THROTTLE", "%d%%" % int(round(_v("throttle") * 100.0)), VitalBars.tick_color("throttle", 1.0), font, fs)
 	_vbar(base + Vector2(92, 0), h, _v("boost"), ab, "%d%%" % int(round(_v("boost") * 100.0)),
-		meter_color("boost", 1.0), true, font, fs, on)
+		meter_color("boost", 1.0), font, fs, on)
 	var hx := base + Vector2(190, -h)
 	var hull_max := maxf(1.0, _v("hull_max", 1.0))
 	var hf := _v("hull") / hull_max
@@ -223,18 +224,13 @@ func _draw_bars(vp: Vector2, font: Font, fs: int) -> void:
 		_hbar(hx + Vector2(0, fs + 30), 220.0, sf, "SHIELD", str(int(_v("shield"))), meter_color("shield", sf), font, fs)
 
 
-## An upright bar with its name and reading under it. `ticked` draws it as ticks
-## (boost); `lit` brightens the name while the ability runs.
+## An upright bar of 16 ticks with its name and reading under it; `lit` brightens
+## the name while the ability runs.
 func _vbar(bottom_left: Vector2, h: float, frac: float, label: String, reading: String, fill: Color,
-		ticked: bool, font: Font, fs: int, lit: bool = false) -> void:
+		font: Font, fs: int, lit: bool = false) -> void:
 	var r := Rect2(bottom_left + Vector2(0, -h), Vector2(16, h))
 	draw_rect(r, Color(0, 0, 0, 0.45))
-	if ticked:
-		tick_bar(self, r, frac, fill, true, 16)
-	else:
-		var f := h * clampf(frac, 0.0, 1.0)
-		draw_rect(Rect2(bottom_left + Vector2(0, -f), Vector2(16, f)), fill)
-		draw_rect(r, ink(0.6), false, 1.0)
+	tick_bar(self, r, frac, fill, true, 16)
 	var mid := bottom_left.x + 8.0
 	draw_string(font, Vector2(mid - 40.0, bottom_left.y + fs), label, HORIZONTAL_ALIGNMENT_CENTER, 80, fs - 4,
 		ink(1.0) if lit else ink(0.8))
