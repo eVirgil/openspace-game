@@ -1589,6 +1589,20 @@ static func by_player(shooter, player: Node) -> bool:
 	return shooter == player or (shooter is DroidUnit and (shooter as DroidUnit).faction == "" and (shooter as DroidUnit).uid >= 0)
 
 
+## by_player, and the guns of the speeder you ride or the ship you fly too: a
+## droid they bring down is yours, as one you shoot on foot.
+func _yours(shooter) -> bool:
+	if by_player(shooter, player):
+		return true
+	if shooter == null or not is_instance_valid(shooter) or player == null or not is_instance_valid(player):
+		return false
+	var v = player.get("vehicle")
+	if v != null and is_instance_valid(v) and v.has_method("hull_body") and shooter == v.hull_body():
+		return true
+	var pl = demo.get("pilot") if demo != null else null
+	return pl != null and is_instance_valid(pl) and player.get("piloting") == true and shooter == pl.get("hull")
+
+
 ## The nearest of `cands` (enemies()) within `reach` with nothing in the way.
 ## Issue #538: only the AIM_RAYS nearest are ray-checked, nearest first (it was
 ## every candidate in reach, unsorted, every tick).
@@ -2224,11 +2238,14 @@ func on_unit_hit(u: DroidUnit, amount: float, shooter: Node, sweep := Vector3.ZE
 		return
 	u.provoked = true
 	u.hp -= amount
+	# Only your hits (yours, your droids', your sword's) are your doing: someone
+	# else's stray fire or a blast you did not set off costs you nothing.
+	var mine := _yours(shooter)
 	var g = _garrison(u)
-	if g != null and not g.alarm.active():
+	if g != null and not g.alarm.active() and (mine or NpcBody.is_guest(shooter)):
 		g._raise("droid_shot")
 	var folk = _folk(u) if u.faction == "locals" else null
-	if folk != null and by_player(shooter, player):
+	if folk != null and mine:
 		folk._attacked = true          # issue #187: shooting the locals' droid is shooting the locals
 	if u.hp <= 0.0:
 		_fall(u, sweep)
@@ -2241,6 +2258,8 @@ func on_unit_hit(u: DroidUnit, amount: float, shooter: Node, sweep := Vector3.ZE
 			u.respawn_left = -1.0          # issue #193: the cruiser's crew never come back
 		if is_zombie(u):
 			return                         # the wrecks' fried crews belong to nobody now
+		if not mine:
+			return                         # not your kill: not your standing
 		if u.faction == "locals":
 			WorldState.change_standing(u.faction, int(cfg.get("remnant", {}).get("kill_standing", -6)), "A locals' droid was destroyed.")
 		else:
@@ -2676,4 +2695,4 @@ class DroidUnit extends StaticBody3D:
 	## The player's energy sword calls this instead: a killing cut bats it along `sweep`.
 	func apply_blade_hit(amount: float, sweep: Vector3) -> void:
 		if ctl != null:
-			ctl.on_unit_hit(self, amount, null, sweep)
+			ctl.on_unit_hit(self, amount, ctl.player, sweep)   # only the player swings it

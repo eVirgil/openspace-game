@@ -74,6 +74,7 @@ var cfg: Dictionary = {}            ## core weapon data by id
 var enabled := true                 ## false while talking at the bar
 var in_range_zone: Callable = Callable()   ## (pos) -> bool: on the sanctioned range?
 var off_record_zone: Callable = Callable() ## (pos) -> bool: nobody counts shots here (at the party barge)
+var street_zone: Callable = Callable()     ## (pos) -> bool: in a town, where a shot costs standing (unset: everywhere)
 
 var grenade_cfg: Dictionary = {}    ## issue #372: content/core/weapons/grenade.json
 var seeker := SeekerAim.new()       ## the seeker launcher's lock, aimed in
@@ -679,10 +680,15 @@ func _shoot(id: String) -> void:
 	avatar.fire_kick()
 	var in_range: bool = in_range_zone.is_valid() and bool(in_range_zone.call(player.global_position))
 	if not (off_record_zone.is_valid() and bool(off_record_zone.call(player.global_position))):
-		WorldState.on_player_fired(in_range)
+		WorldState.on_player_fired(in_range, in_street(player.global_position))
 	# Guards hear it (NoiseEvents). On the range it is "shot_range", which a brain can shrug off.
 	NoiseEvents.emit(avatar.global_position, float(c.get("noise_radius", 45.0)), "shot_range" if in_range else "shot")
 	fired.emit(id)
+
+
+## In a town, where people hear a shot (street_zone; unset, everywhere counts).
+func in_street(p: Vector3) -> bool:
+	return not street_zone.is_valid() or bool(street_zone.call(p))
 
 
 ## How many seekers the launcher can fire: the grenades you carry (its "item").
@@ -742,7 +748,7 @@ func fire_seeker() -> Node:
 	avatar.fire_kick()
 	var in_range: bool = in_range_zone.is_valid() and bool(in_range_zone.call(player.global_position))
 	if not (off_record_zone.is_valid() and bool(off_record_zone.call(player.global_position))):
-		WorldState.on_player_fired(in_range)
+		WorldState.on_player_fired(in_range, in_street(player.global_position))
 	NoiseEvents.emit(avatar.global_position, float(c.get("noise_radius", 90.0)), "shot_range" if in_range else "shot")
 	fired.emit(LAUNCHER)
 	return b

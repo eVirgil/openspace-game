@@ -2,6 +2,22 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## Locals standing stops ticking down out in the field (2026-12-02)
+
+- **A shot only costs standing in a town.** Every blaster or launcher shot,
+  anywhere, counted as "a blaster fired in the street": -1 locals and -3
+  Remnant, at most once every 45 s. Fighting at an outpost, out in the desert or
+  on the sea took a point off the locals about once a minute, and with the
+  Remnant already at -100 only the locals' number moved, so it looked random.
+  Now it counts only in the planet's own town (its streets, 25 m past them) or
+  one of its hill towns and villages, on every planet. The training range and
+  the party barge still never count.
+- **A droid you did not destroy is not your standing.** A locals' or Remnant
+  droid taken down by someone else's fire cost you 6 standing with its side;
+  now only your shots, your droids' and your sword count. Someone else shooting
+  a Remnant droid no longer sounds the garrison's alarm against you either.
+- Numbers: `street_shots` in `content/core/story/main.json`.
+
 ## New version is 1.7.8 (2026-12-02)
 
 - Share builds are now **OpenSpace V1.7.8**. Everything below, down to "New

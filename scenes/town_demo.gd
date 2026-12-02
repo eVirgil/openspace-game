@@ -1948,6 +1948,7 @@ func _world_from_scene() -> void:
 
 func _attach_body(with_range: bool = true) -> void:
 	player_kit = PlayerKit.attach(_player, _rig, self, _flat_mats())
+	player_kit.weapons.street_zone = in_street
 	if not with_range:
 		return                       # issue #45: the practice range is the port's
 	training_range = TrainingRange.new()
@@ -1956,6 +1957,18 @@ func _attach_body(with_range: bool = true) -> void:
 	training_range.player = _player
 	training_range.blade_out = func(): return player_kit.weapons.holder.current == "energy_blade" and player_kit.weapons.blade_extent > 0.5
 	player_kit.weapons.in_range_zone = training_range.contains
+
+
+## In a town, where people hear a shot and it costs standing: this planet's own
+## town or one of its settlements (content/core/story/main.json "street_shots").
+## Out in the desert, at an outpost, on the sea or in space it costs nothing.
+func in_street(p: Vector3) -> bool:
+	var c: Dictionary = Story.data().get("street_shots", {})
+	var m := float(c.get("margin_m", 25.0))
+	var up := float(c.get("up_m", 30.0))
+	if TownNav.in_street(town, p, m, up):
+		return true
+	return settlements != null and is_instance_valid(settlements) and settlements.in_street(p, m, up)
 
 
 ## `scripted` = CI providers (no network); `save_path` "" = do not persist, null =

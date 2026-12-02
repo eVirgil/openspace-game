@@ -532,6 +532,21 @@ func _physics_process(_dt: float) -> void:
 	people = people.filter(func(g): return is_instance_valid(g))
 
 
+## Is `p` in one of the settlements built so far (its laid-out bounds grown by
+## `margin`, within `up` of its streets)? Where a shot costs standing.
+func in_street(p: Vector3, margin: float, up: float) -> bool:
+	for s in places:
+		var b: Dictionary = (s.lay as Dictionary).get("bounds", {})
+		if b.is_empty():
+			continue
+		var q: Vector3 = (s.xf as Transform3D).affine_inverse() * p
+		if q.x >= float(b.min[0]) - margin and q.x <= float(b.max[0]) + margin \
+				and q.z >= float(b.min[1]) - margin and q.z <= float(b.max[1]) + margin \
+				and absf(q.y) <= up:
+			return true
+	return false
+
+
 func place_by_id(id: String) -> Dictionary:
 	for s in places:
 		if str(s.id) == id:
