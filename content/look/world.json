@@ -43,7 +43,7 @@
     "puffs": { "amount": 60, "lifetime": 5.0, "box": 70.0, "height": 6.0, "width": 9.0, "length": 6.0, "speed_min": 2.0, "speed_max": 4.5, "spread": 25.0, "alpha": 0.06, "color": "#d9b98c" }
   },
   "storm": {
-    "note": "Issue #175: planet-wide sandstorms (src/systems/look/sandstorm.gd). Only on the planet types in on_types; a type can change any of this in types.json (types.<type>.storm), and \"enabled\": false there turns storms off. Timing in game seconds: build_s (the wind picks up, the sky dims), full_s (full strength), fade_s (back to clear); the first storm comes first_s after you land (a random pick between the two numbers), then one every every_s. altitude_full_m / altitude_gone_m: the storm is a ground thing, full up to the first height, gone by the second (the dust's weather tier goes at 500 m). indoors: how much of it is left under a roof, and shelter_s how long that takes to settle. look: what the sky and light lean to at full strength (multipliers are times the time of day's own value; colours are mixed toward; fog_density and fog_sky_affect are reached; ref_sun_energy: the sun's energy the colours are for, a darker time of day dims them to match). dust: the extra layers DustWind adds while a storm blows (same keys as the dust block; amount at full strength), gust: how far the gusts are held up (1 = always blowing). sand: drift_boost, how much brighter and wider the sand shader's blowing sheets get on the ground.",
+    "note": "Issue #175: planet-wide sandstorms (src/systems/look/sandstorm.gd). Only on the planet types in on_types; a type can change any of this in types.json (types.<type>.storm), and \"enabled\": false there turns storms off. Timing in game seconds: build_s (the wind picks up, the sky dims), full_s (full strength), fade_s (back to clear); the first storm comes first_s after you land (a random pick between the two numbers), then one every every_s. altitude_full_m / altitude_gone_m: the storm is a ground thing, full up to the first height, gone by the second (the dust's weather tier goes at 500 m). indoors: how much of it is left under a roof, and shelter_s how long that takes to settle. look: what the sky and light lean to at full strength (multipliers are times the time of day's own value; colours are mixed toward; fog_density and fog_sky_affect are reached; ref_sun_energy: the sun's energy the colours are for, a darker time of day dims them to match; planet_visibility: how much of the ringed giant still shows through the dust, times its daylight value, since its shaders are unfogged and the fog never reaches it). dust: the extra layers DustWind adds while a storm blows (same keys as the dust block; amount at full strength), gust: how far the gusts are held up (1 = always blowing). sand: drift_boost, how much brighter and wider the sand shader's blowing sheets get on the ground.",
     "on_types": ["sand", "red_desert"],
     "build_s": 50.0, "full_s": 60.0, "fade_s": 40.0,
     "first_s": [300.0, 720.0], "every_s": [900.0, 1800.0],
@@ -55,7 +55,8 @@
       "fog_density": 0.016, "fog_color": "#b08352", "fog_sky_affect": 1.0, "fog_sun_scatter": 0.02, "fog_aerial": 0.0,
       "volumetric_density": 2.0, "volumetric_albedo": "#c89a68",
       "exposure": 0.95, "saturation": 0.9,
-      "ref_sun_energy": 2.9
+      "ref_sun_energy": 2.9,
+      "planet_visibility": 0.08
     },
     "dust": {
       "gust": 0.85,
