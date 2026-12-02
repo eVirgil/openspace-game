@@ -138,7 +138,10 @@ func distance_to(id: String) -> float:
 
 
 ## The real ringed giant fades into the daylight sky the way its painting did
-## (LookEnvironment.planet_visibility, which AltitudeSky raises in space).
+## (LookEnvironment.planet_visibility, which AltitudeSky raises in space). Its
+## shaders are unfogged, so a sandstorm's fog never reaches it: the storm fades it
+## here instead, to a faint ghost (storm look planet_visibility) in the dust's colour.
+## The other balls are fogged, so the storm already hides them.
 func _process(_dt: float) -> void:
 	if traveling == "":
 		_build_step()
@@ -147,8 +150,13 @@ func _process(_dt: float) -> void:
 		return
 	var haze: Color = (_look.sky_mat.get_shader_parameter("horizon_color") as Color).lerp(
 		_look.sky_mat.get_shader_parameter("zenith_color") as Color, 0.5)
+	var vis: float = _look.planet_visibility
+	var k: float = _look.storm
+	if k > 0.0 and _look.env != null:
+		vis *= lerpf(1.0, float(_look.storm_look.get("planet_visibility", 0.0)), k)
+		haze = haze.lerp(_look.env.fog_light_color, k)
 	for m in _gas_mats:
-		m.set_shader_parameter("visibility", _look.planet_visibility)
+		m.set_shader_parameter("visibility", vis)
 		m.set_shader_parameter("haze", haze)
 
 
