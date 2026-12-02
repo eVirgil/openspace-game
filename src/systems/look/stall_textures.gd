@@ -62,6 +62,193 @@ static func painted(color: Color, roughness: float = 0.6, metallic: float = 0.4)
 	return m
 
 
+# ------------------------------------------------------------------ the wares' finishes
+
+## The wares on the counters (pots, baskets, bolts, cans, fruit) wear these: small
+## tiles drawn once a run, grey around white and tinted like the rest, in the same
+## two shader kinds as the planks (albedo + normal, triplanar) and the canvas
+## (backlit, two-sided, triplanar), so no new shader compiles. Each tile is sized
+## to its ware and offset so its motif lands on a centred mesh's middle (a pot's
+## belly, a strip's centre line).
+const WARE_SIZE := 64
+const GLAZE_TILE := 0.26       ## m: a band of zigzag between two painted stripes, round a pot's belly
+const WEAVE_TILE := 0.2        ## m: eight strands, a basket's
+const SACK_TILE := 0.12        ## the same weave, burlap-fine
+const RUG_TILE := 0.36         ## m: a row of diamonds between stripes
+const TIN_TILE := 0.3          ## m: rolled ribs every 3.75 cm and a seam
+const MOTTLE_TILE := 0.16      ## m: blotches and pores
+
+
+## Painted pottery: a zigzag band round the belly between two dark stripes, a thin
+## line lower down, fine throwing rings and speckle in the clay.
+static func glaze(color: Color, roughness: float = 0.7) -> StandardMaterial3D:
+	return _ware("glaze", color, roughness, 0.0, GLAZE_TILE)
+
+
+## Over-under weave, for baskets (`tile` WEAVE_TILE), sacks (SACK_TILE) and rope.
+static func weave(color: Color, tile: float = WEAVE_TILE, roughness: float = 0.95) -> StandardMaterial3D:
+	return _ware("weave", color, roughness, 0.0, tile)
+
+
+## Rolled tin: ribs round a can or drum, a soldered seam, scuffs and grime.
+static func tin(color: Color, roughness: float = 0.45, metallic: float = 0.55) -> StandardMaterial3D:
+	return _ware("tin", color, roughness, metallic, TIN_TILE)
+
+
+## Natural skin: fruit, bread crust, a heap of spice.
+static func mottle(color: Color, roughness: float = 0.7) -> StandardMaterial3D:
+	return _ware("mottle", color, roughness, 0.0, MOTTLE_TILE)
+
+
+## A woven rug or dyed cloth: a row of diamonds between dark stripes, a fine weave.
+## The canvas's kind (backlit, two-sided), for bolts, folded cloth and the strip
+## along a back panel.
+static func rug(color: Color) -> StandardMaterial3D:
+	var key := "rug_" + color.to_html()
+	if _mats.has(key):
+		return _mats[key]
+	var m := _triplanar(color, _ware_tex("rug")[0], null, 1.0 / RUG_TILE)
+	m.uv1_offset = Vector3(0.5, 0.5, 0.5)
+	m.roughness = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.backlight_enabled = true
+	m.backlight = color.lightened(0.2)
+	_mats[key] = m
+	return m
+
+
+static func _ware(kind: String, color: Color, roughness: float, metallic: float, tile: float) -> StandardMaterial3D:
+	var key := "%s_%s_%s_%s_%s" % [kind, color.to_html(), roughness, metallic, tile]
+	if _mats.has(key):
+		return _mats[key]
+	var t: Array = _ware_tex(kind)
+	var m := _triplanar(color, t[0], t[1], 1.0 / tile)
+	m.uv1_offset = Vector3(0.5, 0.5, 0.5)
+	m.roughness = roughness
+	m.metallic = metallic
+	_mats[key] = m
+	return m
+
+
+## [albedo, normal or null] for a ware's finish, drawn once a run.
+static func _ware_tex(kind: String) -> Array:
+	if _tex.has(kind):
+		return _tex[kind]
+	var n := WARE_SIZE
+	var noise := _noise_img(60 + kind.length(), 0.12, 3, n).get_data()
+	var fine := _noise_img(70 + kind.length(), 0.45, 1, n).get_data()
+	var col := PackedByteArray()
+	var hgt := PackedByteArray()
+	col.resize(n * n * 3)
+	hgt.resize(n * n * 3)
+	for y in n:
+		for x in n:
+			var i := (y * n + x) * 3
+			var a := noise[i] / 255.0
+			var f := fine[i] / 255.0
+			var vh: Vector2
+			match kind:
+				"glaze":
+					vh = _px_glaze(x, y, a, f)
+				"weave":
+					vh = _px_weave(x, y, a, f)
+				"tin":
+					vh = _px_tin(x, y, a, f)
+				"rug":
+					vh = _px_rug(x, y, a, f)
+				_:
+					vh = _px_mottle(x, y, a, f)
+			var v := int(clampf(vh.x, 0.0, 1.0) * 255.0)
+			var h := int(clampf(vh.y, 0.0, 1.0) * 255.0)
+			col[i] = v
+			col[i + 1] = v
+			col[i + 2] = int(v * (0.95 if kind == "weave" else 0.98))
+			hgt[i] = h
+			hgt[i + 1] = h
+			hgt[i + 2] = h
+	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGB8, col)
+	var normal: Texture2D = null
+	if kind != "rug":
+		normal = _normal_from(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, hgt), 2.0)
+	_tex[kind] = [_tex_from(img), normal]
+	return _tex[kind]
+
+
+## Each finish's pixel: (shade, height). Rows run up the ware; the tile's middle
+## row (32) is where a centred mesh's middle lands.
+static func _px_glaze(x: int, y: int, a: float, f: float) -> Vector2:
+	var v := 0.86 + (a - 0.5) * 0.1 + (f - 0.5) * 0.06
+	var h := 0.5 + sin(y * TAU / 5.0) * 0.12              # throwing rings
+	var tri := absf(float(x % 16) - 8.0)                  # 0..8, a zigzag across the band
+	var dy := y - 32
+	if absi(dy) <= 9:
+		v = 0.98 + (f - 0.5) * 0.04                       # the lighter slip band
+		if absf(dy - (tri - 4.0)) < 1.4:
+			v = 0.36                                      # the zigzag line
+		elif dy > tri - 4.0:
+			v = 0.62                                      # filled teeth below it
+	if absi(dy) == 11 or absi(dy) == 12:
+		v = 0.38                                          # the stripes either side
+	if dy == -22:
+		v = 0.5                                           # a thin line low down
+	if f > 0.8:
+		v *= 0.85                                         # speckle in the clay
+	return Vector2(v, h)
+
+
+static func _px_weave(x: int, y: int, a: float, f: float) -> Vector2:
+	var cell := 8
+	var cx := x / cell
+	var cy := y / cell
+	var across := float(y % cell) if (cx + cy) % 2 == 0 else float(x % cell)
+	var along := float(x % cell) if (cx + cy) % 2 == 0 else float(y % cell)
+	var round_ := sin((across + 0.5) / cell * PI)         # the strand's round face
+	var v := (0.55 + round_ * 0.4) * (0.92 + (a - 0.5) * 0.2) * (0.96 + (f - 0.5) * 0.1)
+	v *= 0.9 + 0.1 * sin(along / cell * PI)               # it dips under its neighbours at each end
+	return Vector2(v, round_)
+
+
+static func _px_tin(x: int, y: int, a: float, f: float) -> Vector2:
+	var rib := sin(y * TAU / 8.0)
+	var v := 0.82 + rib * 0.08 + (f - 0.5) * 0.06
+	var h := 0.5 + rib * 0.4
+	if x < 2:
+		v *= 0.6                                          # the soldered seam
+		h = 0.8
+	if a > 0.62:
+		v *= 1.0 - (a - 0.62) * 1.4                       # grime and rust
+	if f > 0.86:
+		v = 1.0                                           # bright scuffs
+	return Vector2(v, h)
+
+
+static func _px_mottle(_x: int, _y: int, a: float, f: float) -> Vector2:
+	var v := 0.8 + (a - 0.5) * 0.35
+	if f > 0.78:
+		v *= 0.82                                         # pores and seeds
+	elif f < 0.2:
+		v *= 1.08                                         # a sheen
+	return Vector2(v, 0.5 + (a - 0.5) * 0.6 - (0.3 if f > 0.78 else 0.0))
+
+
+static func _px_rug(x: int, y: int, a: float, f: float) -> Vector2:
+	var v := 0.8 * (0.97 if (x + y) % 2 == 0 else 1.02) * (0.97 + (f - 0.5) * 0.06)
+	var dy := y - 32
+	var d := absf(float(x % 16) - 8.0) + absf(float(dy))   # a diamond every 16 px along the row
+	if absi(dy) <= 8:
+		if d < 5.0:
+			v = 1.0                                       # the diamond
+		elif d < 6.5:
+			v = 0.4                                       # its outline
+	if absi(dy) >= 11 and absi(dy) <= 13:
+		v = 0.42                                          # stripes either side
+	if absi(dy) == 16:
+		v = 1.0                                           # a light thread
+	if absi(dy) >= 26:
+		v = 0.55 + (a - 0.5) * 0.1                        # the darker ground between rows
+	return Vector2(v * (0.97 + (a - 0.5) * 0.06), 0.5)
+
+
 # ------------------------------------------------------------------ textures
 
 static func _triplanar(color: Color, albedo: Texture2D, normal: Texture2D, scale: float) -> StandardMaterial3D:
@@ -79,14 +266,14 @@ static func _triplanar(color: Color, albedo: Texture2D, normal: Texture2D, scale
 
 
 ## Seamless fbm noise as an image (red channel 0..1).
-static func _noise_img(seed_value: int, freq: float, octaves: int = 4) -> Image:
+static func _noise_img(seed_value: int, freq: float, octaves: int = 4, size: int = SIZE) -> Image:
 	var n := FastNoiseLite.new()
 	n.seed = seed_value
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.fractal_type = FastNoiseLite.FRACTAL_FBM
 	n.fractal_octaves = octaves
 	n.frequency = freq
-	var img := n.get_seamless_image(SIZE, SIZE)
+	var img := n.get_seamless_image(size, size)
 	img.convert(Image.FORMAT_RGB8)
 	return img
 

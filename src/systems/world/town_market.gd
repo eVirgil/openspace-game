@@ -16,8 +16,12 @@ extends RefCounted
 ## from TownDecor: the stall nearest the vendor's marker) shows that trade instead:
 ## "food", "gear", "contraband" or "droids", with the trader's real items (ItemKit
 ## looks, content/look/items.json "stalls") along the customer's edge.
+##
+## The wares themselves are StallGoods' shared pieces (painted pots, woven baskets,
+## patterned bolts, ribbed tins, burlap sacks), so they wear a pattern, not a flat colour.
 
 const TownBuildings := preload("res://src/systems/world/town_buildings.gd")
+const Goods := preload("res://src/systems/world/stall_goods.gd")
 const CANOPIES := ["slant", "peak", "parasol"]
 const WARES := ["pottery", "produce", "fabric", "tech", "water", "spice"]
 ## Issue #542: the colours are content/look/dressing.json "market", read as the
@@ -286,24 +290,16 @@ func _wares_pottery(_lx: float, lz: float, h: float) -> void:
 	for p in _row(6, lz, 0.05, h):
 		var r := _rng.randf_range(0.11, 0.2)
 		var tall := r * _rng.randf_range(1.8, 2.8)
-		var c: Color = terracotta[_rng.randi() % terracotta.size()]
-		var m := mats.flat(c, 0.75)
-		kit.part(kit.ball(r, tall, false, 12), m, p + Vector3(0, tall * 0.5, 0))
-		kit.part(kit.cyl(r * 0.45, r * 0.5, 0.08, 10), m, p + Vector3(0, tall + 0.02, 0))
+		Goods.pot(kit, p, r, tall, terracotta[_rng.randi() % terracotta.size()])
 	for p in _row(4, lz, -0.3, h):
-		kit.part(kit.cyl(0.12, 0.08, 0.1, 10), mats.flat(terracotta[_rng.randi() % 3], 0.75), p + Vector3(0, 0.05, 0))
+		Goods.bowl(kit, p, terracotta[_rng.randi() % 3])
 
 
 func _wares_produce(_lx: float, lz: float, h: float) -> void:
-	var basket := mats.flat(Dressing.c("market", "basket", "#9a7a4a"), 0.95)
 	for p in _row(3, lz, 0.0, h):
-		kit.part(kit.cyl(0.32, 0.26, 0.14, 14), basket, p + Vector3(0, 0.07, 0))
-		var m := mats.flat(fruit[_rng.randi() % fruit.size()], 0.6)
-		var r := _rng.randf_range(0.06, 0.09)
-		for k in 7:
-			var a := TAU * k / 7.0
-			var off := Vector3(cos(a), 0, sin(a)) * (0.0 if k == 0 else 0.17)
-			kit.part(kit.ball(r, r * 2.0, false, 8), m, p + off + Vector3(0, 0.15 + (0.04 if k == 0 else 0.0), 0))
+		Goods.basket(kit, p, 0.32)
+		var c: Color = fruit[_rng.randi() % fruit.size()]
+		Goods.heap(kit, p + Vector3(0, 0.15, 0), c, _rng.randf_range(0.06, 0.09))
 
 
 func _wares_fabric(_lx: float, lz: float, h: float) -> void:
@@ -311,10 +307,10 @@ func _wares_fabric(_lx: float, lz: float, h: float) -> void:
 	for k in n:
 		var z := (float(k) / (n - 1) - 0.5) * (lz - 0.6)
 		var c: Color = cloths[(k + _rng.randi()) % cloths.size()]
-		kit.part(kit.cyl(0.11, 0.11, 0.75, 10), mats.cloth(c), Vector3(0, h + 0.11, z), kit.AXIS_X)
+		Goods.bolt(kit, Vector3(0, h + 0.11, z), 0.11, 0.75, c)
 		if k < n - 1:
 			var c2: Color = cloths[(k + 3) % cloths.size()]
-			kit.part(kit.cyl(0.1, 0.1, 0.7, 10), mats.cloth(c2.lightened(0.1)), Vector3(0, h + 0.3, z + (lz - 0.6) / (n - 1) * 0.5), kit.AXIS_X)
+			Goods.bolt(kit, Vector3(0, h + 0.3, z + (lz - 0.6) / (n - 1) * 0.5), 0.1, 0.7, c2.lightened(0.1))
 
 
 func _wares_tech(_lx: float, lz: float, h: float) -> void:
@@ -329,20 +325,17 @@ func _wares_tech(_lx: float, lz: float, h: float) -> void:
 
 
 func _wares_water(_lx: float, lz: float, h: float) -> void:
-	var can := mats.flat(Dressing.c("market", "water_can", "#5b6f78"), 0.4, 0.6)
+	var can := Dressing.c("market", "water_can", "#5b6f78")
 	for row in [-0.15, 0.2]:
 		for p in _row(6, lz - 0.9, row, h):
-			kit.part(kit.cyl(0.09, 0.1, 0.38, 10), can, p + Vector3(0, 0.19, -0.45))
-	kit.part(kit.cyl(0.3, 0.32, 0.55, 14), mats.flat(Dressing.c("market", "water_drum", "#3f5a63"), 0.45, 0.5), Vector3(0, h + 0.275, lz * 0.5 - 0.4))
+			Goods.can(kit, p + Vector3(0, 0, -0.45), can)
+	Goods.drum(kit, Vector3(0, h, lz * 0.5 - 0.4), Dressing.c("market", "water_drum", "#3f5a63"))
 	kit.part(kit.box(0.2, 0.05, 0.05), kit.metal, Vector3(0.38, h + 0.1, lz * 0.5 - 0.4))
 
 
 func _wares_spice(_lx: float, lz: float, h: float) -> void:
-	var sack := mats.cloth(LookMaterials.CLOTH_SAND)
 	for p in _row(5, lz - 0.8, 0.0, h):
-		var q: Vector3 = p + Vector3(0, 0, -0.4)
-		kit.part(kit.ball(0.22, 0.34, false, 12), sack, q + Vector3(0, 0.15, 0))
-		kit.part(kit.cyl(0.16, 0.16, 0.04, 12), mats.flat(spice[_rng.randi() % spice.size()], 1.0), q + Vector3(0, 0.3, 0))
+		Goods.sack(kit, p + Vector3(0, 0, -0.4), spice[_rng.randi() % spice.size()])
 	# A brass balance at the end.
 	var brass := mats.flat(Dressing.c("market", "brass", "#b08a3a"), 0.4, 0.8)
 	var z := lz * 0.5 - 0.4
@@ -357,28 +350,20 @@ func _wares_spice(_lx: float, lz: float, h: float) -> void:
 ## The food stall: baskets of fruit at the back, stacks of flatbread and a row of
 ## clay jars toward the customer (its quartz case, what it buys, is an item).
 func _wares_food(_lx: float, lz: float, h: float) -> void:
-	var basket := mats.flat(Dressing.c("market", "basket", "#9a7a4a"), 0.95)
 	for p in _row(3, lz, -0.25, h):
-		kit.part(kit.cyl(0.26, 0.2, 0.14, 14), basket, p + Vector3(0, 0.07, 0))
-		var m := mats.flat(fruit[_rng.randi() % fruit.size()], 0.6)
-		for k in 6:
-			var a := TAU * k / 6.0
-			var off := Vector3(cos(a), 0, sin(a)) * (0.0 if k == 0 else 0.13)
-			kit.part(kit.ball(0.07, 0.14, false, 8), m, p + off + Vector3(0, 0.15 + (0.04 if k == 0 else 0.0), 0))
-	var bread := mats.flat(Dressing.c("market", "bread", "#c99a5a"), 0.95)
+		Goods.basket(kit, p, 0.26)
+		Goods.heap(kit, p + Vector3(0, 0.15, 0), fruit[_rng.randi() % fruit.size()], 0.07, 6, 0.13)
 	for k in 2:
-		var p := Vector3(0.2, h, -lz * 0.3 + k * 0.36)
-		for n in 4:
-			kit.part(kit.cyl(0.16, 0.16, 0.03, 12), bread, p + Vector3(_rng.randf_range(-0.02, 0.02), 0.015 + n * 0.032, 0))
+		var jitter := [_rng.randf_range(-0.02, 0.02), _rng.randf_range(-0.02, 0.02), _rng.randf_range(-0.02, 0.02), _rng.randf_range(-0.02, 0.02)]
+		Goods.bread(kit, Vector3(0.2, h, -lz * 0.3 + k * 0.36), 4, jitter)
 	for p in _row(3, lz * 0.35, 0.25, h):
-		var c := mats.flat(terracotta[_rng.randi() % 3], 0.75)
-		kit.part(kit.ball(0.1, 0.22, false, 10), c, p + Vector3(0, 0.11, lz * 0.3))
+		Goods.jar(kit, p + Vector3(0, 0, lz * 0.3), 0.1, 0.22, terracotta[_rng.randi() % 3])
 
 
 ## The gear trader: a coil of rope, a dark helmet and a rack of charged cells at
 ## the back; the jetpack and the cases it trades in are items.
 func _wares_gear(_lx: float, lz: float, h: float) -> void:
-	var rope := mats.flat(Dressing.c("market", "rope", "#9a8460"), 0.95)
+	var rope := mats.woven(Dressing.c("market", "rope", "#9a8460"), StallTextures.SACK_TILE)
 	for k in 3:
 		kit.part(kit.ring(0.1, 0.17, 0.0, 0.05, 14), rope, Vector3(-0.3, h + k * 0.05, -lz * 0.5 + 0.45))
 	kit.part(kit.ball(0.17, 0.26, true, 12), mats.painted(Dressing.c("market", "helmet", "#3a3c40"), 0.45, 0.5), Vector3(-0.3, h, lz * 0.5 - 0.4))
@@ -509,7 +494,7 @@ func _rave_shirts(z0: float, z1: float, h: float) -> void:
 		var z := lerpf(z0 + 0.15, z1 - 0.15, float(k) / maxf(n - 1, 1))
 		var shirts := Dressing.list("market", "rave_shirts", "#141418")
 		var c: Color = shirts[k % shirts.size()]
-		kit.part(kit.box(0.42, 0.5, 0.03), mats.cloth(c), Vector3(-0.1, h + 0.66, z), Basis(Vector3.UP, PI * 0.5))
+		kit.part(kit.box(0.42, 0.5, 0.03), mats.rug(c), Vector3(-0.1, h + 0.66, z), Basis(Vector3.UP, PI * 0.5))
 		kit.part(kit.box(0.2, 0.14, 0.032), _neon_mat(neons[(k + _rave_n) % neons.size()]), Vector3(-0.1, h + 0.72, z), Basis(Vector3.UP, PI * 0.5))
 
 
@@ -534,7 +519,7 @@ func _rave_snacks(z0: float, z1: float, h: float) -> void:
 	for k in n:
 		var p := Vector3(-0.05 + (k % 2) * 0.15, h, lerpf(z0 + 0.2, z1 - 0.2, float(k) / maxf(n - 1, 1)))
 		kit.part(kit.cyl(0.18, 0.12, 0.1, 14), mats.painted(Dressing.c("market", "snack_bowl", "#26262a"), 0.4, 0.6), p + Vector3(0, 0.05, 0))
-		var m := mats.flat(neons[(k + _rave_n + 2) % neons.size()].lerp(Color.WHITE, 0.2), 0.7)
+		var m := mats.mottled(neons[(k + _rave_n + 2) % neons.size()].lerp(Color.WHITE, 0.2), 0.7)
 		for j in 7:
 			var a := TAU * j / 7.0
 			var off := Vector3(cos(a), 0, sin(a)) * (0.0 if j == 0 else 0.09)
@@ -687,7 +672,7 @@ func _back_panel(lz: float, ware: String, drape: Color) -> void:
 		var z := -lz * 0.5 + (k + 0.5) * lz / 5.0
 		kit.part(kit.box(0.42, top, lz / 5.0 - 0.04), _wood if k % 2 == 0 else _wood_top, Vector3(x, top * 0.5, z))
 	kit.part(kit.box(0.46, 0.12, lz + 0.1), kit.trim, Vector3(x, top - 0.3, 0))
-	kit.part(kit.box(0.04, 0.35, lz - 0.2), mats.cloth(drape), Vector3(_back_x + 0.03, top - 0.6, 0))
+	kit.part(kit.box(0.04, 0.35, lz - 0.2), mats.rug(drape), Vector3(_back_x + 0.03, top - 0.6, 0))
 	var sy := 1.55
 	kit.part(kit.box(0.34, 0.05, lz - 0.5), _wood_top, Vector3(_back_x + 0.17, sy, 0))
 	for k in 6:
@@ -695,18 +680,18 @@ func _back_panel(lz: float, ware: String, drape: Color) -> void:
 		var p := Vector3(_back_x + 0.17, sy + 0.025, z)
 		match ware:
 			"pottery":
-				kit.part(kit.ball(0.09, 0.22, false, 10), mats.flat(terracotta[k % terracotta.size()], 0.75), p + Vector3(0, 0.11, 0))
+				kit.part(kit.ball(0.09, 0.22, false, 10), mats.glazed(terracotta[k % terracotta.size()]), p + Vector3(0, 0.11, 0))
 			"produce":
-				kit.part(kit.ball(0.08, 0.16, false, 8), mats.flat(fruit[k % fruit.size()], 0.6), p + Vector3(0, 0.08, 0))
+				Goods.heap(kit, p + Vector3(0, 0.08, 0), fruit[k % fruit.size()], 0.08, 1)
 			"fabric":
-				kit.part(kit.box(0.25, 0.12, 0.3), mats.cloth(cloths[k % cloths.size()]), p + Vector3(0, 0.06, 0))
+				Goods.folded(kit, p, Vector3(0.25, 0.12, 0.3), cloths[k % cloths.size()])
 			"tech":
 				kit.part(kit.cyl(0.05, 0.05, 0.2, 8), kit.door_glow, p + Vector3(0, 0.1, 0))
 			"water":
-				kit.part(kit.cyl(0.08, 0.09, 0.3, 10), mats.flat(Dressing.c("market", "water_can", "#5b6f78"), 0.4, 0.6), p + Vector3(0, 0.15, 0))
+				Goods.can(kit, p, Dressing.c("market", "water_can", "#5b6f78"), 0.08, 0.3)
 			"food":
-				kit.part(kit.cyl(0.13, 0.13, 0.03, 12), mats.flat(Dressing.c("market", "bread", "#c99a5a"), 0.95), p + Vector3(0, 0.015, 0))
-				kit.part(kit.ball(0.07, 0.14, false, 8), mats.flat(fruit[k % fruit.size()], 0.6), p + Vector3(0, 0.1, 0))
+				Goods.bread(kit, p, 1)
+				Goods.heap(kit, p + Vector3(0, 0.1, 0), fruit[k % fruit.size()], 0.07, 1)
 			"gear", "contraband":
 				kit.part(kit.box(0.26, 0.16, 0.3), kit.trim, p + Vector3(0, 0.08, 0))
 			"droids":
@@ -714,5 +699,5 @@ func _back_panel(lz: float, ware: String, drape: Color) -> void:
 			"rave":
 				kit.part(kit.cyl(0.05, 0.05, 0.18, 8), _neon_mat(neons[(k + _rave_n) % neons.size()]), p + Vector3(0, 0.09, 0))
 			_:
-				kit.part(kit.cyl(0.07, 0.08, 0.16, 10), mats.flat(spice[k % spice.size()], 0.9), p + Vector3(0, 0.08, 0))
+				kit.part(kit.cyl(0.07, 0.08, 0.16, 10), mats.mottled(spice[k % spice.size()], 0.9), p + Vector3(0, 0.08, 0))
 

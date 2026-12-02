@@ -30,6 +30,7 @@ extends RefCounted
 
 const TownBuildings := preload("res://src/systems/world/town_buildings.gd")
 const TownMarket := preload("res://src/systems/world/town_market.gd")
+const Goods := preload("res://src/systems/world/stall_goods.gd")
 const StationRemnant := preload("res://src/systems/world/station_remnant.gd")
 const Ladders := preload("res://src/systems/world/ladders.gd")
 const UP := Vector3.UP
@@ -776,7 +777,7 @@ func _market_stock(t: Dictionary, f: Dictionary, fc: Dictionary, lanes: Array) -
 					for j in 4:
 						_barrel(Vector3((j % 2) * 0.65 - 0.3, 0, (j / 2) * 0.65 - 0.3), drums[(j + k) % drums.size()])
 				2:
-					var sack := mats.canvas(_dc("sack", "#a08a62"))
+					var sack := mats.woven(_dc("sack", "#a08a62"), StallTextures.SACK_TILE)    # burlap, like the spice stalls' sacks (StallGoods.sack)
 					for j in 5:
 						_p(kit.ball(0.4, 0.45, false, 8), sack, Vector3((j % 3) * 0.6 - 0.6, 0.22 + (j / 3) * 0.38, (j / 3) * 0.2 - 0.1))
 					_p(kit.box(1.0, 0.8, 1.0), kit.crate_woods[k % 3], Vector3(0.4, 0.4, 0.9), true)
@@ -1112,9 +1113,9 @@ func _booth(xf: Transform3D, d: float, w: float, seed: int, curio := false) -> v
 		var z := (float(k) + 0.5) / n * (w - 0.8) - (w - 0.8) * 0.5
 		var c: Color = fabrics[(k + seed) % fabrics.size()]
 		if k % 2 == 0:
-			_p(kit.box(0.3, 0.22, 0.3), mats.flat(c, 0.7), Vector3(d * 0.5 - 0.4, 1.11, z))
+			Goods.folded(kit, Vector3(d * 0.5 - 0.4, 1.0, z), Vector3(0.3, 0.22, 0.3), c)
 		else:
-			_p(kit.ball(0.14, 0.24, false, 8), mats.flat(c.lightened(0.2), 0.6), Vector3(d * 0.5 - 0.4, 1.12, z))
+			Goods.jar(kit, Vector3(d * 0.5 - 0.4, 1.0, z), 0.14, 0.25, c.lightened(0.2))
 	_count("booth")
 
 
