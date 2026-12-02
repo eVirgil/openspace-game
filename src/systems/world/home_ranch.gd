@@ -12,7 +12,8 @@ extends RefCounted
 ## toward the port, through the gate in the +x wall, y up, the yard's middle at
 ## the origin. A layout is { size, pieces: [{ id, kind, at: [x, z], turn }] }:
 ## each piece one entry of the location's "palette", turned a quarter turn at a
-## time (turn 1 = 90 degrees round up, its +x to -z). Data:
+## time (turn 1 = 90 degrees round up, its +x to -z). The home piece also has its
+## "style" (RanchHouse.styles(): bungalow, casa, noir). Data:
 ## content/core/locations/ranch_home.json.
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
@@ -399,8 +400,8 @@ static func building(p: Dictionary) -> Dictionary:
 
 ## The solid boxes piece `p` is made of, in the ranch's frame: [{ id, size:
 ## Vector3, center: Vector3 (the middle of its foot), nav }]. The home is a room:
-## its walls and roof with a doorway (OutpostRoom.shell, turned), and its door
-## while it is shut. The garage is three walls and a roof. People, the camp and
+## its walls and roof with a doorway, its door while it is shut, and its
+## style's roof and porch (RanchHouse.solids, turned). The garage is three walls and a roof. People, the camp and
 ## the lamps are nothing a ship hits (the camp's crates are the site's).
 static func solids(p: Dictionary, shut: bool) -> Array:
 	var kind := str(p.get("kind", ""))
@@ -413,14 +414,7 @@ static func solids(p: Dictionary, shut: bool) -> Array:
 	var local: Array = []
 	match str(kc.get("look", "")):
 		"home":
-			var b := { "id": str(p.id), "size": [s.x, s.y, s.z], "position": [0, 0, 0], "room": kc.get("room", {}) }
-			for part in OutpostRoom.shell(b):
-				local.append({ "id": str(part.id), "size": WorldGround._v3(part.size), "center": WorldGround._v3(part.position),
-					"nav": bool(part.get("nav", true)) })
-			if shut:
-				var w := OutpostRoom.wall(b)
-				local.append({ "id": str(p.id) + "_door", "size": Vector3(0.12, OutpostRoom.door_height(b), OutpostRoom.door_width(b)),
-					"center": Vector3(s.x * 0.5 - w * 0.5, 0, 0), "nav": true })
+			local = RanchHouse.solids(str(p.id), s, kc, RanchHouse.style_of(p), shut)
 		"garage":
 			var w := 0.3
 			local = [
@@ -449,6 +443,23 @@ static func solids(p: Dictionary, shut: bool) -> Array:
 			sz = Vector3(sz.z, sz.y, sz.x)
 		out.append({ "id": str(l.id), "size": sz, "center": xf * (l.center as Vector3), "nav": bool(l.nav) })
 	return out
+
+
+## The home's furniture colliders in the ranch's frame, [{ size (turned), center
+## (the middle of its foot), basis (the piece's turn) }]: in the ranch's body
+## only, never the ship's ground. Only for a house lived in.
+static func home_inside_solids(l: Dictionary) -> Array:
+	var out: Array = []
+	for p in pieces_of(l, "home"):
+		var xf := piece_xf(p)
+		for b in RanchHouse.inside_solids(size_of("home"), kind_cfg("home"), RanchHouse.style_of(p)):
+			out.append({ "size": b.size, "center": xf * (b.center as Vector3), "basis": xf.basis * (b.get("basis", Basis.IDENTITY) as Basis) })
+	return out
+
+
+## The house's doorway's middle at floor level (ranch frame) for home piece `p`.
+static func home_door_local(p: Dictionary) -> Vector3:
+	return piece_xf(p) * Vector3(RanchHouse.door_x(size_of("home"), kind_cfg("home")), 0, 0)
 
 
 ## Every solid box of the ranch for layout `l`: the walls, the gate (barred while
@@ -628,6 +639,11 @@ static func garage_spot(ground: WorldGround) -> Array:
 ## The ranch is where the home planet's player wakes (owned, on the home planet).
 static func wakes_here() -> bool:
 	return owned() and GameFlow.current_planet_id() == PlanetGen.home_id() and not landmark().is_empty()
+
+
+## How close to the ranch's middle (metres along the ground) Z lands you on its pad.
+static func land_reach() -> float:
+	return float(cfg().get("ship", {}).get("land_reach_m", 1200.0))
 
 
 ## Within `r` metres (along the ground) of the ranch's middle.

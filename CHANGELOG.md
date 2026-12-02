@@ -2,6 +2,48 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The moon raves: a curved bar at the back and light pillars (2026-12-02)
+
+- **The bar moved to the back of the dome.** Its back bar curves along the dome
+  wall and the counter bows the other way, toward the room, with stools all
+  along it and a curved neon canopy over both. A pocket of couches round a low
+  table sits either side of it, and couches and high tables stand in front.
+- **Four tall light pillars replace the street lamps**, round the front of the
+  dance floor, each with three thin rings you can just about stand on. They are
+  dark most of the time; every 15 s there is a 5 s show of light falling down
+  them from top to bottom in turn, a different pattern and colours each time.
+  The hanging flood lamps are gone from the club too (their light stays, low).
+- **The merchants move to the music** instead of standing stock still.
+- Both moons (the grey moon and the lava moon). Numbers: `club_dome` in
+  `content/core/planets/town_kit.json`.
+## The ship stops shaking in open space (2026-12-02)
+
+- **A steady cockpit between the planets.** Out in open space the canopy frame,
+  dash and yoke wobbled a few pixels every frame. You fly 20-57 km from the
+  middle of the scene there, and the game's positions are only about 4 mm
+  apart that far out. Now the whole scene quietly moves back under the ship
+  every couple of kilometres, so she always flies near the middle. Nothing on
+  screen jumps when it does, trips take the same time, and you come into each
+  planet at the same spot as before.
+- Numbers: `space.recentre` in `content/core/planets/types.json`.
+
+## Ranch homes in three styles (2026-12-02)
+
+- **Pick your home's style in T-52's plan** (the Style button, or T): the
+  **Lookout House** (the locals' plaster with their painted band, a roof
+  terrace with a shade, a table and antennas, and a spiral stair inside up to
+  a domed lookout, like a small cantina tower; the one a new world starts
+  with), the **Ranch Bungalow** (wood and steel, its chimney a little refinery stack,
+  pipes running in and out), the **Lydian Casa** (stone walls, terracotta
+  roof, round windows, a patio strung with lights) or the **Noir Hab**
+  (station metal, neon runner lights, a roof full of antennas). Same size, so
+  your yard still fits.
+- **Cleaner colliders:** you bump into the whole couch, table and bed, not
+  just a seat or a leg; roofs, porch posts and the stack are solid where you
+  see them.
+- **Each style inside too:** its own floors, walls and furniture finish, and
+  the windows show from inside. Going to bed plays the same in every style.
+
 ## Locals standing stops ticking down out in the field (2026-12-02)
 
 - **A shot only costs standing in a town.** Every blaster or launcher shot,

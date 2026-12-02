@@ -255,8 +255,11 @@ each PR checked and measured, are in the archive under "The per-PR log".
 Checked by bots, headless runs and stills only; the numbers are first guesses.
 
 - **The ranch (#917-#920):** checked by a headless test and rendered stills, not
-  played through by hand. The house's furniture collides only with the look on
-  (as the station's homes). The refinery's 54 s a unit is the issue's number.
+  played through by hand. The refinery's 54 s a unit is the issue's number. The
+  home's four styles (lookout, bungalow, casa, noir hab) were checked by rendered
+  stills and a headless collider check, not walked through by hand: nobody has
+  climbed the Lookout House's spiral yet (its slope, 28 degrees, and headroom,
+  2.0 m, are worked out, not felt). T-52's Style button was not shot.
 - **Sandstorms on LAN and the guards' storm sight:** the storm sync was checked by
   a headless script, never on two machines; the 0.45 sight cut is a first guess.
   Frame cost measured on the Mac only, not on a Windows share build.
@@ -368,8 +371,11 @@ Stubs and fakes: things a player might expect that aren't there.
 - **Saves and menus:** only F11 > Game > Saves switches saves (no title screen);
   AI chat logs are shared between saves.
 - **Flight:** no landing gear, contrails, re-entry glow or camera shake; no
-  climb drag in open space; no floating origin (a few mm of float error ~57 km
-  from the sun); no gamepad bindings; glow is off in `content/look/space.json`.
+  climb drag in open space; the floating origin is open space's only (planet
+  scenes keep their port at the origin: up to ~1 mm of float error at a bubble's
+  edge, a pixel or so of cockpit wobble), and it waits while you're out of the
+  seat or in a fight there; no gamepad bindings; glow is off in
+  `content/look/space.json`.
 - **Small ones:** no air meter or breathing sound; the lasers run at 126 BPM, not
   the club's; the rave stalls' wares don't pulse; names are English only and the rude-word and franchise lists are
   short.

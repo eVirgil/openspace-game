@@ -172,6 +172,7 @@ var seeker_warning := SeekerWarning.new()   ## an enemy lock or seeker on her: a
 var _alarm: AudioStreamPlayer    ## the seeker warning's alarm, made when it first sounds
 var bay_landing := false          ## issue #75: Z near the bay: she is flying herself in
 var bay_landings := 0             ## times that brought her down (traces, tests)
+var bay_ranch := false            ## Z near your ranch: bay_landing flies her onto its pad, not the bay
 var docking := false              ## issue #193: Z by the cruiser: she is flying herself into its bay
 var dockings := 0                 ## times that brought her down there (traces, tests)
 var _dock_target = null           ## what she is docking in: the cruiser or a SpaceStation
@@ -899,18 +900,54 @@ func near_bay() -> bool:
 ## Z: fly her over the bay and set her down on her own pad, on any planet. False
 ## when not near enough (or not flying).
 func bay_land() -> bool:
-	if bay_landing or not near_bay():
+	if bay_landing:
+		return false
+	var ranch := not ranch_in_reach().is_empty()
+	if not ranch and not near_bay():
 		return false
 	bay_landing = true
+	bay_ranch = ranch
 	_throttle = 0.0
-	hud.toast(GameFlow.label("bay_landing") % bay_place(), 3.0)
+	hud.toast(GameFlow.label("bay_landing") % (GameFlow.label("ranch_place") if ranch else bay_place()), 3.0)
 	return true
+
+
+## Z near your ranch (yours, on the home planet): the ranch's pad, [foot, yaw], when
+## she is within the ranch's ship.land_reach_m of it and nearer it than her own
+## bay, or her bay is the ranch's pad (your primary once you woke there) and she
+## is near it; and no other ship of yours stands on it. Else []. Z then sets her
+## down there (_ranch_step) instead of the bay's flat run.
+func ranch_in_reach() -> Array:
+	if not piloting or _fight_flying() or atmo.state != AtmoFlight.State.FLYING or NetSession.is_guest():
+		return []
+	if not HomeRanch.wakes_here() or atmo.altitude() >= atmo.space_altitude:
+		return []
+	var p := atmo.position()
+	var hp := home_pad()
+	if hp.is_empty():
+		return []
+	var foot: Vector3 = hp[0]
+	var room := GameFlow.setting("call_pad_room", 8.0)
+	if _flat(home - foot, ground.up_at(foot)).length() < room:
+		if not near_bay():
+			return []                  # her bay is the ranch's pad, and she is far from it
+	elif not HomeRanch.near(ground, p, HomeRanch.land_reach()) or p.distance_to(home) < p.distance_to(foot):
+		return []                      # not by the ranch, or her own bay (the pit) is the nearer
+	for j in berths.size():
+		if j == berth or bool(berths[j].get("destroyed", false)) or not is_instance_valid(berths[j].visual):
+			continue
+		if _flat((berths[j].visual as Node3D).global_position - foot, ground.up_at(foot)).length() < room:
+			return []                  # another of yours on it: Z takes her to the bay as before
+	return hp
 
 
 ## One frame of the autopilot: across to a point high over the pad (higher than
 ## anything in the town), turning to the pad's heading on the way in, then
 ## straight down with the normal landing.
 func _bay_step(dt: float) -> void:
+	if bay_ranch:
+		_ranch_step(dt)
+		return
 	var f = atmo.flight
 	var pos: Vector3 = f.position
 	var flat := Vector2(home.x - pos.x, home.z - pos.z)
@@ -934,6 +971,22 @@ func _bay_step(dt: float) -> void:
 	var yaw := atan2(-flat.x, -flat.y) if d > 30.0 else home_yaw
 	f.basis = f.basis.slerp(Basis(Vector3.UP, yaw), minf(1.0, dt * 2.0)).orthonormalized()
 	f.speed = v
+
+
+## One frame of Z onto your ranch's pad. The ranch stands round the ball from the
+## port (up there leans), so not the bay's flat run: a call's way down
+## (_fly_down_to), across at cruise height and straight down onto the pad, nose
+## the pad's way.
+func _ranch_step(dt: float) -> void:
+	var hp := home_pad()
+	if hp.is_empty():
+		bay_landing = false            # the ranch is gone from under her (sold, a reload): fly on
+		bay_ranch = false
+		return
+	if _fly_down_to(dt, hp[0], float(hp[1])):
+		bay_landing = false
+		bay_ranch = false
+		bay_landings += 1
 
 
 # ------------------------------------------------------------------ Z: dock in the cruiser (issue #193)
@@ -1077,6 +1130,8 @@ func dock_place() -> String:
 	if near_dock():
 		var c = dock_target()
 		return GameFlow.label("bay_place") % (c.vessel_name if c.vessel_name != "" else c.label())
+	if not ranch_in_reach().is_empty():
+		return GameFlow.label("ranch_place")
 	if near_bay():
 		return bay_place()
 	return ""
@@ -1291,6 +1346,7 @@ func opening_landing() -> void:
 	opening = true
 	opening_t = 0.0
 	bay_landing = true
+	bay_ranch = false
 	chase._primed = false
 	chase.fit_to(_look_length() * float(o.get("camera_scale", 3.5)))
 	chase.set_mode(chase.Mode.CINE)
@@ -2002,6 +2058,25 @@ func home_pad() -> Array:
 	return HomeRanch.pad_spot(ground)
 
 
+## Issue #918: where you wake on this planet when you go down (any way: troopers,
+## the beast, a lost stolen ship, the respawn button): beside your bed at the
+## ranch once it is yours and this is the home planet, else the town's spawn (the
+## pit). woke_in_pit brings your primary and speeder to the same place (home_pad,
+## SpeederPost.line_spot), so you always wake beside them.
+func wake_spot() -> Vector3:
+	var at := ranch_wake()
+	if at != Vector3.INF:
+		return at
+	return demo.town.spawn_pos() if demo != null and demo.town != null else Vector3.INF
+
+
+## The ranch's half of wake_spot: beside your bed, INF when you do not wake there.
+func ranch_wake() -> Vector3:
+	if not HomeRanch.wakes_here() or ground == null or ground.sphere() == null:
+		return Vector3.INF
+	return HomeRanch.wake_world(ground.sphere())
+
+
 func _tow_home(wake := true) -> void:
 	# Issue #919: your primary goes home to the ranch's pad once the ranch is yours.
 	var hp := home_pad() if Fleet.primary() != "" and str(berths[berth].get("key", "")) == Fleet.primary() else []
@@ -2033,6 +2108,23 @@ func _tow_home(wake := true) -> void:
 	hud.toast(GameFlow.label("towed"), 4.0)
 	if demo.pads.size() > 0:
 		demo.pads[0].toast(GameFlow.label("towed"), 4.0)
+
+
+## Open space's origin moved `d` along (SpaceTravel.recentre): every place of hers
+## in the scene moves `d` back with it, so nothing on screen changes.
+func shift_origin(d: Vector3) -> void:
+	atmo.flight.position -= d
+	atmo.crash_point -= d
+	home -= d
+	wreck_at -= d
+	call_to -= d
+	for b in berths:
+		if b.get("home") is Vector3:
+			b.home = (b.home as Vector3) - d
+	chase.shift(d)
+	if demo != null and is_instance_valid(demo) and demo._rig != null and demo._rig.has_method("shift_override"):
+		demo._rig.shift_override(d)
+	_sync_visual()
 
 
 func _sync_visual() -> void:
@@ -2089,11 +2181,13 @@ func _update_hud(agl_now: float) -> void:
 			tip = GameFlow.label("can_land") if atmo.can_land(agl_now) else ""
 			# Z says where it takes her: the cruiser's bay before your own.
 			if bay_landing:
-				tip = GameFlow.label("bay_heading") % bay_place()
+				tip = GameFlow.label("bay_heading") % (GameFlow.label("ranch_place") if bay_ranch else bay_place())
 			elif docking:
 				tip = GameFlow.label("bay_heading") % _dock_to
-			elif near_dock() or near_bay():
-				tip = (tip + "    " if tip != "" else "") + GameFlow.label("bay_land") % dock_place()
+			else:
+				var z := dock_place()       # the cruiser, your ranch or your bay; "" when none
+				if z != "":
+					tip = (tip + "    " if tip != "" else "") + GameFlow.label("bay_land") % z
 		AtmoFlight.State.LANDING:
 			tip = GameFlow.label("landing")
 	hud.set_prompt(tip)
@@ -2801,11 +2895,21 @@ func _call_fly(dt: float) -> void:
 			var foot := clear_spot(p.global_position if p != null else call_to, 0.0, -1.0, berth)
 			if foot != Vector3.INF:
 				call_to = foot
-	var u := ground.up_at(call_to)
+	_fly_down_to(dt, call_to, call_yaw)
+
+
+## One frame flying her down onto `to` (a foot on the ground), nose to `yaw_to`
+## round the ground's up there: up to cruise height over whatever is under her,
+## across, then straight down over the spot with the normal landing. True the
+## frame she is set landing. A call's way in (_call_fly) and Z's onto your ranch's
+## pad (_ranch_step).
+func _fly_down_to(dt: float, to: Vector3, yaw_to: float) -> bool:
+	var f = atmo.flight
+	var u := ground.up_at(to)
 	var pos: Vector3 = f.position
-	var flat := _flat(call_to - pos, u)
+	var flat := _flat(to - pos, u)
 	var d := flat.length()
-	var h := (pos - call_to).dot(u)
+	var h := (pos - to).dot(u)
 	var climb := GameFlow.setting("call_climb", 40.0)
 	var v := clampf(d * 0.6, 3.0, GameFlow.setting("call_speed", 140.0))
 	var rise := 0.0
@@ -2818,21 +2922,22 @@ func _call_fly(dt: float) -> void:
 	else:
 		rise = clampf((atmo.clearance + GameFlow.setting("call_hold", 25.0) - h) * 0.8, -climb, climb)
 	if d < 1.0:
-		f.position = call_to + u * h
+		f.position = to + u * h
 		f.speed = 0.0
-		f.basis = f.basis.slerp(PlanetSphere.tilt_to(u) * Basis(Vector3.UP, call_yaw), minf(1.0, dt * 3.0)).orthonormalized()
+		f.basis = f.basis.slerp(PlanetSphere.tilt_to(u) * Basis(Vector3.UP, yaw_to), minf(1.0, dt * 3.0)).orthonormalized()
 		if absf(rise) < 2.0:
-			f.basis = PlanetSphere.tilt_to(u) * Basis(Vector3.UP, call_yaw)
+			f.basis = PlanetSphere.tilt_to(u) * Basis(Vector3.UP, yaw_to)
 			if not atmo.land():
 				atmo.state = AtmoFlight.State.LANDING
-			return
+			return true
 		f.position += u * rise * dt
-		return
+		return false
 	f.position = pos + flat.normalized() * minf(v * dt, d) + u * rise * dt
 	var local := PlanetSphere.tilt_to(u).inverse() * flat
-	var yaw := atan2(-local.x, -local.z) if d > 20.0 else call_yaw
+	var yaw := atan2(-local.x, -local.z) if d > 20.0 else yaw_to
 	f.basis = f.basis.slerp(PlanetSphere.tilt_to(u) * Basis(Vector3.UP, yaw), minf(1.0, dt * 2.0)).orthonormalized()
 	f.speed = v
+	return false
 
 
 func _call_done() -> void:
@@ -3076,7 +3181,8 @@ func _steal(i: int) -> void:
 	WorldState.log_event("A Remnant ship was stolen from %s." % where)
 
 
-## A stolen ship that went down is gone; you wake in the pit, flying your own again.
+## A stolen ship that went down is gone; you wake in the pit (your ranch, wake_spot),
+## flying your own again.
 ## Issue #276: one you ejected from just goes (you are wherever you came down).
 func _lose_stolen(wake_in_pit: bool = true) -> void:
 	var p := player()
@@ -3084,11 +3190,12 @@ func _lose_stolen(wake_in_pit: bool = true) -> void:
 	_wreck_berth(i, false)
 	if not wake_in_pit:
 		return
+	var ranch := ranch_wake() != Vector3.INF
 	if p != null and demo.town != null:
-		p.global_position = demo.town.spawn_pos() + Vector3(0, 0.05, 0)
+		p.global_position = wake_spot() + Vector3(0, 0.05, 0)
 		if p.has_method("align_to_ground"):
 			p.call("align_to_ground", true)
-	hud.toast(GameFlow.label("stolen_lost"), 4.0)
+	hud.toast(GameFlow.label("stolen_lost_ranch" if ranch else "stolen_lost"), 4.0)
 	woke_in_pit()
 
 

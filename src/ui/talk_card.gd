@@ -726,9 +726,11 @@ func _esc_word() -> String:
 func _hint_text() -> String:
 	if mode == "cards":
 		var v := verb_of(options[selected]) if selected < options.size() and pickable(selected) else word("esc_back")
-		if tabs.size() > 1:
-			return word("hint_cards") % [v, _esc_word()]
-		return word("hint_cards_one") % [v, _esc_word()]
+		var two := pickable(selected) and _buttons_of(selected).size() >= 2
+		if button_at() >= 0 and pickable(selected):
+			v = str(_buttons_of(selected)[button_at()].text)     # "Sell one" / "Sell all"
+		var key := ("hint_cards" if tabs.size() > 1 else "hint_cards_one") + ("_buttons" if two else "")
+		return word(key) % [v, _esc_word()]
 	return word("hint_tiles") % _esc_word()
 
 

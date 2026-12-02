@@ -205,8 +205,10 @@ func test_the_station_dome_is_one_big_rave() -> void:
 
 
 ## Issue #392: the rave's room. The bar is across the dance floor from the stage,
-## long and wide as the kit says, with armed patrons round it, a lounge, the
-## fence's stall between the bar and the hall's mouth, and rave stalls.
+## at the back of the dome: a counter bowed toward the room in pieces along a
+## curve as long as the kit says, the back bar against the wall, armed patrons
+## along it, a lounge with a pocket of couches either side, the fence's stall
+## where it was and rave stalls.
 func test_the_rave_has_a_long_bar_a_lounge_and_stalls() -> void:
 	var t := TownLayout.new()
 	t.load_from_dict(PlanetGen.build("grit_station", cc).town)
@@ -219,24 +221,41 @@ func test_the_rave_has_a_long_bar_a_lounge_and_stalls() -> void:
 	var stage: Dictionary = t.get_box("cantina_stage")
 	var bc: Vector2 = mid.call(bar)
 	assert_lt((bc - c).dot(mid.call(stage) - c), 0.0, "the bar is on the far side of the dome from the stage")
-	assert_almost_eq(float(bar.max[0]) - float(bar.min[0]), float(k.bar.length), 0.01, "as long as the kit says")
-	assert_almost_eq(float(bar.max[2]) - float(bar.min[2]), float(k.bar.depth), 0.01, "as deep")
+	assert_gt((bc - c).length(), float(st.radius) * 0.75, "at the back, near the wall")
+	var pieces := t.boxes().filter(func(b): return str(b.id).begins_with("bar_counter"))
+	assert_eq(pieces.size(), int(k.bar.pieces), "the counter in pieces along its curve")
+	assert_true(bar.has("arc"), "the middle piece carries the curve for the dressing")
+	assert_almost_eq(float(bar.max[2]) - float(bar.min[2]), float(k.bar.depth), 0.01, "as deep as the kit says")
+	var ends := Rect2(bc, Vector2.ZERO)
+	for b in pieces:
+		ends = ends.expand(Vector2(float(b.min[0]), float(b.min[2]))).expand(Vector2(float(b.max[0]), float(b.max[2])))
+	assert_almost_eq(ends.size.x, float(k.bar.length), 0.6, "end to end as long as the kit says")
+	var end_z: float = mid.call(pieces.filter(func(b): return str(b.id) == "bar_counter_%d" % (pieces.size() - 1))[0]).y
+	assert_gt(end_z, bc.y, "its ends bow back toward the wall: the counter is curved toward the room")
 	var near_bar := func(p: Vector3, m: float) -> bool:
-		var dx := maxf(maxf(float(bar.min[0]) - p.x, 0.0), p.x - float(bar.max[0]))
-		var dz := maxf(maxf(float(bar.min[2]) - p.z, 0.0), p.z - float(bar.max[2]))
-		return Vector2(dx, dz).length() <= m
+		for b in pieces:
+			var dx := maxf(maxf(float(b.min[0]) - p.x, 0.0), p.x - float(b.max[0]))
+			var dz := maxf(maxf(float(b.min[2]) - p.z, 0.0), p.z - float(b.max[2]))
+			if Vector2(dx, dz).length() <= m:
+				return true
+		return false
 	var patrons := t.markers().filter(func(m): return str(m.get("soldier", "")) == "local_patron")
 	assert_gte(patrons.filter(func(m): return near_bar.call(Vector3(float(m.pos[0]), 0, float(m.pos[2])), 3.0)).size(), 6,
 		"armed patrons round the bar")
 	assert_gt(t.boxes().filter(func(b): return str(b.id).begins_with("lounge_booth_") and not str(b.id).contains("table")).size(), 0, "booths")
 	assert_gt(t.boxes().filter(func(b): return str(b.id).begins_with("lounge_table_")).size(), 0, "cocktail tables")
+	assert_eq(t.boxes().filter(func(b): return str(b.id).begins_with("lounge_pocket_") and bool(b.get("booth", false))).size(), 6,
+		"a pocket of three couches either side of the bar")
 	assert_gt(patrons.filter(func(m): return bool(m.get("lounge", false))).size(), 0, "people in the lounge")
 	assert_true(near_bar.call(t.marker_pos("bar_front"), 3.0), "bar_front in front of it")
 	assert_true(near_bar.call(t.marker_pos("cantina_owner"), 3.0), "Oda behind it")
 	var fence: Vector3 = t.marker_pos("vendor_1")
 	var mouth := Vector3(c.x + float(st.radius), 0, c.y)
 	assert_lt(Vector2(fence.x - mouth.x, fence.z - mouth.z).length(), 22.0, "the fence's stall is near the hall's mouth")
-	assert_true(near_bar.call(fence, 22.0), "and near the bar")
+	assert_true(near_bar.call(fence, 26.0), "and on the way to the bar")
+	assert_eq(str(t.get_marker("rave_vendor_1").get("profile", {}).get("groove", "")), str(k.merchant.groove), "the rave's merchants move to the music")
+	assert_eq(t.boxes().filter(func(b): return str(b.id).begins_with("rave_pillar_") and str(b.id).contains("_ring_")).size(),
+		k.pillars.at.size() * k.pillars.rings.size(), "four light pillars, three rings each")
 	assert_false(t.get_box("stall_fn1").is_empty(), "the fence keeps his stall")
 	var rave := t.boxes().filter(func(b): return str(b.get("wares", "")) == "rave")
 	assert_between(rave.size(), 3, 4, "three or four rave stalls")

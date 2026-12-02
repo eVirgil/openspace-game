@@ -22,7 +22,7 @@ const SKIP_KINDS := ["ship", "bowl", "shell"]   ## issue #321: a "shell" (the ba
 
 var terrain: WorldTerrain
 var boxes: Array = []        ## { id, kind, min: Vector3, max: Vector3, ramp_axis, ramp_sign, xf? }
-var columns: Array = []      ## { id, center: Vector3 (base), radius, top, up?, h? }  (mesas, spires)
+var columns: Array = []      ## { id, center: Vector3 (base), radius, top, up?, h?, dome? }  (mesas, spires, glass domes)
 ## Issue #77: on the home planet's ball, a box away from the town may lean with the
 ## ground: "xf" (Transform3D) is its own frame and min/max are in it. A column may
 ## too: "up" is its axis and "h" its height above its base. Town boxes and every
@@ -258,6 +258,20 @@ static func _box_contrib(b: Dictionary, p: Vector3, h: float) -> float:
 	return h
 
 
+## A column's top over its base `off` metres out from its axis. A flat column is
+## `top` (or `h`) all the way out; a glass dome's ("dome": { wall, rise }) is its
+## wall's height at the rim, rising as the glass does to wall + rise at the middle,
+## so a ship flying past the curve misses it and one setting down on it sits on
+## the glass (a cylinder at the crown's height was an invisible wall round its rim).
+static func column_top(c: Dictionary, off: float) -> float:
+	var top: float = c.get("h", float(c.top) - (c.center as Vector3).y)
+	var dome = c.get("dome")
+	if dome == null:
+		return top
+	var k := clampf(off / float(c.radius), 0.0, 1.0)
+	return minf(top, float(dome.wall) + sqrt(1.0 - k * k) * float(dome.rise))
+
+
 static func _column_contrib(c: Dictionary, p: Vector3, h: float) -> float:
 	if c.has("top_job") and (c.top_job as RockMountain.TopJob).done():
 		return _surface_contrib(c, p, h) if c.has("inv") else h
@@ -266,9 +280,10 @@ static func _column_contrib(c: Dictionary, p: Vector3, h: float) -> float:
 	var up: Vector3 = c.get("up", Vector3.UP)
 	var rel: Vector3 = p - (c.center as Vector3)
 	var along := rel.dot(up)
-	if (rel - up * along).length() > float(c.radius) or in_tunnel(c, rel, along, 0.0):
+	var off := (rel - up * along).length()
+	if off > float(c.radius) or in_tunnel(c, rel, along, 0.0):
 		return h
-	var top: float = c.get("h", float(c.top) - (c.center as Vector3).y)
+	var top := column_top(c, off)
 	if top <= along + 0.5:
 		return minf(h, along - top)
 	return h
@@ -324,9 +339,10 @@ func _height_above_linear(p: Vector3, h_start: float) -> float:
 		var up: Vector3 = c.get("up", Vector3.UP)
 		var rel: Vector3 = p - (c.center as Vector3)
 		var along := rel.dot(up)
-		if (rel - up * along).length() > float(c.radius) or in_tunnel(c, rel, along, 0.0):
+		var off := (rel - up * along).length()
+		if off > float(c.radius) or in_tunnel(c, rel, along, 0.0):
 			continue
-		var top: float = c.get("h", float(c.top) - (c.center as Vector3).y)
+		var top := column_top(c, off)
 		if top <= along + 0.5:
 			h = minf(h, along - top)
 	for bd in boulders:
@@ -848,8 +864,9 @@ func ground_at(x: float, z: float, below: float = INF) -> float:
 		if c.has("up"):
 			continue
 		var cc: Vector3 = c.center
-		if Vector2(x - cc.x, z - cc.z).length() <= float(c.radius):
-			var top: float = c.top
+		var off := Vector2(x - cc.x, z - cc.z).length()
+		if off <= float(c.radius):
+			var top: float = cc.y + column_top(c, off)
 			if top <= limit and top > g:
 				g = top
 	return g
@@ -985,9 +1002,10 @@ static func _hit_column(c: Dictionary, p: Vector3, r: float) -> String:
 		if (rel - up * along).length() > float(c.radius) + r or in_tunnel(c, rel, along, r):
 			return ""
 		return str(c.id)
-	if p.y - r * 0.5 >= float(c.top) or p.y + r < cc.y:
+	var off := Vector2(p.x - cc.x, p.z - cc.z).length()
+	if p.y - r * 0.5 >= cc.y + column_top(c, off - r) or p.y + r < cc.y:
 		return ""
-	return str(c.id) if Vector2(p.x - cc.x, p.z - cc.z).length() <= float(c.radius) + r else ""
+	return str(c.id) if off <= float(c.radius) + r else ""
 
 
 ## True when a sphere of radius r at `rel` from a mountain's column (`along` its
@@ -1073,9 +1091,10 @@ func _hit_linear(p: Vector3, r: float) -> String:
 			if (rel - up * along).length() <= float(c.radius) + r and not in_tunnel(c, rel, along, r):
 				return str(c.id)
 			continue
-		if p.y - r * 0.5 >= float(c.top) or p.y + r < cc.y:
+		var off := Vector2(p.x - cc.x, p.z - cc.z).length()
+		if p.y - r * 0.5 >= cc.y + column_top(c, off - r) or p.y + r < cc.y:
 			continue
-		if Vector2(p.x - cc.x, p.z - cc.z).length() <= float(c.radius) + r:
+		if off <= float(c.radius) + r:
 			return str(c.id)
 	return ""
 

@@ -1,5 +1,5 @@
 extends GutTest
-## The backpack (five slots, the pistol in the first, activated gear riding free),
+## The backpack (five slots for what you haul; wearables and equipment ride free),
 ## the droid merchant's upgrades (health, cargo racks, gun damage; a cargo droid
 ## starts with two hold slots), your droids taking hits and rebooting, and your
 ## gun droids walking ten steps toward what they see and coming back.
@@ -9,32 +9,45 @@ func before_each() -> void:
 	WorldState.reset()
 
 
-# ---- the backpack -------------------------------------------------------------
+# ---- the backpack (issue #1012: wearables and equipment ride free) ----------------
 
-func test_pistol_holds_the_first_of_five_slots() -> void:
+func test_five_free_slots_for_what_you_haul() -> void:
 	var inv := Inventory.new()
 	assert_eq(Inventory.backpack_slots(), 5)
-	assert_eq(inv.slots_used(), 1, "the pistol")
-	for id in ["holocrystals", "food", "quartz", "energy_blade"]:
+	assert_eq(inv.slots_used(), 0, "the pistol is equipment, not a backpack slot")
+	for id in ["holocrystals", "food", "quartz", "refined_quantonium", "space_whale_teeth"]:
 		assert_true(inv.room_for(id))
 		inv.add(id)
 	assert_eq(inv.slots_used(), 5)
 	assert_false(inv.room_for("unmarked_cells"), "full")
 	assert_true(inv.room_for("food"), "a stack takes no new slot")
+	assert_true(inv.room_for("sniper_rifle"), "a gun is equipment: always room")
+	assert_true(inv.room_for("plasma_welder"), "a tool too")
+	assert_true(inv.room_for("grenade"), "grenades are equipment too")
+	assert_true(inv.room_for("quantonium_armour"), "armour is wearable: always room")
 
 
-func test_activated_gear_rides_free() -> void:
+func test_sections_come_from_the_item_data() -> void:
+	assert_eq(Inventory.section_of("jetpack"), "wearable")
+	assert_eq(Inventory.section_of("quantonium_armour_red"), "wearable")
+	for id in ["rifle_blaster", "sniper_rifle", "seeker_launcher", "energy_blade", "red_energy_saber", "plasma_welder", "grenade"]:
+		assert_eq(Inventory.section_of(id), "equipment", id)
+	for id in ["food", "quartz", "holocrystals", "unmarked_cells", "no_such_item"]:
+		assert_eq(Inventory.section_of(id), "backpack", id)
+	assert_eq(Inventory.section_of("x", { "kind": "tool" }), "equipment", "the caller's data wins")
+
+
+func test_the_issue_loadout_uses_three_of_five() -> void:
 	var inv := Inventory.new()
-	var pack := { "slot": "back" }
-	inv.add("jetpack")
-	assert_eq(inv.slots_used(), 2, "a jetpack in the backpack takes a slot")
-	inv.attach("jetpack", pack)
-	assert_eq(inv.slots_used(), 1, "activated, it does not")
-	for id in ["holocrystals", "food", "quartz", "energy_blade"]:
+	for id in ["rifle_blaster", "plasma_welder", "jetpack", "quantonium_armour_red", "holocrystals", "unmarked_cells", "food"]:
 		inv.add(id)
-	assert_eq(inv.slots_free(), 0)
-	assert_true(inv.room_for("quantonium_armour", { "slot": "armour" }), "goes straight on")
-	assert_false(inv.room_for("quantonium_armour"), "but not into the backpack")
+	inv.attach("quantonium_armour_red", { "slot": "armour" })
+	assert_eq(inv.wearable_ids(), ["jetpack", "quantonium_armour_red"], "on or off")
+	assert_eq(inv.equipment_ids(), ["plasma_welder", "rifle_blaster"])
+	assert_eq(inv.packed_ids(), ["food", "holocrystals", "unmarked_cells"])
+	assert_eq(inv.slots_used(), 3)
+	assert_true(inv.room_for("sniper_rifle"))
+	assert_true(inv.room_for("space_whale_teeth"))
 
 
 func test_room_for_all_and_paying() -> void:
@@ -42,11 +55,13 @@ func test_room_for_all_and_paying() -> void:
 	inv.add("food", 2)
 	inv.add("holocrystals")
 	inv.add("quartz")
-	assert_true(inv.room_for_all({ "unmarked_cells": 1, "food": 3 }))
+	inv.add("refined_quantonium")
+	assert_true(inv.room_for_all({ "unmarked_cells": 1, "food": 3, "rifle_blaster": 1 }), "the rifle needs no slot")
 	assert_false(inv.room_for_all({ "unmarked_cells": 1, "space_whale_teeth": 1 }))
-	inv.add("energy_blade")
-	assert_true(inv.room_after_paying("rifle_blaster", "food", 2), "the last food frees its slot")
-	assert_false(inv.room_after_paying("rifle_blaster", "food", 1))
+	inv.add("space_whale_teeth")
+	assert_true(inv.room_after_paying("unmarked_cells", "food", 2), "the last food frees its slot")
+	assert_false(inv.room_after_paying("unmarked_cells", "food", 1))
+	assert_true(inv.room_after_paying("rifle_blaster", "food", 1), "equipment always fits")
 
 
 # ---- the droid merchant's upgrades -------------------------------------------------
@@ -113,7 +128,7 @@ func test_unload_stops_at_a_full_backpack() -> void:
 	inv.add("unmarked_cells")
 	r.stash(int(c.uid), inv, "holocrystals")
 	r.stash(int(c.uid), inv, "unmarked_cells")
-	for id in ["food", "quartz", "energy_blade"]:
+	for id in ["food", "quartz", "refined_quantonium", "space_whale_teeth"]:
 		inv.add(id)
 	assert_eq(inv.slots_free(), 1)
 	assert_false(r.cargo_fits(int(c.uid), inv))
@@ -141,7 +156,7 @@ func test_take_stops_at_a_full_backpack() -> void:
 	var c := r.add("cargo", "tan")
 	inv.add("holocrystals", 2)
 	r.stash(int(c.uid), inv, "holocrystals", 2)
-	for id in ["food", "quartz", "energy_blade", "unmarked_cells"]:
+	for id in ["food", "quartz", "refined_quantonium", "unmarked_cells", "space_whale_teeth"]:
 		inv.add(id)
 	assert_eq(inv.slots_free(), 0)
 	assert_eq(r.take(int(c.uid), inv, "holocrystals"), 0, "no slot for a new kind")

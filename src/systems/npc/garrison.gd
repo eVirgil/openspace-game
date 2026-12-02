@@ -1113,10 +1113,9 @@ func _wake_in_pit() -> void:
 	var spot: Vector3 = wake_at.call() if wake_at.is_valid() else Vector3.INF
 	# Issue #918: your ranch, once you own it (the home planet): beside your bed.
 	var at_ranch := false
-	if spot == Vector3.INF and HomeRanch.wakes_here():
+	if spot == Vector3.INF:
 		var pl0 = demo.get("pilot") if demo != null else null
-		var sp: PlanetSphere = pl0.ground.sphere() if pl0 != null and is_instance_valid(pl0) and pl0.ground != null else null
-		spot = HomeRanch.wake_world(sp)
+		spot = pl0.ranch_wake() if pl0 != null and is_instance_valid(pl0) else Vector3.INF
 		at_ranch = spot != Vector3.INF
 	player.global_position = (spot if spot != Vector3.INF else town.spawn_pos()) + Vector3(0, 0.05, 0)
 	if player.has_method("align_to_ground"):

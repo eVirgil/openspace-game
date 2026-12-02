@@ -36,6 +36,13 @@ func set_mode(m: int) -> void:
 	cine.reset()
 
 
+## The world moved `d` back under the camera (open space's floating origin): the
+## camera moves with it, so its lag carries on with no swoop.
+func shift(d: Vector3) -> void:
+	xform.origin -= d
+	cine.shift(d)
+
+
 func is_cinematic() -> bool:
 	return mode == Mode.CINE
 
