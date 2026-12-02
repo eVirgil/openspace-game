@@ -407,8 +407,10 @@ func _physics_process(dt: float) -> void:
 		for post in _posts():
 			post.checkpoint.set_alarm(true)
 	var at_war := alarm.active()
+	var welcome := speeder_welcome()
 	for g in alive:
 		g.vehicle_fight = at_war       # the alarm is up: your ship is a target wherever it is
+		g.speeder_ok = welcome
 
 	_order_brains()
 	for g in alive:
@@ -1198,7 +1200,21 @@ func _hostile_vehicle() -> Node:
 	var v = player.get("vehicle")
 	if v == null or not is_instance_valid(v) or not v.hostile_in_town():
 		return null
+	if v is SpeederNode and speeder_welcome():
+		return null                    # they know you: ride on
 	return v
+
+
+## A speeder in town is no offence to someone this garrison's gate waves through:
+## your standing with its side is in one of the checkpoint's speeder_ok_bands (the
+## "wave" band unless the profile says otherwise), the alarm is down, and they do
+## not shoot on sight. An outpost's garrison (vehicles_anywhere) fights whatever
+## you ride, so it never is. Ships lifting off in town are still trouble.
+func speeder_welcome() -> bool:
+	if vehicles_anywhere or _shoot_on_sight() or (alarm != null and alarm.active()) or checkpoint == null:
+		return false
+	var ok: Array = checkpoint.cfg.get("speeder_ok_bands", ["wave"])
+	return ok.has(checkpoint.base_band(int(WorldState.standing.get(faction, 0))))
 
 
 ## The speeder or ship the troopers see and shoot at: the one hostile in town, or

@@ -44,7 +44,7 @@
     "stuck_s": 2.0,
     "stuck_move": 0.35
   },
-  "note": "Every gate guard number lives here, like the pilot profiles: body, senses, pathing, the rifle it carries, how it fights and how it patrols. The checkpoint rules (standing bands, bribes, warnings) are in the checkpoint block.",
+  "note": "Every gate guard number lives here, like the pilot profiles: body, senses, pathing, the rifle it carries, how it fights and how it patrols. The checkpoint rules (standing bands, bribes, warnings) are in the checkpoint block. speeder_ok_bands: the standing bands in which riding a speeder in town is no offence (the garrison does not raise the alarm or shoot it; Garrison.speeder_welcome), while the alarm is down.",
   "weapon": {
     "base": "rifle_blaster",
     "damage": 11,
@@ -120,6 +120,9 @@
         "id": "hostile",
         "min": -100
       }
+    ],
+    "speeder_ok_bands": [
+      "wave"
     ],
     "armed_escalate_radius": 10.0,
     "recent_shot_s": 30.0,

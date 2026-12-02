@@ -23,6 +23,8 @@ extends RefCounted
 ##              back behind it and fire again, and round again (HARASS_PHASES)
 ## Every mode steers round `avoid` (beasts, other speeders) and round whatever
 ## WorldGround.hit says is ahead, and backs off and tries again when stuck.
+## PURSUE and PARK also take the long way round when a wall stands between it
+## and its goal, if the owner gave it a `route` (a town's walking paths).
 ##
 ## How well it drives is a skill block: content/core/vehicles/speeder_drivers.json.
 
@@ -84,6 +86,15 @@ var _wander_t := 0.0
 var on_track := false
 var off_track_m := 0.0                 ## how far it is off its track, past the track's room there (tests, traces)
 var room := PackedFloat32Array()       ## per track point: m it may stray and stay clear (RaceCourse.track_room)
+## A way round walls: (from, to) -> PackedVector3Array of walkable corners, from
+## the owner (GateChase: the town's nav mesh). Unset, it drives straight at its
+## goal. Set, PURSUE and PARK drive the corners whenever the straight line to the
+## goal is blocked, instead of pressing into the wall between.
+var route: Callable
+var path := PackedVector3Array()       ## the corners it is driving, lifted to ride height (tests, traces)
+var path_i := 0                        ## the corner it is driving at
+var _path_t := 0.0
+var _dt := 0.0
 
 
 func _init(hover: HoverModel = null, skill_id: String = "default", rng_seed: int = 1) -> void:
@@ -193,6 +204,7 @@ func park(at: Vector3, yaw: float) -> void:
 func update(dt: float) -> Dictionary:
 	command = { "throttle": 0.0, "steer": 0.0, "boost": false, "fire": false }
 	rammed_now = false
+	_dt = dt
 	if model == null or not model.alive():
 		return command
 	_tick_wander(dt)
@@ -458,6 +470,12 @@ func _pursue() -> void:
 	var want := _top() * pace
 	if dist < hold * 1.5:
 		want = clampf(target_vel.length() + (dist - hold) * 0.8, 0.0, _top() * pace)
+	var via := _routed(goal)
+	if via != goal:
+		# A wall between: round it by the corners, at a speed it can turn at.
+		_drive_to(via, _corner_want(via, want if dist >= hold * 1.5 else _top() * pace), false)
+		command.fire = false
+		return
 	_drive_to(goal, want, dist > s("boost_dist", 50.0))
 	var ahead := rad_to_deg(model.forward().angle_to(to)) if dist > 0.01 else 0.0
 	command.fire = dist <= weapon_range and ahead <= s("fire_cone_deg", 7.0)
@@ -527,7 +545,10 @@ func _park() -> void:
 	var dist := _flat(park_at - model.position).length()
 	if dist > s("park_reach", 2.5):
 		var want := minf(_top(), sqrt(2.0 * model.p("brake", 34.0) * dist) * 0.5)
-		_drive_to(park_at, want, false)
+		var via := _routed(park_at)
+		if via != park_at:
+			want = _corner_want(via, want)
+		_drive_to(via, want, false)
 		return
 	# On the spot: let it coast to a stop and turn to face the way.
 	var diff := wrapf(park_yaw - model.yaw, -PI, PI)
@@ -589,6 +610,18 @@ func _avoid() -> void:
 	if g == null or held:
 		return
 	var r0 := model.p("body_radius", 1.3)
+	if route.is_valid():
+		# Rounding corners in town: brushing a wall's face or a barricade at the
+		# front quarter is a bump (the hover bounces, it does not slide), so turn
+		# off the side it is on before it gets there.
+		var near := s("path_brush_m", 1.0)
+		var bl := g.hit(model.position + fwd.rotated(model.up(), deg_to_rad(40.0)) * near, r0) != ""
+		var br := g.hit(model.position + fwd.rotated(model.up(), deg_to_rad(-40.0)) * near, r0) != ""
+		if bl != br:
+			command.steer = 1.0 if bl else -1.0
+			command.throttle = minf(float(command.throttle), 0.5)
+			command.boost = false
+			return
 	if g.hit(model.position + fwd * look, r0) == "":
 		return
 	var left := g.hit(model.position + fwd.rotated(model.up(), deg_to_rad(35.0)) * look, r0) == ""
@@ -638,6 +671,95 @@ func _tick_wander(dt: float) -> void:
 	if _wander_t <= 0.0:
 		_wander_t = 1.5
 		_wander = _rng.randf_range(-1.0, 1.0) * s("wander_m", 1.5)
+
+
+# ---------------------------------------------------------------- routes
+
+## Where to steer for `goal` this frame: `goal` itself while the straight line to
+## it is clear (or there is no route), else the next corner of a walkable path
+## round what is in the way. The path is asked again every path_every_s.
+func _routed(goal: Vector3) -> Vector3:
+	if not route.is_valid() or model.ground == null:
+		path = PackedVector3Array()
+		return goal
+	_path_t -= _dt
+	if _path_t <= 0.0:
+		_path_t = rule("path_every_s", 0.5)
+		path = PackedVector3Array()
+		path_i = 0
+		# The goal at ride height (a rider on foot stands on the floor).
+		var lift := clampf(model.ground.height_above(model.position), 0.5, 3.0)
+		var high := goal + model.ground.up_at(goal) * maxf(0.0, lift - model.ground.height_above(goal))
+		if not _line_clear(model.position, high):
+			var raw: PackedVector3Array = route.call(model.position, goal)
+			var room := model.p("body_radius", 1.3) + s("path_margin", 0.8)
+			for k in raw.size():
+				var c: Vector3 = raw[k] + model.ground.up_at(raw[k]) * lift
+				# The paths are walked: they hug walls closer than a speeder fits.
+				# The next few corners are pushed out to where it does.
+				path.append(_roomy(c, room) if k <= int(s("path_push_pts", 6)) else c)
+			path_i = 1
+			# Aim past the corners it can already see the next one from.
+			while path_i < path.size() - 1 and _line_clear(model.position, path[path_i + 1]):
+				path_i += 1
+	if path.size() < 2:
+		return goal
+	# On to the next corner once this one is near and the next is in sight (round
+	# a wall's end, not through it), or once it is right on this one.
+	var reach := s("path_reach", 5.0)
+	while path_i < path.size() - 1:
+		var d := _flat(path[path_i] - model.position).length()
+		if d >= reach or (d >= 1.5 and not _line_clear(model.position, path[path_i + 1])):
+			break
+		path_i += 1
+	if path_i >= path.size() - 1 and _flat(path[path.size() - 1] - model.position).length() < reach:
+		return goal                        # at the path's end: on to the goal itself
+	return path[path_i]
+
+
+## `c`, or the nearest spot round it (out to path_push_m) with `r` of room, where
+## the speeder's body clears every wall and stall.
+func _roomy(c: Vector3, r: float) -> Vector3:
+	var g := model.ground
+	if g.hit(c, r) == "":
+		return c
+	var u := g.up_at(c)
+	var t := u.cross(Vector3.FORWARD if absf(u.z) < 0.9 else Vector3.RIGHT).normalized()
+	var reach := s("path_push_m", 3.0)
+	var d := 1.0
+	while d <= reach + 0.01:
+		for k in 8:
+			var q := c + t.rotated(u, TAU * k / 8.0) * d
+			if g.hit(q, r) == "":
+				return q
+		d += 1.0
+	return c
+
+
+## Nothing WorldGround.hit knows of (a wall, a pillar, a stall) between `a` and
+## `b` for a speeder's body, sampled every path_step_m.
+func _line_clear(a: Vector3, b: Vector3) -> bool:
+	var g := model.ground
+	if g == null:
+		return true
+	var r0 := model.p("body_radius", 1.3) + 0.3     # a little room: no skimming a wall's end
+	var len := _flat(b - a).length()
+	if len < 0.01:
+		return true
+	if g.hit(a.lerp(b, minf(0.7 / len, 1.0)), r0) != "":
+		return false                                  # right off the nose
+	var steps := clampi(int(ceil(len / s("path_step_m", 3.0))), 1, 60)
+	for i in range(1, steps + 1):
+		if g.hit(a.lerp(b, float(i) / steps), r0) != "":
+			return false
+	return true
+
+
+## The speed for the corner at `via`: path_speed near it, more on a long straight
+## run to it (what it can brake from in time).
+func _corner_want(via: Vector3, want: float) -> float:
+	var d := _flat(via - model.position).length()
+	return minf(want, maxf(s("path_speed", 16.0), sqrt(2.0 * model.p("brake", 34.0) * d) * 0.5))
 
 
 # ---------------------------------------------------------------- helpers

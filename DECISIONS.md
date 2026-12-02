@@ -2,6 +2,24 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-12-02 — Speeder chasers take the town's paths; a speeder in town is fine in good standing
+
+- **The chase driver borrows the walking nav mesh.** `SpeederBrain.route` is a
+  callable its owner may set (GateChase: `TownNav.path` while either end is in
+  town). PURSUE and PARK drive its corners only while the straight line to the
+  goal is blocked for the speeder's body (`WorldGround.hit`), and the next few
+  corners are pushed out to where a speeder fits, since the mesh is baked for
+  people (0.5 m) and hugs walls. A second, speeder-sized bake on its own map was
+  the alternative: a second bake per town and a second map for one chaser. The
+  brain stays pure (no nav calls of its own); racers and valets do not set a
+  route and drive exactly as before.
+- **Riding into town is no offence in the "wave" band.** `Garrison.speeder_welcome`:
+  your standing with that garrison's side is in its checkpoint's
+  `speeder_ok_bands`, the alarm is down and they do not shoot on sight. Then
+  neither the garrison nor its troopers count your speeder as hostile. Each
+  garrison judges by its own side, so the Remnant can mind while the locals wave.
+  Ships lifting off in town and outposts are unchanged.
+
 ## 2026-11-29 — Buy a ranch: one location, a saved layout, its own colliders (issues #917-#921)
 
 - **One location file, the rules pure.** `ranch_home.json` holds the palette, the

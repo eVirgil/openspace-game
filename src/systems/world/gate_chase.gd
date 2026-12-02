@@ -13,7 +13,11 @@ extends Node3D
 ##               and a gunner behind (SpeederNode seats, #609), and ride after you.
 ##               The driver pursues (SpeederBrain) and fires the speeder's lasers;
 ##               the gunner's rifle is the garrison brain's.
-##   on foot     you get off: they pull up nearby, climb off and fight on foot.
+##   on foot     you get off: they pull up nearby, climb off and fight on foot
+##               (where they are, if they can not get to you within pull_up_max_s).
+##   in town     the driver takes the town's walking paths round walls and
+##               pillars when it can not see you (SpeederBrain.route, TownNav),
+##               going out after you and driving home.
 ##   escape      more than escape_m away for give_up_s: they give up, drive home,
 ##               park and stand by it again.
 ##   wreck       the chase speeder bursts: both thrown clear, and they fight on;
@@ -51,6 +55,7 @@ var escapes := 0
 var kept := 0
 var sold := 0
 var _far_t := 0.0
+var _pull_t := 0.0                    ## seconds into this pull-up
 var _respawn_left := -1.0
 var _joined := false                  ## the riders are in the holder's garrison
 
@@ -209,9 +214,12 @@ func tick(dt: float) -> void:
 			elif riding_speeder:
 				state = State.CHASE        # back on: after you again
 				chaser.brain.pursue()
-			elif chaser.brain.done or chaser.model.position.distance_to(p.global_position) <= n("pull_up_m", 18.0) + 4.0:
-				chaser.step_off()
-				state = State.IDLE
+			else:
+				_pull_t += dt
+				if chaser.brain.done or _pull_t >= n("pull_up_max_s", 6.0) \
+						or chaser.model.position.distance_to(p.global_position) <= n("pull_up_m", 18.0) + 4.0:
+					chaser.step_off()      # there, or as near as it gets: off and on foot
+					state = State.IDLE
 		State.RETURN:
 			if chaser == null or not is_instance_valid(chaser) or chaser.brain == null or chaser.brain.done:
 				if chaser != null and is_instance_valid(chaser):
@@ -229,6 +237,16 @@ func _rode_off(p, riding_speeder: bool) -> bool:
 	return stolen.model.position.distance_to(stolen_from) > n("escape_m", 800.0)
 
 
+## The driver's way round walls: the town's walking paths (TownNav) while either
+## end is in town and the bake is in; out in the desert, straight at you.
+func _route(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var nav = demo.get("nav") if demo != null else null
+	var town = demo.get("town") if demo != null else null
+	if nav == null or not nav.is_ready or not (TownNav.in_town(town, from) or TownNav.in_town(town, to)):
+		return PackedVector3Array()
+	return nav.path(from, to)
+
+
 func _alive_riders() -> Array:
 	return riders.filter(func(b): return is_instance_valid(b) and not b.dead)
 
@@ -244,6 +262,7 @@ func _start_chase() -> void:
 	if not chaser.npc_driven():
 		return
 	chaser.brain = SpeederBrain.new(chaser.model, str(cfg().get("skill", "chaser")), 613)
+	chaser.brain.route = _route
 	chaser.brain.pursue()
 	state = State.CHASE
 	chases += 1
@@ -268,8 +287,13 @@ func _tick_chase(dt: float, p, riding_speeder: bool) -> void:
 		var away: Vector3 = chaser.model.position - target
 		away.y = 0.0
 		var stop := target + (away.normalized() if away.length() > 0.1 else Vector3.RIGHT) * n("pull_up_m", 18.0)
+		var nav = demo.get("nav")
+		var on_mesh: Vector3 = nav.closest(stop) if nav != null and TownNav.in_town(demo.get("town"), stop) else Vector3.INF
+		if on_mesh != Vector3.INF:
+			stop = on_mesh                 # not inside a wall or a pillar
 		chaser.brain.park(stop, chaser.model.yaw)
 		state = State.PULL_UP
+		_pull_t = 0.0
 		return
 	if chaser.model.position.distance_to(target) > n("escape_m", 800.0):
 		_far_t += dt
