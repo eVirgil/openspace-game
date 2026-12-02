@@ -2,6 +2,29 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-12-02 — Speeder chasers take the town's paths; a speeder in town is fine in good standing
+
+- **NPC drivers borrow the walking nav mesh.** `SpeederBrain.route` is a
+  callable its owner may set; `SpeederNode.nav_route` is the one every owner
+  hands over (the gate chase, the heist's wave speeder and getaway chaser, bounty
+  runners, called speeders): `TownNav.path` while one end is within
+  `route_on_mesh_m` of a baked mesh (any planet's town, an outpost's yard, the
+  far side's regions), nothing on open sand. PURSUE, PARK, HARASS and FLEE drive
+  its corners only while the straight line to the
+  goal is blocked for the speeder's body (`WorldGround.hit`), and the next few
+  corners are pushed out to where a speeder fits, since the mesh is baked for
+  people (0.5 m) and hugs walls. A second, speeder-sized bake on its own map was
+  the alternative: a second bake per town and a second map for one chaser. The
+  brain stays pure (no nav calls of its own). Racers never set a route: their
+  tracks are their own (RaceCourse), and every new behaviour in the brain is
+  behind `route.is_valid()`, so they drive exactly as before.
+- **Riding into town is no offence in the "wave" band.** `Garrison.speeder_welcome`:
+  your standing with that garrison's side is in its checkpoint's
+  `speeder_ok_bands`, the alarm is down and they do not shoot on sight. Then
+  neither the garrison nor its troopers count your speeder as hostile. Each
+  garrison judges by its own side, so the Remnant can mind while the locals wave.
+  Ships lifting off in town and outposts are unchanged.
+
 ## 2026-12-02 — The moon raves: a curved bar at the back, light pillars for lamps
 
 - **The curved counter is turned boxes, the straight middle keeps its name.**

@@ -20,6 +20,10 @@ extends Node3D
 ##               fight, its speeder left empty and rideable (a loose speeder); burst,
 ##               they are thrown clear and fight on. Once a heist (Heist.take_chase).
 ##
+## Both drivers go round the outpost's walls and props by its walking paths
+## (SpeederNode.nav_route) when they can not see where they are going; a pull-up
+## that takes more than pull_up_max_s ends where the speeder is.
+##
 ## The crew partner calls the speeder out and grenades it (HeistCrew). The
 ## headless test drives tick() and the public calls directly.
 
@@ -42,6 +46,7 @@ var waves_sent := 0
 var _far_t := 0.0
 var _closed := false                  ## the chaser got within escape_m once (it starts further out)
 var _gone_t := 0.0
+var _pull_t := 0.0                    ## seconds into this pull-up
 
 
 func setup(outposts) -> void:
@@ -88,6 +93,7 @@ func send_wave(o: Dictionary) -> SpeederNode:
 	wave_parked = false
 	sp.brain = SpeederBrain.new(sp.model, str(wc.get("skill", "chaser")), 883)
 	sp.brain.may_boost = true
+	sp.brain.route = sp.nav_route
 	sp.brain.park(door, sp.model.yaw)
 	sp.destroyed.connect(_on_wave_burst)
 	ro.enlist(o, side, mine)
@@ -167,9 +173,12 @@ func _tick_getaway(dt: float, p: Node3D) -> void:
 			elif riding:
 				chase = Chase.CHASE
 				chaser.brain.harass()
-			elif chaser.brain.done or chaser.model.position.distance_to(p.global_position) <= _g("pull_up_m", 18.0) + 4.0:
-				_riders_off()
-				chase = Chase.GIVE_UP
+			else:
+				_pull_t += dt
+				if chaser.brain.done or _pull_t >= _g("pull_up_max_s", 6.0) \
+						or chaser.model.position.distance_to(p.global_position) <= _g("pull_up_m", 18.0) + 4.0:
+					_riders_off()          # there, or as near as it gets
+					chase = Chase.GIVE_UP
 		Chase.GIVE_UP:
 			_tick_gone(dt, p)
 
@@ -220,6 +229,7 @@ func _start_chase(p: Node3D) -> SpeederNode:
 	var skill := str(Heist.getaway_cfg().get("skill", "getaway"))
 	sp.brain = SpeederBrain.new(sp.model, skill, 8830)
 	sp.aim_error_deg = SpeederBrain.skill_block(skill).get("aim_error_deg", 6.0)
+	sp.brain.route = sp.nav_route
 	sp.brain.harass()
 	sp.destroyed.connect(_on_chaser_burst)
 	chase = Chase.CHASE
@@ -248,11 +258,10 @@ func _tick_chase(dt: float, p: Node3D, riding: bool) -> void:
 		bumps += 1
 	if not riding:
 		# You got off: pull up near you, then they get off and fight on foot.
-		var away: Vector3 = chaser.model.position - target
-		away.y = 0.0
 		chaser.brain.shoot_at = Vector3.INF
-		chaser.brain.park(target + (away.normalized() if away.length() > 0.1 else Vector3.RIGHT) * _g("pull_up_m", 18.0), chaser.model.yaw)
+		chaser.brain.park(chaser.pull_up_spot(target, _g("pull_up_m", 18.0)), chaser.model.yaw)
 		chase = Chase.PULL_UP
+		_pull_t = 0.0
 		return
 	var d := chaser.model.position.distance_to(target)
 	if d <= _g("escape_m", 260.0):

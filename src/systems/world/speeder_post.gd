@@ -777,6 +777,7 @@ func _send(s: SpeederNode, slot: int, near: Vector3) -> void:
 	route["skipped"] = not from_here
 	last_route = route
 	var brain := SpeederBrain.new(s.model, str(call_cfg().get("skill", "valet")), 7 + slot)
+	brain.route = s.nav_route                    # round a town's or an outpost's walls to you
 	brain.park(at, float(route.yaw))
 	s.autopilot = brain
 	called[s] = { "at": at, "yaw": float(route.yaw), "left": _cv("timeout_s", 60.0) }
