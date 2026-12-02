@@ -195,3 +195,30 @@ func test_the_rules_refuse_a_broken_layout() -> void:
 		(crowd.pieces as Array).append({ "id": "x%d" % i, "kind": "local", "at": [-30 + i * 1.5, 28], "turn": 0 })
 	assert_eq(str(HomeRanch.check(crowd).why), "cap_npcs", "at most 16 people")
 	assert_false(HomeRanch.set_layout(small), "a broken plan is never kept")
+
+
+# ------------------------------------------------------------------ bug: the relay's pit
+
+## The Ridgeback droid relay stands on the ranch's level ground beside its gate.
+## Its own small pad (at the raw dune height, and first in the list) used to cut
+## a 20 m square pit with hard walls into the ranch's pad; now the ground under
+## the relay, its counter and its edge is the ranch's pad.
+func test_the_droid_relay_by_the_gate_stands_on_the_ranch_pad_not_in_a_pit() -> void:
+	var planet := PlanetGen.build(PlanetGen.home_id())
+	var sp := PlanetTerrain.for_planet(planet).sphere
+	var relay := Vector3.ZERO
+	var ranch_rect := Rect2()
+	for lm in planet.get("world", {}).get("landmarks", []):
+		if str(lm.get("location", "")) == "droid_post_ridge":
+			relay = WorldGround._v3(lm.at)
+	for s in PlanetTerrain.outpost_flat_sites(planet, sp):
+		if (s.rect as Rect2).has_point(Vector2(relay.x, relay.z)):
+			ranch_rect = s.rect
+	assert_true(ranch_rect.has_area(), "the relay stands inside the ranch's pad")
+	# The pad's level just past where the pit's edge was, toward the ranch's middle
+	# (the pad is a plane, so it drifts a little from the ball's height across it).
+	var inward := (ranch_rect.get_center() - Vector2(relay.x, relay.z)).normalized() * 16.0
+	var pad := sp.elevation(sp.map_dir(relay.x + inward.x, relay.z + inward.y))
+	for off in [Vector2.ZERO, Vector2(9.0, 0.0), Vector2(-9.0, 9.0), Vector2(11.0, -11.0), Vector2(0.0, 14.0)]:
+		var y := sp.elevation(sp.map_dir(relay.x + off.x, relay.z + off.y))
+		assert_almost_eq(y, pad, 0.5, "ground %s from the relay is the ranch's level (was a pit)" % off)
