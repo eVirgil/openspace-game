@@ -682,6 +682,8 @@ func _stock_rows(v: Dictionary, stock: Array) -> Array:
 
 
 ## A row per owned item this stall buys; a smuggling run's goods first (see trade_options).
+## A stack of more than one gets "Sell one" / "Sell all" buttons (Shift+Enter sells
+## the lot), like the cargo droid's "Stash one" / "Stash all".
 func _sell_rows(v: Dictionary) -> Array:
 	var out: Array = []
 	var run := bool(v.get("buys", []).has("contraband")) and WorldState.fence_run_open(str(v.get("location", "")))
@@ -693,6 +695,11 @@ func _sell_rows(v: Dictionary) -> Array:
 		var price := Inventory.sell_price(it, v)
 		var row := { "id": "sell:" + str(id), "art": _art(it),
 			"text": _l("sell_row_many") % [shown, n, price] if n > 1 else _l("sell_row") % [shown, price] }
+		if n > 1:
+			row["alt"] = "sell_all:" + str(id)
+			row["alt_hint"] = _l("sell_all_hint")
+			row["buttons"] = [{ "id": "sell:" + str(id), "text": _l("sell_one_button") },
+				{ "id": "sell_all:" + str(id), "text": _l("sell_all_button") }]
 		if run and bool(it.get("contraband", false)):
 			row["job"] = true
 			if str(id) == str(WorldState.smuggle.get("item", "")):
@@ -881,11 +888,27 @@ func add_talk(v: Dictionary, spot: TalkSpot, host) -> void:
 ## Sell one `id` to vendor `v`. Returns "sold" or "" (it does not buy that, or
 ## you have none).
 func sell_item(id: String, v: Dictionary) -> String:
+	return _sell(id, v, 1)
+
+
+## Sell every `id` you carry to vendor `v`, one toast for the lot. Returns "sold" or "".
+func sell_all(id: String, v: Dictionary) -> String:
+	return _sell(id, v, inv().count(id))
+
+
+func _sell(id: String, v: Dictionary, count: int) -> String:
 	var it: Dictionary = content.get_item(id)
-	var price := inv().sell(id, it, v)
-	if price < 0:
+	var n := 0
+	var paid := 0
+	while n < count:
+		var price := inv().sell(id, it, v)
+		if price < 0:
+			break
+		n += 1
+		paid += price
+	if n == 0:
 		return ""
-	WorldState.credits += price
+	WorldState.credits += paid
 	WorldState.log_event(_l("event_sold") % str(it.get("label", id)).to_lower())
 	if not inv().has(id):
 		_packs.erase(id)
@@ -894,7 +917,8 @@ func sell_item(id: String, v: Dictionary) -> String:
 	sync_gear()
 	if bool(it.get("contraband", false)):
 		WorldState.on_contraband_sold()     # issue #64: a smuggling run done?
-	_trade_said = _l("sold") % [str(it.get("label", id)), price]
+	var label := str(it.get("label", id))
+	_trade_said = _l("sold_many") % [n, label, paid] if n > 1 else _l("sold") % [label, paid]
 	if hud != null:
 		hud.toast(_trade_said)
 	return "sold"
@@ -968,7 +992,9 @@ func _on_trade(id: String, v: Dictionary) -> void:
 	if id.begins_with("page:") or id.begins_with("upgrade:") or id == "back":
 		_turn_page(id, v)
 		return
-	if id.begins_with("sell:"):
+	if id.begins_with("sell_all:"):
+		last_trade = sell_all(id.substr(9), v)
+	elif id.begins_with("sell:"):
 		last_trade = sell_item(id.substr(5), v)
 	elif id.begins_with("buy:"):
 		last_trade = buy_item(id.substr(4), v)
