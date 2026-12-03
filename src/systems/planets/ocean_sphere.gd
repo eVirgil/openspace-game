@@ -138,11 +138,23 @@ func clear_wave_focus() -> void:
 	wave_k = 0.0
 
 
+## The town's deck counts as a pad (below): re-index when it is seated.
+func configure_site(floor_rect: Rect2, walls_rect: Rect2, sunken: Array, floor_y: float = 0.0) -> void:
+	super.configure_site(floor_rect, walls_rect, sunken, floor_y)
+	_pads_for = -1
+
+
 ## Every pad as a circle on the ball: its middle and its reach (half the diagonal
-## of its box, plus its ramp).
+## of its box, plus its ramp). The town's deck is one too (site_rect, its floors):
+## it sits only `depth` over the still sea, so crests rolling under it (up to
+## height_m x (1 + cross share), over 5 m) came up through the floor.
 func _index_pads() -> void:
 	_pad_points = PackedVector3Array()
 	_pad_reach = PackedFloat32Array()
+	if site_rect.has_area():
+		var c := site_rect.get_center()
+		_pad_points.append(map_dir(c.x, c.y) * radius)
+		_pad_reach.append(site_rect.size.length() * 0.5)
 	for site in flat_sites:
 		var b := maxf(0.1, float(site.get("blend", 8.0)))
 		var fr = site.get("frame")
