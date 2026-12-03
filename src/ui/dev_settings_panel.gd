@@ -1035,6 +1035,7 @@ func _zoom_out_of_planet() -> void:
 
 func _zoom_into_planet(id: String) -> void:
 	open_map("" if id == GameFlow.current_planet_id() else id)
+	globe.focus(Vector2.ZERO)        # the port facing you, as the chart drew it from above (no turn as it opens)
 	_level_arrived(globe if globe.visible else _no_globe)
 
 
@@ -1284,6 +1285,7 @@ func _refresh_galaxy() -> void:
 func _refresh_system(centre: bool, sys := "") -> void:
 	var here := GameFlow.current_planet_id()
 	if sys != "" and sys != PlanetGen.current_system():
+		var fresh: bool = centre or system_view.bodies != GlobeMap.system(sys)   # a refresh keeps your zoom
 		system_view.bodies = GlobeMap.system(sys)
 		system_view.here = ""
 		system_view.cruisers = []
@@ -1297,7 +1299,9 @@ func _refresh_system(centre: bool, sys := "") -> void:
 		system_view.heading = Vector2.ZERO
 		system_view.others = []
 		system_view.goal = ""
-		system_view.reset()
+		if fresh:
+			system_view.reset()
+		system_view.queue_redraw()
 		return
 	system_view.bodies = GlobeMap.system()
 	system_view.here = here

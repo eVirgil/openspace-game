@@ -21,7 +21,11 @@
     "gas_ball": { "low": "#17121a", "high": "#2c222c", "rock": "#2c222c" }
   },
   "system": { "space": "#07070b", "stars": 160, "star_alpha": 0.35, "orbit_alpha": 0.22, "min_px": 5.0, "highlight": 0.28, "ring_tilt": 0.32, "label": "#e8dcc0", "kind_alpha": 0.6,
-              "sun": { "color": "#ffd88a", "radius_px": 9.0, "glow_alpha": 0.18 } },
+              "sun": { "color": "#ffd88a", "radius_px": 9.0, "glow_alpha": 0.18 },
+              "beside": { "note": "A place that hangs straight over a bigger one (the red system's asteroid field over Mathinilyra) would sit on top of it seen from above: the chart draws it beside it instead, deg round from the right (screen degrees, -90 up; a planet's own 'map_beside_deg' wins), gap_m metres and at least gap_px pixels clear of the bigger one's disc. You, the other players and the badges over it move with it.",
+                "deg": -45.0, "gap_m": 900.0, "gap_px": 10.0 },
+              "field": { "note": "An asteroid field on the chart (SystemView): its own spiral arms (its 'field' landmark's spiral: arms, growth, start_deg) as rocks round its dock, in its rock colours, over a faint haze. Big enough on screen (real_px across its radius), the very rocks its scene lays out (FieldRocks, once laid out); smaller, glyph_dots rocks an arm.",
+                "haze": "#a27c64", "haze_alpha": 0.10, "dock": "#c9a227", "real_px": 60.0, "glyph_dots": 9, "glyph_from": 0.12 } },
   "declutter": { "note": "No icon on the globe covers another (GlobeView._layout): each keeps 'gap_px' clear round it; you (a circle 'player_px' round), the other players and the goal marker never move, and the waypoint's pin is never left off (only nudged off you); the rest claim room in order (vehicles, places out in the world, a town's or a ranch's stops, then the rock) and one that would land on another is nudged aside, up to 'shift' times its own radius for its group, with a faint line ('leader_alpha') back to where it really is, else left off until you zoom in. Rock is only left off.",
     "gap_px": 2.0, "player_px": 12.0, "leader_alpha": 0.45, "shift": { "vehicle": 2.5, "place": 3.0, "stop": 1.6 } },
   "pin_size": 7.0,

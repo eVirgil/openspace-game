@@ -901,7 +901,8 @@ static func system(sys := "") -> Array:
 			"kind": str(built.get("type_cfg", {}).get("label", "")),
 			"centre": c, "port": c + Vector3(0, float(n.radius), 0), "radius": float(n.radius),
 			"cloud_radius": float(n.cloud_radius), "color": n.color, "dark": n.dark,
-			"bands": float(n.bands), "ring": n.ring, "near": str(cfg.get("near", "")) })
+			"bands": float(n.bands), "ring": n.ring, "near": str(cfg.get("near", "")),
+			"field": _field_spiral(built), "beside_deg": cfg.get("map_beside_deg", null) })
 	var home := PlanetGen.main_planet(sys)
 	out.sort_custom(func(a, b):
 		if str(a.id) == home or str(b.id) == home:
@@ -909,6 +910,17 @@ static func system(sys := "") -> Array:
 		return (a.centre as Vector3).length() < (b.centre as Vector3).length())
 	_system[sys] = out
 	return out
+
+
+## An asteroid field's spiral (its "field" landmark's: arms, growth, start_deg,
+## out_m), for the chart to draw it as the field it is; {} for anything else.
+static func _field_spiral(built: Dictionary) -> Dictionary:
+	for lm in built.get("world", {}).get("landmarks", []):
+		if lm is Dictionary and str(lm.get("kind", "")) == "field":
+			var sc: Dictionary = (lm.get("spiral", {}) as Dictionary).duplicate()
+			sc["look"] = lm.get("look", {})
+			return sc
+	return {}
 
 
 ## One planet of system(), or {}.

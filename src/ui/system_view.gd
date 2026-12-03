@@ -33,7 +33,7 @@ const ZOOM_MIN := 1.0
 const ZOOM_MAX := 40.0
 const ZOOM_STEP := 1.25
 const BUTTON_STEP := 2.0
-const ENTER_FRAC := 0.5                  ## a planet's disc this much of the globe's ball: the wheel in opens its globe
+const ENTER_FRAC := 1.0                  ## a planet's disc this much of the globe's ball: the wheel in opens its globe (1: the same size there, no jump)
 const HIT := 8.0                         ## px past a planet's disc a click still counts
 const DRAG := 4.0
 const MARGIN := 34.0                     ## px kept clear round the fitted chart (the names under the edge planets)
@@ -74,7 +74,7 @@ func _init() -> void:
 		b.text = z[0]
 		b.custom_minimum_size = Vector2(28, 28)
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): zoom_out() if z[0] == "-" else set_zoom(zoom * z[1]))
+		b.pressed.connect(func(): zoom_out() if z[0] == "-" else zoom_in(size * 0.5, BUTTON_STEP))
 		zb.add_child(b)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -167,6 +167,21 @@ func enter_px() -> float:
 	return (minf(size.x, size.y) * 0.5 - 10.0) * ENTER_FRAC
 
 
+## The deepest zoom: ZOOM_MAX, or deeper when the smallest planet needs it to
+## grow to enter_px() (so the wheel in always reaches every globe at its size).
+func zoom_max() -> float:
+	var per_zoom := scale_px() / zoom
+	var z := ZOOM_MAX
+	for b in bodies:
+		z = maxf(z, enter_px() / maxf(float(b.radius) * per_zoom, 0.001) * 1.02)
+	return z
+
+
+## A planet's disc as its true size alone (no min_px), px.
+func true_px(b: Dictionary) -> float:
+	return float(b.radius) * scale_px()
+
+
 ## Centre on planet `id`, zoomed in till its disc is enter_px() across (the chart
 ## the wheel out from its globe lands on: one more wheel in goes back down).
 func focus_body(id: String) -> void:
@@ -174,36 +189,126 @@ func focus_body(id: String) -> void:
 	if b.is_empty():
 		return
 	var per_zoom := scale_px() / zoom
-	zoom = clampf(enter_px() / maxf(float(b.radius) * per_zoom, 0.001), ZOOM_MIN, ZOOM_MAX)
-	focus(b.centre)
+	zoom = clampf(enter_px() / maxf(float(b.radius) * per_zoom, 0.001), ZOOM_MIN, zoom_max())
+	pan = unproject(body_px(b))
+	queue_redraw()
 
 
-## The wheel in over screen point `at`: down to the planet's globe when it is big
-## enough on screen (or the chart can zoom no further), else zoom in about it.
-func zoom_in(at: Vector2, step := ZOOM_STEP) -> void:
+## The planet the wheel in heads for from screen point `at`: the one under it
+## (a badge's planet for a cruiser's or a station's), else the one framed in the
+## middle at its globe's size, else the nearest to it. {} = no planets.
+func zoom_target(at: Vector2) -> Dictionary:
 	var id := body_at(at)
-	var b := body(id)          # a planet's, not a cruiser's or a station's badge
-	if not b.is_empty() and zoomed_in.get_connections().size() > 0 \
-			and (disc_px(b) >= enter_px() * 0.999 or zoom >= ZOOM_MAX - 0.001):
-		zoomed_in.emit(id)
-	else:
+	if id.begins_with("cruiser:") or id.begins_with("station:"):
+		id = id.get_slice(":", 1)
+	var b := body(id)
+	if not b.is_empty():
+		return b
+	var mid := size * 0.5
+	var best := {}
+	var best_d := INF
+	for p in bodies:
+		var c := body_px(p)
+		if c.distance_to(mid) < 2.0 and true_px(p) >= enter_px() * 0.999:
+			return p
+		var d := at.distance_to(c) - disc_px(p)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+## The wheel in over screen point `at`: one layer down, smoothly. It heads for a
+## planet (zoom_target): each step zooms in on it and slides it toward the middle,
+## so it is centred just as its disc reaches the globe's ball (enter_px); the step
+## after that opens its globe (`zoomed_in`), the same size there. No dead ends.
+func zoom_in(at: Vector2, step := ZOOM_STEP) -> void:
+	var b := zoom_target(at)
+	if b.is_empty() or zoomed_in.get_connections().size() == 0:
 		set_zoom(zoom * step, at)
+		return
+	var tp := true_px(b)
+	if tp >= enter_px() * 0.999 or zoom >= zoom_max() - 0.001:
+		zoomed_in.emit(str(b.id))
+		return
+	var need := enter_px() / maxf(tp, 0.001)          # how much more zoom it takes
+	var steps := maxf(ceilf(log(need) / log(step) - 0.001), 1.0)
+	var about := body_px(b)
+	set_zoom(minf(zoom * step, zoom * need), about)
+	var c := body_px(b)                               # where it is now: slide 1/steps of the way in
+	pan += (c - size * 0.5) / steps / scale_px()
+	queue_redraw()
 
 
-## Zoom out a step, or, with the whole system already shown, up to the galaxy.
+## Zoom out a step (sliding back toward the whole system, so it is centred just
+## as it all shows), or, with the whole system already shown, up to the galaxy.
 func zoom_out(step := BUTTON_STEP, about := Vector2.INF) -> void:
 	if zoom <= ZOOM_MIN + 0.001:
 		zoomed_out.emit()
-	else:
-		set_zoom(zoom / step, about)
+		return
+	var steps := maxf(ceilf(log(zoom / ZOOM_MIN) / log(step) - 0.001), 1.0)
+	set_zoom(zoom / step, about)
+	pan = pan.lerp(home_pan(), 1.0 / steps)
+	queue_redraw()
 
 
 func set_zoom(z: float, about := Vector2.INF) -> void:
 	var at := about if about != Vector2.INF else size * 0.5
 	var before := unproject(at)
-	zoom = clampf(z, ZOOM_MIN, ZOOM_MAX)
+	zoom = clampf(z, ZOOM_MIN, zoom_max())
 	pan += before - unproject(at)            # the point under the mouse stays put
 	queue_redraw()
+
+
+# ------------------------------------------------------------------ beside
+
+## The bigger planet `b` hangs straight over seen from above (the red system's
+## field over Mathinilyra), so the chart draws it beside that one: {} = none.
+func host_of(b: Dictionary) -> Dictionary:
+	var c := Vector2((b.centre as Vector3).x, (b.centre as Vector3).z)
+	for p in bodies:
+		if str(p.id) == str(b.id) or float(p.radius) <= float(b.radius):
+			continue
+		var pc := Vector2((p.centre as Vector3).x, (p.centre as Vector3).z)
+		if c.distance_to(pc) < float(p.radius) * _ring_k(p) + float(b.radius):
+			return p
+	return {}
+
+
+func _ring_k(b: Dictionary) -> float:
+	return maxf(1.0, float((b.get("ring", {}) as Dictionary).get("outer", 1.0)))
+
+
+## Where planet `b`'s disc is drawn (px): where it really is, or, over a bigger
+## one (host_of), beside it (map.json system "beside"), clear of its disc.
+func body_px(b: Dictionary) -> Vector2:
+	var host := host_of(b)
+	if host.is_empty():
+		return project(b.centre)
+	var bl: Dictionary = look().get("beside", {})
+	var dir := beside_dir(b)
+	var off_m := float(host.radius) * _ring_k(host) + float(b.radius) + float(bl.get("gap_m", 900.0))
+	var off_px := maxf(off_m * scale_px(), disc_px(host) * _ring_k(host) + disc_px(b) + float(bl.get("gap_px", 10.0)))
+	return project(host.centre) + dir * off_px
+
+
+## Which way from its host a planet drawn beside one sits (screen, unit).
+func beside_dir(b: Dictionary) -> Vector2:
+	var deg = b.get("beside_deg", null)
+	var a := deg_to_rad(float(deg if deg != null else look().get("beside", {}).get("deg", -45.0)))
+	return Vector2(cos(a), sin(a))
+
+
+## Screen position of a point in the system frame, moved with the planet it is
+## in when that planet is drawn beside another (you in the field, a badge over it).
+func chart_point(p: Vector3) -> Vector2:
+	for b in bodies:
+		if (b.centre as Vector3).distance_to(p) > float(b.radius) * 1.8:
+			continue
+		if host_of(b).is_empty():
+			continue
+		return project(p) - project(b.centre) + body_px(b)
+	return project(p)
 
 
 ## The body under screen point `s` (a planet's id, or a cruiser's
@@ -217,7 +322,7 @@ func body_at(s: Vector2) -> String:
 	var best := ""
 	var best_d := INF
 	for b in bodies:
-		var d := s.distance_to(project(b.centre)) - disc_px(b)
+		var d := s.distance_to(body_px(b)) - disc_px(b)
 		if d < HIT and d < best_d:
 			best_d = d
 			best = str(b.id)
@@ -235,11 +340,11 @@ func badge_half(c: Dictionary) -> Vector2:
 ## pushed straight out from its planet's centre till it clears the disc (and ring)
 ## when the chart is too small to part them.
 func cruiser_at(c: Dictionary) -> Vector2:
-	var real := project(c.pos)
+	var real := chart_point(c.pos)
 	for b in bodies:
 		if str(b.id) != str(c.planet):
 			continue
-		var centre := project(b.centre)
+		var centre := body_px(b)
 		var clear := disc_px(b) * maxf(1.0, float((b.ring as Dictionary).get("outer", 1.0))) \
 			+ badge_half(c).x + CRUISER_GAP
 		var off := real - centre
@@ -314,7 +419,7 @@ func _draw() -> void:
 	var t := GlobeView.pulse()
 	var goal_col := Color(str(GlobeMap.look().get("goal", {}).get("color", "#ffd84a")))
 	for b in bodies:
-		var at := project(b.centre)
+		var at := body_px(b)
 		var r := disc_px(b)
 		if not Rect2(Vector2.ZERO, size).grow(r * 3.0).has_point(at):
 			continue
@@ -323,11 +428,12 @@ func _draw() -> void:
 			draw_arc(at, r + 6.0 + 8.0 * (1.0 - t), 0.0, TAU, 48, Color(goal_col, 0.3 + 0.6 * t), 2.0, true)
 		if str(b.id) == hover:
 			draw_arc(at, r + 4.0, 0.0, TAU, 48, Color(ink, 0.9), 1.5, true)
-		_draw_name(at + Vector2(0, r + 15.0), b, font, str(b.id) == hover)
+		var above := beside_dir(b).y < 0.0 and not host_of(b).is_empty()   # beside its host and above it: its name on top, off the host
+		_draw_name(at + Vector2(0, -r - 24.0 if above else r + 15.0), b, font, str(b.id) == hover)
 	for c in cruisers + stations:
 		_draw_cruiser(c, t, goal_col, ink, font)
 	for o in others:
-		var at := project(o.pos)
+		var at := chart_point(o.pos)
 		var col := NetSession.mark_color()
 		draw_circle(at, 5.0, col)
 		draw_arc(at, 5.0, 0.0, TAU, 24, Color(0, 0, 0, 0.9), 1.5, true)
@@ -335,7 +441,7 @@ func _draw() -> void:
 			draw_string_outline(font, at + Vector2(10, 5), str(o.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
 			draw_string(font, at + Vector2(10, 5), str(o.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
 	if player != Vector3.INF:
-		_draw_player(project(player), t)
+		_draw_player(chart_point(player), t)
 
 
 ## A cruiser's or a station's badge (lit while hovered), the waypoint's ring when it leads
@@ -343,7 +449,7 @@ func _draw() -> void:
 ## hovered, its name and a line saying where it is and who holds it.
 func _draw_cruiser(c: Dictionary, t: float, goal_col: Color, ink: Color, font: Font) -> void:
 	var at := cruiser_at(c)
-	var real := project(c.pos)
+	var real := chart_point(c.pos)
 	if not Rect2(Vector2.ZERO, size).grow(40.0).has_point(at):
 		return
 	var col: Color = c.get("color", Color("#e0573a"))
@@ -369,16 +475,16 @@ func _draw_cruiser(c: Dictionary, t: float, goal_col: Color, ink: Color, font: F
 func _draw_orbits(col: Color) -> void:
 	for b in bodies:
 		var near := str(b.get("near", ""))
-		if near == "":
+		if near == "" or not host_of(b).is_empty():     # drawn beside its host: its orbit is the host's
 			continue
 		if near == PlanetGen.sun_id():
 			if sun.is_finite():
-				_orbit(project(sun), project(sun).distance_to(project(b.centre)), col)
+				_orbit(project(sun), project(sun).distance_to(body_px(b)), col)
 			continue
 		for p in bodies:
 			if str(p.id) == near:
-				var c := project(p.centre)
-				_orbit(c, c.distance_to(project(b.centre)), col)
+				var c := body_px(p)
+				_orbit(c, c.distance_to(body_px(b)), col)
 
 
 ## A dashed circle (every other stroke) of r px round c.
@@ -392,6 +498,9 @@ func _orbit(c: Vector2, r: float, col: Color) -> void:
 ## A planet: its disc in its colour, lit from the top left, its rim in its dark
 ## colour (the lava moon's glows), the ringed giant's bands and ring.
 func _draw_body(at: Vector2, r: float, b: Dictionary, ink: Color) -> void:
+	if not (b.get("field", {}) as Dictionary).is_empty():
+		_draw_field(at, r, b)
+		return
 	var col: Color = b.color
 	var dark: Color = b.dark
 	var ring: Dictionary = b.get("ring", {})
@@ -428,6 +537,65 @@ func _draw_body(at: Vector2, r: float, b: Dictionary, ink: Color) -> void:
 		for k in ring_ks:                      # the front half, over it
 			var pts: PackedVector2Array = ring_pts.call(k)
 			draw_polyline(pts.slice(0, 25), Color(ring_col, 0.75), 1.5, true)
+
+
+## An asteroid field: a faint haze, its spiral arms of rocks round its dock (the
+## very rocks its scene lays out once big enough and laid out, FieldRocks; else
+## a few rocks an arm along the same spirals), all in one triangle array.
+func _draw_field(at: Vector2, r: float, b: Dictionary) -> void:
+	var fl: Dictionary = look().get("field", {})
+	var sc: Dictionary = b.field
+	var rock: Color = b.color
+	var dark: Color = b.dark
+	draw_circle(at, r, Color(Color(str(fl.get("haze", "#a27c64"))), float(fl.get("haze_alpha", 0.1))))
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var id := str(b.id)
+	var real: Array = []
+	if r >= float(fl.get("real_px", 60.0)):
+		FieldRocks.prepare(id)                    # on a worker; drawn once it is laid out
+		if FieldRocks.is_ready(id):
+			real = FieldRocks.cached(id).get("rocks", [])
+	var view := Rect2(Vector2.ZERO, size).grow(4.0)
+	if not real.is_empty():
+		var k := r / float(b.radius)              # metres to px (the scene's xz is the chart's)
+		for rk in real:
+			var c: Vector3 = rk.c
+			var p := at + Vector2(c.x, c.z) * k
+			if not view.has_point(p):
+				continue
+			var shade := clampf(0.5 + c.y / 400.0, 0.15, 1.0)
+			_rock(pts, cols, p, maxf(float(rk.r) * k, 1.0), dark.lerp(rock.lightened(0.15), shade), hash(rk.get("id", "")))
+	else:
+		var arms := maxi(int(sc.get("arms", 3)), 1)
+		var growth := maxf(float(sc.get("growth", 0.3063)), 0.05)
+		var from := float(fl.get("glyph_from", 0.12))
+		var n := int(fl.get("glyph_dots", 9))
+		var span := log(1.0 / from) / growth       # radians from the dock to the rim
+		for k in arms:
+			var th0 := deg_to_rad(float(sc.get("start_deg", 0.0))) + TAU * k / arms
+			for i in n:
+				var f := float(i + 1) / n
+				var th := th0 + span * f
+				var d := from * exp(growth * (th - th0)) * 0.92
+				var p := at + Vector2(cos(th), sin(th)) * d * r
+				_rock(pts, cols, p, maxf(r * (0.035 + 0.05 * f), 1.2), dark.lerp(rock.lightened(0.15), 0.4 + 0.6 * f), k * 31 + i)
+	if not pts.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), pts, cols)
+	draw_circle(at, clampf(r * 0.03, 2.0, 6.0), Color(str(fl.get("dock", "#c9a227"))))
+
+
+## One rock: a lumpy pentagon of radius `rad` px at `p`, turned by `salt`.
+static func _rock(pts: PackedVector2Array, cols: PackedColorArray, p: Vector2, rad: float, col: Color, salt: int) -> void:
+	var turn := float(salt % 628) * 0.01
+	var ring: Array = []
+	for j in 5:
+		var a := turn + TAU * j / 5.0
+		ring.append(p + Vector2(cos(a), sin(a)) * rad * (0.75 + 0.25 * float((salt >> j) & 1)))
+	for j in 3:
+		pts.append_array([ring[0], ring[j + 1], ring[j + 2]])
+		for q in 3:
+			cols.append(col)
 
 
 ## A planet's name under it, its kind under that; hovered: how far it is from you.

@@ -220,6 +220,51 @@ func step(dir: int) -> String:
 	return selected
 
 
+## The system the wheel in heads for from screen point `at`: the one under it,
+## else (zoomed in as far as ENTER_ZOOM) the one centred, else the nearest to it.
+func zoom_target(at: Vector2) -> String:
+	var over := system_at(at)
+	if over != "":
+		return over
+	var from := size * 0.5 if zoom >= ENTER_ZOOM - 0.001 else at
+	var best := ""
+	var best_d := INF
+	for e in systems:
+		var d := from.distance_to(project(e.at))
+		if d < best_d:
+			best_d = d
+			best = str(e.id)
+	return best
+
+
+## The wheel in: on the Map page, one layer down, smoothly. Each step zooms in on
+## a system (zoom_target) and slides it toward the middle, so it is centred just
+## as the zoom reaches ENTER_ZOOM; the step after opens its chart (`zoomed_in`).
+## In the warp picker (nothing listening) it just zooms in about the mouse.
+func zoom_in(at: Vector2) -> void:
+	var sys := zoom_target(at)
+	if sys == "" or zoomed_in.get_connections().size() == 0:
+		set_zoom(zoom * ZOOM_STEP, at)
+		return
+	if zoom >= ENTER_ZOOM - 0.001:
+		zoomed_in.emit(sys)
+		return
+	var steps := maxf(ceilf(log(ENTER_ZOOM / zoom) / log(ZOOM_STEP) - 0.001), 1.0)
+	var g := spot(sys)
+	set_zoom(minf(zoom * ZOOM_STEP, ENTER_ZOOM), project(g))
+	pan = pan.lerp(Vector2(g.x, g.y * tilt()), 1.0 / steps)
+	queue_redraw()
+
+
+## The wheel out: a step out, sliding back toward the whole galaxy so it is
+## centred just as it all shows. The top level: no further.
+func zoom_out(at: Vector2) -> void:
+	var steps := maxf(ceilf(log(zoom / ZOOM_MIN) / log(ZOOM_STEP) - 0.001), 1.0)
+	set_zoom(zoom / ZOOM_STEP, at)
+	pan = pan.lerp(Vector2.ZERO, 1.0 / steps)
+	queue_redraw()
+
+
 # ------------------------------------------------------------------ input
 
 func _gui_input(event: InputEvent) -> void:
@@ -227,14 +272,10 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			if Time.get_ticks_msec() >= hold_until:
-				var over := system_at(mb.position)
-				if over != "" and zoom >= ENTER_ZOOM - 0.001 and zoomed_in.get_connections().size() > 0:
-					zoomed_in.emit(over)
-				else:
-					set_zoom(zoom * ZOOM_STEP, mb.position)
+				zoom_in(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			if Time.get_ticks_msec() >= hold_until:
-				set_zoom(zoom / ZOOM_STEP, mb.position)
+				zoom_out(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press = mb.position
