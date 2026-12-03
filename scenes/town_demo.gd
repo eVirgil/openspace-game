@@ -1300,8 +1300,15 @@ func _locals_garrison_join(n: NpcBody) -> void:
 	locals_garrison.respawn_rule = _barracks_locals_rule   # a dead one stays dead (Territory.barracks_dead),
 	locals_garrison.spawner = _barracks_locals_respawn     # unless they hold this front's cruiser (locals_locked)
 	if townsfolk != null:
-		locals_garrison.alarm_up.connect(townsfolk.join_alarm)
+		locals_garrison.alarm_up.connect(_locals_barracks_alarm)
 		townsfolk.alarm_up.connect(locals_garrison.join_alarm)
+
+
+## The locals' barracks guards are fighting: the port joins a fight the player
+## started, and hides from one the guards started because the player is wanted.
+func _locals_barracks_alarm(at: Vector3) -> void:
+	if townsfolk != null and is_instance_valid(townsfolk) and locals_garrison != null:
+		townsfolk.join_alarm(at, locals_garrison.provoked())
 
 
 ## A local guard on a barracks post comes back only while the locals hold the

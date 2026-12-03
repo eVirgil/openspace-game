@@ -145,6 +145,12 @@ var _face_left := 0.0
 ## it to each other (join_alarm).
 signal alarm_up(at: Vector3)
 
+## Why the alarm that is up went up: the _raise reason, or for a gate fight the
+## checkpoint's own ("ignored_warning", "refused_search", ...). See provoked().
+var cause := ""
+## Causes that are only "you are wanted on sight", nothing you did here and now.
+const WANTED_CAUSES := ["spotted", "remembered", "vehicle", "ignored_warning"]
+
 
 ## `all` = every soldier NpcBody in town. Gate guards are those whose role is "gate".
 func setup(town_demo, all: Array) -> void:
@@ -482,9 +488,12 @@ func _watch_for_trouble(dt: float, alive: Array, night: bool) -> void:
 
 ## Sound the town alarm. The checkpoint's own "hostile" already took the standing
 ## hit for a gate fight; anything else costs it here. `at`: where (a guest), else the player.
-func _raise(why: String, at := Vector3.INF) -> void:
+func _raise(why: String, at := Vector3.INF, gate_why := "") -> void:
+	var was_up := alarm.active()
 	if not alarm.raise(why, at if at != Vector3.INF else _player_pos()):
 		return
+	if not was_up:
+		cause = gate_why if why == "gate" and gate_why != "" else why
 	_handle(alarm.drain())
 	if why != "gate":
 		var gcfg: Dictionary = town.data.get("garrison", {}).get("alarm", {})
@@ -499,8 +508,19 @@ func _raise(why: String, at := Vector3.INF) -> void:
 ## `why`: "joined" says nothing (the other one already sounded it); anything else
 ## (a heist's wave running in) sounds this one's klaxon and toast too.
 func join_alarm(at: Vector3, why := "joined") -> void:
+	if alarm != null and not alarm.active():
+		cause = why
 	if alarm != null and alarm.raise(why, at):
 		_handle(alarm.drain())
+
+
+## The fight that is up is one the player started here (hurt someone, found
+## out, pushed past a card, ran from a search, a heist), not one the guards
+## started only because the player is wanted on sight (the hostile band by day,
+## a face they remember, a vehicle where they are wanted). The town's locals
+## join only a provoked fight; from the other kind they hide (Townsfolk.join_alarm).
+func provoked() -> bool:
+	return alarm != null and alarm.active() and not WANTED_CAUSES.has(cause)
 
 
 ## The Remnant's own garrisons (not the locals').
@@ -828,7 +848,7 @@ func _handle(events: Array, post: Dictionary = {}) -> void:
 				WorldState.log_event("%s confiscated %s." % [cp.place(), ", ".join(names).to_lower()])
 				hud.toast("Confiscated: " + ", ".join(names), 3.0)
 			"hostile":
-				_raise("gate")
+				_raise("gate", Vector3.INF, str(e.get("why", "")))
 			"alarm":
 				alarm_t = _clock
 				for g in _alive():
