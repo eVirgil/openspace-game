@@ -214,6 +214,8 @@ func mount() -> bool:
 	_external = {}
 	if _hud != null:
 		_hud.visible = true
+	_show_prompt(false)
+	_hand_weapons(false)        # scoped in as you climb on: the scope comes down, not frozen on screen
 	jolt.start()
 	autopilot = null            # a called speeder you climb on is yours to drive
 	_ensure_parts()             # issue #100: the looks parts are on every time you get in
@@ -258,8 +260,19 @@ func dismount() -> bool:
 		demo.terrain.follow(p)
 	if _hud != null:
 		_hud.visible = false
+	_hand_weapons(true)
 	dismounted.emit()
 	return true
+
+
+## Your hand weapons sleep with your body while you ride (it is process-disabled),
+## so drop the aim and their HUD (scope, crosshair, ammo) on, and bring them back off.
+func _hand_weapons(on: bool) -> void:
+	var kit = demo.get("player_kit") if demo != null else null
+	if kit != null and kit.weapons != null:
+		kit.weapons.set_enabled(on)
+		if not on and kit.avatar != null:
+			kit.avatar.ads_blend = 0.0    # off again at hip, not a flash of scope as the aim runs out
 
 
 ## A bot's command for this frame and on: { throttle, steer, boost, fire }.
