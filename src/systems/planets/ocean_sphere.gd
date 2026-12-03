@@ -244,6 +244,20 @@ func height_above_ground(p: Vector3) -> float:
 ## drown_m of the surface or below it?
 func in_sea(p: Vector3) -> bool:
 	var dir := (p - center).normalized()
+	if in_lava(p):
+		return true                    # issue #1028: an island's crater counts as the sea
 	if elevation(dir) > -depth + 0.25:
 		return false                   # a pad (or its ramp) is under it
 	return (p - center).length() - radius + depth <= drown_m
+
+
+## Issue #1028: is world point p in an island's lava pit (IslandProfile.in_lava)?
+## A handful of pads on the sea, so a plain walk over them.
+func in_lava(p: Vector3) -> bool:
+	var dir := (p - center).normalized()
+	var alt := (p - center).length() - radius
+	for site in flat_sites:
+		var isl = site.get("island")
+		if isl != null and IslandProfile.in_lava(isl, dir, alt, drown_m):
+			return true
+	return false

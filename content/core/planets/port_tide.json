@@ -126,6 +126,155 @@
     "ramp_m": 16.0,
     "loaner": true
   },
+  "islands": [
+    {
+      "id": "far_isle",
+      "note": "Issue #1028: the far isle, a tropical volcanic island under the far outpost (remnant_outpost_tide_far: the landmark it stands in the frame of, +x toward that outpost's doorway). src/systems/planets/island_profile.gd: part of the ball's ground, so you walk or ride up it and the outpost stands on its summit. offset: its middle in the landmark's frame (m), so the outpost, its ship, both refineries and its barracks fit on the summit with the crater on its +x side. summit_m: the summit over the still sea, level out to top_r; the cone down to the beach at foot_r (never steeper than 1.5 x the fall over the run: about 33 degrees), ridges down it (count, height_m); the beach beach_m over the sea out to beach_r, then under the water by shore_r. crater: the lava pit on the summit (offset in the landmark's frame): its floor depth_m under the summit out to floor_r, a rim rim_m over it at rim_r, the lava lava_m deep; fall in and you go under as in the sea. palms: the reusable palm (src/systems/look/palm_tree.gd) at [x, z, scale, lean_deg, yaw_deg] in the island's frame. Its look: content/look/islands.json.",
+      "landmark": "remnant_outpost_tide_far",
+      "offset": [
+        18,
+        -2
+      ],
+      "summit_m": 44.0,
+      "top_r": 44.0,
+      "foot_r": 142.0,
+      "beach_m": 1.2,
+      "beach_r": 160.0,
+      "shore_r": 178.0,
+      "under_m": 2.5,
+      "ridges": {
+        "count": 7,
+        "height_m": 2.6,
+        "seed": 3
+      },
+      "crater": {
+        "offset": [
+          36,
+          -4
+        ],
+        "floor_r": 12.0,
+        "rim_r": 20.0,
+        "rim_m": 1.6,
+        "rim_out_m": 4.0,
+        "depth_m": 7.0,
+        "lava_m": 2.0
+      },
+      "palms": [
+        [
+          152,
+          9,
+          1.0,
+          9,
+          10
+        ],
+        [
+          148,
+          33,
+          0.85,
+          14,
+          55
+        ],
+        [
+          125,
+          87,
+          1.1,
+          7,
+          140
+        ],
+        [
+          96,
+          117,
+          0.9,
+          12,
+          200
+        ],
+        [
+          26,
+          150,
+          1.05,
+          10,
+          250
+        ],
+        [
+          -39,
+          147,
+          0.8,
+          16,
+          300
+        ],
+        [
+          -105,
+          110,
+          1.0,
+          8,
+          20
+        ],
+        [
+          -141,
+          56,
+          1.15,
+          11,
+          80
+        ],
+        [
+          -151,
+          -15,
+          0.9,
+          6,
+          130
+        ],
+        [
+          -126,
+          -85,
+          1.0,
+          13,
+          190
+        ],
+        [
+          -69,
+          -136,
+          0.95,
+          9,
+          260
+        ],
+        [
+          11,
+          -152,
+          1.1,
+          12,
+          320
+        ],
+        [
+          85,
+          -126,
+          0.85,
+          7,
+          30
+        ],
+        [
+          135,
+          -70,
+          1.0,
+          10,
+          100
+        ],
+        [
+          0,
+          36,
+          0.8,
+          4,
+          70
+        ],
+        [
+          2,
+          -38,
+          0.75,
+          6,
+          160
+        ]
+      ]
+    }
+  ],
   "landmarks": [
     {
       "id": "remnant_outpost_tide_spit",

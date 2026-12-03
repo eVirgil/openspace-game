@@ -402,6 +402,10 @@ func _apply_flat_sites_all(x: float, z: float, base_height: float) -> float:
 ## "up" bodies feel there (plane_u at plane_c), not the ball's radius: they part
 ## where up eases from the plateau's to the ball's.
 func _flat_site_y(site: Dictionary, x: float, z: float, base_height: float) -> float:
+	var isl = site.get("island")
+	if isl != null:
+		# Issue #1028: an island's own profile (IslandProfile), the sea past its shore.
+		return maxf(base_height, IslandProfile.ground(isl, map_dir(x, z)))
 	var y := float(site.get("y", base_height))
 	if site.has("plane_u"):
 		var pu: Vector3 = site.plane_u

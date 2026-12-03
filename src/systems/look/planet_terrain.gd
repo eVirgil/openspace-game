@@ -165,7 +165,9 @@ func _ground_material(center: Vector3) -> ShaderMaterial:
 		SpaceTravel.set_gas_fog(m, gas_look.get("haze", {}), sphere.radius + sphere.elevation(Vector3.UP))
 		return m
 	if not sea_look.is_empty():
-		return sea_material(sea_look, center, sphere.radius, sphere.radius + (sphere as OceanSphere).sea_level())
+		var sm := sea_material(sea_look, center, sphere.radius, sphere.radius + (sphere as OceanSphere).sea_level())
+		set_sea_islands(sm, sphere)
+		return sm
 	var lava_sphere: AsteroidSphere = sphere as AsteroidSphere if sphere is AsteroidSphere and (sphere as AsteroidSphere).has_lava() else null
 	m.shader = LAVA_SHADER if lava_sphere != null else (SAND_SHADER if rock_look.is_empty() else ROCK_SHADER)
 	for k in rock_look:
@@ -225,6 +227,21 @@ static func sea_material(look: Dictionary, center: Vector3, planet_radius: float
 	return m
 
 
+## Issue #1028: the islands on ball `sp` (its flat sites with an island profile)
+## into sea material `m`, so the sea leaves their ground to VolcanicIsland's meshes.
+static func set_sea_islands(m: ShaderMaterial, sp: PlanetSphere) -> void:
+	var list: Array[Vector4] = []
+	for site in sp.flat_sites:
+		var isl = site.get("island")
+		if isl != null and list.size() < 4:
+			list.append(Vector4((isl.c as Vector3).x * sp.radius, (isl.c as Vector3).y * sp.radius,
+				(isl.c as Vector3).z * sp.radius, float(isl.shore_r) + float(isl.skirt_m) - 3.0))
+	var n := list.size()
+	list.resize(4)
+	m.set_shader_parameter("islands", list)
+	m.set_shader_parameter("island_count", n)
+
+
 ## The gas look of a planet whose type's surface is gas: its body's colours
 ## (the planet's own body over its type's), bands and ring plane.
 static func gas_look_for(planet: Dictionary) -> Dictionary:
@@ -282,7 +299,9 @@ static func for_planet(planet: Dictionary) -> PlanetTerrain:
 	# every arrival's switch frame before).
 	if not _flat_kept.has(pt.cache_key):
 		var outposts := outpost_flat_sites(planet, pt.sphere)
-		_flat_kept[pt.cache_key] = droid_flat_sites(planet, pt.sphere, outposts) + camp_flat_sites(planet, pt.sphere) \
+		# Issue #1028: islands first (the far outpost's volcano: its summit is that outpost's ground).
+		_flat_kept[pt.cache_key] = IslandProfile.flat_sites(planet, pt.sphere) \
+			+ droid_flat_sites(planet, pt.sphere, outposts) + camp_flat_sites(planet, pt.sphere) \
 			+ outposts + speeder_pad_site(planet, pt.sphere) \
 			+ DesertLandforms.mountain_flat_sites(planet, pt.sphere) \
 			+ RaceCourse.flat_sites(str(planet.get("world", {}).get("id", "")), pt.sphere)

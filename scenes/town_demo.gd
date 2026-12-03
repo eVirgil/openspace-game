@@ -116,6 +116,7 @@ var gate_chase: GateChase             ## issue #613: the garrison's chase speede
 var harmful_surface: HarmfulSurface    ## issue #298: no air outside without armour (the asteroid)
 var barge: PartyBarge                 ## issue #269: the planet's party barge, if it has one
 var beast: PlanetBeast                ## issue #220: the planet's beast (a deadly purple blob), if it has one
+var islands: VolcanicIsland           ## issue #1028: the look of the planet's islands in its sea (the far isle), if any
 var natives: NativesDirector          ## issue #96: the planet's native packs and wild animals
 var gate_speeders: Array = []         ## issue #82: the Remnant's Sand-boxers parked outside the front gate
 var sea_loaner: SpeederNode = null   ## issue #879: the tide town's loaner speeder on its pad (sea_loaner marker)
@@ -421,6 +422,7 @@ func build_plan(staged_build: bool) -> Array:
 				and (settlements == null or settlements.build_step()), true)
 		add.call("npc_brains", LATER, func(st: StagedBuild) -> void: await _npc_brains(st), "sliced")
 		add.call("interceptor", LATER, func(): _build_interceptor(); return true)
+	add.call("islands", LATER, func(): _build_islands(not staged_build); return true)   # issue #1028
 	var speeders_step := func(st: StagedBuild) -> void:     # issue #693: the post, then a speeder a piece
 		if with_speeders and pilot != null and has_feature("speeders"):
 			await _build_speeder_post(st)
@@ -2308,6 +2310,22 @@ func _hide_desert_floors() -> void:
 		var mi := get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
 		if mi != null:
 			mi.visible = false
+
+
+## Issue #1028: the islands in a round sea (the tide world's far isle): their
+## ground is the ball's already (IslandProfile); this draws it and stands its palms.
+## The heights and the palm's textures are made on a worker unless `now`.
+func _build_islands(now: bool) -> void:
+	if islands != null or not (terrain is PlanetTerrain) or not VolcanicIsland.has_islands(planet):
+		return
+	islands = VolcanicIsland.new()
+	islands.setup(planet, (terrain as PlanetTerrain).sphere, terrain.material)
+	add_child(islands)
+	if use_look and look != null:
+		islands.finished.connect(func():
+			for m in islands.materials:
+				look.track_material(m), CONNECT_ONE_SHOT)
+	islands.build(now)
 
 
 ## The mesas, hoodoos and boulders round the town (issue #574: its own build step).
