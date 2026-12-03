@@ -300,8 +300,9 @@ func pull_up_spot(target: Vector3, dist: float) -> Vector3:
 	return on_mesh if on_mesh.is_finite() and on_mesh.distance_to(stop) <= SpeederBrain.rule("route_on_mesh_m", 8.0) else stop
 
 
-## Issue #55: ridden inside town, the garrison treats it as hostile and shoots
-## the hull. Out in the desert nobody minds it.
+## Issue #55: ridden inside town, where a garrison may mind it: one that would
+## come for you on foot anyway, or whose alarm is up (Garrison.speeder_welcome
+## says when it does not). Out in the desert nobody minds it.
 func hostile_in_town() -> bool:
 	return riding and model.alive() and demo != null and TownNav.in_town(demo.get("town"), model.position)
 
@@ -506,7 +507,8 @@ func _ride(dt: float) -> void:
 		# Issue #616: race gear. Right mouse fires a seeker at the speeder in your
 		# nose (straight if none); the grenade key drops a mine behind.
 		if gear != null and (_just("alt_fire") or _just("flight_missile")):
-			gear.fire_seeker(self, gear.pick_target(self))
+			if gear.fire_seeker(self, gear.pick_target(self)):
+				_report_shot(float(gear.seeker_cfg.get("noise_radius", 90.0)))
 		if gear != null and _just("throw"):
 			gear.drop_mine(self)
 		if _just("flight_radio"):
@@ -576,6 +578,22 @@ func _fire(dt: float, trigger: bool) -> void:
 			gun.shots_fired += 1
 		shots += 1
 		Sound.play("speeder_laser", model.position)
+		_report_shot(float(gun.weapon.config.get("noise_radius", 45.0)))
+
+
+## A shot off the speeder you ride is a blaster shot like one on foot: in the
+## street it costs standing and guards hear it (PlayerWeapons.report_ride_shot).
+## Riding in is free; firing is not. An NPC driver's shots are its own.
+func _report_shot(noise_radius: float) -> void:
+	if not riding or npc_driven() or demo == null:
+		return
+	var kit = demo.get("player_kit")
+	var w = kit.get("weapons") if kit != null else null
+	if w != null and w.has_method("report_ride_shot"):
+		w.report_ride_shot(model.position, noise_radius)
+	elif demo.has_method("in_street"):           # no body kit (the greybox): the town's own street
+		WorldState.on_player_fired(false, bool(demo.in_street(model.position)))
+		NoiseEvents.emit(model.position, noise_radius, "shot")
 
 
 ## A laser bolt landed on `target`: the hit marker pops if it really took damage

@@ -1589,16 +1589,25 @@ static func by_player(shooter, player: Node) -> bool:
 	return shooter == player or (shooter is DroidUnit and (shooter as DroidUnit).faction == "" and (shooter as DroidUnit).uid >= 0)
 
 
-## by_player, and the guns of the speeder you ride or the ship you fly too: a
-## droid they bring down is yours, as one you shoot on foot.
-func _yours(shooter) -> bool:
+## by_player, or the guns of the speeder or ship `player` is in (its hull fires
+## them): a shot off your ride is yours, as one on foot. A seeker's or a mine's
+## splash counts too (Blast and the bolt pass the hull as the shooter).
+static func by_player_or_ride(shooter, player: Node) -> bool:
 	if by_player(shooter, player):
 		return true
 	if shooter == null or not is_instance_valid(shooter) or player == null or not is_instance_valid(player):
 		return false
 	var v = player.get("vehicle")
-	if v != null and is_instance_valid(v) and v.has_method("hull_body") and shooter == v.hull_body():
+	return v != null and is_instance_valid(v) and v.has_method("hull_body") and shooter == v.hull_body()
+
+
+## by_player, and the guns of the speeder you ride or the ship you fly too: a
+## droid they bring down is yours, as one you shoot on foot.
+func _yours(shooter) -> bool:
+	if by_player_or_ride(shooter, player):
 		return true
+	if shooter == null or not is_instance_valid(shooter) or player == null or not is_instance_valid(player):
+		return false
 	var pl = demo.get("pilot") if demo != null else null
 	return pl != null and is_instance_valid(pl) and player.get("piloting") == true and shooter == pl.get("hull")
 

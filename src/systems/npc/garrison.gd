@@ -358,7 +358,7 @@ func _physics_process(dt: float) -> void:
 			recent_shot = true
 		if tpos != Vector3.INF:
 			nearest = minf(nearest, g.global_position.distance_to(tpos))
-	var night := (profile.get("checkpoint", {}).get("night_times", ["dusk"]) as Array).has(WorldState.time_of_day)
+	var night := _night()
 	var vehicle := _hostile_vehicle()
 
 	# The gate. Issue #187: edgier for every outpost the Remnant have lost.
@@ -371,8 +371,8 @@ func _physics_process(dt: float) -> void:
 	checkpoint.update(dt, {
 		"standing": int(WorldState.standing.get(faction, 0)), "night": night,
 		"credits": WorldState.credits, "player_pos": ppos, "gate_pos": gate_pos, "gate_x": gate_pos.x,
-		# Nobody asks a speeder for its papers: that is the alarm's business.
-		"noticed": gate_noticed and _ko_left <= 0.0 and vehicle == null,
+		# Nobody asks a speeder for its papers: a welcome one rides on, any other is the alarm's business.
+		"noticed": gate_noticed and _ko_left <= 0.0 and vehicle == null and player.get("piloting") != true,
 		"armed": player_armed.call() if player_armed.is_valid() else false,
 		# Hurting a trooper is the garrison's alarm (below), not a gate matter.
 		"recent_shot": recent_shot, "attacked": false,
@@ -453,9 +453,7 @@ func _tick_zones(dt: float, alive: Array, ppos: Vector3, night: bool, recent_sho
 ## Sentries and barracks troopers do not run the checkpoint, but they know a face
 ## the garrison remembers, and they know who is wanted on sight (by day).
 func _watch_for_trouble(dt: float, alive: Array, night: bool) -> void:
-	var standing := int(WorldState.standing.get(faction, 0))
-	# Issue #64: after the fleet is beaten, what is left of them shoots on sight.
-	var wanted := (checkpoint.base_band(standing) == "hostile" and not night) or _shoot_on_sight()
+	var wanted := _wanted(night)
 	for g in alive:
 		# LAN: a guest the gate guards too know only by standing, as a sentry does
 		# (the gate's papers are the player's business).
@@ -1204,16 +1202,26 @@ func _hostile_vehicle() -> Node:
 	return v
 
 
-## A speeder in town is no offence to someone this garrison's gate waves through:
-## your standing with its side is in one of the checkpoint's speeder_ok_bands (the
-## "wave" band unless the profile says otherwise), the alarm is down, and they do
-## not shoot on sight. An outpost's garrison (vehicles_anywhere) fights whatever
-## you ride, so it never is. Ships lifting off in town are still trouble.
+## A speeder in town is no offence by itself: riding in costs nothing you would
+## not pay walking in. They mind it only when they would come for you on foot
+## anyway (wanted on sight: _wanted), or once the alarm is up (you shot someone,
+## from the saddle or not). An outpost's garrison (vehicles_anywhere) fights
+## whatever you ride, so it never is. Ships lifting off in town are still trouble.
 func speeder_welcome() -> bool:
-	if vehicles_anywhere or _shoot_on_sight() or (alarm != null and alarm.active()) or checkpoint == null:
+	if vehicles_anywhere or (alarm != null and alarm.active()) or checkpoint == null:
 		return false
-	var ok: Array = checkpoint.cfg.get("speeder_ok_bands", ["wave"])
-	return ok.has(checkpoint.base_band(int(WorldState.standing.get(faction, 0))))
+	return not _wanted(_night())
+
+
+## Wanted on sight: your standing with its side is in the "hostile" band by
+## daylight (by night the gate takes a bribe), or they shoot on sight whatever it is.
+func _wanted(night: bool) -> bool:
+	# Issue #64: after the fleet is beaten, what is left of them shoots on sight.
+	return (checkpoint.base_band(int(WorldState.standing.get(faction, 0))) == "hostile" and not night) or _shoot_on_sight()
+
+
+func _night() -> bool:
+	return (profile.get("checkpoint", {}).get("night_times", ["dusk"]) as Array).has(WorldState.time_of_day)
 
 
 ## The speeder or ship the troopers see and shoot at: the one hostile in town, or

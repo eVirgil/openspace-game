@@ -66,8 +66,9 @@ var vehicles_anywhere := false
 ## is a target wherever it is, as at an outpost. You shot first; staying outside
 ## the town's footprint, or in a story save, is no cover (Garrison sets it each tick).
 var vehicle_fight := false
-## Your standing with its garrison's side is good enough that a speeder in town is
-## no offence (Garrison.speeder_welcome, set each tick): it does not watch yours.
+## A speeder in town is no offence to its garrison right now (you are not wanted
+## on sight and the alarm is down: Garrison.speeder_welcome, set each tick): it
+## does not watch yours.
 var speeder_ok := false
 ## Issue #96: a desert pack walks open ground with no navmesh: straight at its
 ## goal, along the ground (the ball's up), instead of standing still.

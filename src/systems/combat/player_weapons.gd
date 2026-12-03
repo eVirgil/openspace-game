@@ -691,6 +691,15 @@ func in_street(p: Vector3) -> bool:
 	return not street_zone.is_valid() or bool(street_zone.call(p))
 
 
+## A shot off the speeder the player rides, fired at `at`: it counts as one from
+## a blaster on foot (in the street it costs standing: WorldState.on_player_fired)
+## and guards hear it out to `noise_radius`. There is no practice range in the saddle.
+func report_ride_shot(at: Vector3, noise_radius: float) -> void:
+	if not (off_record_zone.is_valid() and bool(off_record_zone.call(at))):
+		WorldState.on_player_fired(false, in_street(at))
+	NoiseEvents.emit(at, noise_radius, "shot")
+
+
 ## How many seekers the launcher can fire: the grenades you carry (its "item").
 func seeker_rounds() -> int:
 	return WorldState.inventory.count(str(cfg.get(LAUNCHER, {}).get("item", "grenade")))

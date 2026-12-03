@@ -2,6 +2,28 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-12-03 — Riding a speeder into town is free; firing from it is not
+
+- **A speeder in town is no offence by itself.** `Garrison.speeder_welcome` is
+  now "would they come for you on foot?": it is welcome unless you are wanted on
+  sight (the hostile band by day, or a shoot-on-sight garrison) or the alarm is
+  up. The `speeder_ok_bands` list (wave only) is gone. So riding in costs no
+  standing and sounds no alarm in the wave, papers and search bands; in the
+  hostile band by day it is the "vehicle" alarm, as walking in would be the
+  "spotted" one. The alternative, keeping the alarm but dropping its standing
+  hit, would still have had the troopers shoot you for parking. The gate never
+  asks a rider for papers (a smuggler can ride past a search; accepted).
+  Ships lifting off in town and the outposts are unchanged.
+- **The speeder's guns are a blaster.** Its lasers and seekers go through
+  `PlayerWeapons.report_ride_shot`: `WorldState.on_player_fired` (in the street,
+  the same standing hit and cooldown as on foot) and a "shot" noise guards hear.
+  NPC drivers' shots are their own. Mines are like grenades: no street-shot
+  hit, but what their blast hurts counts.
+- **A hit from your ride is your hit.** `DroidController.by_player_or_ride`
+  counts the hull of the speeder or ship you are in as you, so the locals
+  (`Townsfolk`) raise the alarm and take the kill's standing for laser hits and
+  seeker or mine splash, as the garrison (`_is_player`) already did.
+
 ## 2026-12-02 — Speeder chasers take the town's paths; a speeder in town is fine in good standing
 
 - **NPC drivers borrow the walking nav mesh.** `SpeederBrain.route` is a
