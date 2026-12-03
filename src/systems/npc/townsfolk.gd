@@ -429,7 +429,8 @@ func _on_local_hit(shooter: Node, _amount: float, g: NpcBody) -> void:
 		_check_cut.call_deferred(g)            # issue #307: silent if the cut killed them unseen
 		return
 	brains[g].notify_hit()
-	if DroidController.by_player(shooter, player) or NpcBody.is_guest(shooter):
+	# Off the speeder you ride (its lasers, a seeker's or a mine's splash) it is you as much as on foot.
+	if DroidController.by_player_or_ride(shooter, player) or NpcBody.is_guest(shooter):
 		_attacked = true
 
 
@@ -466,7 +467,7 @@ func _on_local_died(g: NpcBody) -> void:
 		silent_kills += 1
 		unfound.append(g)
 		return
-	if DroidController.by_player(g.last_hit_by, player):
+	if DroidController.by_player_or_ride(g.last_hit_by, player):
 		if standing:
 			WorldState.change_standing("locals", int(cfg.get("alarm", {}).get("killed_standing", -8)),
 				"A local was killed in the street.")
