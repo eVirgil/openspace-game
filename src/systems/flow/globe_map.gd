@@ -659,7 +659,8 @@ const VEHICLE_KINDS := ["ship_yours", "speeder_yours", "ship_enemy", "speeder_en
 ## outposts are not on it), and, while the Remnant hold the town, the gate
 ## speeders and the chase speeder (GateChase). The rival racers' speeders only
 ## while their race runs (RaceCrew, Phase.RACING). `icon` is the vehicle's own
-## silhouette (its ship or vehicle file's "icon"). Ids stay the same while the
+## silhouette (its ship or vehicle file's "icon"); `node` is what stands for it
+## in the world (a ship's ShipHull, the SpeederNode), for the minimap. Ids stay the same while the
 ## scene lives, so a waypoint on one follows it (target "vehicle:<id>",
 ## vehicle_pos).
 static func vehicles(demo) -> Array:
@@ -673,11 +674,11 @@ static func vehicles(demo) -> Array:
 			if key == "" or bool(b.get("destroyed", false)) or b.has("hijacked_by") or not (b.get("visual") is Node3D) or not is_instance_valid(b.visual):
 				continue
 			var cfg: Dictionary = b.get("cfg", {})
-			out.append({ "id": "ship_" + key, "kind": "ship_yours", "pos": (b.visual as Node3D).global_position,
+			out.append({ "id": "ship_" + key, "kind": "ship_yours", "pos": (b.visual as Node3D).global_position, "node": b.get("hull"),
 				"label": line("your_vehicle") % str(cfg.get("label", str(b.get("ship_id", "")).capitalize())), "icon": str(cfg.get("icon", "")) })
 	var f = demo.get("interceptor")
 	if f is AtmoFighter and is_instance_valid(f) and f.atmo != null and f.flying():
-		out.append({ "id": "fighter", "kind": "ship_enemy", "label": str(f.cfg.get("label", "")), "pos": f.position(),
+		out.append({ "id": "fighter", "kind": "ship_enemy", "label": str(f.cfg.get("label", "")), "pos": f.position(), "node": f.hull,
 			"icon": str(f.cfg.get("icon", "")) })
 	var mine: Array = []
 	var post = demo.get("speeder_post")
@@ -715,7 +716,7 @@ static func _speeder_ok(s) -> bool:
 
 
 static func _speeder(s: SpeederNode, kind: String, fmt: String) -> Dictionary:
-	return { "id": "speeder_%d" % s.get_instance_id(), "kind": kind, "pos": s.global_position,
+	return { "id": "speeder_%d" % s.get_instance_id(), "kind": kind, "pos": s.global_position, "node": s,
 		"label": fmt % str(s.cfg.get("label", "")), "icon": str(s.cfg.get("icon", "")) }
 
 
