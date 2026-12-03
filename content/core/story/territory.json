@@ -123,7 +123,8 @@
       "cruiser": "red_cruiser", "outposts": ["station_field_spur", "station_field_anvil", "station_field_hook", "station_field_lamp"], "barracks_id": "field_barracks", "barracks_label": "Dock barracks", "barracks": {"note": "Issue #949: the dock's barracks is the dug-in bulb off the pit (town_kit.json domes dug_barracks): two on the walkway over its sunken yard, two down in the yard and one at its hall door, with the town gate's two.", "posts": {"trooper_gate_n": "local_gate_guard", "trooper_gate_s": "local_gate_guard", "field_trooper_walk_a": "local_gate_guard", "field_trooper_walk_b": "local_gate_guard", "field_trooper_yard_a": "local_sentry", "field_trooper_yard_b": "local_sentry", "field_trooper_door": "local_guard"}}, "lines": {"driven_off": "The Remnant have pulled out of the field. The rocks are the locals' now.", "barracks": "The locals hold the dock's barracks now.", "barracks_remnant": "The Remnant hold the dock's barracks again.", "town_retaken": "The last of the locals' guards on the dock is dead. The Remnant are taking it back.", "town_freed": "The last of the Remnant at the dock's barracks is dead. The locals are taking it back."}}
   },
   "standing": {
-    "outpost_taken": 6, "station_taken": 10,
+    "note": "outpost_taken: the locals, when you clear the Remnant out of an outpost (Territory.take). outpost_retaken: the Remnant, when you clear the locals' guards out of one (Territory.guards_lost). Either side's clock running out gives nobody anything.",
+    "outpost_taken": 30, "outpost_retaken": 30, "station_taken": 10,
     "supplied": 3,
     "town_retaken": -20,
     "town_freed": 10,

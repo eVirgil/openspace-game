@@ -11092,11 +11092,12 @@
   ]
  },
  "locals": {
-  "note": "The port's own people. They mind their business until you hurt one; then every local in town fights you (merchants and the fence from behind their counters, never leaving the stall). Same alarm rules as the garrison, its own alarm: shooting a local does not call the Remnant, and the other way round.",
+  "note": "The port's own people. They mind their business until you hurt one; then every local in town fights you (merchants and the fence from behind their counters, never leaving the stall). Same alarm rules as the garrison, its own alarm: shooting a local does not call the Remnant, and the other way round. They forget a face fast: after you get away, only a local who sees you within remember_m in the next memory_s seconds starts it again. A fight their barracks guards start because you are wanted on sight sends them hiding, not fighting (Townsfolk.join_alarm).",
   "alarm": {
    "disengage_dist": 45.0,
    "disengage_unseen_s": 10.0,
-   "memory_s": 240.0,
+   "memory_s": 40.0,
+   "remember_m": 15.0,
    "fled_standing": -3,
    "raise_standing": -10,
    "killed_standing": -8

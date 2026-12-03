@@ -444,7 +444,7 @@ static func take(id: String, quiet := false) -> void:
 		WorldState.log_event(fline(f, "remnant_gave_up") % Story.outpost_label(id))
 	else:
 		WorldState.bump("outposts_taken")
-		WorldState.change_standing("locals", int(cfg().get("standing", {}).get("outpost_taken", 6)), "The locals took an outpost.")
+		WorldState.change_standing("locals", int(cfg().get("standing", {}).get("outpost_taken", 30)), "The locals took an outpost.")
 		WorldState.log_event(fline(f, "taken") % Story.outpost_label(id))
 	if lost(f) == outposts(f).size():
 		_drive_off(f)
@@ -484,10 +484,14 @@ static func retake(id: String) -> void:
 
 
 ## The locals' guards at an outpost are all dead: the Remnant take it on the next
-## tick (the moon's, with no clock, at once).
+## tick (the moon's, with no clock, at once). Whoever cleared them did the Remnant
+## a favour (standing outpost_retaken), as clearing the Remnant out does the locals
+## (outpost_taken in take()). A clock running out (retake from tick) pays nobody.
 static func guards_lost(id: String) -> void:
 	if owner(id) != LOCALS or not WorldState.control.get(id) is Dictionary or locals_locked(id):
 		return
+	WorldState.change_standing("imperial_remnant", int(cfg().get("standing", {}).get("outpost_retaken", 30)),
+		"The Remnant have an outpost back.")
 	if locals_clocked(front_of(id)):
 		WorldState.control[id].hold = 0.0
 	else:

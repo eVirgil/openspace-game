@@ -18,8 +18,9 @@ extends Node
 ##             stand; quiet for quiet_s, they go back to what they were doing. Their
 ##             stall does not trade while they hide. If the alarm goes up they fight.
 ##   after     calm again when the player flees or is downed. After fleeing the
-##             locals remember the face for memory_s and start again on sight;
-##             once the player wakes in the pit they forget it (forgive_player)
+##             locals remember the face for memory_s (short) and start again if
+##             one sees you within remember_m; once the player wakes in the pit
+##             they forget it (forgive_player)
 ##
 ## Their own alarm, not the garrison's: shooting a local does not call the Remnant,
 ## and a gate fight does not turn the market on you. While the locals are up in
@@ -33,7 +34,9 @@ extends Node
 ## here: they work the front gate and the barracks yard in a garrison of their own
 ## (Garrison, on the locals' side), and so do the locals at each outpost they hold.
 ## The barracks' alarm and this one go up together (alarm_up, join_alarm), so a
-## fight at the gate is a fight with the port and back.
+## fight at the gate is a fight with the port and back, but only one you started
+## (Garrison.provoked): when the guards come for you only because you are wanted
+## on sight (the hostile band by day, a face they remember), the port hides.
 ##
 ## They know the planet's beast (PlanetBeast): calm, a local you walk close by now
 ## and then says something about it, by name (its "lore" in the planet's file).
@@ -168,20 +171,23 @@ func _physics_process(dt: float) -> void:
 	var alive := _alive()
 	var ppos := _player_pos()
 	var seen := false
-	var noticed := false
 	var nearest := INF
 	var seen_at := Vector3.INF        ## the player where seen, else a guest (LAN)
+	var close := false                ## a local sees the player within remember_m
+	var remember_m := alarm.n("remember_m", 15.0)
 	for g in alive:
 		var gt = g.guest_target()
 		var tpos: Vector3 = gt.global_position if gt != null else ppos
 		seen = seen or g.perception.visible
 		if g.perception.visible and (gt == null or seen_at == Vector3.INF):
 			seen_at = tpos
-		noticed = noticed or g.perception.noticed
 		if tpos != Vector3.INF:
-			nearest = minf(nearest, g.global_position.distance_to(tpos))
-	# A face they remember starts it again.
-	if not alarm.active() and alarm.remembers() and noticed and ppos != Vector3.INF:
+			var d: float = g.global_position.distance_to(tpos)
+			nearest = minf(nearest, d)
+			close = close or (g.perception.visible and d <= remember_m)
+	# A face they remember starts it again, but only seen up close: a glance from
+	# across the street is not enough (they forget fast: memory_s).
+	if not alarm.active() and alarm.remembers() and close and ppos != Vector3.INF:
 		_raise("remembered")
 	if not alarm.active():
 		_find_bodies(alive)
@@ -244,9 +250,18 @@ func _raise(why: String) -> void:
 
 
 ## The locals' barracks went up in arms: the port fights too. No standing here;
-## the barracks already took it.
-func join_alarm(at: Vector3) -> void:
-	if alarm != null and alarm.raise("joined", at):
+## the barracks already took it. `provoked` false (the guards came for you only
+## because you are wanted on sight): it is the guards' fight, and the port hides
+## from it as from any shooting, until you hurt one of them.
+func join_alarm(at: Vector3, provoked := true) -> void:
+	if alarm == null:
+		return
+	if not provoked:
+		if not alarm.active():
+			for g in _alive():
+				_scare(g, at)
+		return
+	if alarm.raise("joined", at):
 		_handle(alarm.drain())
 
 

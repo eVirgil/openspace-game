@@ -689,6 +689,6 @@
   "tower_share": 0.3,
   "alarms": {
     "garrison": { "disengage_dist": 40.0, "disengage_unseen_s": 12.0, "memory_s": 300.0, "fled_standing": -5, "raise_standing": -10 },
-    "locals": { "disengage_dist": 45.0, "disengage_unseen_s": 10.0, "memory_s": 240.0, "fled_standing": -3, "raise_standing": -10, "killed_standing": -8 }
+    "locals": { "disengage_dist": 45.0, "disengage_unseen_s": 10.0, "memory_s": 40.0, "remember_m": 15.0, "fled_standing": -3, "raise_standing": -10, "killed_standing": -8 }
   }
 }

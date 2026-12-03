@@ -2,6 +2,27 @@
 
 Every significant technical choice, the alternative, and why. Newest on top.
 
+## 2026-12-03 — The locals forget fast and hide from the guards' fights; an outpost mends standing
+
+- **A face is remembered for 40 s, not 240, and only up close.** After you get
+  away, a local restarts the fight only by *seeing* you within `remember_m`
+  (15 m) inside `memory_s`, not by noticing you from anywhere in town. The
+  locals' barracks guards keep the garrison's rules (300 s, as the Remnant).
+- **The port joins only a fight you started.** `Garrison.cause` keeps why its
+  alarm went up (a gate fight keeps the checkpoint's own reason) and
+  `provoked()` is false for "you are wanted on sight" causes: `spotted`,
+  `remembered`, `vehicle` and a hostile-band `ignored_warning`. From those the
+  townsfolk hide (Scatter's crouch), not fight; hurt one and their own alarm
+  goes up as ever. So a town you never shot up does not turn its market on you
+  because one town's fight dragged the global `locals` standing into the
+  hostile band; its barracks guards still do. Alternative: standing per town
+  (a decaying grudge per town in WorldState). Held back: a save-format change
+  for something this mostly fixes.
+- **Taking an outpost is +30 with the side that gets it** (`outpost_taken` for
+  the locals, new `outpost_retaken` for the Remnant in `Territory.guards_lost`),
+  so clearing one is a way to mend things with either side. A clock running
+  out pays nobody (`take(quiet)`, `retake` from the tick).
+
 ## 2026-12-03 — Riding a speeder into town is free; firing from it is not
 
 - **A speeder in town is no offence by itself.** `Garrison.speeder_welcome` is
