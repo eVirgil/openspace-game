@@ -476,6 +476,22 @@ func talk() -> void:
 		return
 	_say(l, line("challenge"))
 	menu.open(line("menu_title"), menu_options(), _on_pick, menu_body())
+	show_course_map()
+
+
+## The course map on the card (RaceCourseView): the course, its checkpoints and
+## rocks, the suggested line and the grid in the racers' minimap colours.
+func show_course_map() -> void:
+	if not (menu is TalkCard) or course == null or course.gates.size() < 3:
+		return
+	var view := RaceCourseView.new()
+	var count := 0
+	for rc in racers:
+		if _body_ok(rc):
+			count += 1
+	var room := (menu as TalkCard).figure_size()
+	view.setup(course, room.x, count, room.y)
+	(menu as TalkCard).set_figure(view)
 
 
 func menu_options() -> Array:
