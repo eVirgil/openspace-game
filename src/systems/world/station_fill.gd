@@ -79,6 +79,14 @@ var _parent: Node3D
 var _room_c := Vector2.ZERO         ## the floor being built: its tower's middle and how many rooms round it,
 var _room_n := 0                    ## the frame the room finishes are laid out in (_t; 0: open floors)
 var _win_r := 0.0                   ## the floor being built: the window's inside, where its rooms end
+## The room being dressed: how much further in each side's wall stands where a
+## corridor to a tunnel cuts the room ([side -1, side +1]; StationHull._room_cut).
+## The room's wall finishes, floor and wall-hung things follow the corridor's wall.
+var _cut := [0.0, 0.0]
+## The floor being built: its corridors to the tunnels, walkways kept clear (any
+## part reaching into one is left out): [{ c (the tower's middle), dir, half, r0, r1 }].
+var _corrs: Array = []
+var culled := 0                     ## parts left out of the corridors on the last floor (review)
 var _texs := {}
 ## Issue #543: build only the colliders (the Props body), nothing drawn: the
 ## station with the look layer off plays on the same floors (counters, beds,
@@ -126,6 +134,12 @@ func begin(parent: Node3D, t: Dictionary, i: int) -> bool:
 	_win_r = float(f.r) - StationHull.WALL
 	var here: Array = hull.rooms_of(str(t.id), str(f.id))
 	_room_n = roundi(PI / float(here[0].half)) if not here.is_empty() else 0
+	_cut = [0.0, 0.0]
+	culled = 0
+	_corrs = []
+	for co in hull.corridors_of(str(t.id), str(f.id)):
+		_corrs.append({ "c": t.c, "dir": Vector2(cos(float(co.a)), sin(float(co.a))),
+			"half": float(co.half), "r0": float(co.r0), "r1": float(co.r1) })
 	_palette = _colors(fc.get("paints", []), paints)
 	_neons = _colors(fc.get("neons", []), neons)
 	_fv = fc if str(fc.get("use", "")) == "favela" else {}
@@ -469,6 +483,23 @@ static func _wall_z(x: float, half: float, off := 0.0) -> float:
 	return x * tan(half) - (StationHull.INNER_WALL * 0.5 + off) / cos(half)
 
 
+## How much further in side `s`'s wall stands in the room being dressed (a
+## corridor's wall, where one cuts it; 0 at a divider).
+func _co(s: float) -> float:
+	return float(_cut[0]) if s < 0.0 else float(_cut[1])
+
+
+## _wall_z on side `s` (times `s`) in the room being dressed: to the corridor's
+## wall where one cuts that side.
+func _wz(s: float, x: float, half: float, off := 0.0) -> float:
+	return s * _wall_z(x, half, off + _co(s))
+
+
+## The room being dressed: `cut` (a room's "cut", StationHull._room_cut), or none.
+func _set_cut(cut: Array) -> void:
+	_cut = [float(cut[0]), float(cut[1])] if cut.size() == 2 else [0.0, 0.0]
+
+
 ## The turn that lays a box's length along side `s`'s wall.
 static func _along(s: float, half: float) -> Basis:
 	return Basis(UP, -s * half)
@@ -496,15 +527,20 @@ func _cover(x0: float, x1: float, half: float, mat: Material, y := 0.0, step := 
 		elif hole.has_area() and x >= hole.position.x - 0.001 and x < hole.end.x:
 			d = minf(d, hole.end.x - x)
 		var xm := x + d * 0.5
-		var zo := minf(_wall_z(xm, half) + 0.05, sqrt(maxf(0.0, _win_r * _win_r - (x + d) * (x + d))))
+		var win := sqrt(maxf(0.0, _win_r * _win_r - (x + d) * (x + d)))
+		var zm := minf(_wall_z(xm, half, _cut[0]) + 0.05, win)     # each side to its wall (a corridor's, where one cuts the room)
+		var zp := minf(_wall_z(xm, half, _cut[1]) + 0.05, win)
 		var zi := sqrt(maxf(0.0, rin * rin - x * x))
 		if hole.has_area() and xm > hole.position.x and xm < hole.end.x:
 			zi = maxf(zi, hole.end.y)                # across the hole: only either side of it
 		if zi < 0.05:
-			_p(kit.box(d, 0.02, snappedf(2.0 * zo, 0.01)), mat, Vector3(xm, y + 0.01, 0))
-		elif zo > zi + 0.05:
+			if zm + zp > 0.05:
+				_p(kit.box(d, 0.02, snappedf(zm + zp, 0.01)), mat, Vector3(xm, y + 0.01, (zp - zm) * 0.5))
+		else:
 			for s: float in [-1.0, 1.0]:
-				_p(kit.box(d, 0.02, snappedf(zo - zi, 0.01)), mat, Vector3(xm, y + 0.01, s * (zo + zi) * 0.5))
+				var zo := zm if s < 0.0 else zp
+				if zo > zi + 0.05:
+					_p(kit.box(d, 0.02, snappedf(zo - zi, 0.01)), mat, Vector3(xm, y + 0.01, s * (zo + zi) * 0.5))
 		x += d
 
 
@@ -516,14 +552,14 @@ func _liner(r0: float, r1: float, half: float, y0: float, h: float, t: float, ma
 	var b := minf(r1, _win_r - 0.05)
 	var xm := (a + b) * 0.5 * cos(half)
 	for s: float in [-1.0, 1.0]:
-		_p(kit.box(b - a, h, t), mat, Vector3(xm, y0 + h * 0.5, s * _wall_z(xm, half, off + t * 0.5)), solid, _along(s, half))
+		_p(kit.box(b - a, h, t), mat, Vector3(xm, y0 + h * 0.5, _wz(s, xm, half, off + t * 0.5)), solid, _along(s, half))
 
 
 ## A spot `back` metres in from the window along side `s`'s wall, `side` metres
 ## off it (a room's corners by the window, where its walls meet the glass's arc).
 func _corner(half: float, s: float, back: float, side: float) -> Vector3:
 	var rho := _win_r - back
-	var o := side + StationHull.INNER_WALL * 0.5
+	var o := side + StationHull.INNER_WALL * 0.5 + _co(s)
 	return Vector3(rho * cos(half) + o * sin(half), 0, s * (rho * sin(half) - o * cos(half)))
 
 
@@ -576,7 +612,7 @@ func _rack(at: Vector3, b: Basis, l: float, d: float, h: float, n: int, frame: M
 	for zs: float in [-0.5, 0.5]:
 		for xs: float in [-0.5, 0.5]:
 			_p(kit.box(0.08, h, 0.08), frame, Vector3(xs * (d - 0.08), h * 0.5, zs * (l - 0.08)))
-	kit.add_collider(kit._xf * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(d, h, l))
+	_collider(kit._xf * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(d, h, l))
 	var gap := (h - 0.2) / maxf(1.0, n - 1.0)          # between shelves; the top one is the rack's roof
 	for k in n:
 		var y := 0.12 + k * gap
@@ -599,7 +635,7 @@ func _dining(at: Vector3, l: float, w: float, n: int, top: Material, leg: Materi
 	for xs: float in [-1.0, 1.0]:
 		for zs: float in [-1.0, 1.0]:
 			_p(kit.box(0.08, 0.73, 0.08), leg, at + Vector3(xs * (l * 0.5 - 0.15), 0.365, zs * (w * 0.5 - 0.15)))
-	kit.add_collider(kit._xf * Transform3D(Basis.IDENTITY, at + Vector3(0, 0.4, 0)), Vector3(l, 0.8, w))
+	_collider(kit._xf * Transform3D(Basis.IDENTITY, at + Vector3(0, 0.4, 0)), Vector3(l, 0.8, w))
 	for s: float in [-1.0, 1.0]:
 		for j in n:
 			var x := -l * 0.5 + (j + 0.5) * l / n
@@ -612,7 +648,7 @@ func _dining(at: Vector3, l: float, w: float, n: int, top: Material, leg: Materi
 
 ## A framed picture on side `s`'s wall at `x` out, its middle `y` up.
 func _art(x: float, half: float, s: float, y: float, w: float, h: float, tint: Color) -> void:
-	_p(kit.box(w, h, 0.06), _t("art", tint), Vector3(x, y, s * _wall_z(x, half, 0.05)), false, _along(s, half))
+	_p(kit.box(w, h, 0.06), _t("art", tint), Vector3(x, y, _wz(s, x, half, 0.05)), false, _along(s, half))
 
 
 func _count(kind: String) -> void:
@@ -635,10 +671,56 @@ func _ladder(foot: Vector3, facing: Vector3, h: float) -> void:
 
 ## A part in the current frame (kit._xf); `solid` gives it a collider.
 func _p(mesh: Mesh, mat: Material, pos: Vector3, solid := false, basis := Basis.IDENTITY) -> void:
+	if not _corrs.is_empty() and not _off_walkways(kit._xf * Transform3D(basis, pos), _extent(mesh)):
+		culled += 1
+		return
 	if solid:
 		kit.solid_part(mesh, mat, pos, basis)
 	else:
 		kit.part(mesh, mat, pos, basis)
+
+
+## A collider `size` at `xf` (the station's frame), unless it reaches into a corridor.
+func _collider(xf: Transform3D, size: Vector3) -> void:
+	if _corrs.is_empty() or _off_walkways(xf, size * 0.5):
+		kit.add_collider(xf, size)
+
+
+## Half a part's size, from its own numbers (a box's, a cylinder's, a ball's; a
+## kit mesh's bounds).
+static func _extent(mesh: Mesh) -> Vector3:
+	if mesh is BoxMesh:
+		return (mesh as BoxMesh).size * 0.5
+	if mesh is CylinderMesh:
+		var cm := mesh as CylinderMesh
+		var r := maxf(cm.top_radius, cm.bottom_radius)
+		return Vector3(r, cm.height * 0.5, r)
+	if mesh is SphereMesh:
+		var sm := mesh as SphereMesh
+		return Vector3(sm.radius, sm.height * 0.5, sm.radius)
+	var bb := mesh.get_aabb()          # round the part's origin, which need not be its middle
+	return Vector3(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.y), absf(bb.end.y)),
+		maxf(absf(bb.position.z), absf(bb.end.z)))
+
+
+## False when a part at `xf` (the station's frame), `ext` its half size, reaches
+## into a corridor to a tunnel: they are walkways, never a room's.
+func _off_walkways(xf: Transform3D, ext: Vector3) -> bool:
+	var o := Vector2(xf.origin.x, xf.origin.z)
+	var bx := Vector2(xf.basis.x.x, xf.basis.x.z) * ext.x
+	var bz := Vector2(xf.basis.z.x, xf.basis.z.z) * ext.z
+	var by := Vector2(xf.basis.y.x, xf.basis.y.z) * ext.y     # a tipped part's height lies across the floor too
+	for co in _corrs:
+		var dir: Vector2 = co.dir
+		var side := Vector2(-dir.y, dir.x)
+		var q: Vector2 = o - (co.c as Vector2)
+		var along := q.dot(dir)
+		var lat := q.dot(side)
+		var ra := absf(bx.dot(dir)) + absf(bz.dot(dir)) + absf(by.dot(dir))
+		var rl := absf(bx.dot(side)) + absf(bz.dot(side)) + absf(by.dot(side))
+		if along + ra > float(co.r0) and along - ra < float(co.r1) and absf(lat) - rl < float(co.half):
+			return false
+	return true
 
 
 # ------------------------------------------------------------------ homes
@@ -1686,7 +1768,7 @@ func _suite_more(at: Transform3D, r0: float, r1: float, half: float, k: int) -> 
 	# A screen on the wall over the bar's side, a sofa facing it, a low table, a rug.
 	var tx := r0 + 9.6
 	var tw := _half_w(tx, half)
-	_p(kit.box(3.4, 1.9, 0.06), _m("screen"), Vector3(tx, 3.6, _wall_z(tx, half, 0.04)), false, _along(1.0, half))
+	_p(kit.box(3.4, 1.9, 0.06), _m("screen"), Vector3(tx, 3.6, _wz(1.0, tx, half, 0.04)), false, _along(1.0, half))
 	_p(kit.box(4.4, 0.02, 3.0), _t("rug", _dc("rug_slate", "#2f3c4a")), Vector3(tx, 0.035, tw - 2.6))
 	_p(kit.box(3.2, 0.45, 0.85), m.velvet2, Vector3(tx, 0.225, tw - 3.6), true)
 	_p(kit.box(3.2, 0.7, 0.22), m.velvet2, Vector3(tx, 0.7, tw - 4.0))
@@ -1697,7 +1779,7 @@ func _suite_more(at: Transform3D, r0: float, r1: float, half: float, k: int) -> 
 	# Two bookcases along the piano's wall, toward the window.
 	for j in 2:
 		var cx := r0 + depth * 0.71 + j * 2.6
-		var cz := -_wall_z(cx, half, 0.25)
+		var cz := _wz(-1.0, cx, half, 0.25)
 		var b := _along(-1.0, half)
 		_p(kit.box(2.5, 2.8, 0.5), wood, Vector3(cx, 1.4, cz - 0.02), true, b)
 		_p(kit.box(2.3, 2.4, 0.04), _t("books", _dc("books", "#2a1c14")), Vector3(cx, 1.4, cz + 0.25 / cos(half)), false, b)
@@ -1810,12 +1892,14 @@ func _remnant(t: Dictionary, f: Dictionary) -> void:
 	for r in StationRemnant.rooms(hull):
 		_q.append(_remnant_room.bind(r))
 		_count(str(r.use))
+	_q.append(_set_cut.bind([]))
 	_q.append(_remnant_walkway.bind(t, f))
 	_q.append(_ring_floor.bind(t, float(f.y), hull.gap_r + 0.2, hull.gap_r + hull.walk - 0.25, _t("plate", _dc("plate_floor", "#4a4e55")), _room_n * 12))
 
 
 func _remnant_room(r: Dictionary) -> void:
 	kit._xf = r.frame
+	_set_cut((r.room as Dictionary).get("cut", []))
 	var r0 := float(r.r0)
 	var r1 := float(r.r1)
 	var half := float(r.half)
@@ -1836,9 +1920,10 @@ func _remnant_room(r: Dictionary) -> void:
 		var hw := float(hole.hw) + 0.05
 		_cover(r0, hx - hw, half, floor_mat)
 		_cover(hx + hw, r1, half, floor_mat)
-		var zo := _wall_z(hx, half) + 0.05
 		for s: float in [-1.0, 1.0]:
-			_p(kit.box(hw * 2.0, 0.02, zo - hw), floor_mat, Vector3(hx, 0.01, s * (zo + hw) * 0.5))
+			var zo := _wall_z(hx, half, _co(s)) + 0.05
+			if zo > hw + 0.05:
+				_p(kit.box(hw * 2.0, 0.02, zo - hw), floor_mat, Vector3(hx, 0.01, s * (zo + hw) * 0.5))
 	_skirt(r0, r1, half, _m("trim"))
 	_liner(r0, r1, half, 1.2, 0.1, 0.1, _m("trim"))
 	_liner(r0, r1, half, hull.floor_h - 0.64, 0.08, 0.08, _fm("lamp"), 0.1)
@@ -1906,8 +1991,8 @@ func _control_more(r0: float, r1: float, half: float) -> void:
 	var x := r0 + 2.0
 	while x < r0 + 18.0:
 		for s: float in [-1.0, 1.0]:
-			_p(kit.box(1.2, 2.3, 0.7), _m("console"), Vector3(x, 1.15, s * _wall_z(x, half, 0.4)), true, _along(s, half))
-			_p(kit.box(1.0, 0.06, 0.06), _fm("lamp"), Vector3(x, 2.35, s * _wall_z(x, half, 0.8)), false, _along(s, half))
+			_p(kit.box(1.2, 2.3, 0.7), _m("console"), Vector3(x, 1.15, _wz(s, x, half, 0.4)), true, _along(s, half))
+			_p(kit.box(1.0, 0.06, 0.06), _fm("lamp"), Vector3(x, 2.35, _wz(s, x, half, 0.8)), false, _along(s, half))
 		x += 1.6
 	var drums := _dl("drums_barracks", "#3b3f45", 2)
 	for s: float in [-1.0, 1.0]:
@@ -1968,7 +2053,7 @@ func _bunk(c: Vector3, s: float, frame: Material, cloth: Material, pillow: Mater
 		_p(kit.box(2.0, 0.08, 0.9), frame, c + Vector3(0, y, 0))
 		_p(kit.box(1.9, 0.14, 0.82), cloth, c + Vector3(0, y + 0.11, 0))
 		_p(kit.box(0.32, 0.1, 0.65), pillow, c + Vector3(-0.75, y + 0.23, 0))
-	kit.add_collider(kit._xf * Transform3D(Basis.IDENTITY, c + Vector3(0, 1.0, 0)), Vector3(2.0, 2.0, 0.9))
+	_collider(kit._xf * Transform3D(Basis.IDENTITY, c + Vector3(0, 1.0, 0)), Vector3(2.0, 2.0, 0.9))
 	_p(kit.box(0.5, 0.45, 0.8), steel, c + Vector3(1.3, 0.22, 0), true)
 	_p(kit.box(0.3, 0.06, 0.12), kit.window_glow, c + Vector3(-0.7, 2.1, s * 0.4))
 
@@ -2050,7 +2135,7 @@ func _command(r0: float, r1: float, half: float) -> void:
 	for s: float in [-1.0, 1.0]:
 		for j in 3:
 			var cx := r0 + 14.5 + j * 2.6
-			var cz := s * _wall_z(cx, half, 0.25)
+			var cz := _wz(s, cx, half, 0.25)
 			_p(kit.box(2.5, 3.0, 0.5), wood, Vector3(cx, 1.5, cz), true, _along(s, half))
 			_p(kit.box(2.3, 2.6, 0.04), _t("books", _dc("books", "#2a1c14")), Vector3(cx, 1.5, cz - s * 0.25 / cos(half)), false, _along(s, half))
 	# The conference table under two lamps, chairs round it.
@@ -2225,7 +2310,7 @@ func _engine_shell(r0: float, r1: float, half: float, k: int, use: String, hole 
 	for s: float in [-1.0, 1.0]:
 		var pipe := _along(s, half) * TownBuildings.AXIS_X
 		for pr in [[2.6, 0.12, "hull"], [3.0, 0.12, "rail"], [4.6, 0.26, "hull"], [9.5, 0.2, "trim"]]:
-			_p(kit.cyl(float(pr[1]), float(pr[1]), b - a, 8), _m(str(pr[2])), Vector3(xm, float(pr[0]), s * _wall_z(xm, half, float(pr[1]) + 0.12)),
+			_p(kit.cyl(float(pr[1]), float(pr[1]), b - a, 8), _m(str(pr[2])), Vector3(xm, float(pr[0]), _wz(s, xm, half, float(pr[1]) + 0.12)),
 				false, pipe)
 	# The catwalk: a grate deck off both walls, brackets under it, a railing.
 	_liner(r0, r1, half, cat_y - 0.08, 0.08, 1.4, _m("grate"), 0.0, true)
@@ -2235,13 +2320,13 @@ func _engine_shell(r0: float, r1: float, half: float, k: int, use: String, hole 
 	while rho < _win_r - 0.6:
 		var x := rho * cos(half)
 		for s: float in [-1.0, 1.0]:
-			_p(kit.box(0.06, RAIL, 0.06), _m("trim"), Vector3(x, cat_y + RAIL * 0.5, s * _wall_z(x, half, 1.35)))
-			_p(kit.box(0.1, 0.5, 1.3), _m("trim"), Vector3(x, cat_y - 0.33, s * _wall_z(x, half, 0.7)), false, _along(s, half))
+			_p(kit.box(0.06, RAIL, 0.06), _m("trim"), Vector3(x, cat_y + RAIL * 0.5, _wz(s, x, half, 1.35)))
+			_p(kit.box(0.1, 0.5, 1.3), _m("trim"), Vector3(x, cat_y - 0.33, _wz(s, x, half, 0.7)), false, _along(s, half))
 		rho += 3.0
 	# A ladder up to the catwalk by the door, on the side k picks.
 	var ls := 1.0 if k % 2 == 0 else -1.0
 	var lx := r0 + 2.4
-	var lz := ls * _wall_z(lx, half, 1.6)
+	var lz := _wz(ls, lx, half, 1.6)
 	for e: float in [-0.25, 0.25]:
 		_p(kit.box(0.06, cat_y + 1.0, 0.06), _m("rail"), Vector3(lx + e, (cat_y + 1.0) * 0.5, lz))
 	var ry := 0.35
@@ -2375,7 +2460,7 @@ func _cargo(r0: float, r1: float, half: float, with_hatch: bool, seed: int) -> v
 	for s: float in [-1.0, 1.0]:
 		var x := r0 + 3.0
 		while x + 4.0 < _win_r * cos(half) - 0.3:
-			_rack(Vector3(x + 1.9, 0, s * _wall_z(x + 1.9, half, 0.75)), _along(s, half) * Basis(UP, PI * 0.5), 3.6, 1.2, 4.6, 4,
+			_rack(Vector3(x + 1.9, 0, _wz(s, x + 1.9, half, 0.75)), _along(s, half) * Basis(UP, PI * 0.5), 3.6, 1.2, 4.6, 4,
 				orange, stock, _rng.randi())
 			x += 4.2
 	# A loader by the door: a body, a cab, a mast and forks.
@@ -2427,7 +2512,7 @@ func _pumps_more(r0: float, r1: float, r: float, half: float) -> void:
 	for s: float in [-1.0, 1.0]:
 		var x := r0 + 3.5
 		while x < r1 - 3.0:
-			var z := s * _wall_z(x, half, 2.6)
+			var z := _wz(s, x, half, 2.6)
 			_p(kit.cyl(1.0, 1.0, 4.2, 14), teal, Vector3(x, 2.4, z), true)
 			_p(kit.ball(1.0, 0.8, true, 14), _m("hull"), Vector3(x, 4.5, z))
 			for lg in 4:
@@ -2511,7 +2596,7 @@ func _workshop_more(r0: float, r1: float, half: float) -> void:
 	_barrel(Vector3(wx + 0.05, 0.8, wz), _dc("drum_red", "#8a3a2a"), 1.2, 0.12)
 	_p(kit.cyl(0.18, 0.18, 0.06, 10), _m("trim"), Vector3(wx + 0.3, 0.83, wz))
 	# A parts rack on the drill's wall toward the window.
-	_rack(Vector3(mid + 5.5, 0, -_wall_z(mid + 5.5, half, 0.35)), _along(-1.0, half) * Basis(UP, PI * 0.5), 3.0, 0.6, 2.2, 4,
+	_rack(Vector3(mid + 5.5, 0, _wz(-1.0, mid + 5.5, half, 0.35)), _along(-1.0, half) * Basis(UP, PI * 0.5), 3.0, 0.6, 2.2, 4,
 		_m("trim"), [_t("barrel", _dc("drum_blue", "#2f5d8a")), _t("barrel", _dc("drum_ochre", "#b08a3a")), kit.crate_woods[1], _m("cargo")], 4117)
 	# A speeder up on a lift by the window: the lift's posts and deck, its body.
 	var sx := r1 - 5.0
@@ -2602,6 +2687,7 @@ func _top(t: Dictionary, f: Dictionary, fc: Dictionary) -> void:
 		var at := radial(t, float(f.y), float(room.a))
 		var half := float(room.half)
 		var use := str(uses[k % uses.size()])
+		_q.append(_set_cut.bind(room.get("cut", [])))
 		_q.append(_in.bind(at, _top_shell.bind(r0, r1, half, use)))
 		match use:
 			"bridge":
@@ -2618,6 +2704,7 @@ func _top(t: Dictionary, f: Dictionary, fc: Dictionary) -> void:
 			"garden":
 				_q.append(_in.bind(at, _garden.bind(r0, r1, half)))
 				_q.append(_in.bind(at, _garden_more.bind(r0, r1, half)))
+		_q.append(_set_cut.bind([]))
 		_count(use)
 		k += 1
 	_q.append(_ring_floor.bind(t, float(f.y), hull.gap_r + 0.2, hull.gap_r + hull.walk - 0.25, _t("marble", _dc("marble_pale", "#cfc9bd")), _room_n * 12))
@@ -2626,7 +2713,7 @@ func _top(t: Dictionary, f: Dictionary, fc: Dictionary) -> void:
 ## A frame on side `s`'s wall at `x` out, `off` metres off it: its x runs along
 ## the wall, its z is into the room times -s.
 func _wall_xf(s: float, half: float, x: float, off := 0.0) -> Transform3D:
-	return Transform3D(_along(s, half), Vector3(x, 0, s * _wall_z(x, half, off)))
+	return Transform3D(_along(s, half), Vector3(x, 0, _wz(s, x, half, off)))
 
 
 ## Every top-floor room: its floor by use, a skirting, a rail round the walls, a
