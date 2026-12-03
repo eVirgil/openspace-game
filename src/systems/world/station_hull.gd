@@ -71,7 +71,11 @@ var drop_shield: Dictionary = {}   ## issue #317: { xf, size }: the shield over 
 ## the tunnels' hatches in the floors' roofs: { tower, floor (index), a, xf, size }
 ## (xf: x out from the tower's middle, y up; SpaceStation draws them, no collider).
 var floor_hatches: Array = []
-var rooms: Dictionary = {}         ## "<tower>/<floor>" -> [{ a (its door's angle), half (half its angle), open }]
+var rooms: Dictionary = {}         ## "<tower>/<floor>" -> [{ a (its door's angle), half (half its angle), open, cut }]
+## "<tower>/<floor>" -> [{ a (the tunnel's angle), half (the corridor's open half
+## width), r0 (where it leaves the walkway), r1 (the glass) }]: the corridors from
+## the walkway out to each tunnel, a walkway: StationFill keeps them clear.
+var corridors: Dictionary = {}
 var tubes: Array = []              ## { tower, floor (index), c, r, y0, y1 }: the shield round the gap between two floors (SpaceStation draws it)
 ## Issue #603: { tower, floor (index), c, r0, r1, y }: the shield across the gap round the
 ## shaft on every floor (and over the top floor's gap), a flat ring you fall or jetpack
@@ -825,6 +829,12 @@ func rooms_of(tower_id: String, floor_id: String) -> Array:
 	return rooms.get(tower_id + "/" + floor_id, [])
 
 
+## The corridors to the tunnels on floor `floor_id` of tower `tower_id` (see
+## `corridors`).
+func corridors_of(tower_id: String, floor_id: String) -> Array:
+	return corridors.get(tower_id + "/" + floor_id, [])
+
+
 func _build() -> void:
 	parts = []
 	doors = []
@@ -832,6 +842,7 @@ func _build() -> void:
 	drop_shield = {}
 	floor_hatches = []
 	rooms = {}
+	corridors = {}
 	tubes = []
 	gap_shields = []
 	ladders = []
@@ -1410,7 +1421,7 @@ func _rooms(t: Dictionary, i: int, doors_at: Array) -> void:
 	for k in m:
 		var a: float = room_doors[k]
 		var open := open_set.has(k)
-		list.append({ "a": a, "half": PI / n, "open": open })
+		list.append({ "a": a, "half": PI / n, "open": open, "cut": _room_cut(a, PI / n, rr, r, corr, doors_at) })
 		var deg := int(rad_to_deg(a))
 		_ring(pre + "_door_head_%d" % deg, c, rr - INNER_WALL * 0.5, rr + INNER_WALL * 0.5, y + dh, ceil_y,
 			"solid", "wall", [[a + PI, PI * rr - dw * 0.5 - 0.05]], 1)
@@ -1420,6 +1431,8 @@ func _rooms(t: Dictionary, i: int, doors_at: Array) -> void:
 			_radial("%s_door_shut_%d" % [pre, deg], c, a, rr - 0.12, rr + 0.12, y, y + dh, dw + 0.1, "solid", "trim")
 			_radial("%s_door_lock_%d" % [pre, deg], c, a, rr - 0.2, rr - 0.12, y + 1.2, y + 1.45, 0.25, "decor", "lock", dw * 0.3)
 	rooms[str(t.id) + "/" + str(f.id)] = list
+	corridors[str(t.id) + "/" + str(f.id)] = doors_at.map(func(d): return { "a": float(d),
+		"half": corr - INNER_WALL * 0.5, "r0": rr, "r1": r - WALL * 0.5 })
 	for d in doors_at:
 		_ring(pre + "_corr_head_%d" % int(rad_to_deg(d)), c, rr - INNER_WALL * 0.5, rr + INNER_WALL * 0.5, y + tunnel_h, ceil_y,
 			"solid", "wall", [[d + PI, PI * rr - corr - 0.05]], 1)
@@ -1434,6 +1447,28 @@ func _rooms(t: Dictionary, i: int, doors_at: Array) -> void:
 				clear = false
 		if clear:
 			_radial("%s_divider_%d" % [pre, k], c, a, rr, r - WALL * 0.5, y, ceil_y, INNER_WALL, "solid", "wall")
+
+
+## Where the corridors (half width `corr` to their walls' middles, `doors_at` their
+## angles) cut into the room at angle `a` (half its angle `half`, from the walkway
+## at `rr` out to the glass at `r`): [side -1's, side +1's], how much further in
+## than a divider's face that side's wall is (0: no corridor there). The room's
+## dividers by a corridor are left out (the corridor's walls stand instead), so a
+## room's wedge reaches into the corridor by about `corr` on that side.
+static func _room_cut(a: float, half: float, rr: float, r: float, corr: float, doors_at: Array) -> Array:
+	var cut := [0.0, 0.0]
+	for d in doors_at:
+		var off := float(d) - a
+		off = wrapf(off, -PI, PI)
+		if absf(off) > half * 1.5:
+			continue
+		var s := 1.0 if off > 0.0 else -1.0
+		var e := (half - absf(off))            # how far the corridor's middle is inside this side's wedge line
+		var reach := maxf(rr * sin(e), r * sin(e)) + corr
+		if reach > 0.0:
+			var i := 0 if s < 0.0 else 1
+			cut[i] = maxf(float(cut[i]), reach)
+	return cut
 
 
 ## The outside of a tower: a spire of shrinking plates under its lowest floor and a
