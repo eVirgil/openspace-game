@@ -22,6 +22,8 @@ const ENERGY := preload("res://src/systems/look/shaders/energy.gdshader")
 const GEAR := preload("res://src/systems/look/shaders/gear.gdshader")
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const REF_HEIGHT := 1.8
+const PLAYER_ARCHETYPE := "player_smuggler"   ## the player's own look (PlayerOutfit.ARCHETYPE)
+const PLAYER_PIECE := "player"                ## the player's kit piece: its head, coat and trousers
 
 var mats: LookMaterials
 var palettes: Dictionary = {}
@@ -100,8 +102,9 @@ func build(archetype: String, pose: String = "", outfit: Dictionary = {}) -> Nod
 	var skin := SkinnedBody.dress(root, p.get("model", {}))
 	if skin == null and skinned and base.begins_with("remnant_"):
 		_unskinned_armour(root, p, base)  # the model would not dress after all: the primitives then
+	var npc := archetype != PLAYER_ARCHETYPE
 	if skin != null:
-		_wear_outfit(root, skin, p.model, outfit)
+		_wear_outfit(root, skin, p.model, outfit, npc)
 		skin.seat_finger_pivots()     # issue #324: the fingers bend at this outfit's knuckles
 		if p.has("tint"):
 			_tint(skin.model, Color.html(str(p.tint)))
@@ -116,7 +119,7 @@ func build(archetype: String, pose: String = "", outfit: Dictionary = {}) -> Nod
 		var layer_outfit := outfit.duplicate(true)
 		var layer_choices: Dictionary = layer.get("outfit", {})
 		layer_outfit.merge(layer_choices, true)
-		_wear_outfit(root, layer_skin, layer, layer_outfit)
+		_wear_outfit(root, layer_skin, layer, layer_outfit, npc)
 		layer_skin.seat_finger_pivots()
 		skins.append(layer_skin)
 	if not skins.is_empty():
@@ -167,7 +170,14 @@ func _unskinned_armour(root: Node3D, p: Dictionary, base: String) -> void:
 ## ("colors" % "<piece>_<part>_<colour>" when the part has its own texture, else
 ## "<piece>_<colour>": recolor_fitted.gd); the pieces not chosen are removed.
 ## The choice is stored on the body as meta "outfit".
-func _wear_outfit(root: Node3D, skin: SkinnedBody, cfg: Dictionary, outfit: Dictionary) -> void:
+##
+## An NPC (`npc`: any look but the player's) wears at most one of the player's
+## pieces (PLAYER_PIECE: the player's head, coat or trousers), so nobody in the
+## world is the player's whole body or a recolour of it. A second one is swapped
+## for another choice in that part's list; the parts named in `outfit` are
+## settled first, then the rest in a random order, so the one the player's piece
+## lands on varies.
+func _wear_outfit(root: Node3D, skin: SkinnedBody, cfg: Dictionary, outfit: Dictionary, npc := false) -> void:
 	var parts: Dictionary = cfg.get("parts", {})
 	if parts.is_empty() and cfg.get("hide_parts", []).is_empty():
 		return
@@ -179,12 +189,23 @@ func _wear_outfit(root: Node3D, skin: SkinnedBody, cfg: Dictionary, outfit: Dict
 	# 4 tunic colours over and over, one head shape per round.
 	var matched := bool(cfg.get("matched", false))
 	var pick := rng.randi()
-	for part in parts:
+	var order: Array = parts.keys()
+	var players_worn := 0
+	if npc and pieces:
+		order = order.filter(func(k): return outfit.has(k)) + _shuffled(order.filter(func(k): return not outfit.has(k)))
+	for part in order:
 		var choices: Array = parts[part]
 		if choices.is_empty():
 			continue
 		var i := pick if matched else rng.randi()
 		var choice := str(outfit.get(part, choices[i % choices.size()]))
+		if npc and pieces and is_player_piece(choice):
+			if players_worn > 0:
+				var others := choices.filter(func(c): return not is_player_piece(str(c)))
+				if not others.is_empty():
+					choice = str(others[(pick if matched else rng.randi()) % others.size()])
+			if is_player_piece(choice):
+				players_worn += 1
 		var color := choice
 		var mesh_name := str(part)
 		if pieces:
@@ -217,6 +238,22 @@ func _wear_outfit(root: Node3D, skin: SkinnedBody, cfg: Dictionary, outfit: Dict
 	var all_worn: Dictionary = root.get_meta("outfit", {}).duplicate(true)
 	all_worn.merge(worn, true)
 	root.set_meta("outfit", all_worn)
+
+
+## A kit choice ("<piece>" or "<piece>:<colour>") that is one of the player's pieces.
+static func is_player_piece(choice: String) -> bool:
+	return choice.get_slice(":", 0) == PLAYER_PIECE
+
+
+## `a` in a random order (this kit's rng).
+func _shuffled(a: Array) -> Array:
+	var out := a.duplicate()
+	for k in range(out.size() - 1, 0, -1):
+		var j := rng.randi() % (k + 1)
+		var t = out[k]
+		out[k] = out[j]
+		out[j] = t
+	return out
 
 
 ## The part's material with the colour's texture, shared by every body that wears it.

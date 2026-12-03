@@ -2786,3 +2786,32 @@ T-89's tutorial card, with icon tiles, type tabs and cards.
 - **Half the screen, at most.** Text scale makes the default window 658 x 370
   logical px, so the card never reaches closer than `half_gap` to the middle (the
   crosshair) and the job or price card sits at the right edge, not over it.
+
+## Mountain-town lifts run near you, the towns are dressed stone, and nobody wears the player (2026-12-03)
+
+The user, after playing the red world: the lifts' car never moved, the villages
+needed better textures, and NPCs looked too much like the player.
+
+- **A lift runs while you are near, and sleeps when you're not.** It always
+  carried you once you stood on its car. Its empty car just sat at the bottom,
+  so it read as broken. Inside the lift block's `wake_m` (150 m) it now goes up
+  and down on its own, waiting at each stop. It still comes to you at a door
+  (and turns back for you when empty) and carries you when you step on.
+  Settlements stops its tick past `wake_m`, so a far lift costs nothing. A
+  door's gap is shut by a gate collider while the car is not at that stop, so
+  nobody walks off the bridge into an empty shaft.
+- **The plaster shader takes a frame, and has a stone mode.** Its dirt, band,
+  bleached tops and floor tiles all assumed world up, which is only true at
+  the pole. A town 40-50° round the ball lost its floor tiles and had its band
+  and dirt switched off. `local_from_world` (identity for everyone else) puts
+  them in the town's own frame. `stone` 1 draws block courses on walls and
+  flagstones on floors in the same pass, with no new shader, lights or texture
+  reads off the walls. The mountain towns' kit swaps each plaster material for
+  a framed stone copy when it flushes, in the place's palette (walls, paving,
+  roof), so each town has its own stone and the red-rock style no longer turns
+  every village maroon. The port city and every other town look as before.
+- **An NPC wears at most one of the player's pieces.** The player's head, coat
+  and trousers are the player's. `CharacterKit._wear_outfit` swaps a second one
+  (random or named) for another choice in that part's list, settling named
+  parts first and the rest in a random order. The club band, the one look whose
+  fixed lists gave two, now wears the locals' darker legs.
