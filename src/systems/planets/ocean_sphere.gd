@@ -14,7 +14,7 @@ extends GasSphere
 ## the hover model asks); the collider, the mesh and anything standing on a pad keep
 ## the still sea of elevation(), so nothing built on it moves.
 ##
-## Issue #936, the waves: round whoever the scene follows (wave_focus, set by
+## Issue #936, the waves: round whoever the scene follows (you on foot or the speeder you ride; wave_focus, set by
 ## PlanetTerrain each tick) the sea rolls in big swells you ride up and over and
 ## ramp a speeder off: `waves.height_m` high, `length_m` crest to crest, a crest
 ## passing every `period_s`, with a smaller `cross` set rolling across them so the
@@ -132,7 +132,7 @@ func set_wave_focus(p: Vector3) -> void:
 	_near_pads(p)
 
 
-## Waves off: nothing followed (on foot, a cutscene).
+## Waves off: nothing followed (seated in a ship, a cutscene).
 func clear_wave_focus() -> void:
 	wave_focus = Vector3(INF, INF, INF)
 	wave_k = 0.0

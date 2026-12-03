@@ -792,9 +792,25 @@ func _layer_mesh(n: String) -> MeshInstance3D:
 ## The mid ring follows whatever this returns (the camera); none = the player.
 func follow(node: Node3D) -> void:
 	super.follow(node)
-	if node == null and (_camera_source.is_valid() or not _jobs.is_empty() or not _pending_jobs.is_empty()
-			or not _ready_meshes.is_empty()):
+	if node == null and (_camera_source.is_valid() or _waves_followed() or not _jobs.is_empty()
+			or not _pending_jobs.is_empty() or not _ready_meshes.is_empty()):
 		set_physics_process(true)
+
+
+## Who the waves follow when that is not who the collider follows: the speeder
+## you ride (the collider stops while you are seated, the waves must not). Null =
+## the waves follow the collider's target again (on foot), or nobody (a ship).
+var _wave_target: Node3D
+
+
+func follow_waves(node: Node3D) -> void:
+	_wave_target = node
+	if node != null:
+		set_physics_process(true)
+
+
+func _waves_followed() -> bool:
+	return _wave_target != null and is_instance_valid(_wave_target)
 
 
 func follow_camera(source: Callable) -> void:
@@ -932,7 +948,12 @@ func _physics_process(_dt: float) -> void:
 				var c := snapped_center(p)
 				_start("near", Vector2(c.x, c.z))
 	if sphere is OceanSphere and (sphere as OceanSphere).wave_m > 0.0:
-		_tick_waves(_target.global_position if following else Vector3(INF, INF, INF))
+		var wave_at := Vector3(INF, INF, INF)
+		if _waves_followed():
+			wave_at = _wave_target.global_position
+		elif following:
+			wave_at = _target.global_position
+		_tick_waves(wave_at)
 	if _with_mesh:
 		var eye := _visual_eye()
 		if mid_below_agl > 0.0:
@@ -951,7 +972,8 @@ func _physics_process(_dt: float) -> void:
 					changed = true
 			if changed:
 				_start("mid", center, cells, step)
-	if not following and not _camera_source.is_valid() and _jobs.is_empty() and _pending_jobs.is_empty() \
+	if not following and not _camera_source.is_valid() and not _waves_followed() \
+			and _jobs.is_empty() and _pending_jobs.is_empty() \
 			and _ready_meshes.is_empty():
 		set_physics_process(false)
 
