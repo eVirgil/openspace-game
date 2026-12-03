@@ -1633,6 +1633,8 @@ func _end_race() -> void:
 	phase = Phase.RETURN
 	_return_t = 0.0
 	Objective.race = {}
+	if _hud_lap != null:
+		_hud_lap.visible = false            # the lap, place and clock are over with the race
 	SpeederMine.clear_all()                 # issue #616: no mines left lying on the course
 	# Finishers first, then whoever was furthest round.
 	var order: Array = results.duplicate()
