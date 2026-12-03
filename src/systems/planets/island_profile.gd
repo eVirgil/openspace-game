@@ -23,7 +23,9 @@ extends RefCounted
 ## floor depth_m under the summit out to floor_r, a wall up to a rim rim_m over the
 ## summit at rim_r, easing back to the summit over rim_out_m. The lava fills it to
 ## lava_m over the floor; anyone on foot in it is in the sea (OceanSphere.in_sea:
-## you go under and wake by the landing bay).
+## you go under and wake by the landing bay). Its `shape` makes it natural: its
+## outline strays up to `wobble` (a share of its radii) in a few lumps round it,
+## and its rim stands higher on one side than the other (`rim_vary`), by `seed`.
 ##
 ## The island stands in the frame of a landmark (`landmark`, a location id): its
 ## middle at `offset` [x, z] in that landmark's frame (+x its yaw's x, as
@@ -64,11 +66,18 @@ static func islands_of(planet: Dictionary, sp: PlanetSphere) -> Array:
 		var isl := profile(e, sp.radius, sea, c, basis)
 		var cr: Dictionary = e.get("crater", {})
 		if not cr.is_empty():
+			var shape: Dictionary = cr.get("shape", {})
+			var srng := RandomNumberGenerator.new()
+			srng.seed = int(shape.get("seed", 1))
 			isl["crater"] = {
 				"c": _offset_dir(sp.radius, ad, basis, cr.get("offset", [0, 0])),
 				"floor_r": float(cr.get("floor_r", 6.0)), "rim_r": float(cr.get("rim_r", 10.0)),
 				"rim_m": float(cr.get("rim_m", 1.2)), "rim_out": float(cr.get("rim_out_m", 3.5)),
 				"depth": float(cr.get("depth_m", 5.0)), "lava": float(cr.get("lava_m", 1.5)),
+				"wobble": clampf(float(shape.get("wobble", 0.0)), 0.0, 0.45),
+				"rim_vary": clampf(float(shape.get("rim_vary", 0.0)), 0.0, 0.9),
+				"p2": srng.randf() * TAU, "p3": srng.randf() * TAU, "p5": srng.randf() * TAU,
+				"p7": srng.randf() * TAU, "pr": srng.randf() * TAU,
 			}
 		var cb := PlanetSphere.tilt_to(c) * Basis(Vector3.UP, deg_to_rad(float(lm.get("yaw_deg", 0.0))))
 		out.append({ "id": str(e.get("id", "island")), "cfg": e, "island": isl,
@@ -137,9 +146,13 @@ static func height(isl: Dictionary, dir: Vector3) -> float:
 		var gc := (dir - (cr.c as Vector3)).length() * r
 		var rim := float(cr.rim_r)
 		var out := float(cr.rim_out)
-		if gc < rim + out:
+		if gc < (rim + out) * (1.0 + float(cr.wobble)):
+			var a := _crater_angle(isl, cr, dir)
+			gc /= _crater_k(cr, a)                 # its outline: a lumpy round, not a circle
+			if gc >= rim + out:
+				return h
 			var floor_y := summit - float(cr.depth)
-			var top_y := summit + float(cr.rim_m)
+			var top_y := summit + float(cr.rim_m) * _rim_k(cr, a)
 			if gc <= float(cr.floor_r):
 				h = floor_y
 			elif gc <= rim:
@@ -163,10 +176,43 @@ static func in_lava(isl: Dictionary, dir: Vector3, alt: float, margin: float = 0
 	var cr = isl.get("crater")
 	if cr == null:
 		return false
-	if (dir - (cr.c as Vector3)).length() * float(isl.radius) >= float(cr.rim_r):
+	if crater_dist(isl, dir) >= float(cr.rim_r):
 		return false
 	var lava := float(isl.sea) + lava_height(isl)
 	return alt <= lava + margin and height(isl, dir) < lava_height(isl)
+
+
+## How far `dir` is from the crater's middle, measured against its outline: its
+## rim is at rim_r all the way round in these metres, wherever the lumps put it
+## (INF without a crater).
+static func crater_dist(isl: Dictionary, dir: Vector3) -> float:
+	var cr = isl.get("crater")
+	if cr == null:
+		return INF
+	var gc := (dir - (cr.c as Vector3)).length() * float(isl.radius)
+	return gc / _crater_k(cr, _crater_angle(isl, cr, dir))
+
+
+## The crater's outline: how much wider (or narrower) than its round it is at angle
+## a, a few lumps of different sizes (shape.wobble: the most it strays, a share).
+static func _crater_k(cr: Dictionary, a: float) -> float:
+	var w := float(cr.wobble)
+	if w <= 0.0:
+		return 1.0
+	return 1.0 + w * (0.45 * sin(2.0 * a + float(cr.p2)) + 0.3 * sin(3.0 * a + float(cr.p3))
+		+ 0.15 * sin(5.0 * a + float(cr.p5)) + 0.1 * sin(7.0 * a + float(cr.p7)))
+
+
+## How high its rim stands at angle a, a share of rim_m: higher on one side, a low
+## lip on the other (shape.rim_vary), never gone.
+static func _rim_k(cr: Dictionary, a: float) -> float:
+	var v := float(cr.rim_vary)
+	return maxf(0.15, 1.0 + v * (0.65 * sin(a + float(cr.pr)) + 0.35 * sin(4.0 * a + float(cr.pr) * 1.7)))
+
+
+static func _crater_angle(isl: Dictionary, cr: Dictionary, dir: Vector3) -> float:
+	var d := dir - (cr.c as Vector3)
+	return atan2(d.dot(isl.tz), d.dot(isl.tx))
 
 
 static func _landmark(planet: Dictionary, location: String) -> Dictionary:

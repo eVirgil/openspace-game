@@ -27,7 +27,7 @@ extends Node3D
 const LOOK_PATH := "res://content/look/islands.json"
 const SAND_SHADER := preload("res://src/systems/look/shaders/sand.gdshader")
 const LAVA_SHADER := preload("res://src/systems/look/shaders/lava_rock.gdshader")
-const SEGMENTS := 192
+const SEGMENTS := 256
 const WARP := 5                        ## rings either side of a band's edge pulled along with it
 const KINDS := ["rock", "green", "sand", "lava", "sea"]
 
@@ -126,7 +126,8 @@ static func _radii(p: Dictionary, lk: Dictionary) -> Dictionary:
 	var fine := top + 6.0
 	var cr = p.get("crater")
 	if cr != null:
-		fine = maxf(fine, ((cr.c as Vector3) - (p.c as Vector3)).length() * float(p.radius) + float(cr.rim_r) + float(cr.rim_out) + 2.0)
+		fine = maxf(fine, ((cr.c as Vector3) - (p.c as Vector3)).length() * float(p.radius)
+			+ (float(cr.rim_r) + float(cr.rim_out)) * (1.0 + float(cr.wobble)) + 2.0)
 	var reach := shore + float(p.skirt_m)
 	while r < reach:
 		r += 1.0 if r < fine else (2.5 if r < foot else (3.0 if r < shore else 6.0))
@@ -221,7 +222,7 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 			var dm := (dirs[ia] + dirs[ib] + dirs[ic]).normalized()
 			# Inside the rim's crest: the crater's own material (the same rock, so the
 			# line it is cut along never shows; only its lava and glow differ).
-			if (dm - (cr.c as Vector3)).length() * float(p.radius) < float(cr.rim_r):
+			if IslandProfile.crater_dist(p, dm) < float(cr.rim_r):
 				kind = "lava"
 		var part: Array = parts[kind]
 		for g in [ia, ib, ic]:
