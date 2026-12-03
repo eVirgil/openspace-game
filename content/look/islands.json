@@ -1,0 +1,68 @@
+{
+  "note": "Issue #1028: how an island in a round sea looks (src/systems/world/volcanic_island.gd), its shape and spots being the planet's `islands` block (content/core/planets/port_tide.json). Bands down the cone, as shares of the way from the summit's edge (0) to the cone's foot (1): basalt above green_at, jungle green down to sand_at, sand below; each edge wavers by its wobble (a share of that run) round the island. sand: the beach in the home world's sand shader (sand.gdshader), warmer and paler for a tropical beach. green: the lower slopes in the lava moon's basalt shader (lava_rock.gdshader, no lava) in jungle colours. rock: the upper cone and summit in its basalt. lava: the crater (inside its rim's crest) in the same shader and the same rock colours, molten under the crater's lava level. draw_m: drawn within this many metres. palm: the reusable palm tree (src/systems/look/palm_tree.gd): its size, crown and colours; draw_m for the palms.",
+  "draw_m": 3000.0,
+  "green_at": 0.42,
+  "green_wobble": 0.12,
+  "sand_at": 0.94,
+  "sand_wobble": 0.04,
+  "sand": {
+    "sand_light": "#f3dcaa",
+    "sand_mid": "#ddbd84",
+    "sand_shadow": "#a98b63",
+    "drift_color": "#fbeccc",
+    "wind_strength": 0.2,
+    "glitter": 0.12
+  },
+  "rock": {
+    "rock_light": "#5a5650",
+    "rock_mid": "#36332f",
+    "rock_dark": "#191816",
+    "block_size": 2.6
+  },
+  "lava": {
+    "rock_light": "#5a5650",
+    "rock_mid": "#36332f",
+    "rock_dark": "#191816",
+    "glow": "#ff5a14",
+    "hot": "#ffd27a",
+    "crust_color": "#1a0703",
+    "glow_energy": 3.2,
+    "flow_speed": 0.3,
+    "block_size": 2.6
+  },
+  "palm": {
+    "draw_m": 1400.0,
+    "height_m": 8.5,
+    "bend": 0.18,
+    "trunk_r": 0.26,
+    "crown_r": 0.17,
+    "flare_r": 0.16,
+    "bark_tile_m": 0.8,
+    "fronds": 19,
+    "frond_m": [
+      3.6,
+      4.8
+    ],
+    "frond_w": 1.05,
+    "fold_deg": 18.0,
+    "leaflets": 46,
+    "nuts": 5,
+    "nut_r": 0.14,
+    "seed": 5,
+    "bark": "#8e877c",
+    "leaf": "#ffffff",
+    "leaf_light": "#79a63a",
+    "leaf_dark": "#2b5a1b",
+    "leaf_dry": "#a3803c",
+    "leaf_back": "#4a7a22",
+    "rib": "#c2b866",
+    "nut": "#5f5a26"
+  },
+  "green": {
+    "rock_light": "#6f8f34",
+    "rock_mid": "#3f5f22",
+    "rock_dark": "#22361a",
+    "block_size": 2.2,
+    "dusk_strength": 0.2
+  }
+}

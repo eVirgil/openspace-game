@@ -322,7 +322,11 @@ func _add_local(o: Dictionary, key: String, soldier: String, post: Array = []) -
 
 ## The ranch village round outpost `o` ({} = none): its "village" location,
 ## laid out in the same frame as the outpost (both landmarks share a spot and yaw).
+## Issue #1028: or the outpost's own "garrison" (the far outpost's barracks guards):
+## the same spots ("points" "locals") and profiles ("remnant", "local"), in its file.
 func village(o: Dictionary) -> Dictionary:
+	if o.cfg.get("garrison") is Dictionary:
+		return o.cfg.garrison
 	if not o.cfg.has("village"):
 		return {}
 	if _cc == null:

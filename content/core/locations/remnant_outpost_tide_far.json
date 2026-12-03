@@ -2,7 +2,8 @@
   "id": "remnant_outpost_tide_far",
   "kind": "remnant_outpost",
   "label": "the far outpost",
-  "note": "Issue #879: one of the Remnant's five outposts on the tide world (Territory's 'tide' front, content/core/story/territory.json), on the farthest pontoon, beyond sight of the town. The same building, troopers, droids and rules as the red world's outposts (this file is remnant_outpost_red_flats.json's, renamed), on a pontoon standing out of the sea (PlanetTerrain.outpost_flat_sites: SEA_PAD_HALF, SEA_PAD_LIFT, a ramp all round a speeder rides up), set out as a landmark in content/core/planets/port_tide.json. Reach it by speeder or ship. Kill every trooper here and the locals move in; hold all five at once and the Remnant are driven off the tide world. Local frame: +x faces the port.",
+  "pad": false,
+  "note": "Issue #879: one of the Remnant's five outposts on the tide world (Territory's 'tide' front, content/core/story/territory.json), on the farthest pontoon, beyond sight of the town. The same building, troopers, droids and rules as the red world's outposts (this file is remnant_outpost_red_flats.json's, renamed), on a pontoon standing out of the sea (PlanetTerrain.outpost_flat_sites: SEA_PAD_HALF, SEA_PAD_LIFT, a ramp all round a speeder rides up), set out as a landmark in content/core/planets/port_tide.json. Reach it by speeder or ship. Kill every trooper here and the locals move in; hold all five at once and the Remnant are driven off the tide world. Local frame: +x faces the port. Issue #1028: this one is not on a pontoon (pad false): it stands on the summit of the far isle, a volcanic island in port_tide.json's islands block (IslandProfile), whose summit is this outpost's ground, a lava pit beside it on its +x side, and a barracks behind the control room with more guards (garrison).",
   "buildings": [
     {
       "id": "block",
@@ -19,8 +20,57 @@
       ],
       "visual": false,
       "room": {}
+    },
+    {
+      "id": "barracks",
+      "shape": "box",
+      "size": [
+        12,
+        5,
+        7
+      ],
+      "position": [
+        -4,
+        0,
+        18
+      ],
+      "visual": false
     }
   ],
+  "garrison": {
+    "note": "Issue #1028: the far outpost's barracks guards, the outpost's own (RemnantOutposts.village: the ranch villages' guard spots, kept in this file): one stands on each points.locals spot, Remnant troopers (remnant) while the Remnant hold the outpost and the locals' guards (local) once it falls, with the control room's posts. Every one of them must fall for the outpost to change hands. The barracks building (buildings above, no room: a sealed door, no way in) is the outpost's too: it wears its colours and changes hands with it.",
+    "points": {
+      "locals": [
+        [
+          4.5,
+          0,
+          15.5
+        ],
+        [
+          4.5,
+          0,
+          20.5
+        ],
+        [
+          -12.5,
+          0,
+          18
+        ],
+        [
+          -4,
+          0,
+          24.5
+        ],
+        [
+          14,
+          0,
+          10
+        ]
+      ]
+    },
+    "remnant": "outpost_trooper",
+    "local": "local_guard"
+  },
   "ship": "remnant_interceptor",
   "look": {
     "mast": false,

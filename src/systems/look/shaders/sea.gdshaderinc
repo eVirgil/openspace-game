@@ -45,6 +45,12 @@ uniform float wave_k = 0.0;
 uniform float wave_t = 0.0;
 uniform vec4 wave_pads[16];
 uniform int wave_pad_count = 0;
+// Issue #1028: islands drawn by their own meshes (VolcanicIsland: sand and basalt):
+// xyz their middle on the ball (direction times planet_radius, from the centre), w
+// how far out their mesh reaches. The sea's ground over the water there is not
+// drawn as a pontoon; it is left to them (the water below it still is).
+uniform vec4 islands[4];
+uniform int island_count = 0;
 instance uniform vec4 hole_origin = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform vec3 hole_x = vec3(1.0, 0.0, 0.0);
 instance uniform vec3 hole_z = vec3(0.0, 0.0, 1.0);
@@ -117,6 +123,13 @@ float n2(vec2 p) {
 
 void fragment() {
 	vec3 up = normalize(wup);
+	if (island_count > 0 && planet_radius > 0.0 && length(wpos - planet_center) - sea_radius > 0.04) {
+		for (int i = 0; i < island_count; i++) {
+			if (distance(up * planet_radius, islands[i].xyz) < islands[i].w) {
+				discard;
+			}
+		}
+	}
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
 	vec4 wave = planet_radius > 0.0 ? wave_at(up * planet_radius) : vec4(0.0);
 	float lift = planet_radius > 0.0 ? length(wpos - planet_center) - sea_radius - wave.x : 0.0;
