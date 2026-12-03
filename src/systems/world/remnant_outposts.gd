@@ -67,6 +67,7 @@ extends Node3D
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const TownDecor := preload("res://src/systems/world/town_decor.gd")
+const TownBuildings := preload("res://src/systems/world/town_buildings.gd")   # issue #1028: the far outpost's watchtowers
 const ROOM_SHADER := preload("res://src/systems/look/shaders/cruiser_metal.gdshader")
 const ROOM_FINISHES := { "console": 7, "screen": 12, "bridge": 9, "wall": 3 }   ## CruiserHull's finishes
 const GROUND_HALF := 40.0          ## metres of sand collider either side of the anchor
@@ -915,9 +916,17 @@ func _dress(o: Dictionary) -> void:
 	o["wall"] = wall                      # the refinery wears them too
 	o["red"] = red
 	var look: Dictionary = o.cfg.get("look", {})
+	var kit: TownBuildings = null           # issue #1028: buildings with a town "look" (the far outpost's watchtowers)
 	for b in o.cfg.get("buildings", []):
 		var s := WorldGround._v3(b.get("size", [1, 1, 1]))
 		var c := WorldGround._v3(b.get("position", [0, 0, 0]))
+		if b.has("look"):
+			if kit == null:
+				kit = TownBuildings.new(mats, demo.look)
+				kit.trim = black
+			if kit.has_method("_look_" + str(b.look)):
+				_dress_town_look(o, kit, b, s, c, mats, red, black)
+				continue
 		var hx := s.x * 0.5
 		var hz := s.z * 0.5
 		# On a slope the walls run down to the lowest sand under them, so no edge floats.
@@ -989,6 +998,12 @@ func _dress(o: Dictionary) -> void:
 					_mesh(o, LookMeshKit.box(Vector3(0.25, 7.0, 0.25)), black, t + Vector3(dx, 3.5, dz))
 			_mesh(o, LookMeshKit.box(Vector3(2.8, 0.25, 2.8)), steel, t + Vector3(0, 7.0, 0))
 			_mesh(o, LookMeshKit.box(Vector3(2.8, 0.9, 0.12)), red, t + Vector3(0, 7.5, 1.35))
+	if kit != null:
+		var held := Node3D.new()
+		held.name = "TownLook_" + str(o.id)
+		held.top_level = true
+		add_child(held)
+		kit.flush_merged(held, o.xf)
 	# The light over the door, so the outpost reads at night.
 	var light := OmniLight3D.new()
 	light.light_color = Dressing.c("outpost", "door_light", "#ff9a50")
@@ -999,6 +1014,38 @@ func _dress(o: Dictionary) -> void:
 	var s0 := WorldGround._v3(b0.get("size", [1, 1, 1]))
 	light.global_position = (o.xf as Transform3D) * (WorldGround._v3(b0.get("position", [0, 0, 0])) + Vector3(s0.x * 0.5 + 0.8, 2.6, 0))
 	mats.repaint(str(o.side), str(o.id))         # issue #393: painted for whoever holds it now
+
+
+## Issue #1028: an outpost building drawn as one of the town's looks (TownBuildings:
+## the far outpost's two watchtowers, the port gate's towers, and its village's
+## huts), facing `face`, in
+## the outpost's own hull metal tinted `tint` (the volcano's basalt), not the
+## town's plaster (its bands go by world height, which tilts this far round the
+## ball). Its crown and a band under it wear the outpost's mark (`red`), so it
+## changes colours with the outpost; "mark": false (a hut) wears none. Solid as
+## every outpost building (WorldGround).
+func _dress_town_look(o: Dictionary, kit: TownBuildings, b: Dictionary, s: Vector3, c: Vector3,
+		mats: LookMaterials, red: Material, black: Material) -> void:
+	var tint := Color(str(b.get("tint", "#34373d")))
+	var y0: float = (o.origin as Vector3).y
+	var wall := mats._shader(LookMaterials.HULL, "outpost_tint_%s_%s" % [tint.to_html(), y0], {
+		"sand_y": y0 - 3.5, "panel_size": 1.5, "marking_y": -1000.0,
+		"metal": tint, "metal_light": tint.lightened(0.14), "scorch": tint.darkened(0.3),
+		"sand": tint.darkened(0.1), "metal_scale": 0.8, "rough_add": 0.05 })   # its foot's dust dark too: the hull's sand line goes by world height, tilted out here
+	var face := str(b.get("face", "+x"))
+	var yaw: float = { "+x": 0.0, "-x": PI, "+z": -PI * 0.5, "-z": PI * 0.5 }.get(face, 0.0)
+	var along_x := face.ends_with("x")
+	var lx := s.x if along_x else s.z
+	var lz := s.z if along_x else s.x
+	var bb: Dictionary = b.duplicate()
+	bb["wall_mat"] = wall
+	kit.build_at(bb, (o.xf as Transform3D) * Transform3D(Basis(Vector3.UP, yaw), c), lx, lz, s.y)
+	if not bool(b.get("mark", true)):
+		return                       # a villager's hut: nobody's colours
+	# The mark: a band round the tower under its crown, and the crown's lip.
+	_ring(o, c, Vector3(s.x * 0.97, s.y, s.z * 0.97), 0.12, 0.45, s.y - 1.6, red)
+	_ring(o, c, Vector3(s.x + 0.7, s.y, s.z + 0.7), 0.06, 0.12, s.y + 0.02, red)
+	_mesh(o, LookMeshKit.box(Vector3(s.x + 0.4, 0.5, s.z + 0.4)), black, c + Vector3(0, 0.15, 0))
 
 
 ## Issue #309: a band round a room's outside (the plinth, the red stripe) as four

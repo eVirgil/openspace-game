@@ -2,9 +2,14 @@ class_name Minimap
 extends Control
 ## The minimap: a circle bottom left, over the footer and under the LAN chat. You
 ## are the mark in the middle and it turns with your view: N, E, S and W ride the
-## rim. It shows who and what is nearest (people, speeders, parked ships, LAN
-## players, the objective); anyone fighting you is a red dot, kept on the rim when
-## just out of range. It grows, and sees farther, when you sprint or ride a speeder.
+## rim. It shows who and what is nearest (people, LAN players, the objective);
+## anyone fighting you is a red dot, kept on the rim when just out of range.
+## Ships, speeders and the party barge show as their F11 Map icons in the Map's
+## colours (GlobeMap.vehicles: yours, the enemy's, a rival racer's; any other in
+## the Map's neutral): a ship's top-down icon turned the way she points, a
+## speeder's and the barge's side view upright. Yours stay on the rim however far
+## away they are, so you can always find your ship; the enemy's while within
+## rim_ranges. It grows, and sees farther, when you sprint or ride a speeder.
 ## On a speeder it zooms right out (range_vehicle_m at rest, out to
 ## range_vehicle_max_m at vehicle_top_mps) while the circle keeps its size, and
 ## the F11 Map's places (GlobeMap.pins: the port, outposts, camps, villages,
@@ -22,8 +27,9 @@ extends Control
 ## ship (the flight HUD has that corner) and while you talk. Numbers and colours:
 ## content/look/ui.json "minimap". Render rules: the dots are one batch, redrawn
 ## every refresh_s on a card that only turns in between. The place icons are one
-## more batch on an unturned layer, redrawn on refresh and while the view turns;
-## the place list is read once per planet and on climbing aboard.
+## more batch on an unturned layer (with the vehicle icons), redrawn on refresh
+## and while the view turns; the place list is read once per planet and on
+## climbing aboard.
 
 const MapIcons := preload("res://src/ui/map_icons.gd")
 
@@ -47,10 +53,12 @@ var _speed := 0.0
 var _drawn_at := Vector2.INF
 var places: Array = []                ## [{ at (px, north up), shape, col }] in range, as last read
 var _marks: Control                   ## the place icons, upright (not turned with the card)
+var _you: Control                     ## your mark, over everything (a ship parked beside you included)
 var _place_list: Array = []           ## [{ pos: Vector3, shape, col }] this planet's places (GlobeMap.pins)
 var _place_key := ""                  ## which planet _place_list is for
 var _riding := false
 var _marks_heading := INF
+var rides: Array = []                 ## [{ at (px, north up), shape, col, hdg (radians, clockwise from north; INF: upright) }] vehicles near, drawn last on top
 var course_lines: Array = []          ## [{ pts: PackedVector2Array (px, north up, not clipped), live: bool }]
 var next_gate: Array = []             ## [a, b] px of the checkpoint you race for next, or []
 
@@ -118,6 +126,10 @@ func _ready() -> void:
 	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_marks.draw.connect(_draw_marks)
 	add_child(_marks)
+	_you = Control.new()
+	_you.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_you.draw.connect(_draw_you)
+	add_child(_you)
 	for i in LETTERS.size():
 		var l := Label.new()
 		l.text = LETTERS[i]
@@ -187,7 +199,7 @@ func _process(dt: float) -> void:
 		queue_redraw()
 	if c_moved():
 		queue_redraw()
-	if not places.is_empty() and absf(angle_difference(heading, _marks_heading)) > 0.004:
+	if not (places.is_empty() and rides.is_empty()) and absf(angle_difference(heading, _marks_heading)) > 0.004:
 		_marks.queue_redraw()                         # upright icons move round as the view turns
 	_place()
 
@@ -216,6 +228,7 @@ func _place() -> void:
 	_card.position = c
 	_card.rotation = -heading
 	_marks.position = c
+	_you.position = c
 	for i in _letters.size():
 		var l: Label = _letters[i]
 		var a := float(i) * PI * 0.5 - heading - PI * 0.5
@@ -245,14 +258,7 @@ func _read(p, here: Vector3) -> void:
 			or (a.kind == b.kind and a.at.length_squared() < b.at.length_squared()))
 		people.resize(int(n("max_dots", 40.0)))
 	var racing := _read_courses(inv, here)
-	for group in [SpeederNode.GROUP, ShipHull.GROUP]:
-		for v in get_tree().get_nodes_in_group(group):
-			var node := v as Node3D
-			if node == null or node == p.vehicle or not node.is_visible_in_tree() or racing.has(node):
-				continue
-			var at := to_map(inv * (node.global_position - here), range_m, radius)
-			if at != Vector2.INF:
-				dots.append({ "at": at, "kind": "box", "col": plain })
+	_read_rides(p, inv, here, racing)
 	dots.append_array(people)
 	for node in racing:
 		dots.append({ "at": to_map(inv * ((node as Node3D).global_position - here), range_m, radius, true),
@@ -349,6 +355,76 @@ static func clip_seg(a: Vector2, b: Vector2, r: float) -> Array:
 	return [a + d * t0, a + d * t1]
 
 
+## How far from its middle to its box's edge a vehicle icon is drawn, px.
+static func ride_px() -> float:
+	return n("vehicle_icon_px", 5.5) * float(GlobeMap.look().get("icon_scale", 1.3))
+
+
+## Where a vehicle `rel` metres away lands, or Vector2.INF: inside the rim with
+## room for its icon, or (`on_rim`) on the rim when farther.
+func _ride_at(rel: Vector3, on_rim: bool) -> Vector2:
+	var reach := radius - ride_px() - 1.0
+	var at := Vector2(rel.x, rel.z) * (radius / maxf(range_m, 1.0))
+	if at.length() <= reach:
+		return at
+	return at.normalized() * reach if on_rim else Vector2.INF
+
+
+## The ships, speeders and the party barge near you as their Map icons: whose
+## they are from GlobeMap.vehicles (its kind's colour), any other in the Map's
+## neutral colour. Yours on the rim however far, the enemy's within rim_ranges;
+## the nearest max_rides, yours and the enemy's first. The racers you race are
+## the race's own dots, the one you ride is your mark.
+func _read_rides(p, inv: Basis, here: Vector3, racing: Dictionary) -> void:
+	rides.clear()
+	var d = _demo()
+	var kinds := {}                   # node -> its GlobeMap.vehicles kind
+	for v in GlobeMap.vehicles(d):
+		if v.get("node") != null:
+			kinds[v.node] = str(v.kind)
+	var neutral := Color(str(GlobeMap.look().get("roles", {}).get("neutral", "#b8ad98")))
+	var tilt := _tilt(here)
+	var near := ride_px() * 1.2       # closer than this sits under your mark
+	for group in [SpeederNode.GROUP, ShipHull.GROUP]:
+		var ship: bool = group == ShipHull.GROUP
+		for v in get_tree().get_nodes_in_group(group):
+			var node := v as Node3D
+			if node == null or node == p.vehicle or not node.is_visible_in_tree() or racing.has(node):
+				continue
+			if ship and bool(node.get("dead")):
+				continue
+			var kind: String = kinds.get(node, "")
+			var rel := inv * (node.global_position - here)
+			var at := _ride_at(rel, _keeps_on_rim(kind, rel))
+			if at == Vector2.INF or at.length() < near:
+				continue
+			rides.append({ "at": at, "shape": "ship" if ship else "speeder", "kind": kind,
+				"col": Color(str(GlobeView.pin_look({ "kind": kind }).get("color", "#b8ad98"))) if kind != "" else neutral,
+				"hdg": heading_of(-node.global_basis.z, tilt) if ship else INF })
+	var barge = d.get("barge") if d != null else null
+	if barge is Node3D and is_instance_valid(barge) and (barge as Node3D).is_visible_in_tree() and not bool(barge.get("wrecked")):
+		var kind := "ship_yours" if bool(barge.get("owned")) else ""
+		var rel := inv * ((barge as Node3D).global_position - here)
+		var at := _ride_at(rel, _keeps_on_rim(kind, rel))
+		if at != Vector2.INF and at.length() >= near:
+			rides.append({ "at": at, "shape": "barge", "kind": kind, "hdg": INF,
+				"col": Color(str(GlobeView.pin_look({ "kind": kind }).get("color", "#b8ad98"))) if kind != "" else neutral })
+	var rank := func(r) -> int: return 0 if str(r.kind).ends_with("_yours") else (1 if str(r.kind).ends_with("_enemy") else 2)
+	rides.sort_custom(func(a, b): return rank.call(a) < rank.call(b) \
+		or (rank.call(a) == rank.call(b) and a.at.length_squared() < b.at.length_squared()))
+	if rides.size() > int(n("max_rides", 24.0)):
+		rides.resize(int(n("max_rides", 24.0)))
+	rides.reverse()                   # drawn in order: the nearest, then the enemy's, then yours on top
+
+
+## A vehicle of GlobeMap kind `kind` `rel` metres away stays on the rim when out
+## of range: yours always, the enemy's within rim_ranges.
+func _keeps_on_rim(kind: String, rel: Vector3) -> bool:
+	if kind.ends_with("_yours"):
+		return true
+	return kind.ends_with("_enemy") and Vector2(rel.x, rel.z).length() <= range_m * n("rim_ranges", 3.0)
+
+
 ## The places in range, while riding a speeder.
 func _read_places(inv: Basis, here: Vector3) -> void:
 	places.clear()
@@ -385,8 +461,8 @@ func _ensure_place_list() -> void:
 	if planet.is_empty() or world.is_empty():
 		return
 	for pin in GlobeMap.pins(world, planet):
-		if not (pin.get("map") is Vector2) or str(pin.get("kind", "")) == "spot":
-			continue
+		if not (pin.get("map") is Vector2) or str(pin.get("kind", "")) in ["spot", "barge"]:
+			continue                  # the barge is drawn where it really is (_read_rides)
 		var look := GlobeView.pin_look(pin)
 		var shape := str(look.get("shape", ""))
 		if not MapIcons.has(shape):
@@ -427,12 +503,22 @@ func _draw() -> void:
 	if alarm_on:
 		_ring(pts, cols, c, radius + 3.0 + _pulse * 14.0, 3.0, Color(red, 1.0 - _pulse))
 		_ring(pts, cols, c, radius + 3.0, 2.0, Color(red, 0.55))
-	# You: a chevron pointing up (the way you look).
-	for q in [[Vector2(0, -6), Vector2(4.5, 5), Vector2(0, 2.5)], [Vector2(0, -6), Vector2(0, 2.5), Vector2(-4.5, 5)]]:
-		for v in q:
-			pts.append(c + v)
-			cols.append(RetroUI.accent.lightened(0.5))
 	CockpitDash.tris(self, pts, cols)
+
+
+## You: a chevron pointing up (the way you look), with a dark edge, about this
+## Control's origin.
+func _draw_you() -> void:
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	for pass_i in 2:
+		var k := 1.45 if pass_i == 0 else 1.0
+		var col := Color(0, 0, 0, 0.8) if pass_i == 0 else RetroUI.accent.lightened(0.5)
+		for q in [[Vector2(0, -6), Vector2(4.5, 5), Vector2(0, 2.5)], [Vector2(0, -6), Vector2(0, 2.5), Vector2(-4.5, 5)]]:
+			for v in q:
+				pts.append((v as Vector2) * k + (Vector2(0, -0.4) if pass_i == 0 else Vector2.ZERO))
+				cols.append(col)
+	CockpitDash.tris(_you, pts, cols)
 
 
 ## The compass ticks and every dot, north up, about this Control's origin.
@@ -454,8 +540,6 @@ func _draw_card() -> void:
 		match str(d.kind):
 			"hostile":
 				_diamond(pts, cols, at, 4.0, d.col)
-			"box":
-				_quad(pts, cols, at + Vector2(-2.5, -2.5), at + Vector2(2.5, -2.5), at + Vector2(2.5, 2.5), at + Vector2(-2.5, 2.5), Color(d.col, 0.55))
 			"goal":
 				_diamond(pts, cols, at, 5.5, d.col)
 				_diamond(pts, cols, at, 2.5, Color(0, 0, 0, 0.9))
@@ -499,15 +583,21 @@ static func _line(pts: PackedVector2Array, cols: PackedColorArray, a: Vector2, b
 	_quad(pts, cols, a - s, a + s, b + s, b - s, col)
 
 
-## The place icons, upright: each spot on the north-up card turned by the view.
+## The place icons, then the vehicles', upright: each spot on the north-up card
+## turned by the view; a ship's icon turned the way she points.
 func _draw_marks() -> void:
 	_marks_heading = heading
-	if places.is_empty():
+	if places.is_empty() and rides.is_empty():
 		return
 	var b := MapIcons.Batch.new()
 	var r := n("place_icon_px", 6.0) * float(GlobeMap.look().get("icon_scale", 1.3))
 	for pl in places:
 		MapIcons.add(b, str(pl.shape), (pl.at as Vector2).rotated(-heading), r, pl.col)
+	var rr := ride_px()
+	for rd in rides:
+		var hdg := float(rd.hdg)
+		MapIcons.add(b, str(rd.shape), (rd.at as Vector2).rotated(-heading), rr, rd.col, MapIcons.EDGE,
+			0.0 if is_inf(hdg) else hdg - heading)
 	b.flush(_marks)
 
 
