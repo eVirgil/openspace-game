@@ -70,12 +70,12 @@ static func names() -> Array:
 
 
 ## Add icon `name` at `at`, `r` pixels from its middle to the edge of its box, in
-## `col`. False when there is no such icon.
-static func add(b: Batch, name: String, at: Vector2, r: float, col: Color, edge := EDGE) -> bool:
+## `col`, turned `rot` radians clockwise. False when there is no such icon.
+static func add(b: Batch, name: String, at: Vector2, r: float, col: Color, edge := EDGE, rot := 0.0) -> bool:
 	var ic := _icon(name)
 	if ic.is_empty():
 		return false
-	var xf := Transform2D(0.0, Vector2(r, r), 0.0, at)
+	var xf := Transform2D(rot, Vector2(r, r), 0.0, at)
 	b.tris(xf * (ic.edge as PackedVector2Array), edge)
 	b.tris(xf * (ic.fill as PackedVector2Array), col)
 	b.tris(xf * (ic.cut as PackedVector2Array), edge)

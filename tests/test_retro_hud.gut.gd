@@ -143,3 +143,22 @@ func test_minimap_places_and_grows() -> void:
 	assert_gt(float(cruise[1]), float(ride[1]), "it zooms out as the speeder speeds up")
 	assert_gt(float(flat_out[1]), float(cruise[1]), "farther still flat out")
 	assert_eq(float(Minimap.size_for(-9.0, true)[1]), float(Minimap.size_for(9.0, true)[1]), "reversing counts as speed")
+
+
+func test_minimap_vehicle_icons() -> void:
+	var MapIcons = load("res://src/ui/map_icons.gd")
+	for shape in ["ship", "speeder", "barge"]:
+		assert_true(MapIcons.has(shape), shape + " has a Map icon")
+	var m := Minimap.new()
+	m.radius = 60.0
+	m.range_m = 50.0
+	var reach := 60.0 - Minimap.ride_px() - 1.0
+	assert_true(m._ride_at(Vector3(0, 0, -25), false).is_equal_approx(Vector2(0, -30)), "a ship in range: where it is")
+	assert_eq(m._ride_at(Vector3(5000, 0, 0), false), Vector2.INF, "someone else's far away: dropped")
+	assert_almost_eq(m._ride_at(Vector3(5000, 0, 0), true).length(), reach, 0.01, "kept on the rim with room for its icon")
+	assert_true(m._keeps_on_rim("ship_yours", Vector3(90000, 0, 0)), "your ship is on the rim however far")
+	assert_true(m._keeps_on_rim("speeder_yours", Vector3(90000, 0, 0)), "and your speeder")
+	assert_true(m._keeps_on_rim("ship_enemy", Vector3(100, 0, 0)), "the enemy's just out of range")
+	assert_false(m._keeps_on_rim("ship_enemy", Vector3(90000, 0, 0)), "but not from across the planet")
+	assert_false(m._keeps_on_rim("", Vector3(100, 0, 0)), "anyone else's drops off")
+	m.free()
