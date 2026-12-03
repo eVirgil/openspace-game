@@ -1,6 +1,6 @@
 {
   "id": "port_tide",
-  "note": "Issue #879: the red system's second world, a round sea. A water_ball (the water type made a real ball, src/systems/planets/ocean_sphere.gd) 4.5 km in radius, in the red system near its sun. No land: the town (a generated town on a deck sitting low on the water, packed and stacked like the station favela and rusted: town_kit, style favela_rust) has a speeder pad out front (speeder_pad: a pontoon standing out of the sea at the deck's level, with a ramp down to the water all round, the gate's loaner speeder and any you own parked on it), and speeders are the way about. Five Remnant outposts on pontoons out on the sea are a Territory front ('tide'), each a speeder ride or a short hop away. Walk off the deck or the pad into the water and you drown, and wake by the landing bay. See docs/planets/PLANETS.md.",
+  "note": "Issue #879: the red system's second world, a round sea. A water_ball (the water type made a real ball, src/systems/planets/ocean_sphere.gd) 4.5 km in radius, in the red system near its sun. No land: the town (a generated town on a deck sitting low on the water, packed and stacked like the station favela: town_kit; style villa, its houses and towers the ranch's Lydian Casa with terracotta barrel-tile roofs) has a speeder pad out front (speeder_pad: a pontoon standing out of the sea at the deck's level, with a ramp down to the water all round, the gate's loaner speeder and any you own parked on it), and speeders are the way about. Five Remnant outposts on pontoons out on the sea are a Territory front ('tide'), each a speeder ride or a short hop away. Walk off the deck or the pad into the water and you drown, and wake by the landing bay. See docs/planets/PLANETS.md.",
   "name": "",
   "type": "water_ball",
   "system": "red_reach",
@@ -12,7 +12,7 @@
     9000,
     -20000
   ],
-  "style": "favela_rust",
+  "style": "villa",
   "features": [
     "speeders"
   ],

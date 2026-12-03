@@ -23,6 +23,7 @@ var snow := false
 var dirt = null                 ## Color or null
 var dirt_amount := -1.0
 var unknown: PackedStringArray = []
+var roof := ""                  ## a preset's roof ("casa": the villa town, TownVilla; the numbers in "roofs")
 
 
 static func data() -> Dictionary:
@@ -40,7 +41,7 @@ static func parse(text: String) -> TownStyle:
 
 func is_identity() -> bool:
 	return main == null and accent == null and palette.is_empty() and metallic < 0.0 and roughness < 0.0 \
-		and not snow and dirt == null and not metal_walls
+		and not snow and dirt == null and not metal_walls and roof == ""
 
 
 func _apply_words(text: String, depth: int) -> void:
@@ -63,6 +64,8 @@ func _apply_words(text: String, depth: int) -> void:
 				accent = _color(str(p.accent))
 			if bool(p.get("snow", false)):
 				snow = true
+			if p.has("roof"):
+				roof = str(p.roof)
 			for c in p.get("palette", []):
 				palette.append(_color(str(c)))
 			continue

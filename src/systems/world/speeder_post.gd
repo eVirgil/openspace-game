@@ -69,6 +69,8 @@ const CARD_PATH := "res://content/core/npcs/skrugs_card.json"
 const CALL_PATH := "res://content/core/flow/speeder_call.json"
 static var _call_cfg: Dictionary = {}
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
+const TownBuildings := preload("res://src/systems/world/town_buildings.gd")
+const TownVilla := preload("res://src/systems/world/town_villa.gd")
 const RED := { "head": "local:red", "torso": "local:red", "legs": "local:red" }
 ## Issue #458: his lamps (HangingLamp). LAMP_DAY: the fraction of each lamp's
 ## energy it keeps at the presets that turn the town's lamps off (golden, noon);
@@ -1425,8 +1427,16 @@ static func add_ramp(parent: Node3D, b: Dictionary, look: Material) -> void:
 ## parts on his counter.
 func _dress(loc: Dictionary) -> void:
 	var mats: LookMaterials = demo._flat_mats()
-	var plaster := mats.plaster(origin.y, origin.y + 3.2, Color("#8e3a26"), Color("#d8c2a0"))
+	var plaster: Material = mats.plaster(origin.y, origin.y + 3.2, Color("#8e3a26"), Color("#d8c2a0"))
 	var red := mats.painted(Color("#a8322a"), 0.7, 0.3)
+	# A villa town's seller (TownVilla): a casa house, his garage in its stone or
+	# stucco under a tiled roof. Drawn by a building kit of the town's style.
+	var villa: TownBuildings = _villa_kit()
+	var roof_mat: Material = red
+	if villa != null:
+		var vm := TownVilla.post_mats(villa, "skrugs_post")
+		plaster = vm.wall
+		roof_mat = vm.roof
 	var red_cloth := mats.canvas(Color("#a8322a"))
 	var wood := mats.wood(Color("#5a3a24"), 0.75)
 	var metal := mats.painted(Color("#4a4c52"), 0.45, 0.6)
@@ -1434,6 +1444,11 @@ func _dress(loc: Dictionary) -> void:
 		var s := WorldGround._v3(b.get("size", [1, 1, 1]))
 		var c := WorldGround._v3(b.get("position", [0, 0, 0]))     # local; _mesh turns it into the world
 		match str(b.id):
+			"house" when villa != null:
+				TownVilla.post_house(villa, _villa_frame(c), s.x, s.z, s.y, 2.2, "skrugs_house")
+				_mesh(LookMeshKit.box(Vector3(s.x, 1.0, s.z)), plaster, c + Vector3(0, -0.5, 0))   # its foot below the ground
+				HangingLamp.build(self, _xf(), c + Vector3(s.x * 0.5 + 0.5, 2.15, 2.2), mats, _look(), "DoorLamp",
+					float(DOOR_LAMP.energy), float(DOOR_LAMP.reach), LAMP_DAY, 0.2)
 			"house":
 				_mesh(LookMeshKit.box(s + Vector3(0, 1.0, 0)), plaster, c + Vector3(0, s.y * 0.5 - 0.5, 0))
 				# A domed roof, a door toward the stall and a red awning over it.
@@ -1461,8 +1476,28 @@ func _dress(loc: Dictionary) -> void:
 			_:
 				if str(b.id).begins_with("garage_"):
 					# Issue #295: back wall, two side walls and a red roof; one side stands open.
-					_mesh(LookMeshKit.box(s), red if str(b.id) == "garage_roof" else plaster, c + Vector3(0, s.y * 0.5, 0))
+					_mesh(LookMeshKit.box(s), roof_mat if str(b.id) == "garage_roof" else plaster, c + Vector3(0, s.y * 0.5, 0))
+					if villa != null and str(b.id) == "garage_roof":
+						TownVilla.roof_tiles(villa, _villa_frame(c), Vector3(0, s.y, 0), s)
 	_dress_garage(mats, loc, metal)
+	if villa != null:
+		villa.flush(self)
+
+
+## A building kit in the town's style when it is a villa town (TownVilla), else null.
+func _villa_kit() -> TownBuildings:
+	var st = demo.get("style") if demo != null else null
+	if not (st is TownStyle) or (st as TownStyle).roof == "":
+		return null
+	var vm := LookMaterials.new()
+	vm.style = st
+	return TownBuildings.new(vm, _look())
+
+
+## The post's frame at local point `c`, in this node's own space (the kit's parts
+## are children of this node).
+func _villa_frame(c: Vector3) -> Transform3D:
+	return global_transform.affine_inverse() * _xf() * Transform3D(Basis.IDENTITY, c)
 
 
 ## Issue #458: his bench (the "bench" box, outside his garage in both layouts),

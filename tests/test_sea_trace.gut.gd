@@ -40,7 +40,7 @@ func test_the_tide_world_is_a_round_sea() -> void:
 	_true("SEA_NO_SAND", "no dunes or landforms on a sea")
 	assert_eq(_n("SEA_NO_GLASS"), 0.0, "no glass wall round an open deck")
 	_true("SEA_NOT_LETHAL", "a ship can set down on the water")
-	assert_eq(t.get("SEA_STYLE"), "favela_rust")
+	assert_eq(t.get("SEA_STYLE"), "villa", "the town is the ranch casa's villa look")
 
 
 func test_the_speeder_pad_out_front() -> void:

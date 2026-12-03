@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## Looks: hut_round, hut_block, hut_stepped, hut_long (market side), tower_block,
 ## tower_round, tower_wide (barracks side), shop, hall, upper, watchtower, bridge,
-## cistern. `face` ("+x", "-x", "+z", "-z") is the door side. `style: "gray_garrison"`
+## cistern. A town style with a roof (the "villa" preset) dresses the houses and
+## towers as the ranch's casa instead (TownVilla). `face` ("+x", "-x", "+z", "-z") is the door side. `style: "gray_garrison"`
 ## is the moon's barracks: the gray homes' metal with the garrison's band. `style: "garrison"`
 ## paints a building in Remnant colours (issue #393: in the locals' once they hold the
 ## barracks; LookMaterials.repaint).
@@ -30,6 +31,7 @@ const BANDS := [LookMaterials.CLOTH_TEAL, LookMaterials.CLOTH_MADDER,
 const TINTS := [Color("#d8c2a0"), Color("#e2d0b0"), Color("#cdb08a")]
 const FLOOR_H := 3.2          ## storey height on towers (ledges, window rows)
 const StairTower := preload("res://src/systems/world/stair_tower.gd")
+const TownVilla := preload("res://src/systems/world/town_villa.gd")
 
 var mats: LookMaterials
 var look: LookEnvironment
@@ -454,8 +456,7 @@ func build(b: Dictionary) -> bool:
 	_rng.seed = hash(str(b.id))
 	var lx := size.x if along_x else size.z
 	var lz := size.z if along_x else size.x
-	call("_look_" + kind, b, lx, lz, size.y)
-	built[kind] = int(built.get(kind, 0)) + 1
+	_draw(b, kind, lx, lz, size.y)
 	return true
 
 
@@ -468,9 +469,19 @@ func build_at(b: Dictionary, at: Transform3D, lx: float, lz: float, h: float) ->
 		return false
 	_xf = at
 	_rng.seed = hash(str(b.get("id", "")))
-	call("_look_" + kind, b, lx, lz, h)
-	built[kind] = int(built.get(kind, 0)) + 1
+	_draw(b, kind, lx, lz, h)
 	return true
+
+
+## The look, or the villa town's dressing of it (TownVilla: a town style with a
+## roof, content/look/town_styles.json).
+func _draw(b: Dictionary, kind: String, lx: float, lz: float, h: float) -> void:
+	if TownVilla.build(self, b, kind, lx, lz, h):
+		built["villa"] = int(built.get("villa", 0)) + 1
+	else:
+		call("_look_" + kind, b, lx, lz, h)
+		TownVilla.garrison(self, b, kind, lx, lz, h)    # the barracks and watchtower's villa dressing
+	built[kind] = int(built.get(kind, 0)) + 1
 
 
 ## A box collider of `size` centred on `at`, given out with the props at the next
@@ -721,7 +732,8 @@ func _look_watchtower(b: Dictionary, lx: float, lz: float, h: float) -> void:
 	door(on_wall(lx * 0.5 - 0.02, 0, 0), 1.1)
 	for f in [1, 2]:
 		window(on_wall(wall_at(lx * 0.5, f * FLOOR_H + 1.5, h, LEAN), f * FLOOR_H + 1.5, 0), 0.5, 0.9)
-	antennas(Vector3(-lx * 0.5 + 0.2, h, lz * 0.5 - 0.9), 5.0)
+	if not TownVilla.is_villa(self):                  # a villa town's tower has a bell roof up there instead
+		antennas(Vector3(-lx * 0.5 + 0.2, h, lz * 0.5 - 0.9), 5.0)
 
 
 ## A rooftop bridge: deck, keel beam, rails and edge lights, a door at each end.

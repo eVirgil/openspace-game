@@ -2,6 +2,23 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The tide town is a villa town (2026-12-03)
+
+- **Houses and towers** are the ranch's Lydian Casa: the casa's stone or
+  cream stucco, stucco quoins up every corner and a cornice, terracotta
+  barrel-tile gable roofs with rafter ends, round windows with an iron cross,
+  wooden doors in stucco frames with iron lanterns, a potted shrub by some
+  doors. The stepped houses keep their roof terrace under a coped parapet.
+- **The town wall and the gate** wear a terracotta tile coping; the barracks
+  keeps its owner's colours and gets quoins and the coping on its parapet.
+- **The cantina** is cream stucco with stone pilasters, quoins, a stone portal
+  with lanterns, round windows and a coped parapet; inside, dark wooden beams,
+  iron lanterns hanging from them, a terracotta tile floor, and warm light
+  day and night.
+- **Out front,** the deck by the gate is paved like the town, the speeder pad
+  is a terracotta tile deck with a stucco kerb, and the speeder seller's house
+  is a casa house with his garage under a tiled roof.
+
 ## New version is 1.7.8 (2026-12-02)
 
 - Share builds are **OpenSpace V1.7.8**, rebuilt on Dec 2 with everything
