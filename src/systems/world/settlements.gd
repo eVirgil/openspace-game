@@ -20,7 +20,7 @@ extends Node3D
 ## A place's people carry the "ranch" meta (its id), so the town's own director
 ## leaves them to theirs, as the ranch villages'. Render rules: everything here
 ## is drawn to `draw_m` (one merged mesh per material a town), people sleep past
-## `wake_m`, and the lamps are glow, not lights (a fire and the cantina's one each).
+## `wake_m`, a lift runs only inside its own wake_m (lift block), and the lamps are glow, not lights (a fire and the cantina's one each).
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const TownMarket := preload("res://src/systems/world/town_market.gd")
@@ -35,16 +35,67 @@ const SLAB := 0.5                  ## a road piece's and a bridge's thickness
 
 ## The town's building kit in a place's own paint: its shader's band and dirt go
 ## by world height, which means nothing on a peak half round the ball.
+## Its plaster is dressed stone in the place's own frame (stone_of): every plaster
+## material queued is swapped, when the kit is flushed, for a copy that knows the
+## place's up and floor and wears the palette's stone (the look file's "stone").
 class SettleKit extends "res://src/systems/world/town_buildings.gd":
 	var walls := Color("#d8c08e")
 	var band := Color("#b9925a")
+	var paving := Color("#bfa77c")
+	var roof := Color("#c9ae7e")
+	var stone_cfg: Dictionary = {}
+	var _stone := {}                ## plaster material -> this place's stone copy
 
 	func _init(m: LookMaterials, l: LookEnvironment) -> void:
 		super(m, l)
 
-	func _plaster(b: Dictionary, _band_y: float) -> Material:
+	func _plaster(b: Dictionary, band_y: float) -> Material:
 		var i := absi(hash(str(b.id)))
-		return mats.plaster(-1.0e7, -1.0e7, band, walls.lerp(Color.WHITE, float(i % 5) * 0.03))
+		return mats.plaster(0.0, band_y, band, walls.lerp(Color.WHITE, float(i % 5) * 0.03))
+
+	func flush_merged(parent: Node3D, frame: Transform3D) -> int:
+		var inv := parent.global_transform.affine_inverse()
+		for key in _groups:
+			var g: Array = _groups[key]
+			g[1] = stone_of(g[1], inv)
+		return super(parent, frame)
+
+	## `m` as this place's dressed stone, laid in its frame (`inv`: world to the
+	## parent's frame, y up, 0 the floor). Walls take the palette's walls in a few
+	## shades, a floor (tile_size) its paving, a roof (meta "roof") its roof colour.
+	## A plaster pot (no ground: ground_y far below) only takes the frame.
+	func stone_of(m: Material, inv: Transform3D) -> Material:
+		if not (m is ShaderMaterial and (m as ShaderMaterial).shader == LookMaterials.PLASTER):
+			return m
+		if _stone.has(m):
+			return _stone[m]
+		var c := (m as ShaderMaterial).duplicate() as ShaderMaterial
+		c.set_shader_parameter("local_from_world", Projection(inv))
+		var gy = c.get_shader_parameter("ground_y")
+		var tile = c.get_shader_parameter("tile_size")
+		if gy == null or float(gy) > -100.0:
+			var shades := float(stone_cfg.get("shades", 0.1))
+			var dark := float(stone_cfg.get("mortar_dark", 0.45))
+			var drift := Color(str(stone_cfg.get("drift", "#b86a44")))
+			var col := walls
+			if m.has_meta("roof"):
+				col = roof
+			elif tile != null and float(tile) > 0.0:
+				col = paving
+				c.set_shader_parameter("tile_size", float(stone_cfg.get("paving_tile", 1.1)))
+			else:
+				var k := float(_stone.size() % 5) / 4.0 * 2.0 - 1.0          # -1..1: this building's shade
+				col = walls.lightened(k * shades) if k > 0.0 else walls.darkened(-k * shades)
+				var blk: Array = m.get_meta("block", stone_cfg.get("block", [1.1, 0.45]))
+				c.set_shader_parameter("block_size", Vector2(float(blk[0]), float(blk[1])))
+			c.set_shader_parameter("plaster", col)
+			c.set_shader_parameter("band_color", band)
+			c.set_shader_parameter("stone", 1.0)
+			c.set_shader_parameter("mortar", float(stone_cfg.get("mortar", 0.035)))
+			c.set_shader_parameter("mortar_color", col.darkened(dark))
+			c.set_shader_parameter("sand_drift", drift)
+		_stone[m] = c
+		return c
 
 
 var demo                           ## town_demo.gd
@@ -69,6 +120,7 @@ var late := false
 var _late_ids: Array = []
 var _wake := 360.0
 var _draw := 1600.0
+var _lift_wake := 150.0
 static var _glass_mat: StandardMaterial3D
 
 
@@ -80,6 +132,7 @@ func setup(town_demo, world_ground: WorldGround, planet_cfg: Dictionary) -> void
 	name = "Settlements"
 	_wake = float(cfg.get("wake_m", 360.0))
 	_draw = float(cfg.get("draw_m", 1600.0))
+	_lift_wake = float(cfg.get("lift", {}).get("wake_m", 150.0))
 
 
 ## Every place now (a staged handoff calls build_step once a frame instead).
@@ -530,6 +583,14 @@ func _physics_process(_dt: float) -> void:
 			var far: bool = NetSession.nearest_m(g.global_position, spots) > _wake
 			g.process_mode = Node.PROCESS_MODE_DISABLED if far else Node.PROCESS_MODE_INHERIT
 	people = people.filter(func(g): return is_instance_valid(g))
+	# A lift runs only while someone is near it (the lift block's wake_m); far off
+	# it does not tick at all.
+	for l in lifts:
+		var lift := l as Lift
+		if lift == null or not is_instance_valid(lift):
+			continue
+		var mid := lift.to_global(Vector3(lift.at.x, (float(lift.stops[0]) + float(lift.stops[1])) * 0.5, lift.at.y))
+		lift.set_awake(NetSession.nearest_m(mid, spots) <= _lift_wake)
 
 
 ## Is `p` in one of the settlements built so far (its laid-out bounds grown by
@@ -579,14 +640,13 @@ func _mats() -> LookMaterials:
 func _dress(s: Dictionary) -> void:
 	var mats := _mats()
 	var pal := _palette(s)
-	var kit := SettleKit.new(mats, demo.look)
-	kit.walls = Color(str(pal.get("walls", "#d8c08e")))
-	kit.band = Color(str(pal.get("band", "#b9925a")))
+	var kit := _kit(pal)
 	var market := TownMarket.new(kit)
 	var looks: Dictionary = CoreContent.read_json(ItemKit.LOOKS_PATH).get("stalls", {}).get("vendors", {})
-	var wall := mats.plaster(-1.0e7, -1.0e7, kit.band, kit.walls)
-	var roof := mats.flat(Color(str(pal.get("roof", "#c9ae7e"))), 0.9)
-	var paving := mats.flat(Color(str(pal.get("paving", "#bfa77c"))), 0.95)
+	var wall := mats.plaster(0.0, -1000.0, kit.band, kit.walls)
+	var ring_wall := _ring_stone(mats, kit)
+	var roof := _roof_stone(mats, kit)
+	var paving := mats.paving(1.1)
 	var trim := mats.flat(Color(str(pal.get("trim", "#8a6a44"))), 0.8)
 	var root: Node3D = s.root
 	var stalls: Array = []
@@ -606,7 +666,7 @@ func _dress(s: Dictionary) -> void:
 			"ring":
 				for p in RingWall.pieces(b):
 					var ps: Vector3 = p.size
-					kit.part(kit.box(ps.x, ps.y + 0.4, ps.z), wall, (p.center as Vector3) - Vector3(0, 0.2, 0), p.basis)
+					kit.part(kit.box(ps.x, ps.y + 0.4, ps.z), ring_wall, (p.center as Vector3) - Vector3(0, 0.2, 0), p.basis)
 					kit.part(kit.box(ps.x + 0.2, 0.18, ps.z + 0.25), trim, (p.center as Vector3) + Vector3(0, ps.y * 0.5 + 0.09, 0), p.basis)
 				continue
 		if lk == "stall":
@@ -646,6 +706,34 @@ func _dress(s: Dictionary) -> void:
 	_cantina_glow(s, kit, mats)
 	kit.flush_merged(root, Transform3D.IDENTITY)
 	_draw_range(root)
+
+
+## The building kit in the place's palette, its plaster dressed stone (SettleKit).
+func _kit(pal: Dictionary) -> SettleKit:
+	var kit := SettleKit.new(_mats(), demo.look)
+	kit.walls = Color(str(pal.get("walls", "#d8c08e")))
+	kit.band = Color(str(pal.get("band", "#b9925a")))
+	kit.paving = Color(str(pal.get("paving", "#bfa77c")))
+	kit.roof = Color(str(pal.get("roof", "#c9ae7e")))
+	kit.stone_cfg = look_cfg.get("stone", {})
+	return kit
+
+
+## A round wall's stone: bigger blocks than a house's (the look file's ring_block).
+## Its own material, so the kit gives it its own copy.
+func _ring_stone(mats: LookMaterials, kit: SettleKit) -> Material:
+	var m := (mats.plaster(0.0, -1000.0, kit.band, kit.walls) as ShaderMaterial).duplicate() as ShaderMaterial
+	m.set_meta("block", kit.stone_cfg.get("ring_block", [1.6, 0.6]))
+	return m
+
+
+## A flat roof: the palette's roof colour in the same weathered finish (no blocks:
+## its top is a floor without slabs).
+func _roof_stone(mats: LookMaterials, kit: SettleKit) -> Material:
+	var m := (mats.plaster(-1000.0, -1000.0, kit.band, kit.roof) as ShaderMaterial).duplicate() as ShaderMaterial
+	m.set_shader_parameter("ground_y", 0.0)
+	m.set_meta("roof", true)
+	return m
 
 
 ## Issue #944: a village well: a round stone kerb, two posts and a beam over it
@@ -728,11 +816,11 @@ func _light(parent: Node3D, at: Vector3, color: Color, energy: float, rng: float
 func _dress_way(s: Dictionary) -> void:
 	var mats := _mats()
 	var pal := _palette(s)
-	var kit := SettleKit.new(mats, demo.look)
+	var kit := _kit(pal)
 	var lk: Dictionary = look_cfg.get("lift", {})
 	var lamp: Dictionary = look_cfg.get("lamp", {})
 	var frame := mats.flat(Color(str(lk.get("frame", "#3b3f44"))), 0.5, 0.6)
-	var deck := mats.flat(Color(str(pal.get("paving", "#bfa77c"))), 0.95)
+	var deck := mats.paving(1.1)
 	var trim := mats.flat(Color(str(pal.get("trim", "#8a6a44"))), 0.8)
 	var post := mats.flat(Color(str(lamp.get("post", "#3b3631"))), 0.7, 0.3)
 	var head := _glow(mats, Color(str(lamp.get("glow", "#ffc46a"))), float(lamp.get("energy", 3.0)))

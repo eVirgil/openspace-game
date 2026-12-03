@@ -467,7 +467,8 @@
       }
     },
     "lift": {
-      "note": "The glass lift: its shaft out_m past the peak's foot at the gate's side, its car (the station elevator's, content/core/stations/orbital_station.json), speed and wait.",
+      "note": "The glass lift: its shaft out_m past the peak's foot at the gate's side, its car (the station elevator's, content/core/stations/orbital_station.json), speed and wait. It runs up and down on its own while anyone is within wake_m of its shaft (and comes for you at a door, carries you when you step on); farther off it sleeps (src/systems/world/lift.gd).",
+      "wake_m": 150.0,
       "out_m": 6.0,
       "car_radius": 2.6,
       "speed": 5.0,

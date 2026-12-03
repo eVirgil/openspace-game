@@ -114,6 +114,16 @@
     "alpha": 0.28,
     "rough": 0.05
   },
+  "stone": {
+    "note": "The mountain towns are dressed stone, not plaster (src/systems/look/shaders/plaster.gdshader, stone 1, in each place's own frame): block courses on every wall in the palette's walls colour (block: a block's length and a course's height, m; mortar: a joint's width, m; shades: how far the buildings' stones vary, lighter and darker), flagstones on every floor in its paving colour (paving_tile: a slab's width, m) with the red sand (drift) in the joints, and roofs of the palette's roof colour. mortar_dark: how much darker than the stone its joints are.",
+    "block": [1.1, 0.45],
+    "mortar": 0.03,
+    "mortar_dark": 0.62,
+    "shades": 0.12,
+    "paving_tile": 1.1,
+    "drift": "#b86a44",
+    "ring_block": [1.6, 0.6]
+  },
   "lift": {
     "frame": "#3b3f44",
     "car": "#c9c2b4",

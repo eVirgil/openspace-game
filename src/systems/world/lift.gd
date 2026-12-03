@@ -9,7 +9,11 @@ extends Node3D
 ## from the rock (+x) and at the top toward the bridge (-x).
 ##
 ## It waits at a stop until someone steps on (it goes to the other stop) or stands
-## at a door on the other floor (it comes for them).
+## at a door on the other floor (it comes for them). While someone is near
+## (Settlements wakes it inside the lift block's wake_m) and nobody waits at its
+## door, it runs: up, wait, down, wait, so it reads as a working lift. Far off it
+## sleeps: no tick at all. A door is closed (a gate in its gap) unless the car
+## stands at that stop, so nobody walks off the bridge into an empty shaft.
 
 const CharBody := preload("res://src/systems/player/character_body.gd")
 const CAR_H := 0.5
@@ -30,6 +34,9 @@ var y := 0.0                       ## the car's top, parent frame
 var prev := 0.0
 var tick := 0
 var rides := 0                     ## trips with someone on (tests)
+var trips := 0                     ## every trip, empty or not (tests)
+var awake := true                  ## ticking (Settlements: someone within wake_m)
+var gates: Array = []              ## [bottom door's shapes, top door's shapes]
 
 
 func setup(cfg: Dictionary, shaft: Vector2, bottom: float, top: float, who: Callable) -> void:
@@ -64,6 +71,7 @@ func walls(panels: int, over: float) -> StaticBody3D:
 	var r := radius + 0.35
 	var b := float(stops[0])
 	var t := float(stops[1])
+	gates = [[], []]
 	for k in panels:
 		var a := TAU * (float(k) + 0.5) / float(panels)
 		var dir := Vector3(cos(a), 0.0, sin(a))
@@ -72,6 +80,14 @@ func walls(panels: int, over: float) -> StaticBody3D:
 			spans = [[b + 3.2, t + over]]                 # the bottom's door, away from the rock
 		elif dir.x < -0.75:
 			spans = [[b, t], [t + 3.2, t + over]]         # the top's door, onto the bridge
+		var door := -1
+		if dir.x > 0.75:
+			door = 0
+		elif dir.x < -0.75:
+			door = 1
+		if door >= 0:
+			var gy := b if door == 0 else t
+			spans.append([gy, gy + 3.2, door])                 # the door's gate, shut while the car is away
 		for s in spans:
 			if float(s[1]) - float(s[0]) < 0.2:
 				continue
@@ -82,8 +98,33 @@ func walls(panels: int, over: float) -> StaticBody3D:
 			cs.transform = Transform3D(Basis(Vector3.UP, -a), Vector3(at.x, 0, at.y) + dir * r
 				+ Vector3(0, (float(s[0]) + float(s[1])) * 0.5, 0))
 			body.add_child(cs)
+			if (s as Array).size() == 3:
+				cs.name = "Gate%d_%d" % [int(s[2]), k]
+				(gates[int(s[2])] as Array).append(cs)
 	add_child(body)
+	_shut_gates()
 	return body
+
+
+## Each door open only while the car stands at its stop.
+func _shut_gates() -> void:
+	for k in gates.size():
+		var open := not moving and i == k
+		for cs in gates[k]:
+			if (cs as CollisionShape3D).disabled != open:
+				(cs as CollisionShape3D).set_deferred("disabled", open)
+
+
+## Settlements: someone came within wake_m (true) or left it (false). Asleep it
+## does not tick; the car stays where it is and carries on when woken.
+func set_awake(on: bool) -> void:
+	if on == awake:
+		return
+	awake = on
+	set_physics_process(on)
+	set_process(on)
+	if on:
+		wait = minf(wait, 1.0)
 
 
 func _physics_process(dt: float) -> void:
@@ -98,6 +139,10 @@ func step(dt: float, p: Vector3) -> void:
 	prev = y
 	tick = Engine.get_physics_frames()
 	if moving:
+		if not on_car:
+			var c := called_stop(p)
+			if c >= 0 and c != target:
+				target = c         # empty and someone waits at the door it left: back for them
 		var ty := float(stops[target])
 		y = move_toward(y, ty, speed * dt)
 		car.position = Vector3(at.x, y, at.y)
@@ -105,8 +150,10 @@ func step(dt: float, p: Vector3) -> void:
 			moving = false
 			i = target
 			wait = wait_s
+			trips += 1
 			if on_car:
 				rides += 1
+			_shut_gates()
 		return
 	wait -= dt
 	if wait > 0.0:
@@ -116,12 +163,13 @@ func step(dt: float, p: Vector3) -> void:
 		next = 1 - i
 	else:
 		var called := called_stop(p)
-		if called == i or called < 0:
-			wait = 0.5             # at its door, or nobody about: it waits
+		if called == i:
+			wait = 0.5             # someone at its door: it waits for them
 			return
-		next = called
+		next = called if called >= 0 else 1 - i    # called to the other floor, or just running
 	target = next
 	moving = true
+	_shut_gates()
 
 
 ## The stop whose door the player stands at (within a few metres of the shaft,

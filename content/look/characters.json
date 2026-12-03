@@ -91,6 +91,7 @@
       }
     },
     "player_smuggler": {
+      "note": "The player's own look. Its three pieces (the 'player' head, coat and trousers) belong to the player: any other look wears at most one of them, whatever its lists say (CharacterKit._wear_outfit swaps a second one for another choice), so no NPC is the player's whole body or a recolour of it.",
       "height": 1.94, "bulk": 1.0,
       "skin_wrap": "#1f8a86", "shirt": "#c9b896", "trousers": "#4a3c30", "coat": "#6e4a2c", "gloves": "#4a3020",
       "hat": "#6a5038", "boots": "#3e2c20", "leather": "#5a3a24", "goggles": "#2a2a2a", "lens": "#7fd0c8",
@@ -178,12 +179,12 @@
       }
     },
     "club_band": {
-      "note": "Issue #261: the club performers (#104): full black variations of the player character with the white guard helmet. Pieces of the one kit model (parts.glb) on one skeleton, like the dancer. Only what differs from the player is listed.",
+      "note": "Issue #261: the club performers (#104): in black, with the white guard helmet. Pieces of the one kit model (parts.glb) on one skeleton, like the dancer. Only what differs from the player is listed. An NPC wears at most one of the player's pieces (CharacterKit._wear_outfit), never the player's whole body or a recolour of it: the player's coat in black, the locals' darker legs.",
       "base": "player_smuggler",
       "height": 1.84,
       "no_local_props": true,
       "model": {
-        "parts": { "head": ["guard:white"], "torso": ["player:black"], "legs": ["player:black"] }
+        "parts": { "head": ["guard:white"], "torso": ["player:black"], "legs": ["local:darker"] }
       }
     },
     "cantina_owner_station": {
