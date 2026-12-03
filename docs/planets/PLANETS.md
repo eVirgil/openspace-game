@@ -205,8 +205,11 @@ land. Copy it for any water world you can ride.
   water, within `drown_m` of the surface) instead of the platform's fall height,
   so it works anywhere on the ball. You fade out with the type's `fall_text` and
   wake by the landing bay.
-- **The town** is a generated deck town in the `favela_rust` style (rusted
-  palette) with a `town_kit` of stepped huts and tall blocks packed close. It has
+- **The town** is a generated deck town in the `villa` style (the ranch's
+  Lydian Casa: casa stone or cream stucco, quoins, terracotta barrel-tile gable
+  roofs, round windows; `src/systems/world/town_villa.gd`, the numbers in
+  `content/look/town_styles.json` "roofs") with a `town_kit` of stepped huts and
+  tall blocks packed close. It has
   no glass wall (`enclosure_height` 0).
 - **The speeder pad** (`speeder_pad`): a pontoon out front of the gate at the
   deck's level, `length` by `width` metres, its ramp down to the sea all round

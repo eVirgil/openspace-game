@@ -22,6 +22,7 @@ const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const PitBowl := preload("res://src/systems/world/pit_bowl.gd")
 const RingWall := preload("res://src/systems/world/ring_wall.gd")
 const StairTower := preload("res://src/systems/world/stair_tower.gd")
+const TownVilla := preload("res://src/systems/world/town_villa.gd")
 const STAIR_LIGHT := Color("#ffbe78")
 
 var mats: LookMaterials
@@ -63,9 +64,9 @@ const TOWN_STEPS := 10                ## town_steps().size()
 func town_steps(town) -> Array:
 	return [
 		func():
-			_apply_materials(town)
 			kit = TownBuildings.new(mats, look)
-			kit.town = town,
+			kit.town = town
+			_apply_materials(town),
 		func(st: StagedBuild = null) -> void: await _build_buildings(town, st),    # issue #693: a building or a few a frame
 		func():
 			if not BarracksHall.halls(town.boxes()).is_empty():
@@ -130,6 +131,11 @@ func material_for(town, b: Dictionary) -> Material:
 	const BANDS := [LookMaterials.CLOTH_TEAL, LookMaterials.CLOTH_MADDER,
 		LookMaterials.CLOTH_SAFFRON, LookMaterials.CLOTH_SAND]
 
+	# A villa town's cantina (TownVilla): the casa's stone, stucco and wood.
+	if kit != null:
+		var vm := TownVilla.villa_mat(kit, b)
+		if vm != null:
+			return vm
 	# Ids first: they override their kind's row.
 	if id == "pit_floor":
 		return mats.hull(-6.0, 6.0)
@@ -237,6 +243,13 @@ func _build_buildings(town, st: StagedBuild = null) -> void:
 		else:
 			push_warning("TownDecor: no building look '%s' for %s" % [b.look, b.id])
 		await StagedBuild.slice_of(st)
+	# A villa town's wall and gate wear a terracotta tile coping (TownVilla).
+	if TownVilla.is_villa(kit):
+		for b in town.boxes():
+			if str(b.get("zone", "")) == "perimeter" and str(b.kind) in ["wall", "overhead"]:
+				TownVilla.coping(kit, b)
+			elif str(b.get("id", "")) == "speeder_pad_plate":
+				TownVilla.pad_deck(kit, b)
 
 
 func _dress_market(town) -> void:
@@ -317,10 +330,19 @@ func _dress_cantina(town) -> void:
 	var z0 := float(s.max[2])
 	var z1 := float(n.min[2])
 	var top := float(n.max[1])
-	var shell := mats.plaster(0.0, 3.6, LookMaterials.CLOTH_TEAL)
+	var shell: Material = mats.plaster(0.0, 3.6, LookMaterials.CLOTH_TEAL)
 	var tower: Dictionary = town.get_box("stair_tower")
+	# A villa town's cantina: stone pilasters and portal, dark wooden beams.
+	var villa := TownVilla.is_villa(kit)
+	var trim: Material = kit.trim
+	var beam: Material = kit.trim
+	if villa:
+		shell = TownVilla.trim_of(kit)
+		kit.trim = shell
+		beam = TownVilla.beam_of(kit)
 	kit._xf = Transform3D.IDENTITY
 	# Inside: pilasters on the long walls with a lamp each, beams across the ceiling.
+	var beams: Array = []
 	var x := x0 + 3.0
 	while x < x1 - 1.5:
 		var clear_n := tower.is_empty() or x > float(tower.max[0]) + 0.6 or x < float(tower.min[0]) - 0.6
@@ -332,7 +354,8 @@ func _dress_cantina(town) -> void:
 			kit.put(kit.box(0.24, 0.5, 0.2), kit.window_glow, Transform3D(Basis.IDENTITY, Vector3(x, 3.2, z - side * 0.33)))
 			kit.put(kit.box(0.4, 0.1, 0.36), kit.trim, Transform3D(Basis.IDENTITY, Vector3(x, 2.9, z - side * 0.3)))
 		if tower.is_empty() or x > float(tower.max[0]) + 0.3:
-			kit.put(kit.box(0.45, 0.5, z1 - z0), kit.trim, Transform3D(Basis.IDENTITY, Vector3(x, top - 0.55, (z0 + z1) * 0.5)))
+			beams.append(x)
+			kit.put(kit.box(0.45, 0.5, z1 - z0), beam, Transform3D(Basis.IDENTITY, Vector3(x, top - 0.55, (z0 + z1) * 0.5)))
 		x += 4.0
 	# Outside: a parapet round the roof, two relays, the portal.
 	var ox0 := float(w.min[0])
@@ -345,8 +368,9 @@ func _dress_cantina(town) -> void:
 		kit.put(kit.box(ox1 - ox0, 0.7, 0.3), shell, Transform3D(Basis.IDENTITY, Vector3((ox0 + ox1) * 0.5, roof_top + 0.35, z)))
 		var xx: float = ox1 - 0.15 if side > 0 else ox0 + 0.15
 		kit.put(kit.box(0.3, 0.7, oz1 - oz0), shell, Transform3D(Basis.IDENTITY, Vector3(xx, roof_top + 0.35, (oz0 + oz1) * 0.5)))
-	kit.antennas(Vector3(x1 - 4.0, roof_top, z0 + 3.0), 5.0, PI * 0.5)
-	kit.antennas(Vector3(x1 - 10.0, roof_top, z0 + 2.5), 3.4, PI * 0.5)
+	if not villa:
+		kit.antennas(Vector3(x1 - 4.0, roof_top, z0 + 3.0), 5.0, PI * 0.5)
+		kit.antennas(Vector3(x1 - 10.0, roof_top, z0 + 2.5), 3.4, PI * 0.5)
 	var gz0 := float(lintel.min[2])
 	var gz1 := float(lintel.max[2])
 	var gy := float(lintel.min[1])
@@ -363,6 +387,31 @@ func _dress_cantina(town) -> void:
 	for k in 5:
 		var a := PI * (k + 1) / 6.0 - PI * 0.5
 		kit.put(kit.box(0.1, half - 0.2, 0.08), kit.trim, Transform3D(Basis(Vector3.RIGHT, a), Vector3(gx + 0.02, gy + 0.3, gc) + Vector3(0, cos(a), sin(a)) * (half - 0.2) * 0.5))
+	if villa:
+		kit.trim = trim
+		TownVilla.cantina(kit, x0, x1, z0, z1, ox0, ox1, oz0, oz1, top, gz0, gz1, gy, beams)
+		_villa_cantina_lights(x0, x1, z0, z1, top, beams)
+
+
+## A villa town's cantina lit from its hanging lanterns, day and night (the room
+## has no windows the sun comes in by): a few warm lights without shadows that
+## fade out with distance, along the room's middle.
+func _villa_cantina_lights(x0: float, x1: float, z0: float, z1: float, top: float, beams: Array) -> void:
+	var root := Node3D.new()
+	root.name = "CantinaLights"
+	add_child(root)
+	var n := clampi(int((x1 - x0) / 8.0), 2, 4)
+	for i in n:
+		var l := OmniLight3D.new()
+		l.light_color = Color("#ffc27a")
+		l.light_energy = 1.4
+		l.omni_range = maxf(9.0, (z1 - z0) * 0.7)
+		l.shadow_enabled = false
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 45.0
+		l.distance_fade_length = 10.0
+		root.add_child(l)
+		l.position = Vector3(lerpf(x0, x1, (i + 0.5) / n), top - 2.4, (z0 + z1) * 0.5)
 
 
 ## Issue #237: the club's round body: pilasters with a lamp each round the inside

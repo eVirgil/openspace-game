@@ -25,6 +25,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	_scenes = [
 		{ "id": "grit_station", "bar": true, "shots": ["overview", "street", "gate_from_hall", "hall", "pit", "cantina", "out_back", "rock", "ball", "home_from_station", "sun"] },
+		{ "id": "port_tide", "shots": ["aerial", "street", "gate", "houses", "barracks", "cantina_hall", "cantina", "wall", "speeder_pad", "speeder_post"] },
 		{ "id": "port_desert", "shots": ["station_from_port_space", "giant_from_port", "giant_from_space", "giant_close"] },
 		{ "id": "ringed_giant", "shots": ["station_over_giant", "bay_from_spawn", "ball", "dropping_in", "clouds_from_station", "low_over_clouds"] },
 		{ "id": "style_metallic", "cfg": { "type": "sand", "town_size": 30, "style": "metallic", "seed": 7 }, "shots": ["aerial"] },
@@ -121,6 +122,51 @@ func _view(demo, shot: String) -> Array:
 			return [v + Vector3(6.0, 2.0, 2.5), v + Vector3(0, 1.0, 0)]
 		"below":
 			return [c + Vector3(w * 1.6, -w * 0.25, w * 1.4), c + Vector3(0, -60, 0)]
+		"barracks", "watchtower":
+			var bb: Dictionary = t.get_box("barracks_hall" if shot == "barracks" else "watchtower")
+			if bb.is_empty():
+				return [c + Vector3(0, 50, 80), c]
+			var bmn := Vector3(float(bb.min[0]), 0, float(bb.min[2]))
+			var bmx := Vector3(float(bb.max[0]), float(bb.max[1]), float(bb.max[2]))
+			var bc := (bmn + bmx) * 0.5
+			var r := maxf(bmx.x - bmn.x, bmx.z - bmn.z)
+			# From the street side (-z) and a little toward the gate (+x).
+			return [bc + Vector3(r * 0.55, bmx.y * 0.45 + 2.0, -r * 1.1 - 6.0), bc + Vector3(0, bmx.y * 0.55, 0)]
+		"cantina_hall":
+			var cw: Dictionary = t.get_box("cantina_wall_w")
+			var ce: Dictionary = t.get_box("cantina_wall_e_s")
+			var cn: Dictionary = t.get_box("cantina_wall_n")
+			if cw.is_empty() or ce.is_empty():
+				return [c + Vector3(0, 50, 80), c]
+			var ix0 := float(cw.max[0])
+			var ix1 := float(ce.min[0])
+			var iz1 := float(cn.min[2])
+			return [Vector3(ix1 - 1.5, 2.4, iz1 - 1.5), Vector3((ix0 + ix1) * 0.5 - 4.0, 1.4, 0)]
+		"speeder_pad":
+			var gp: Vector3 = t.marker_pos("gate")
+			return [gp + Vector3(-6, 12.0, 22), gp + Vector3(22, 0.0, -4)]
+		"speeder_post":
+			if demo.speeder_post != null:
+				var po: Vector3 = demo.speeder_post.origin
+				var pf := Vector3.FORWARD.rotated(Vector3.UP, demo.speeder_post.yaw)
+				return [po + Vector3(-14, 7.0, 12), po + Vector3(0, 2.0, 0)]
+			return [c + Vector3(0, 50, 80), c]
+		"wall":
+			var gw: Vector3 = t.marker_pos("gate")
+			return [gw + Vector3(16, 9.0, 34), gw + Vector3(-2, 5.0, 8)]
+		"houses":
+			# The town's houses and towers up close: the lot nearest the gate's corner.
+			var g3: Vector3 = t.marker_pos("gate")
+			var best := {}
+			for bx in t.data.boxes:
+				if str(bx.get("id", "")).begins_with("house_") and (best.is_empty() \
+						or Vector3(float(bx.min[0]), 0, float(bx.min[2])).distance_to(g3) < Vector3(float(best.min[0]), 0, float(best.min[2])).distance_to(g3)):
+					best = bx
+			if not best.is_empty():
+				var hc := Vector3((float(best.min[0]) + float(best.max[0])) * 0.5, 0, (float(best.min[2]) + float(best.max[2])) * 0.5)
+				var toward := (g3 - hc).normalized()
+				return [hc + toward * 16.0 + Vector3(0, 6.0, 0) + toward.cross(Vector3.UP) * 6.0, hc + Vector3(0, 4.0, 0)]
+			return [g3 + Vector3(-10, 8, 20), g3 + Vector3(-30, 3, 0)]
 		"street":
 			var d: Vector3 = t.marker_pos("cantina_door")
 			return [d + Vector3(24, 3.0, 9), d + Vector3(0, 3.0, 0)]
