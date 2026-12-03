@@ -2,8 +2,8 @@ class_name SpeederHud
 extends Control
 ## The speeder's head-up display, drawn the way the ship's chase-view HUD is
 ## (FlightSimHud), in place of the old text block in the top left:
-##   - top left: the speeder's name, what it is doing (airborne, lifter on, crashed),
-##     the speed boxed, then hull, boost (or drift), the Grav Lifter and the
+##   - top left: the speeder's name, the speed boxed with what it is doing
+##     (airborne, lifter on, crashed) beside it, then hull, boost (or drift), the Grav Lifter and the
 ##     deflector as the ship's ticked bars, each named with its reading;
 ##   - bottom right, over the footer: the race gear you carry, a row of dots each,
 ##     seekers blue and mines red, a dot faded once it is used (none fitted: no row);
@@ -80,20 +80,25 @@ func _draw_readout(font: Font, fs: int) -> void:
 	var ink := FlightSimHud.ink()
 	var at := Vector2(18.0, 54.0 + fs)
 	_text(font, at, str(values.get("name", "SPEEDER")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
-	at.y += fs + 4.0
-	var state := str(values.get("state", ""))
-	if state != "":
-		var col := FlightHud.WARN if bool(values.get("warn", false)) else FlightSimHud.ink(0.7)
-		_text(font, at, state, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, col)
-		at.y += fs + 2.0
-	# The speed, boxed as the ship's tapes box theirs, its unit beside it.
-	at.y += 4.0
+	at.y += 12.0
+	# The speed, boxed as the ship's tapes box theirs, centred both ways by the
+	# font's own metrics; its unit beside it at the bottom.
 	var big := fs + 8
 	var box := Rect2(Vector2(at.x, at.y), Vector2(92.0, big + 10.0))
 	draw_rect(box, Color(0, 0, 0, 0.55))
 	draw_rect(box, ink, false, 1.5)
-	_text(font, box.position + Vector2(0, big + 3.0), str(int(round(_v("kmh")))), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, big, ink)
-	_text(font, Vector2(box.end.x + 8.0, box.end.y - 8.0), "KM/H", HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 3, FlightSimHud.ink(0.7))
+	var kmh := str(int(round(_v("kmh"))))
+	var kw := font.get_string_size(kmh, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var base := box.get_center().y + (font.get_ascent(big) - font.get_descent(big)) * 0.5
+	_text(font, Vector2(box.get_center().x - kw * 0.5, base), kmh, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
+	var side_x := box.end.x + 8.0
+	_text(font, Vector2(side_x, box.end.y - 3.0), "KM/H", HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 3, FlightSimHud.ink(0.7))
+	# What it is doing (airborne, lifter on, crashed) pops up beside the speed,
+	# above the unit, so it never pushes the bars down when it comes and goes.
+	var state := str(values.get("state", ""))
+	if state != "":
+		var col := FlightHud.WARN if bool(values.get("warn", false)) else FlightSimHud.ink(0.7)
+		_text(font, Vector2(side_x, box.position.y + font.get_ascent(fs - 2) - 1.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, col)
 	at.y = box.end.y + 10.0
 	var w := _n("bar_w", 200.0)
 	var row := fs + 26.0
