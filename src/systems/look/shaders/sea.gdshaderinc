@@ -57,6 +57,11 @@ instance uniform vec3 hole_z = vec3(0.0, 0.0, 1.0);
 
 varying vec3 wpos;
 varying vec3 wup;
+// The wave lift this vertex was raised by, so the fragment can tell pad from sea
+// against the mesh's own (linear) wave, not the exact curve: the 4 m grid sags
+// under a crest and rides over a trough, and measured against the curve that
+// gap read as a pad's tide line and drew dashes of foam along every wave.
+varying float vwave;
 
 // One set of crests at ball point q (OceanSphere._crest): x its height 0 to 1,
 // y its rate along d (per metre). WAVE_BACK 0.25 (the short, steep face).
@@ -98,10 +103,12 @@ vec4 wave_at(vec3 q) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wup = planet_radius > 0.0 ? normalize(wpos - planet_center) : vec3(0.0, 1.0, 0.0);
+	vwave = 0.0;
 	if (wave_m > 0.0 && wave_k > 0.0 && planet_radius > 0.0 && length(wpos - planet_center) - sea_radius < 0.1) {
 		// Issue #936: open sea near the focus rises in the waves (pads never move).
 		float h = wave_at(wup * planet_radius).x;
 		if (h > 0.0) {
+			vwave = h;
 			wpos += wup * h;
 			VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz;
 		}
@@ -132,7 +139,7 @@ void fragment() {
 	}
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
 	vec4 wave = planet_radius > 0.0 ? wave_at(up * planet_radius) : vec4(0.0);
-	float lift = planet_radius > 0.0 ? length(wpos - planet_center) - sea_radius - wave.x : 0.0;
+	float lift = planet_radius > 0.0 ? length(wpos - planet_center) - sea_radius - vwave : 0.0;
 	// A tangent frame on the ball for the chop. Issue #937: one axis for the whole
 	// sea (its only seam at the ball's sides, kilometres from the port), where it
 	// used to swap axes 18 degrees out and turn the sea a quarter turn under you.
