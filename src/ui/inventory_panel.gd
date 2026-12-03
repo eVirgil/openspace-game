@@ -23,6 +23,11 @@ extends HBoxContainer
 ## button: the one picked is what the HUD's pointer and the Map show
 ## (Objective.pin; a quest's is Quests.toggle_waypoint). The card the pointer is on
 ## now is lit, picked or not (unpicked, the pointer takes the most urgent).
+## A click anywhere on such a card makes it the waypoint too, and its small Map
+## button opens the Map page on it (show_on_map): this planet's globe, another
+## planet's, or another system's chart (Objective.site says where). A job on
+## another planet can be the waypoint as well: the pointer leads to that planet
+## first (Objective.away).
 ##
 ## No game logic: the settings panel hands it GearController's item data and wear
 ## toggle; it only reads, and calls the pickers above.
@@ -52,6 +57,7 @@ var name_of: Callable             ## id -> shown name (GearController._shown); o
 var toggle_item: Callable         ## issue #209: id -> put a worn item on or off (GearController.toggle_item); optional
 var wear_buttons: Dictionary = {}  ## item id -> its Wear / Take off button (tests)
 var on_waypoint: Callable         ## called after a waypoint button changes the pointer (the HUD refreshes); optional
+var show_on_map: Callable         ## job log key, "quest:<id>" or "map" -> open the Map page on it (DevSettingsPanel.show_on_map); optional
 var set_primary: Callable         ## issue #368: Fleet key -> make it the primary (ShipPilot.set_primary); optional
 var call_ship: Callable           ## issue #368: -> "" (on her way) or a label key why not (ShipPilot.call_ship); optional
 var call_state: Callable          ## issue #368: -> { ok, text } for the Call button (ShipPilot.call_state); optional
@@ -83,6 +89,8 @@ var owned_rows: Array = []        ## the ships and gear upgrades, for tests
 var job_rows: Array = []          ## the job log's text, title then line, for tests
 var quest_buttons: Dictionary = {}  ## quest id -> its waypoint toggle (tests)
 var point_buttons: Dictionary = {}  ## job log key -> its waypoint toggle (tests)
+var map_buttons: Dictionary = {}  ## job log key or "quest:<id>" -> its Map button (tests)
+var cards: Dictionary = {}        ## job log key or "quest:<id>" -> its card's panel (tests: click_card)
 
 
 func _init() -> void:
@@ -267,6 +275,8 @@ func _job_log() -> void:
 	job_rows.clear()
 	point_buttons.clear()
 	quest_buttons.clear()
+	map_buttons.clear()
+	cards.clear()
 	type_buttons.clear()
 	for c in jobs.get_children():
 		c.queue_free()
@@ -327,6 +337,7 @@ func _active_log(now: String, log: Array) -> void:
 		var mark := GlobeMap.waypoint()
 		var card := _card(jobs, true)
 		var h := _card_head(card, Objective.line("ledger_map"))
+		_map_button(h, "map")
 		_point_button(h, true, true, func():
 			GlobeMap.clear_waypoint()
 			_changed())
@@ -339,6 +350,8 @@ func _active_log(now: String, log: Array) -> void:
 			job_rows.append(str(e.title))
 		var h := _card_head(card, str(e.title))
 		if key != "" and Objective.can_pin(key):
+			_clickable(card, key, pick_job.bind(key))
+			_map_button(h, key)
 			var b := _point_button(h, lit, lit and WorldState.objective_pin != key, func():
 				Objective.pin(key)
 				_changed())
@@ -382,6 +395,8 @@ func _quest_card(now: String, q: Dictionary) -> void:
 	card.get_parent().modulate.a = DIM if closed else 1.0
 	var h := _card_head(card, head)
 	if q.can_point:
+		_clickable(card, "quest:" + id, pick_job.bind("quest:" + id))
+		_map_button(h, "quest:" + id)
 		quest_buttons[id] = _point_button(h, q.waypoint, false, func():
 			Quests.toggle_waypoint(id)
 			_changed())
@@ -435,6 +450,66 @@ func _point_button(h: HBoxContainer, on: bool, auto: bool, act: Callable) -> But
 	b.pressed.connect(act)
 	h.add_child(b)
 	return b
+
+
+## Make job `key` (a job log key, or "quest:<id>") the waypoint, from a click on
+## its card: it stays the waypoint when it already is (the button turns it off).
+func pick_job(key: String) -> void:
+	if key.begins_with("quest:"):
+		var id := key.substr(6)
+		if not bool(WorldState.quests.get(id, {}).get("waypoint", false)):
+			Quests.toggle_waypoint(id)
+	elif key != "map" and not (WorldState.objective_pin == key and Objective.current_key() == key):
+		Objective.pin(key)
+	_changed()
+
+
+## A click on a card's own space (not its buttons: they take the click) picks it;
+## its rim brightens under the mouse.
+func _clickable(card: VBoxContainer, key: String, pick: Callable) -> void:
+	var p := card.get_parent() as PanelContainer
+	cards[key] = p
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	p.tooltip_text = Objective.line("point_card_tip")
+	var sb := p.get_theme_stylebox("panel") as StyleBoxFlat
+	var rim := sb.border_color
+	p.mouse_entered.connect(func(): sb.border_color = Color(RetroUI.accent, maxf(rim.a, 0.75)))
+	p.mouse_exited.connect(func(): sb.border_color = rim)
+	p.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if p.is_inside_tree():
+				p.accept_event()
+			pick.call())          # rebuilds the list: the old cards go at the end of the frame
+
+
+## Tests: a left click on job `key`'s card, as the mouse would.
+func click_card(key: String) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	(cards[key] as Control).gui_input.emit(ev)
+
+
+## The small Map button on a card: makes it the waypoint, then opens the Map page
+## on it. None without a Map page to open (show_on_map unset).
+func _map_button(h: HBoxContainer, key: String) -> void:
+	if not show_on_map.is_valid():
+		return
+	var b := Button.new()
+	b.text = Objective.line("point_map")
+	b.icon = MenuIcons.tex("map")
+	b.set_meta("retro_icon_tint", true)
+	b.tooltip_text = Objective.line("point_map_tip")
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	b.add_theme_font_size_override("font_size", 12)
+	b.pressed.connect(func():
+		if key != "map":
+			pick_job(key)
+		show_on_map.call(key))
+	h.add_child(b)
+	map_buttons[key] = b
 
 
 func _changed() -> void:
