@@ -3,7 +3,7 @@
   "kind": "remnant_outpost",
   "label": "the far outpost",
   "pad": false,
-  "note": "Issue #879: one of the Remnant's five outposts on the tide world (Territory's 'tide' front, content/core/story/territory.json), on the farthest pontoon, beyond sight of the town. The same building, troopers, droids and rules as the red world's outposts (this file is remnant_outpost_red_flats.json's, renamed), on a pontoon standing out of the sea (PlanetTerrain.outpost_flat_sites: SEA_PAD_HALF, SEA_PAD_LIFT, a ramp all round a speeder rides up), set out as a landmark in content/core/planets/port_tide.json. Reach it by speeder or ship. Kill every trooper here and the locals move in; hold all five at once and the Remnant are driven off the tide world. Local frame: +x faces the port. Issue #1028: this one is not on a pontoon (pad false): it stands on the summit of the far isle, a volcanic island in port_tide.json's islands block (IslandProfile), whose summit is this outpost's ground, a lava pit beside it on its +x side, and a barracks behind the control room with more guards (garrison).",
+  "note": "Issue #879: one of the Remnant's five outposts on the tide world (Territory's 'tide' front, content/core/story/territory.json), on the farthest pontoon, beyond sight of the town. The same building, troopers, droids and rules as the red world's outposts (this file is remnant_outpost_red_flats.json's, renamed), on a pontoon standing out of the sea (PlanetTerrain.outpost_flat_sites: SEA_PAD_HALF, SEA_PAD_LIFT, a ramp all round a speeder rides up), set out as a landmark in content/core/planets/port_tide.json. Reach it by speeder or ship. Kill every trooper here and the locals move in; hold all five at once and the Remnant are driven off the tide world. Local frame: +x faces the port. Issue #1028: this one is not on a pontoon (pad false): it stands on the summit of the far isle, a volcanic island in port_tide.json's islands block (IslandProfile), whose summit is this outpost's ground, a lava pit beside it on its +x side, three barracks round the pit (one on the outpost's side, two across the lava: you go round or through it to get between them) with more guards (garrison), two dark watchtowers by the refineries, and a few villagers' huts (the town's hut looks, mark false: nobody's colours, nobody in them).",
   "buildings": [
     {
       "id": "block",
@@ -22,7 +22,7 @@
       "room": {}
     },
     {
-      "id": "barracks",
+      "id": "barracks_west",
       "shape": "box",
       "size": [
         12,
@@ -35,10 +35,190 @@
         18
       ],
       "visual": false
+    },
+    {
+      "id": "barracks_north",
+      "shape": "box",
+      "size": [
+        12,
+        5,
+        7
+      ],
+      "position": [
+        179,
+        0,
+        91
+      ],
+      "visual": false
+    },
+    {
+      "id": "barracks_south",
+      "shape": "box",
+      "size": [
+        12,
+        5,
+        7
+      ],
+      "position": [
+        179,
+        0,
+        -99
+      ],
+      "visual": false
+    },
+    {
+      "id": "tower_west",
+      "shape": "box",
+      "size": [
+        6,
+        12,
+        6
+      ],
+      "position": [
+        -19,
+        0,
+        -17
+      ],
+      "visual": false,
+      "look": "watchtower",
+      "face": "+z",
+      "tint": "#2a2724"
+    },
+    {
+      "id": "tower_east",
+      "shape": "box",
+      "size": [
+        6,
+        12,
+        6
+      ],
+      "position": [
+        16.5,
+        0,
+        -17
+      ],
+      "visual": false,
+      "look": "watchtower",
+      "face": "+z",
+      "tint": "#2a2724"
+    },
+    {
+      "id": "hut_1",
+      "shape": "box",
+      "size": [
+        5,
+        4,
+        4.5
+      ],
+      "position": [
+        8,
+        0,
+        64
+      ],
+      "visual": false,
+      "look": "hut_block",
+      "face": "+x",
+      "tint": "#6e5a46",
+      "mark": false
+    },
+    {
+      "id": "hut_2",
+      "shape": "box",
+      "size": [
+        5,
+        4.5,
+        5
+      ],
+      "position": [
+        16,
+        0,
+        62
+      ],
+      "visual": false,
+      "look": "hut_round",
+      "face": "+z",
+      "tint": "#5d6a63",
+      "mark": false
+    },
+    {
+      "id": "hut_3",
+      "shape": "box",
+      "size": [
+        6,
+        6,
+        5
+      ],
+      "position": [
+        26,
+        0,
+        66
+      ],
+      "visual": false,
+      "look": "hut_stepped",
+      "face": "-x",
+      "tint": "#7a5040",
+      "mark": false
+    },
+    {
+      "id": "hut_4",
+      "shape": "box",
+      "size": [
+        7,
+        3.5,
+        4.5
+      ],
+      "position": [
+        6,
+        0,
+        76
+      ],
+      "visual": false,
+      "look": "hut_long",
+      "face": "+x",
+      "tint": "#6a6355",
+      "mark": false
+    },
+    {
+      "id": "hut_5",
+      "shape": "box",
+      "size": [
+        5,
+        5,
+        5
+      ],
+      "position": [
+        28,
+        0,
+        78
+      ],
+      "visual": false,
+      "look": "hut_block",
+      "face": "-x",
+      "tint": "#58606a",
+      "mark": false
+    },
+    {
+      "id": "hut_6",
+      "shape": "box",
+      "size": [
+        6,
+        5.5,
+        5
+      ],
+      "position": [
+        17,
+        0,
+        88
+      ],
+      "visual": false,
+      "look": "hut_stepped",
+      "face": "-z",
+      "tint": "#7d6a4a",
+      "mark": false
     }
   ],
   "garrison": {
-    "note": "Issue #1028: the far outpost's barracks guards, the outpost's own (RemnantOutposts.village: the ranch villages' guard spots, kept in this file): one stands on each points.locals spot, Remnant troopers (remnant) while the Remnant hold the outpost and the locals' guards (local) once it falls, with the control room's posts. Every one of them must fall for the outpost to change hands. The barracks building (buildings above, no room: a sealed door, no way in) is the outpost's too: it wears its colours and changes hands with it.",
+    "note": "Issue #1028: the far outpost's barracks guards, the outpost's own (RemnantOutposts.village: the ranch villages' guard spots, kept in this file): one stands on each points.locals spot (three by the west barracks, two behind each barracks across the pit), Remnant troopers (remnant) while the Remnant hold the outpost and the locals' guards (local) once it falls, with the control room's posts. Every one of them must fall for the outpost to change hands. The three barracks (buildings above, no room: a sealed door, no way in) and the two watchtowers by the refineries (the port gate's towers, look watchtower, in the outpost's hull metal tinted to the volcano's basalt: RemnantOutposts._dress_town_look) are the outpost's too: they wear its colours and change hands with it.",
     "points": {
       "locals": [
         [
@@ -52,19 +232,29 @@
           20.5
         ],
         [
-          -12.5,
-          0,
-          18
-        ],
-        [
-          -4,
-          0,
-          24.5
-        ],
-        [
           14,
           0,
           10
+        ],
+        [
+          176,
+          0,
+          97
+        ],
+        [
+          182,
+          0,
+          97
+        ],
+        [
+          176,
+          0,
+          -105
+        ],
+        [
+          182,
+          0,
+          -105
         ]
       ]
     },
