@@ -12,6 +12,10 @@ extends Control
 ## it sees farther than people_far_m (fighters still show).
 ## While an alarm is up near you a red ring pulses out from the rim, until the
 ## alarm stops or you are far enough away.
+## A race course near you shows as its suggested line (RaceCourse.suggested_line),
+## faint; in a race you are in it is bright yellow like a GPS route, the next
+## checkpoint a bar across it, and the other racers dots in racer_colors (the
+## colours the rival's card shows them in), kept on the rim when out of range.
 ##
 ## It only reads: the player, the camera, the "npc_bodies" / speeder / hull groups,
 ## the alarm keepers (Garrison, Townsfolk) and ObjectiveHud's target. Hidden in a
@@ -47,6 +51,8 @@ var _place_list: Array = []           ## [{ pos: Vector3, shape, col }] this pla
 var _place_key := ""                  ## which planet _place_list is for
 var _riding := false
 var _marks_heading := INF
+var course_lines: Array = []          ## [{ pts: PackedVector2Array (px, north up, not clipped), live: bool }]
+var next_gate: Array = []             ## [a, b] px of the checkpoint you race for next, or []
 
 
 static func cfg() -> Dictionary:
@@ -232,15 +238,19 @@ func _read(p, here: Vector3) -> void:
 		people.sort_custom(func(a, b): return (a.kind == "hostile" and b.kind != "hostile") \
 			or (a.kind == b.kind and a.at.length_squared() < b.at.length_squared()))
 		people.resize(int(n("max_dots", 40.0)))
+	var racing := _read_courses(inv, here)
 	for group in [SpeederNode.GROUP, ShipHull.GROUP]:
 		for v in get_tree().get_nodes_in_group(group):
 			var node := v as Node3D
-			if node == null or node == p.vehicle or not node.is_visible_in_tree():
+			if node == null or node == p.vehicle or not node.is_visible_in_tree() or racing.has(node):
 				continue
 			var at := to_map(inv * (node.global_position - here), range_m, radius)
 			if at != Vector2.INF:
 				dots.append({ "at": at, "kind": "box", "col": plain })
 	dots.append_array(people)
+	for node in racing:
+		dots.append({ "at": to_map(inv * ((node as Node3D).global_position - here), range_m, radius, true),
+			"kind": "racer", "col": racing[node] })
 	for o in NetSession.others():
 		var at := to_map(inv * ((o.pos as Vector3) - here), range_m, radius, true)
 		dots.append({ "at": at, "kind": "dot", "col": NetSession.mark_color() })
@@ -255,6 +265,82 @@ func _read(p, here: Vector3) -> void:
 	if was != alarm_on:
 		_pulse = 0.0
 		queue_redraw()
+
+
+## The race courses near you as their suggested lines, the one you are racing
+## bright with its next checkpoint, and the speeders racing you: speeder -> its
+## colour (racer_colors, the crew file's order).
+func _read_courses(inv: Basis, here: Vector3) -> Dictionary:
+	course_lines.clear()
+	next_gate = []
+	var d = _demo()
+	var out := {}
+	if d == null or not ("race_courses" in d):
+		return out
+	var crew: RaceCrew = live_crew(d.get("race_crews"))
+	var k := radius / maxf(range_m, 1.0)
+	for c in d.race_courses:
+		var rc := c as RaceCourse
+		if rc == null or not is_instance_valid(rc) or rc.gates.size() < 3:
+			continue
+		var live := crew != null and crew.course == rc
+		if not live and here.distance_to(rc.center) > rc.radius + range_m * 1.5:
+			continue
+		var pts := PackedVector2Array()
+		for w in rc.suggested_line():
+			var rel := inv * ((w as Vector3) - here)
+			pts.append(Vector2(rel.x, rel.z) * k)
+		course_lines.append({ "pts": pts, "live": live })
+		if live and crew.laps != null:
+			var g: Dictionary = rc.gates[crew.laps.next_gate(RaceCrew.YOU) % rc.gates.size()]
+			var a := inv * ((g.pos as Vector3) - (g.right as Vector3) * float(g.half) - here)
+			var b := inv * ((g.pos as Vector3) + (g.right as Vector3) * float(g.half) - here)
+			next_gate = [Vector2(a.x, a.z) * k, Vector2(b.x, b.z) * k]
+	if crew != null:
+		var cols := RaceCourseView.racer_colors()
+		for i in crew.racers.size():
+			var r: Dictionary = crew.racers[i]
+			var s = r.get("speeder")
+			if s is SpeederNode and is_instance_valid(s) and not bool(r.get("out", false)):
+				out[s] = cols[i % cols.size()]
+	return out
+
+
+## The crew racing you now (on the grid, counting down or racing, you still in
+## it), or null.
+static func live_crew(crews) -> RaceCrew:
+	if not (crews is Array):
+		return null
+	for c in crews:
+		var crew := c as RaceCrew
+		if crew != null and is_instance_valid(crew) and crew.player_out == "" \
+				and crew.phase in [RaceCrew.Phase.GRID, RaceCrew.Phase.COUNTDOWN, RaceCrew.Phase.RACING]:
+			return crew
+	return null
+
+
+## Segment a-b cut to the circle of radius `r` about the middle: [a', b'], or []
+## when none of it is inside.
+static func clip_seg(a: Vector2, b: Vector2, r: float) -> Array:
+	var ia := a.length() <= r
+	var ib := b.length() <= r
+	if ia and ib:
+		return [a, b]
+	var d := b - a
+	var qa := d.dot(d)
+	if qa < 0.000001:
+		return []
+	var qb := 2.0 * a.dot(d)
+	var qc := a.dot(a) - r * r
+	var disc := qb * qb - 4.0 * qa * qc
+	if disc <= 0.0:
+		return []
+	var sq := sqrt(disc)
+	var t0 := maxf((-qb - sq) / (2.0 * qa), 0.0)
+	var t1 := minf((-qb + sq) / (2.0 * qa), 1.0)
+	if t0 >= t1:
+		return []
+	return [a + d * t0, a + d * t1]
 
 
 ## The places in range, while riding a speeder.
@@ -356,6 +442,7 @@ func _draw_card() -> void:
 		var a := dir * (radius - (7.0 if i % 3 == 0 else 4.0))
 		var b := dir * (radius - 1.0)
 		_quad(pts, cols, a - side, a + side, b + side, b - side, tick)
+	_draw_courses(pts, cols)
 	for d in dots:
 		var at: Vector2 = d.at
 		match str(d.kind):
@@ -366,9 +453,44 @@ func _draw_card() -> void:
 			"goal":
 				_diamond(pts, cols, at, 5.5, d.col)
 				_diamond(pts, cols, at, 2.5, Color(0, 0, 0, 0.9))
+			"racer":
+				_diamond(pts, cols, at, 5.0, Color(0, 0, 0, 0.85))
+				_diamond(pts, cols, at, 3.6, d.col)
 			_:
 				_diamond(pts, cols, at, 2.6, d.col)
 	CockpitDash.tris(_card, pts, cols)
+
+
+## The courses' lines, inside the rim: faint, or bright with a dark edge for the
+## one you are racing, and its next checkpoint across it.
+func _draw_courses(pts: PackedVector2Array, cols: PackedColorArray) -> void:
+	var r := radius - 3.0
+	var yellow := Color(str(cfg().get("course", "#ffd23f")))
+	for cl in course_lines:
+		var line: PackedVector2Array = cl.pts
+		var live := bool(cl.live)
+		var w := n("course_live_px", 3.0) if live else n("course_px", 1.5)
+		var col := yellow if live else Color(yellow, n("course_alpha", 0.4))
+		for pass_i in (2 if live else 1):
+			var ww := w + 2.0 if pass_i == 0 and live else w
+			var cc := Color(0, 0, 0, 0.6) if pass_i == 0 and live else col
+			for i in line.size():
+				var seg := clip_seg(line[i], line[(i + 1) % line.size()], r)
+				if not seg.is_empty():
+					_line(pts, cols, seg[0], seg[1], ww, cc)
+	if not next_gate.is_empty():
+		var seg := clip_seg(next_gate[0], next_gate[1], r)
+		if not seg.is_empty():
+			_line(pts, cols, seg[0], seg[1], 4.0, Color(0, 0, 0, 0.7))
+			_line(pts, cols, seg[0], seg[1], 2.0, Color.WHITE)
+
+
+static func _line(pts: PackedVector2Array, cols: PackedColorArray, a: Vector2, b: Vector2, w: float, col: Color) -> void:
+	var d := b - a
+	if d.length_squared() < 0.0001:
+		return
+	var s := d.normalized().orthogonal() * (w * 0.5)
+	_quad(pts, cols, a - s, a + s, b + s, b - s, col)
 
 
 ## The place icons, upright: each spot on the north-up card turned by the view.

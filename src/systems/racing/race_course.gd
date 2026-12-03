@@ -69,6 +69,7 @@ var ramps: Array = []                 ## WorldGround boxes of the course's ramps
 var _ramp_root: Node3D                ## their look and walking colliders (while built)
 var _check := 0.0
 var _tracks: Array = []               ## issue #853: race_tracks(), worked out once
+var _suggested: Array = []            ## suggested_line(), worked out once
 var _rooms: Array = []                ## per track, per point: m its centre may move sideways and keep clear (track_room)
 static var _look: Dictionary = {}
 static var _mats: Dictionary = {}
@@ -562,6 +563,81 @@ func race_route() -> Array:
 	for i in range(1, gates.size()):
 		out.append(gates[i].pos)
 	out.append(g0.pos)
+	return out
+
+
+## The suggested line (the rival's card and the minimap draw it): a smooth loop
+## through every gate, round turns instead of the straight legs. Each gate's
+## point may slide across the gate (up to suggest_slide of its half width) toward
+## its neighbours, so it straightens through the gate like a driver would and
+## still goes through it; then a centripetal Catmull-Rom curve through those
+## points, a point every SUGGEST_STEP m, set down on the sand. Worked out once.
+## Only a picture: the racers still drive race_tracks.
+const SUGGEST_STEP := 10.0
+const SUGGEST_SLIDE := 0.6
+func suggested_line() -> Array:
+	if not _suggested.is_empty() or gates.size() < 3:
+		return _suggested
+	var n := gates.size()
+	var pts: Array = []
+	for g in gates:
+		pts.append(g.pos)
+	for _it in 24:
+		for i in n:
+			var g: Dictionary = gates[i]
+			var mid: Vector3 = ((pts[(i - 1 + n) % n] as Vector3) + (pts[(i + 1) % n] as Vector3)) * 0.5
+			var lim := float(g.half) * SUGGEST_SLIDE
+			var off := clampf((mid - (g.pos as Vector3)).dot(g.right), -lim, lim)
+			pts[i] = (g.pos as Vector3) + (g.right as Vector3) * off
+	for i in n:
+		var p0: Vector3 = pts[(i - 1 + n) % n]
+		var p1: Vector3 = pts[i]
+		var p2: Vector3 = pts[(i + 1) % n]
+		var p3: Vector3 = pts[(i + 2) % n]
+		var steps := maxi(2, int(ceil(p1.distance_to(p2) / SUGGEST_STEP)))
+		for k in steps:
+			_suggested.append(to_world_near(catmull(p0, p1, p2, p3, float(k) / float(steps))))
+	return _suggested
+
+
+## Centripetal Catmull-Rom between p1 and p2 (t 0..1): no loops or overshoot where
+## a short leg meets a long one.
+static func catmull(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t1 := maxf(pow(p0.distance_to(p1), 0.5), 0.01)
+	var t2 := t1 + maxf(pow(p1.distance_to(p2), 0.5), 0.01)
+	var t3 := t2 + maxf(pow(p2.distance_to(p3), 0.5), 0.01)
+	var u := lerpf(t1, t2, t)
+	var a1 := p0 * ((t1 - u) / t1) + p1 * (u / t1)
+	var a2 := p1 * ((t2 - u) / (t2 - t1)) + p2 * ((u - t1) / (t2 - t1))
+	var a3 := p2 * ((t3 - u) / (t3 - t2)) + p3 * ((u - t2) / (t3 - t2))
+	var b1 := a1 * ((t2 - u) / t2) + a2 * (u / t2)
+	var b2 := a2 * ((t3 - u) / (t3 - t1)) + a3 * ((u - t1) / (t3 - t1))
+	return b1 * ((t2 - u) / (t2 - t1)) + b2 * ((u - t1) / (t2 - t1))
+
+
+## What stands round the course for its map (the rival's card): boulders and
+## rock columns (mesas, spires) within `margin` m of the course's edge, and the
+## ramps on the line. Each { pos, r } (r in m); ramps { pos, fwd }.
+func features(margin: float) -> Dictionary:
+	var out := { "boulders": [], "columns": [], "ramps": [] }
+	if ground == null:
+		return out
+	var reach := radius + margin
+	for b in ground.boulders:
+		var at: Vector3 = b.center
+		if at.distance_to(center) <= reach:
+			out.boulders.append({ "pos": at, "r": float(b.radius) * WorldGround.RAMP_SPREAD })
+	for c in ground.columns:
+		if str(c.get("kind", "")) == "race_mast" or str(c.get("id", "")).begins_with("race_"):
+			continue
+		var at: Vector3 = c.center
+		if at.distance_to(center) <= reach + float(c.radius):
+			out.columns.append({ "pos": at, "r": float(c.radius) })
+	for rp in course.get("ramps", []):
+		var at := to_world(float(rp.at[0]), float(rp.at[1]))
+		var fwd := _flat(_line_dir(at), _up(at)).normalized()
+		for a in rp.get("across", [0.0]):
+			out.ramps.append({ "pos": at + fwd.cross(_up(at)).normalized() * float(a), "fwd": fwd })
 	return out
 
 

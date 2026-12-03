@@ -63,6 +63,31 @@
     "hostile": "#ff3b30",
     "goal": "#e0a050",
     "alarm_far_m": 220,
-    "alarm_pulse_s": 1.1
+    "alarm_pulse_s": 1.1,
+    "course_note": "Race courses: a course near you shows as its suggested line in `course`, course_px wide at course_alpha; in a race you are in, course_live_px wide and solid with a dark edge, the next checkpoint a white bar. racer_colors: the other racers' dots in a race, in the crew file's order (the rival's card shows them on the grid in the same colours).",
+    "course": "#ffd23f",
+    "course_px": 1.5,
+    "course_live_px": 3.0,
+    "course_alpha": 0.4,
+    "racer_colors": ["#4fc3ff", "#ff5fd2", "#7dff6a"]
+  },
+  "race_card": {
+    "note": "The course map on a rival racer's talk card when they offer a race (RaceCourseView). aspect: height over width. pad: share of the course's size kept round it (at least a gate's width). shade_px: the dune shading's width in samples (worked out once per course), relief: how hard the slopes are lit, sand_dark / sand_light its colours, shade_alpha. rock: boulders and mesas. band: the course along its legs, a gate wide. line, line_px: the suggested line; arrow_px: px between its arrows. ramp: ramps and the antennas at each checkpoint's ends; gate: the checkpoint bars (the start and finish line is chequered). font_px: the numbers; start_word: the start line's label.",
+    "aspect": 0.62,
+    "pad": 0.08,
+    "shade_px": 72,
+    "relief": 2.5,
+    "sand_dark": "#5a4026",
+    "sand_light": "#e8c890",
+    "shade_alpha": 0.85,
+    "rock": "#2a1c12",
+    "band": "#f2e2b066",
+    "line": "#ffd23f",
+    "line_px": 2.5,
+    "arrow_px": 70,
+    "ramp": "#e0a050",
+    "gate": "#ffffff",
+    "font_px": 11,
+    "start_word": "S/F"
   }
 }

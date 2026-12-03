@@ -23,6 +23,7 @@ extends DroidMenu
 ##            ("verb", else content/core/talk.json "verbs" by the id's start). Rows
 ##            before the first heading with a tile (Talk) are small buttons over the
 ##            tabs; others (a job's goods) are cards over the tabs.
+## A picture may sit under what they say (set_figure: a rival racer's course map).
 ## A "back" row is not shown: Esc and Backspace pick it (one step back). With no back
 ## row Esc walks away. A note row ("nothing to sell") is a dim line.
 ##
@@ -54,6 +55,8 @@ var _pinned: VBoxContainer
 var _tab_row: HFlowContainer
 var _caption: Label
 var _width := 352.0
+var figure: Control                   ## the picture under the body (set_figure), or null
+var _figure_box: CenterContainer
 
 
 func _init() -> void:
@@ -177,7 +180,32 @@ static func price_of(o: Dictionary) -> Dictionary:
 ## "verb_tabs" names them. Rows with a tile (Talk) and a job's goods stay over the
 ## tabs, notes with them, Back last. A list with headings of its own is left be.
 func open(title: String, opts: Array, pick: Callable, body: String = "", keep_cursor: bool = false) -> void:
+	if not keep_cursor:
+		set_figure(null)                  # a picture belongs to the card it was set on
 	super.open(title, auto_tabs(opts), pick, body, keep_cursor)
+
+
+## A picture under what they say (a rival's course map, RaceCourseView), or null
+## for none. Set after open(); a fresh open() clears it.
+func set_figure(c: Control) -> void:
+	figure = c
+	if _figure_box == null:
+		return
+	for old in _figure_box.get_children():
+		_figure_box.remove_child(old)
+		old.queue_free()
+	_figure_box.visible = c != null
+	if c != null:
+		_figure_box.add_child(c)
+	if panel != null and panel.visible:
+		_fit()
+
+
+## How big a picture may be: the card's inside width, and figure_max_h of the
+## screen's height (a short window keeps the choices on screen).
+func figure_size() -> Vector2:
+	var vp := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1920, 1080)
+	return Vector2(maxf(num("card_w", 352) - 28.0, 200.0), maxf(vp.y * num("figure_max_h", 0.28), 90.0))
 
 
 static func auto_tabs(opts: Array) -> Array:
@@ -229,6 +257,10 @@ func _ready() -> void:
 	head.add_child(_sub)
 	body_label = _label(15, INK)
 	box.add_child(body_label)
+	_figure_box = CenterContainer.new()
+	_figure_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_figure_box.visible = false
+	box.add_child(_figure_box)
 	_chips = HFlowContainer.new()
 	_chips.add_theme_constant_override("h_separation", 6)
 	box.add_child(_chips)
