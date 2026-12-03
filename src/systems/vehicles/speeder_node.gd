@@ -210,6 +210,9 @@ func mount() -> bool:
 	_player_collision(false)
 	if demo.terrain != null:
 		demo.terrain.follow(null)
+		# The collider stops while you ride; the water world's waves follow you.
+		if demo.terrain.has_method("follow_waves"):
+			demo.terrain.follow_waves(self)
 	chase._primed = false
 	_external = {}
 	if _hud != null:
@@ -255,6 +258,8 @@ func dismount() -> bool:
 		p.controller.velocity = Vector3.ZERO
 		p.controller.body_pos = spot
 	if demo.terrain != null:
+		if demo.terrain.has_method("follow_waves"):
+			demo.terrain.follow_waves(null)
 		demo.terrain.follow(p)
 	if _hud != null:
 		_hud.visible = false
