@@ -62,7 +62,7 @@ var log_events: Array = []            ## every HoverModel event, for traces and 
 
 var _external: Dictionary = {}        ## a bot's command; empty = read the keys
 var _hud: CanvasLayer
-var _readout: Label
+var _readout: SpeederHud              ## the read-out, gear dots and controls (drawn like the ship HUD)
 var _prompt: Label
 var _fan: Node3D
 var _glow_mat: StandardMaterial3D
@@ -477,6 +477,7 @@ func _physics_process(dt: float) -> void:
 	model.parked = not riding and not npc_driven()     # at rest it sits on the slope (HoverModel._settle)
 	if riding or npc_driven():
 		_tick_tow(dt)
+		_show_prompt(false)       # "[E] Ride speeder" was up when you climbed on
 	if riding:
 		_ride(dt)
 	elif npc_driven():
@@ -1781,23 +1782,10 @@ func _build_hud() -> void:
 	_hud.layer = 5
 	_hud.visible = false
 	add_child(_hud)
-	_readout = Label.new()
-	_readout.position = Vector2(18, 54)
-	_readout.add_theme_font_size_override("font_size", RetroUI.size("speeder_readout", 24))   # issue #71
-	_readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	_readout.add_theme_constant_override("outline_size", 4)
+	# Drawn like the ship's HUD: the read-out top left, the race gear's dots bottom
+	# right, the controls along the bottom fitted to the window (SpeederHud).
+	_readout = SpeederHud.new()
 	_hud.add_child(_readout)
-	var help := Label.new()
-	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	help.position = Vector2(-420, -100)
-	help.size = Vector2(840, 28)
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var shift := "Drift" if model.ability() == "drift" else "Boost"     # issue #627: the box truck drifts
-	help.text = ("[W]/[S] Throttle   [A]/[D] Steer   [Shift] %s   [LMB] Lasers   [Space] Grav Lifter on/off ([W]/[S] tilt in the air)   [J] Radio   [E] Get off" \
-		if model.has_lifter() else "[W]/[S] Throttle   [A]/[D] Steer   [Shift] %s   [Space]/[LMB] Lasers   [J] Radio   [E] Get off") % shift
-	help.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	help.add_theme_constant_override("outline_size", 4)
-	_hud.add_child(help)
 	feedback = HitFeedback.new()
 	add_child(feedback)
 	feedback.setup(_hud)
@@ -1825,23 +1813,48 @@ func _show_prompt(on: bool) -> void:
 func _update_hud() -> void:
 	if _readout == null:
 		return
-	_readout.text = "SPEEDER\nSPEED  %3d m/s   %3d km/h\nHULL   %3d / %d\n%s  %3d%%%s" % [
-		int(absf(model.speed)), int(absf(model.speed) * 3.6), model.hp, model.max_hp,
-		"DRIFT" if model.ability() == "drift" else "BOOST",
-		int(model.boost_left / maxf(model.p("boost_time", 3.5), 0.001) * 100.0),
-		"\nAIRBORNE" if model.airborne else ""]
+	var drift := model.ability() == "drift"
+	var v := {
+		"name": str(cfg.get("label", "speeder")),
+		"kmh": absf(model.speed) * 3.6,
+		"hull": model.hp, "hull_max": model.max_hp,
+		"ability": "DRIFT" if drift else "BOOST",
+		"boost": clampf(model.boost_left / maxf(model.p("boost_time", 3.5), 0.001), 0.0, 1.0),
+		"ability_on": model.boosting(),
+		"hints": hints(),
+	}
+	var state := "AIRBORNE" if model.airborne else ""
 	if repair_left > 0.0:
-		_readout.text += "\nCRASHED  REPAIRING %.1fs" % repair_left
+		state = "CRASHED  REPAIRING %.1fs" % repair_left
 		if weld_t > 0.0:
-			_readout.text += "  WELDING %d%%" % int(100.0 * weld_t / maxf(Welder.weld_s(), 0.01))
+			state += "  WELDING %d%%" % int(100.0 * weld_t / maxf(Welder.weld_s(), 0.01))
 		elif Welder.owned():
-			_readout.text += "  [HOLD E] WELD"
+			state += "  [HOLD E] WELD"
+		v.warn = true
 	if model.has_lifter():
-		var lifter_text := "%.1fs" % model.lift_cooldown
+		var h := model.lifter()
+		var lift := { "frac": 1.0, "text": "READY [SPACE]" }
 		if model.lifting():
-			lifter_text = "ON %.1fs [SPACE] drop" % model.float_left
-		elif model.lift_ready():
-			lifter_text = "READY [SPACE]"
-		_readout.text += "\nLIFTER %s" % lifter_text
+			lift = { "frac": model.float_left / maxf(float(h.get("float_s", 4.0)), 0.01), "text": "ON %.1fs" % model.float_left, "on": true }
+			if repair_left <= 0.0:
+				state = "LIFTER ON  [SPACE] DROP"
+		elif not model.lift_ready():
+			lift = { "frac": 1.0 - model.lift_cooldown / maxf(float(h.get("recharge_s", 4.0)), 0.01), "text": "%.1fs" % model.lift_cooldown }
+		v.lifter = lift
+	v.state = state
 	if gear != null and gear.has_any():
-		_readout.text += gear.hud_text()
+		v.gear = gear.hud_rows()
+		var dfl := gear.deflect_state()
+		if not dfl.is_empty():
+			v.deflect = dfl
+	_readout.show_values(v)
+
+
+## The controls line's hints, one "[key] what" each (SpeederHud wraps them
+## between hints to fit the window). The gear's keys are on its own rows.
+func hints() -> Array:
+	var shift := "Drift" if model.ability() == "drift" else "Boost"     # issue #627: the box truck drifts
+	if model.has_lifter():
+		return ["[W]/[S] Throttle", "[A]/[D] Steer", "[Shift] " + shift, "[LMB] Lasers",
+			"[Space] Grav Lifter on/off", "[W]/[S] Tilt in the air", "[J] Radio", "[E] Get off"]
+	return ["[W]/[S] Throttle", "[A]/[D] Steer", "[Shift] " + shift, "[Space]/[LMB] Lasers", "[J] Radio", "[E] Get off"]

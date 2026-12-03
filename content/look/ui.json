@@ -23,6 +23,15 @@
     "race_big": 84,
     "race_hint": 30
   },
+  "speeder_hud": {
+    "note": "The speeder's HUD (SpeederHud), drawn like the ship's: top left the name, state, speed and ticked bars (hull, boost, lifter, deflector) bar_w px long; bottom right a row of dots for each piece of race gear fitted (none fitted: no row), pip_r px in radius, pip_gap px apart, in its colour (seekers blue, mines red), a used one at `spent` of its colour; the controls along the bottom at hint_size, wrapped between the minimap and the gear.",
+    "bar_w": 200,
+    "pip_r": 6,
+    "pip_gap": 6,
+    "spent": 0.22,
+    "hint_size": 15,
+    "colors": { "seekers": "#3fa9ff", "mines": "#ff3b30" }
+  },
   "credit_toast": {
     "note": "The credit toast (CreditToast): '+120 credits' / '-40 credits' under the banner's credits, top right, newest on top. Seconds to come up, hold and fade; how many lines at most; the base font size (text_scale sizes it); fight_gap: px between a space fight's read-out (top right) and the first line, which move under it during a fight.",
     "in": 0.15,

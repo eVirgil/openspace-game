@@ -90,6 +90,12 @@ static func top_px() -> float:
 	return FOOTER + n("margin", 14.0) * 2.0 + n("radius_fast", 78.0) * 2.0
 
 
+## How far in from the screen's left edge the map reaches at its biggest (a
+## speeder's), so a line along the bottom can keep clear of it.
+static func width_reserved() -> float:
+	return n("margin", 14.0) * 2.0 + n("radius_fast", 78.0) * 2.0
+
+
 func _init() -> void:
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

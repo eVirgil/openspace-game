@@ -179,16 +179,26 @@ func drop_mine(from: SpeederNode) -> bool:
 	return true
 
 
-## The speeder HUD's lines for what is fitted.
-func hud_text() -> String:
-	var out := ""
+## The speeder HUD's gear rows (SpeederHud): one per rack fitted, seekers then
+## mines, each { kind, label, key, have, max }. No rack: no row.
+func hud_rows() -> Array:
+	var out: Array = []
 	if seekers_max > 0:
-		out += "\nSEEKERS %d/%d [RMB]" % [seekers, seekers_max]
+		out.append({ "kind": "seekers", "label": "SEEKERS", "key": "RMB", "have": seekers, "max": seekers_max })
 	if mines_max > 0:
-		out += "\nMINES   %d/%d [%s]" % [mines, mines_max, key_of("throw", "F")]
-	if deflector:
-		out += "\nDEFLECT %s" % ("UP" if deflector_up else "%.0fs" % maxf(_deflect_left, 0.0))
+		out.append({ "kind": "mines", "label": "MINES", "key": key_of("throw", "F"), "have": mines, "max": mines_max })
 	return out
+
+
+## The deflector for the HUD's bar: { frac (1 up, else how far recharged), text },
+## or {} when none is fitted.
+func deflect_state() -> Dictionary:
+	if not deflector:
+		return {}
+	if deflector_up:
+		return { "frac": 1.0, "text": "UP" }
+	var full := maxf(float(deflector_cfg.get("recharge_s", 12.0)), 0.01)
+	return { "frac": clampf(1.0 - _deflect_left / full, 0.0, 1.0), "text": "%.0fs" % maxf(_deflect_left, 0.0) }
 
 
 ## The key bound to `action` in the input map (project.godot), so the HUD can not
