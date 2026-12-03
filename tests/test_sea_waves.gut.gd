@@ -145,3 +145,28 @@ func test_by_the_port_and_the_pads_the_sea_is_calm() -> void:
 		for i in 20:
 			sp.swell_t = i * 0.3
 			assert_eq(sp.waves((f - sp.center).normalized()), 0.0)
+
+
+func test_no_crest_comes_up_through_the_town_deck() -> void:
+	# Flying or riding over the town, the waves follow you; the deck sits only
+	# `depth` over the still sea and the crests rise past that, so they must be
+	# stilled under every part of it (they came up through the floor).
+	var deck := sp.site_rect
+	assert_true(deck.has_area(), "the town's deck is seated on the sea")
+	for fx in [0.1, 0.5, 0.9]:
+		for fz in [0.1, 0.5, 0.9]:
+			var fm := deck.position + deck.size * Vector2(fx, fz)
+			sp.set_wave_focus(sp.surface_at(fm.x, fm.y) + sp.up_at(sp.surface_at(fm.x, fm.y)) * 30.0)
+			for px in 9:
+				for pz in 9:
+					var m := deck.position + deck.size * Vector2(px / 8.0, pz / 8.0)
+					var dir := sp.map_dir(m.x, m.y)
+					for i in 6:
+						sp.swell_t = i * 1.3
+						assert_eq(sp.waves(dir), 0.0, "no wave under the deck at %s" % str(m))
+	# And just off its edge, where the deck's side shows over the water.
+	var off := Vector2(deck.end.x + 5.0, deck.get_center().y)
+	sp.set_wave_focus(sp.surface_at(off.x, off.y))
+	for i in 10:
+		sp.swell_t = i * 0.8
+		assert_lt(sp.waves(sp.map_dir(off.x, off.y)), sp.depth, "a crest by the deck stays under its floor")
