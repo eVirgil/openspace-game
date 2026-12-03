@@ -232,23 +232,30 @@ func zoom_in(at: Vector2, step := ZOOM_STEP) -> void:
 		zoomed_in.emit(str(b.id))
 		return
 	var need := enter_px() / maxf(tp, 0.001)          # how much more zoom it takes
-	var steps := maxf(ceilf(log(need) / log(step) - 0.001), 1.0)
-	var about := body_px(b)
-	set_zoom(minf(zoom * step, zoom * need), about)
-	var c := body_px(b)                               # where it is now: slide 1/steps of the way in
-	pan += (c - size * 0.5) / steps / scale_px()
-	queue_redraw()
+	_zoom_towards(minf(zoom * step, zoom * need), zoom * need, unproject(body_px(b)))
 
 
 ## Zoom out a step (sliding back toward the whole system, so it is centred just
 ## as it all shows), or, with the whole system already shown, up to the galaxy.
-func zoom_out(step := BUTTON_STEP, about := Vector2.INF) -> void:
+func zoom_out(step := BUTTON_STEP, _about := Vector2.INF) -> void:
 	if zoom <= ZOOM_MIN + 0.001:
 		zoomed_out.emit()
 		return
-	var steps := maxf(ceilf(log(zoom / ZOOM_MIN) / log(step) - 0.001), 1.0)
-	set_zoom(zoom / step, about)
-	pan = pan.lerp(home_pan(), 1.0 / steps)
+	_zoom_towards(maxf(zoom / step, ZOOM_MIN), ZOOM_MIN, home_pan())
+
+
+## Zoom to `z` on the way to the framing (zoom `end_z`, pan `end_pan`), about the
+## one screen point that stays put the whole way there: each notch a plain zoom,
+## nothing sliding sideways, and the last one lands exactly on that framing.
+func _zoom_towards(z: float, end_z: float, end_pan: Vector2) -> void:
+	var base := scale_px() / zoom
+	var k := 1.0 / (base * end_z) - 1.0 / (base * zoom)
+	if absf(k) < 1e-9:
+		set_zoom(z)
+	else:
+		set_zoom(z, size * 0.5 + (pan - end_pan) / k)
+	if is_equal_approx(z, end_z):
+		pan = end_pan
 	queue_redraw()
 
 

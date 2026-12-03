@@ -207,3 +207,37 @@ func test_the_wheel_in_on_the_galaxy_always_opens_a_chart() -> void:
 	assert_signal_emitted(g, "zoomed_in", "no dead end: the wheel in opens a system's chart")
 	var sys: String = get_signal_parameters(g, "zoomed_in")[0]
 	assert_almost_eq(g.project(GalaxyView.spot(sys)).distance_to(g.size * 0.5), 0.0, 2.0, "centred on it first")
+
+
+func test_out_of_a_chart_the_star_stands_alone_and_zooming_out_finds_the_next() -> void:
+	var g := GalaxyView.new()
+	g.size = Vector2(800, 600)
+	add_child_autofree(g)
+	g.focus("home", g.enter_zoom("home"))
+	var view := Rect2(Vector2.ZERO, g.size)
+	assert_true(view.has_point(g.project(GalaxyView.spot("home"))), "your star in the middle")
+	assert_false(view.has_point(g.project(GalaxyView.spot("red_reach"))), "the next star is off screen")
+	var outs := 0
+	while not view.has_point(g.project(GalaxyView.spot("red_reach"))) and outs < 40:
+		g.zoom_out(Vector2(400, 300))
+		outs += 1
+	assert_between(outs, 2, 20, "a few wheels out and the red star comes into view")
+	while g.zoom > GalaxyView.ZOOM_MIN + 0.001 and outs < 60:
+		g.zoom_out(Vector2(400, 300))
+		outs += 1
+	assert_almost_eq(g.pan.length(), 0.0, 0.001, "all the way out: the whole galaxy, centred")
+
+
+func test_the_galaxy_has_zoom_buttons() -> void:
+	var g := GalaxyView.new()
+	g.size = Vector2(800, 600)
+	add_child_autofree(g)
+	var plus := g.find_child("ZoomIn", true, false) as Button
+	var minus := g.find_child("ZoomOut", true, false) as Button
+	assert_not_null(plus)
+	assert_not_null(minus)
+	plus.pressed.emit()
+	assert_gt(g.zoom, 1.0, "+ zooms in")
+	var z := g.zoom
+	minus.pressed.emit()
+	assert_lt(g.zoom, z, "- zooms out")

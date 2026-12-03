@@ -1021,7 +1021,7 @@ func open_map(view: String) -> void:
 ## so the next wheel the same way carries on and the other way goes straight
 ## back: a planet's whole ball out to its star system's chart, centred on it as
 ## big as the wheel in needs; the whole chart out to the galaxy, zoomed in on its
-## star as far as the wheel in needs (GalaxyView.ENTER_ZOOM); a star in to its
+## star alone (GalaxyView.enter_zoom), the next star found by zooming out; a star in to its
 ## whole chart; a planet in to its whole ball.
 const LEVEL_HOLD_MS := 300               ## the wheel rests this long on a new level (a flick stops there)
 const LEVEL_FADE_S := 0.18               ## the new level fades in over this
@@ -1042,7 +1042,7 @@ func _zoom_into_planet(id: String) -> void:
 func _zoom_out_of_chart() -> void:
 	var sys := _chart_system(_map_view)
 	open_map("galaxy")
-	galaxy_view.focus(sys, GalaxyView.ENTER_ZOOM)
+	galaxy_view.focus(sys, galaxy_view.enter_zoom(sys))      # its star alone: zoom out to find the next one
 	_level_arrived(galaxy_view)
 
 
