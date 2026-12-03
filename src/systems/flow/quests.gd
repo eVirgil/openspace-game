@@ -100,9 +100,14 @@ static func toggle_waypoint(id: String) -> bool:
 
 
 ## { text, target, key } for the pointer while a quest's waypoint is on, else {}.
+## A quest on another planet (an outpost on the moon, a crew on the red port) leads
+## to that planet first (Objective.away).
 static func waypoint() -> Dictionary:
 	for id in WorldState.quests:
 		if bool(WorldState.quests[id].get("waypoint", false)) and can_point(str(id)):
+			var far := Objective.away("quest:" + str(id))
+			if not far.is_empty():
+				return far
 			var q := cfg(str(id))
 			return { "text": DarkPact.fill(str(q.get("text", ""))), "target": str(q.target), "key": "quest:" + str(id) }
 	return {}

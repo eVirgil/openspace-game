@@ -552,6 +552,7 @@ func _inventory_tab() -> Control:
 	var gear = demo.get("gear") if demo != null else null
 	inventory = gear.inventory_page() if gear != null else InventoryPanel.new()
 	inventory.on_waypoint = _hud_refresh
+	inventory.show_on_map = show_on_map      # a card's Map button: this page's Map, turned to it
 	var pilot = demo.get("pilot") if demo != null else null
 	if pilot != null:
 		# Issue #368: your ships: pick the primary, call her (the panel closes to watch).
@@ -902,6 +903,84 @@ func _globe_show(pin: Dictionary) -> void:
 		else:
 			globe.set_zoom(1.0)
 	globe.focus(pin.map)
+
+
+## The Ledger's Map button: the Map page, turned to where job `key` is (a job log
+## key, "quest:<id>" or "map": Objective.site). Here: its place on this planet's
+## globe, zoomed in on the town when it is in it. Another planet of this system:
+## that planet's globe, its place ringed. Another system: that system's whole
+## chart, the planet ringed (the pointer leads there). The card's button has
+## already made it the waypoint.
+func show_on_map(key: String) -> void:
+	open_tab("Map")
+	_hud_refresh()
+	var here := GameFlow.current_planet_id()
+	var s := Objective.site(key)
+	if s.is_empty():
+		_centre_on_waypoint()
+		return
+	var p := str(s.planet)
+	var sys := PlanetGen.system_of(p)
+	if sys != PlanetGen.current_system():
+		_show_on_chart(sys, p)
+		return
+	if key == "map":
+		_centre_on_waypoint()
+		return
+	open_map("" if p == here else p)
+	if not globe.visible:
+		_show_on_chart(sys, p)             # no ball to show (open space, the field): where it hangs
+		return
+	if p == here and globe.goal != Vector2.INF:
+		_fit_on(globe.goal)
+		return
+	var pin := _pin_for(str(s.place))
+	if not pin.is_empty():
+		_globe_show(pin)
+
+
+## A system's chart (this one's or another's), the whole of it, so it reads as
+## that system with planet `p` in it: `p` is ringed (the pointer leads there).
+func _show_on_chart(sys: String, p: String) -> void:
+	open_system_chart(sys)
+	if system_view.body(p).is_empty():
+		return
+	_level_arrived(system_view)
+
+
+## The pin on the globe shown that a target word's place is: an outpost's own, a
+## town stop's ("town_<marker>"), a race crew's; the port for anything else in the
+## town whose stop is not on the map. {} for none.
+func _pin_for(place: String) -> Dictionary:
+	if place == "":
+		return {}
+	var kind := place.get_slice(":", 0)
+	var id := place.get_slice(":", 1)
+	var want := ""
+	match kind:
+		"outpost":
+			want = id
+		"marker", "npc", "drop":
+			want = "town_" + id
+		"crew":
+			want = "race_" + id
+	var port := {}
+	for pin in globe.pins:
+		if str(pin.id) == want:
+			return pin
+		if str(pin.id) == "port":
+			port = pin
+	return port if kind in ["marker", "npc", "drop"] else {}
+
+
+## Turn the globe to `at`, zoomed in on the town or place it is in so its stops show.
+func _fit_on(at: Vector2) -> void:
+	for place in globe.details:
+		var ext := float(place.extent)
+		if ext >= 25.0 and at.distance_to(place.center) <= ext * 1.05:
+			globe.fit(place.center, ext, 0.8, float(GlobeMap.look().get("details", {}).get("stops_px", 230.0)) + 8.0)
+			break
+	globe.focus(at)
 
 
 ## Turn the Map page to wherever the waypoint (or the objective's pointer) is: its
@@ -1272,9 +1351,21 @@ func _refresh_galaxy() -> void:
 	galaxy_view.systems = GalaxyView.entries()
 	galaxy_view.here = PlanetGen.current_system()
 	galaxy_view.pickable = []
-	galaxy_view.route = false
 	galaxy_view.others = NetSession.systems_of_others()
+	# A job in another system (Objective.away): its system ringed, a dashed line to it.
+	var far := _far_planet()
+	var far_sys := PlanetGen.system_of(far) if far != "" else ""
+	galaxy_view.selected = far_sys if far_sys != galaxy_view.here else ""
+	galaxy_view.route = galaxy_view.selected != ""
 	galaxy_view.queue_redraw()
+
+
+## The planet the pointer leads to when it is not this one ("" otherwise): a job's
+## on another planet (Objective.away), or the F11 map's waypoint's.
+func _far_planet() -> String:
+	var now := Objective.current()
+	var p := str(Objective.site("map").get("planet", "")) if str(now.get("key", "")) == "map" else str(now.get("planet", ""))
+	return p if p != GameFlow.current_planet_id() else ""
 
 
 ## The star system's chart: its planets, every cruiser, you and the other LAN
@@ -1298,7 +1389,8 @@ func _refresh_system(centre: bool, sys := "") -> void:
 		system_view.player = Vector3.INF
 		system_view.heading = Vector2.ZERO
 		system_view.others = []
-		system_view.goal = ""
+		var far := _far_planet()
+		system_view.goal = far if far != "" and PlanetGen.system_of(far) == sys else ""
 		if fresh:
 			system_view.reset()
 		system_view.queue_redraw()
@@ -1361,6 +1453,12 @@ func _map_marks(sphere: PlanetSphere) -> void:
 	globe.others = []
 	globe.goal_pin = ""
 	globe.goal = Vector2.INF
+	var far := Objective.current()
+	if sphere == null and globe.visible and str(far.get("planet", "")) != "" and str(far.planet) == _map_planet():
+		# A job on the planet shown (not this one: Objective.away): ring its place,
+		# else its town's port.
+		var pin := _pin_for(str(far.get("place", "")))
+		globe.goal_pin = str(pin.get("id", "port")) if not pin.is_empty() else "port"
 	if sphere == null or demo == null:
 		return
 	var p = demo.get("_player")

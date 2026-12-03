@@ -71,6 +71,10 @@ static func current() -> Dictionary:
 		return quest
 	if WorldState.objective_pin != "":
 		var mine := of(WorldState.objective_pin)
+		if str(mine.get("target", "")) == "":
+			var far := away(WorldState.objective_pin)     # on another planet: lead there first
+			if not far.is_empty():
+				return far
 		if not mine.is_empty():
 			return mine
 		WorldState.objective_pin = ""     # done or gone: back to the most urgent
@@ -113,9 +117,10 @@ static func of(key: String) -> Dictionary:
 	return o
 
 
-## Whether the Ledger can make `key` the waypoint: it is on, and somewhere here.
+## Whether the Ledger can make `key` the waypoint: it is on, and somewhere here,
+## or on another planet (the pointer leads to that planet first: away()).
 static func can_pin(key: String) -> bool:
-	return str(of(key).get("target", "")) != ""
+	return str(of(key).get("target", "")) != "" or not away(key).is_empty()
 
 
 ## Make job `key` the waypoint (the F11 map's and any quest's go: one pointer at a
@@ -256,10 +261,10 @@ static func away_line(key: String) -> String:
 	return line("away_" + key) if str(WorldState.smuggle.get("location", "port_town")) != "port_town" and cfg().has("away_" + key) else line(key)
 
 
-## The marker of the stall that buys contraband in this town (or, with
+## The marker of the stall that buys contraband in this town (or `town`; with
 ## `bounties`, the one that pays bounties), or "".
-static func fence_marker(bounties: bool = false) -> String:
-	var here := WorldState.current_town_id()
+static func fence_marker(bounties: bool = false, town: String = "") -> String:
+	var here := town if town != "" else WorldState.current_town_id()
 	for v in vendors():
 		if str(v.get("location", "")) != here or not "contraband" in v.get("buys", []):
 			continue
@@ -341,3 +346,184 @@ static func step_list(c: Dictionary) -> String:
 ## "Runs sold: 3    Bounties paid: 1"
 static func tally() -> String:
 	return line("log_tally") % [WorldState.count("smuggle_sold"), WorldState.count("bounties_paid")]
+
+
+# ------------------------------------------------------------------ elsewhere
+
+static var _town_planets: Dictionary = {}    ## town id -> its planet id ("" = none)
+static var _crew_planets: Dictionary = {}    ## race crew id -> the planet it races on
+
+
+## Where job `key` is (a job log key, "quest:<id>", or "map": the F11 map's
+## waypoint): { planet, place }, the planet it is on and the target word for the
+## place there ("" = that planet's port). {} when it is not on, or nowhere known.
+## Pure, like the rest: the Ledger's "Show on map" and the pointer to another
+## planet (away()) read it.
+static func site(key: String) -> Dictionary:
+	var here := GameFlow.current_planet_id()
+	var planet := ""
+	var place := ""
+	match key:
+		"map":
+			var w := WorldState.map_waypoint
+			if w.is_empty():
+				return {}
+			planet = str(w.get("planet", here))
+			place = str(w.get("target", ""))
+			if place.begins_with("planet:"):
+				planet = place.get_slice(":", 1)
+				place = ""
+		"bounty":
+			var b := WorldState.bounty
+			if WorldState.bounty_collectable():
+				var town := WorldState.bounty_town()
+				planet = planet_of_town(town)
+				var fence := fence_marker(true, town)
+				place = "marker:" + fence if fence != "" else ""
+			elif not WorldState.bounty_target().is_empty():
+				planet = planet_of_outpost(str(b.outpost))
+				place = "outpost:" + str(b.outpost)
+		"smuggle":
+			if WorldState.carrying_contraband() and not Heist.holding():
+				if WorldState.smuggle_to() == "general":
+					planet = PlanetGen.home_id()
+					place = "npc:general"
+				else:
+					var town := WorldState.sold_at(WorldState.smuggle)
+					planet = planet_of_town(town)
+					var fence := fence_marker(false, town)
+					place = "marker:" + fence if fence != "" else ""
+			else:
+				var drop := WorldState.smuggle_drop()
+				if not drop.is_empty():
+					planet = planet_of_town(str(drop.location))
+					place = "drop:" + str(drop.marker)
+		"heist":
+			if Heist.on():
+				if Heist.holding():
+					var town := Heist.fence_town()
+					planet = planet_of_town(town)
+					if not WorldState.heist.has("fence") and Heist.pays_to() == "general":
+						place = "npc:general"
+					else:
+						var fence := fence_marker(true, town)
+						place = "marker:" + fence if fence != "" else ""
+				else:
+					planet = planet_of_outpost(Heist.target())
+					place = "outpost:" + Heist.target()
+		"supply":
+			var to := Territory.supply_out()
+			if to != "":
+				planet = planet_of_outpost(to)
+				place = "outpost:" + to
+		"story":
+			planet = PlanetGen.home_id()
+			place = str(chapter_objective().get("target", ""))
+		"cruiser", "field":
+			if not of(key).is_empty():
+				planet = here
+				place = str(of(key).get("target", ""))
+		_:
+			if key.begins_with("job:"):
+				var id := key.substr(4)
+				if str(WorldState.jobs_taken.get(id, "")) == "active":
+					planet = PlanetGen.home_id()
+					place = str(WorldState.job(id).get("target", ""))
+			elif key.begins_with("quest:"):
+				var id := key.substr(6)
+				if Quests.state(id) != "open":
+					return {}
+				var q := Quests.cfg(id)
+				place = str(q.get("target", ""))
+				planet = str(q.get("planet", "")) if str(q.get("planet", "")) != "" else planet_of_target(place)
+	if planet == "":
+		return {}
+	return { "planet": planet, "place": place }
+
+
+## The pointer for job `key` while it is on another planet than this one:
+## { text, target: "planet:<id>", key, planet, place } ("Contract, on Red Port";
+## the planet's system too when it is another's). {} when it is here, not on, or
+## nowhere known.
+static func away(key: String) -> Dictionary:
+	var s := site(key)
+	if s.is_empty() or str(s.planet) == GameFlow.current_planet_id():
+		return {}
+	var p := str(s.planet)
+	var name := GlobeMap.planet_name(p)
+	var sys := PlanetGen.system_of(p)
+	var text := line("pin_away") % [label_of(key), name]
+	if sys != PlanetGen.current_system():
+		text = line("pin_away_system") % [label_of(key), name, PlanetGen.system_label(sys)]
+	return { "text": text, "target": "planet:" + p, "key": key, "planet": p, "place": str(s.place) }
+
+
+## What job `key` is called on the pointer: its job log title (a quest's title),
+## in ordinary case ("Contract", "Story: The Fence").
+static func label_of(key: String) -> String:
+	var t := ""
+	if key.begins_with("quest:"):
+		t = str(Quests.cfg(key.substr(6)).get("title", ""))
+	else:
+		for e in log_entries():
+			if str(e.get("key", "")) == key:
+				t = str(e.get("title", ""))
+				break
+	if t == "":
+		return key.capitalize()
+	return t.capitalize() if t == t.to_upper() else t
+
+
+## The planet town `town` is on (a planet's "town", else "<planet>_town"), or "".
+static func planet_of_town(town: String) -> String:
+	if town == "":
+		return ""
+	if not _town_planets.has(town):
+		var found := ""
+		var cc = PlanetGen._content()
+		for id in cc.planets:
+			if town_of_planet(str(id), cc) == town:
+				found = str(id)
+				break
+		_town_planets[town] = found
+	return _town_planets[town]
+
+
+## Planet `id`'s town id (as PlanetGen.build names it).
+static func town_of_planet(id: String, cc = null) -> String:
+	if cc == null:
+		cc = PlanetGen._content()
+	var cfg: Dictionary = cc.planets.get(id, {})
+	var t := str(cfg.get("town", ""))
+	return t if t != "" else id + "_town"
+
+
+## The planet outpost `id` (or a station deck, or a barracks) is on: its front's
+## planet, the home planet for the port's.
+static func planet_of_outpost(id: String) -> String:
+	if id == "":
+		return ""
+	var p := str(Territory.front(Territory.front_of(id)).get("planet", ""))
+	return p if p != "" else PlanetGen.home_id()
+
+
+## The planet a quest's target word points into: an outpost's, a race crew's (its
+## course's world), else the home planet (the story's quests are all its town's).
+static func planet_of_target(target: String) -> String:
+	if target == "":
+		return ""
+	var kind := target.get_slice(":", 0)
+	var id := target.get_slice(":", 1)
+	if kind == "outpost":
+		return planet_of_outpost(id)
+	if kind == "crew":
+		if not _crew_planets.has(id):     # the crew and course files: read once
+			var w := str(RaceCourse.load_course(str(RaceCrew.load_crew(id).get("course", ""))).get("world", ""))
+			var cc = PlanetGen._content()
+			var found := w if cc.planets.has(w) else ""
+			for pid in cc.planets:
+				if found == "" and str(cc.planets[pid].get("world", "")) == w:
+					found = str(pid)
+			_crew_planets[id] = found if found != "" else PlanetGen.home_id()
+		return _crew_planets[id]
+	return PlanetGen.home_id()
