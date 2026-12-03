@@ -27,6 +27,25 @@ Plain English, newest on top. One entry per milestone.
 - **World:** big rolling waves on the tide world; a sandstorm hides the ringed
   giant; patterned wares on every market stall; T-89 saves the game as soon
   as you buy a ship upgrade.
+- Rebuilt again on Dec 3 with:
+- **Tide world:** the far outpost stands on a volcanic island (a beach, a
+  walkable green cone, a big lava pit on top, palms, and a sealed Remnant
+  barracks with eight troopers; all of it goes to the locals when it falls);
+  waves no longer come up through the town deck; waves now follow the speeder
+  you ride.
+- **Speeders:** riding into town costs no standing, but shooting from one
+  counts like a blaster and hitting a local is an attack; a new HUD drawn like
+  the ship's (bars top left, blue seeker and red mine dots bottom right,
+  controls that fit); race stats clear when the race ends; getting on scoped
+  in no longer leaves the scope on screen.
+- **Racing:** the rival's card shows a map of the course with a suggested
+  line; in a race the minimap draws it in yellow and the other racers as
+  coloured dots.
+- **Map:** the asteroid field is drawn as a spiral beside the red planet, not
+  on top of it; zoom steps one layer at a time, galaxy to system to planet to
+  town.
+- **Red world:** the mountain-town lifts run while you are near; the towns are
+  dressed stone; no NPC wears more than one of the player's pieces.
 
 ## The moon raves: a curved bar at the back and light pillars (2026-12-02)
 
