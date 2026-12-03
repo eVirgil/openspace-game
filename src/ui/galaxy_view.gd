@@ -6,7 +6,7 @@ extends Control
 ##
 ##   the Map page's level above a system's chart (DevSettingsPanel): wheel out on
 ##       the chart to come here, click a system or wheel in on it to open its chart
-##       (the wheel zooms in on it first, till ENTER_ZOOM: one continuous map)
+##       (the wheel zooms in on it first, till it stands alone: enter_zoom; one continuous map)
 ##   the warp drive's picker (WarpDrive.open_picker): click a system to jump there,
 ##       or step through them with the arrow keys and Enter (the drive's keys)
 ##
@@ -15,17 +15,18 @@ extends Control
 ## runs from your system to the one picked (`selected`), and only the systems you
 ## can warp to (`pickable`) answer a click.
 ##
+## The + / - buttons in the top left zoom a notch further than the wheel. Zoomed
+## in close, faint stars fill the space between the systems (space.galaxy "deep").
+##
 ## The spiral is one triangle array (render rules: a draw_colored_polygon per star
 ## would cost far more), built from types.json space.galaxy once. Drag pans, the
 ## wheel zooms.
 
 signal system_clicked(id: String)
-signal zoomed_in(id: String)             ## wheel in over a system zoomed in to ENTER_ZOOM (the Map page opens its chart)
+signal zoomed_in(id: String)             ## the wheel in on a system zoomed in to its enter_zoom (the Map page opens its chart)
 
 const ZOOM_MIN := 1.0
-const ZOOM_MAX := 12.0
-const ZOOM_STEP := 1.25
-const ENTER_ZOOM := 4.0                  ## zoomed in this far, the wheel in on a system opens its chart (and the wheel out of a chart lands here)
+const ENTER_ZOOM := 20.0                 ## the least zoom at which the wheel in on a system opens its chart (enter_zoom: more where its neighbour is near)
 const MARGIN := 24.0
 const HIT := 14.0                        ## px round a system's dot a click still counts
 const DRAG := 4.0
@@ -44,6 +45,8 @@ var hold_until := 0                      ## msec: the wheel does nothing till th
 var _press := Vector2.INF
 var _dragged := false
 var _planets: Dictionary = {}            ## system id -> its planets' names (the hover line), filled on first hover
+var _stars_key: Array = []               ## the view the star array was built for: [pan, zoom, size]
+var _stars_built: Array = [PackedVector2Array(), PackedColorArray()]
 
 static var _field: Dictionary = {}       ## the spiral's stars, built once: { pts, cols, size }
 
@@ -54,6 +57,18 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 	custom_minimum_size = Vector2(220, 220)
 	systems = entries()
+	var zb := VBoxContainer.new()
+	zb.position = Vector2(8, 8)
+	zb.add_theme_constant_override("separation", 4)
+	add_child(zb)
+	for z in ["+", "-"]:
+		var b := Button.new()
+		b.name = "ZoomIn" if z == "+" else "ZoomOut"
+		b.text = z
+		b.custom_minimum_size = Vector2(28, 28)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): zoom_in(size * 0.5, 2) if z == "+" else zoom_out(size * 0.5, 2))
+		zb.add_child(b)
 
 
 func _process(_dt: float) -> void:
@@ -63,6 +78,36 @@ func _process(_dt: float) -> void:
 
 static func cfg() -> Dictionary:
 	return PlanetGen.space_cfg().get("galaxy", {})
+
+
+static func zoom_cfg() -> Dictionary:
+	return cfg().get("zoom", {})
+
+
+static func zoom_max() -> float:
+	return float(zoom_cfg().get("zoom_max", 160.0))
+
+
+static func zoom_step() -> float:
+	return float(zoom_cfg().get("zoom_step", 1.4))
+
+
+## The zoom at which system `sys` stands alone in the view (its nearest neighbour
+## enter_clear half-views off): where the wheel out of its chart lands, and how far
+## the wheel in on it goes before opening that chart.
+func enter_zoom(sys: String) -> float:
+	var zc := zoom_cfg()
+	var g := spot(sys)
+	var near := INF
+	for e in systems:
+		if str(e.id) != sys:
+			near = minf(near, Vector2(g.x, g.y * tilt()).distance_to(Vector2(e.at.x, e.at.y * tilt())))
+	var lo := float(zc.get("enter_min", ENTER_ZOOM))
+	if near == INF:
+		return lo
+	var per_zoom := maxf(minf(size.x, size.y) * 0.5 - MARGIN, 10.0)
+	var z := float(zc.get("enter_clear", 1.6)) * maxf(size.x, size.y) * 0.5 / (near * per_zoom)
+	return clampf(maxf(z, lo), ZOOM_MIN, zoom_max())
 
 
 ## A point on spiral arm `arm`, `t` of the way from the core (0) to the rim (1),
@@ -166,7 +211,7 @@ func reset() -> void:
 ## Centre on system `sys` (zoomed in a little, so its neighbours part).
 func focus(sys: String, z := 3.0) -> void:
 	var g := spot(sys)
-	zoom = clampf(z, ZOOM_MIN, ZOOM_MAX)
+	zoom = clampf(z, ZOOM_MIN, zoom_max())
 	pan = Vector2(g.x, g.y * tilt())
 	queue_redraw()
 
@@ -174,7 +219,7 @@ func focus(sys: String, z := 3.0) -> void:
 func set_zoom(z: float, about := Vector2.INF) -> void:
 	var at := about if about != Vector2.INF else size * 0.5
 	var before := pan + (at - size * 0.5) / scale_px()
-	zoom = clampf(z, ZOOM_MIN, ZOOM_MAX)
+	zoom = clampf(z, ZOOM_MIN, zoom_max())
 	pan += before - (pan + (at - size * 0.5) / scale_px())
 	queue_redraw()
 
@@ -220,6 +265,66 @@ func step(dir: int) -> String:
 	return selected
 
 
+## The system the wheel in heads for from screen point `at`: the one under it,
+## else the one centred and zoomed in on as far as enter_zoom (where the wheel
+## out of its chart landed), else the nearest to it.
+func zoom_target(at: Vector2) -> String:
+	var over := system_at(at)
+	if over != "":
+		return over
+	var best := ""
+	var best_d := INF
+	for e in systems:
+		var p := project(e.at)
+		if p.distance_to(size * 0.5) < 2.0 and zoom >= enter_zoom(str(e.id)) - 0.001:
+			return str(e.id)
+		var d := at.distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = str(e.id)
+	return best
+
+
+## The wheel in: on the Map page, one layer down, smoothly. Each step zooms in on
+## a system (zoom_target) and slides it toward the middle, so it is centred and
+## alone just as the zoom reaches its enter_zoom; the step after opens its chart
+## (`zoomed_in`). In the warp picker (nothing listening) it just zooms in about
+## the mouse.
+func zoom_in(at: Vector2, notches := 1) -> void:
+	var step := pow(zoom_step(), notches)
+	var sys := zoom_target(at)
+	if sys == "" or zoomed_in.get_connections().size() == 0:
+		set_zoom(zoom * step, at)
+		return
+	var enter := enter_zoom(sys)
+	if zoom >= enter - 0.001:
+		zoomed_in.emit(sys)
+		return
+	var g := spot(sys)
+	_zoom_towards(minf(zoom * step, enter), enter, Vector2(g.x, g.y * tilt()))
+
+
+## The wheel out: a step out, sliding back toward the whole galaxy so it is
+## centred just as it all shows. The top level: no further.
+func zoom_out(_at: Vector2, notches := 1) -> void:
+	_zoom_towards(maxf(zoom / pow(zoom_step(), notches), ZOOM_MIN), ZOOM_MIN, Vector2.ZERO)
+
+
+## Zoom to `z` on the way to the framing (zoom `end_z`, pan `end_pan`), about the
+## one screen point that stays put the whole way there: each notch a plain zoom,
+## nothing sliding sideways, and the last one lands exactly on that framing.
+func _zoom_towards(z: float, end_z: float, end_pan: Vector2) -> void:
+	var base := scale_px() / zoom
+	var k := 1.0 / (base * end_z) - 1.0 / (base * zoom)
+	if absf(k) < 1e-9:
+		set_zoom(z)
+	else:
+		set_zoom(z, size * 0.5 + (pan - end_pan) / k)
+	if is_equal_approx(z, end_z):
+		pan = end_pan
+	queue_redraw()
+
+
 # ------------------------------------------------------------------ input
 
 func _gui_input(event: InputEvent) -> void:
@@ -227,14 +332,10 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			if Time.get_ticks_msec() >= hold_until:
-				var over := system_at(mb.position)
-				if over != "" and zoom >= ENTER_ZOOM - 0.001 and zoomed_in.get_connections().size() > 0:
-					zoomed_in.emit(over)
-				else:
-					set_zoom(zoom * ZOOM_STEP, mb.position)
+				zoom_in(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			if Time.get_ticks_msec() >= hold_until:
-				set_zoom(zoom / ZOOM_STEP, mb.position)
+				zoom_out(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press = mb.position
@@ -328,14 +429,26 @@ func _draw_field(c: Dictionary) -> void:
 	var cr := float(c.get("core_r", 0.1)) * scale_px()
 	for k in 10:                       # the core's glow, soft edged: many faint discs
 		draw_circle(mid, cr * lerpf(2.8, 0.25, k / 9.0), Color(core, 0.035 + 0.01 * k))
+	var key := [pan, zoom, size]
+	if key != _stars_key:                # the rings pulse every frame: the stars only move when the view does
+		_stars_key = key
+		_stars_built = _build_stars(c)
+	if not (_stars_built[0] as PackedVector2Array).is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), _stars_built[0], _stars_built[1])
+
+
+## The stars on screen (the deep ones, then the spiral's) as one triangle array:
+## [points, colours].
+func _build_stars(c: Dictionary) -> Array:
+	var pts := PackedVector2Array()
+	var out_cols := PackedColorArray()
+	_deep_stars(pts, out_cols)
 	var f := field()
 	var src: PackedVector2Array = f.pts
 	var cols: PackedColorArray = f.cols
 	var sizes: PackedFloat32Array = f.size
-	var px := float(c.get("star_px", 1.6)) * sqrt(zoom)
+	var px := float(c.get("star_px", 1.6)) * clampf(sqrt(zoom), 1.0, 1.8)   # zoomed in close they stay points, not squares
 	var view := Rect2(Vector2.ZERO, size).grow(4.0)
-	var pts := PackedVector2Array()
-	var out_cols := PackedColorArray()
 	for i in src.size():
 		var s := project(src[i])
 		if not view.has_point(s):
@@ -349,8 +462,44 @@ func _draw_field(c: Dictionary) -> void:
 		var col := cols[i]
 		for j in 6:
 			out_cols.append(col)
-	if not pts.is_empty():
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), pts, out_cols)
+	return [pts, out_cols]
+
+
+## The faint stars between the systems, zoomed in (space.galaxy "deep"): per
+## octave, the tiles on screen while they are a readable size, each with a few
+## stars seeded by the tile, so they sit still as you pan and zoom.
+func _deep_stars(pts: PackedVector2Array, cols: PackedColorArray) -> void:
+	var dc: Dictionary = cfg().get("deep", {})
+	if dc.is_empty():
+		return
+	var show: Array = dc.get("show_px", [40.0, 420.0])
+	var fade := float(dc.get("fade_px", 60.0))
+	var col := Color(str(dc.get("color", "#c8d4ff")))
+	var al: Array = dc.get("alpha", [0.15, 0.6])
+	var pxs: Array = dc.get("px", [0.8, 1.8])
+	var per := int(dc.get("per_tile", 5))
+	var tile := float(dc.get("tile", 0.02))
+	var t := tilt()
+	var lo := unproject(Vector2.ZERO)
+	var hi := unproject(size)
+	var rng := RandomNumberGenerator.new()
+	for o in int(dc.get("octaves", 5)):
+		var ts := tile / pow(2.0, o)
+		var tpx := ts * scale_px()
+		var a := smoothstep(float(show[0]), float(show[0]) + fade, tpx) * (1.0 - smoothstep(float(show[1]) - fade, float(show[1]), tpx))
+		if a <= 0.01:
+			continue
+		for ty in range(floori(minf(lo.y, hi.y) / ts), floori(maxf(lo.y, hi.y) / ts) + 1):
+			for tx in range(floori(lo.x / ts), floori(hi.x / ts) + 1):
+				rng.seed = hash(Vector3i(tx, ty, o))
+				for k in per:
+					var g := Vector2((tx + rng.randf()) * ts, (ty + rng.randf()) * ts)
+					var s := project(g)
+					var h := rng.randf_range(float(pxs[0]), float(pxs[1])) * 0.5
+					var c := Color(col, rng.randf_range(float(al[0]), float(al[1])) * a)
+					pts.append_array([s + Vector2(-h, -h), s + Vector2(h, -h), s + Vector2(h, h), s + Vector2(-h, -h), s + Vector2(h, h), s + Vector2(-h, h)])
+					for j in 6:
+						cols.append(c)
 
 
 ## A system's lines beside its dot (to the right, or the left near the right

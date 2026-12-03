@@ -1021,7 +1021,7 @@ func open_map(view: String) -> void:
 ## so the next wheel the same way carries on and the other way goes straight
 ## back: a planet's whole ball out to its star system's chart, centred on it as
 ## big as the wheel in needs; the whole chart out to the galaxy, zoomed in on its
-## star as far as the wheel in needs (GalaxyView.ENTER_ZOOM); a star in to its
+## star alone (GalaxyView.enter_zoom), the next star found by zooming out; a star in to its
 ## whole chart; a planet in to its whole ball.
 const LEVEL_HOLD_MS := 300               ## the wheel rests this long on a new level (a flick stops there)
 const LEVEL_FADE_S := 0.18               ## the new level fades in over this
@@ -1035,13 +1035,14 @@ func _zoom_out_of_planet() -> void:
 
 func _zoom_into_planet(id: String) -> void:
 	open_map("" if id == GameFlow.current_planet_id() else id)
+	globe.focus(Vector2.ZERO)        # the port facing you, as the chart drew it from above (no turn as it opens)
 	_level_arrived(globe if globe.visible else _no_globe)
 
 
 func _zoom_out_of_chart() -> void:
 	var sys := _chart_system(_map_view)
 	open_map("galaxy")
-	galaxy_view.focus(sys, GalaxyView.ENTER_ZOOM)
+	galaxy_view.focus(sys, galaxy_view.enter_zoom(sys))      # its star alone: zoom out to find the next one
 	_level_arrived(galaxy_view)
 
 
@@ -1284,6 +1285,7 @@ func _refresh_galaxy() -> void:
 func _refresh_system(centre: bool, sys := "") -> void:
 	var here := GameFlow.current_planet_id()
 	if sys != "" and sys != PlanetGen.current_system():
+		var fresh: bool = centre or system_view.bodies != GlobeMap.system(sys)   # a refresh keeps your zoom
 		system_view.bodies = GlobeMap.system(sys)
 		system_view.here = ""
 		system_view.cruisers = []
@@ -1297,7 +1299,9 @@ func _refresh_system(centre: bool, sys := "") -> void:
 		system_view.heading = Vector2.ZERO
 		system_view.others = []
 		system_view.goal = ""
-		system_view.reset()
+		if fresh:
+			system_view.reset()
+		system_view.queue_redraw()
 		return
 	system_view.bodies = GlobeMap.system()
 	system_view.here = here

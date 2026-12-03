@@ -44,6 +44,7 @@ const ZOOM_MIN := 1.0
 const ZOOM_MAX := 48.0
 const ZOOM_STEP := 1.25
 const BUTTON_STEP := 2.0                 ## how far one press of the + / - buttons zooms
+const ZOOM_SNAP_PX := 80.0               ## the wheel in this near a place (px) heads into it (zoom_place)
 const HIT := 11.0                        ## px: how near a click has to land on a pin
 const DRAG := 4.0                        ## px: further than this and a press is a drag, not a click
 const PITCH_MAX := 1.45
@@ -129,7 +130,7 @@ func _init() -> void:
 		b.text = z[0]
 		b.custom_minimum_size = Vector2(28, 28)
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): zoom_out() if z[0] == "-" else set_zoom(zoom * z[1]))
+		b.pressed.connect(func(): zoom_out() if z[0] == "-" else zoom_in(size * 0.5, BUTTON_STEP))
 		zb.add_child(b)
 
 
@@ -280,7 +281,7 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			if Time.get_ticks_msec() >= hold_until:
-				set_zoom(zoom * ZOOM_STEP)
+				zoom_in(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			if Time.get_ticks_msec() >= hold_until:
 				zoom_out(ZOOM_STEP)
@@ -306,6 +307,59 @@ func _gui_input(event: InputEvent) -> void:
 			hover = h
 		queue_redraw()
 		accept_event()
+
+
+## The place (a `details` entry: the town, a ranch...) the wheel in at screen
+## point `at` heads for: the nearest facing one within reach of it (zoom_snap_px,
+## or the place's own size on screen), {} = none (off the ball too).
+func zoom_place(at: Vector2) -> Dictionary:
+	if unproject(at) == Vector2.INF:
+		return {}
+	var best := {}
+	var best_d := INF
+	for place in details:
+		var s := project(place.center)
+		if s.z <= 0.0:
+			continue
+		var d := at.distance_to(Vector2(s.x, s.y))
+		if d < maxf(ZOOM_SNAP_PX, float(place.extent) * px_per_m() * 1.2) and d < best_d:
+			best_d = d
+			best = place
+	return best
+
+
+## The zoom at which a place's stops show (place_open), never past zoom_max().
+func open_zoom(place: Dictionary) -> float:
+	var d: Dictionary = GlobeMap.look().get("details", {})
+	var base := maxf(minf(size.x, size.y) * 0.5 - 10.0, 1.0)
+	var z := float(d.get("stops_px", 230.0)) * radius_m / (2.0 * maxf(float(place.extent), 1.0) * base)
+	return clampf(z, ZOOM_MIN, zoom_max())
+
+
+## The wheel in at screen point `at`: down into the town (or whatever place it
+## points at, zoom_place), each step zooming in and turning the ball a share of the
+## way to it, so it is in the middle just as its stops show; past that, or with no
+## place near, zoom in about the mouse (the ground under it stays under it).
+func zoom_in(at: Vector2, step := ZOOM_STEP) -> void:
+	var place := zoom_place(at)
+	if not place.is_empty():
+		var z_open := open_zoom(place)
+		if zoom < z_open * 0.999:
+			var steps := maxf(ceilf(log(z_open / zoom) / log(step) - 0.001), 1.0)
+			var mid_map := unproject(size * 0.5)
+			set_zoom(minf(zoom * step, z_open))
+			if mid_map != Vector2.INF:
+				var d := GlobeMap.dir(mid_map, radius_m).slerp(GlobeMap.dir(place.center, radius_m), 1.0 / steps)
+				focus(GlobeMap.dir_map(d, radius_m))
+			else:
+				focus(place.center)
+			return
+	var z := clampf(zoom * step, ZOOM_MIN, zoom_max())
+	var mid := size * 0.5
+	var to := unproject(mid + (at - mid) * (1.0 - zoom / z))
+	set_zoom(z)
+	if to != Vector2.INF:
+		focus(to)
 
 
 ## Zoom out a step, or, with the whole ball already shown, up to the star system.

@@ -141,3 +141,103 @@ func test_the_map_page_opens_a_chart_from_the_galaxy() -> void:
 	assert_false(ids.has("port_desert"), "not home's")
 	panel.galaxy_view.click("home")
 	assert_eq(panel._map_view, "system", "your own system's chart")
+
+
+func _red_chart() -> SystemView:
+	var v := SystemView.new()
+	v.size = Vector2(800, 600)
+	add_child_autofree(v)
+	v.bodies = GlobeMap.system("red_reach")
+	v.reset()
+	return v
+
+
+func test_the_field_is_drawn_beside_the_red_planet_not_on_it() -> void:
+	var v := _red_chart()
+	var field := v.body("scatter_field")
+	var red := v.body("port_red")
+	assert_false(field.is_empty() or red.is_empty(), "both on the red chart")
+	assert_false((field.field as Dictionary).is_empty(), "the field knows its spiral")
+	assert_eq(str(v.host_of(field).get("id", "")), "port_red", "it hangs straight over the red planet")
+	for z in [1.0, 4.0, 20.0, v.zoom_max()]:
+		v.set_zoom(z)
+		var gap := v.body_px(field).distance_to(v.body_px(red)) - v.disc_px(field) - v.disc_px(red)
+		assert_gt(gap, 0.0, "at zoom %.1f the two discs do not overlap" % z)
+	assert_true(v.host_of(red).is_empty(), "the planet itself stays where it is")
+
+
+func test_the_wheel_in_on_the_chart_always_reaches_a_globe() -> void:
+	var v := _red_chart()
+	watch_signals(v)
+	v.zoomed_in.connect(func(_id): pass)
+	var corner := Vector2(5, 5)             # empty space: it heads for the nearest planet
+	for i in 80:
+		v.zoom_in(corner)
+		if get_signal_emit_count(v, "zoomed_in") > 0:
+			break
+	assert_signal_emitted(v, "zoomed_in", "no dead end: the wheel in gets to a globe")
+	var id: String = get_signal_parameters(v, "zoomed_in")[0]
+	var b := v.body(id)
+	assert_almost_eq(v.body_px(b).distance_to(v.size * 0.5), 0.0, 2.0, "it is centred as its globe opens")
+	assert_almost_eq(v.true_px(b), v.enter_px(), v.enter_px() * 0.02, "the same size as the globe's ball: no jump")
+
+
+func test_the_wheel_out_on_the_chart_slides_back_to_the_whole_system() -> void:
+	var v := _red_chart()
+	v.focus_body("port_red")
+	for i in 80:
+		if v.zoom <= SystemView.ZOOM_MIN + 0.001:
+			break
+		v.zoom_out(SystemView.ZOOM_STEP, Vector2(10, 10))
+	assert_almost_eq(v.zoom, SystemView.ZOOM_MIN, 0.001)
+	assert_almost_eq(v.pan.distance_to(v.home_pan()), 0.0, 1.0, "the whole system, centred")
+
+
+func test_the_wheel_in_on_the_galaxy_always_opens_a_chart() -> void:
+	var g := GalaxyView.new()
+	g.size = Vector2(800, 600)
+	add_child_autofree(g)
+	g.zoomed_in.connect(func(_id): pass)
+	watch_signals(g)
+	g.reset()
+	for i in 40:
+		g.zoom_in(Vector2(5, 5))
+		if get_signal_emit_count(g, "zoomed_in") > 0:
+			break
+	assert_signal_emitted(g, "zoomed_in", "no dead end: the wheel in opens a system's chart")
+	var sys: String = get_signal_parameters(g, "zoomed_in")[0]
+	assert_almost_eq(g.project(GalaxyView.spot(sys)).distance_to(g.size * 0.5), 0.0, 2.0, "centred on it first")
+
+
+func test_out_of_a_chart_the_star_stands_alone_and_zooming_out_finds_the_next() -> void:
+	var g := GalaxyView.new()
+	g.size = Vector2(800, 600)
+	add_child_autofree(g)
+	g.focus("home", g.enter_zoom("home"))
+	var view := Rect2(Vector2.ZERO, g.size)
+	assert_true(view.has_point(g.project(GalaxyView.spot("home"))), "your star in the middle")
+	assert_false(view.has_point(g.project(GalaxyView.spot("red_reach"))), "the next star is off screen")
+	var outs := 0
+	while not view.has_point(g.project(GalaxyView.spot("red_reach"))) and outs < 40:
+		g.zoom_out(Vector2(400, 300))
+		outs += 1
+	assert_between(outs, 2, 20, "a few wheels out and the red star comes into view")
+	while g.zoom > GalaxyView.ZOOM_MIN + 0.001 and outs < 60:
+		g.zoom_out(Vector2(400, 300))
+		outs += 1
+	assert_almost_eq(g.pan.length(), 0.0, 0.001, "all the way out: the whole galaxy, centred")
+
+
+func test_the_galaxy_has_zoom_buttons() -> void:
+	var g := GalaxyView.new()
+	g.size = Vector2(800, 600)
+	add_child_autofree(g)
+	var plus := g.find_child("ZoomIn", true, false) as Button
+	var minus := g.find_child("ZoomOut", true, false) as Button
+	assert_not_null(plus)
+	assert_not_null(minus)
+	plus.pressed.emit()
+	assert_gt(g.zoom, 1.0, "+ zooms in")
+	var z := g.zoom
+	minus.pressed.emit()
+	assert_lt(g.zoom, z, "- zooms out")
