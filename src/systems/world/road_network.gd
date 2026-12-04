@@ -174,8 +174,15 @@ static func _chain(r: Dictionary, ends: Dictionary, tunnels: Dictionary, sphere:
 ## The points a road takes at one of its ends, outward first: the end and its
 ## approach (a place), or the port's middle pushed out past its walls toward
 ## the road's first corner (or, with none, toward the far end's approach).
+## A road whose own corner is already inside a place's approach runs straight
+## in from that corner: out to the approach and back would be a hairpin no
+## speeder can take.
 static func _end_pts(e: Dictionary, mids: Array, first: bool, sphere: PlanetSphere, far: Vector2) -> Array:
 	if e.has("approach"):
+		if not mids.is_empty():
+			var next: Vector2 = mids[0].pts[0] if first else mids[-1].pts[-1]
+			if sphere.ground_dist(next, e.at) < sphere.ground_dist(e.approach, e.at):
+				return [e.at]
 		return [e.at, e.approach]
 	var toward := far
 	if not mids.is_empty():

@@ -72,6 +72,21 @@ func test_no_peak_stands_on_a_road() -> void:
 		assert_gt(worst, 0.0, "%s keeps clear of every peak (%.1f m from %s)" % [r.id, worst, who])
 
 
+## A road never doubles back on itself: a corner inside a place's approach is
+## taken straight in (the Scree and Tarn roads at Scree Ledge, where the valley
+## road passes 20 m from the lift's door).
+func test_no_road_doubles_back() -> void:
+	for r in roads:
+		var pts: PackedVector2Array = r.pts
+		var worst := 0.0
+		for i in range(1, pts.size() - 1):
+			var a := pts[i] - pts[i - 1]
+			var b := pts[i + 1] - pts[i]
+			if a.length() > 0.5 and b.length() > 0.5:
+				worst = maxf(worst, absf(rad_to_deg(a.angle_to(b))))
+		assert_lt(worst, 120.0, "%s: its sharpest corner is %.0f degrees" % [r.id, worst])
+
+
 ## A road that names a tunnel range runs it portal to portal. The Heights' roads
 ## name none today (test_the_roads_thread_the_heights_valleys); this holds the
 ## rule for the Tunnel road when it comes.
