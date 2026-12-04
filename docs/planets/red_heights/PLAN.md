@@ -17,8 +17,8 @@
 > aesthetic we have but add some of the cyber noir neons and metallic panels
 > [...] The connections on the highways should be more like merge ramps.
 
-This is the layout and the plan. The mountains themselves (more variety, the
-same style) come next, then the build, in the order under "Phases".
+This is the layout and the plan. The mountains are made (see "The mountain
+set"); the build follows in the order under "Phases".
 
 | | |
 |---|---|
@@ -143,10 +143,9 @@ Each phase is one PR, and the game works after each one.
 
 1. **Layout and plan.** This PR: the map, the section, `layout.json` and the
    tool that makes them.
-2. **The mountain set.** More and better mountains in the style we have (rugged,
-   tiered): spurs, mid peaks, large peaks and teeth, 2 or 3 of each, plus a
-   flat-top version for villages and a terrace-cut version for the centres.
-   About 12 meshes, shared by every peak.
+2. **The mountain set.** Done: 14 mountains in the style we have (rugged,
+   tiered), in `content/look/desert_landforms.json` under
+   `mountain_sets.heights`. See "The mountain set" below.
 3. **The Heights on the ground.** The tool writes the peaks into
    `port_red.json` as `planet_mountains` (each peak with its size version). The
    old pockets go, the villages move onto their peaks (their tops instead of
@@ -171,6 +170,42 @@ Each phase is one PR, and the game works after each one.
    and top-to-top speeder bridges.
 9. **Could have:** speeders moving on the skyway, crowds that follow the levels,
    and the city's signs naming the next exit.
+
+## The mountain set
+
+![line-up](mountains_lineup.jpg)
+
+| | |
+|---|---|
+| ![spire](mountain_tooth_king.jpg) | ![giant](mountain_giant_crown.jpg) |
+| ![gate](mountain_giant_gate.jpg) | ![mesa](mountain_mesa_village.jpg) |
+| ![packed](mountains_packed.jpg) | ![skyline](mountains_skyline.jpg) |
+
+| Size | Names | Height | Foot | For |
+|---|---|---|---|---|
+| spur | `spur_stack`, `spur_knob`, `spur_fang` | 27 to 52 m | 33 to 54 m | a homestead, or bare |
+| mid | `mid_steps`, `mid_fin`, `mid_table` | 64 to 69 m | 72 to 87 m | a hamlet |
+| giant | `giant_crown`, `giant_wall`, `giant_gate` | 120 to 131 m | 113 to 126 m | bare, or a village; the gate has a speeder tunnel |
+| tooth | `tooth_needle`, `tooth_horn`, `tooth_king` | 174 to 230 m | 63 to 93 m | bare spires between the centres |
+| mesa | `mesa_village` | 99 m | 117 m | a village: a flat top 58 m and more from the middle, a bench halfway up |
+| terrace | `terrace_city` | 100 m | 256 m | a city centre: a street every 20 m |
+
+Today's four mountains are 43 to 57 m tall with feet of 129 to 176 m.
+
+- **New in the builder** (`rock_mountain.gd`), all off unless a version asks:
+  cliff bands (a wide bench under a tall wall, so a tall peak is benches and
+  cliffs and not even steps), rock arches, buttress and needle sizes to the
+  peak's scale, and ramps to the first shelves only (above that it is a jetpack
+  climb).
+- **Any planet can use them, the home world too.** Name one where a version
+  number goes: `[lat, lon, "giant_crown"]` in `planet_mountains`, or in a
+  cluster's `versions`. The four numbered versions keep their numbers and their
+  shapes.
+- **Cost.** 5,300 to 21,100 triangles each drawn near (today's are 13,800 to
+  21,100) and 1,700 to 5,600 far. The packed picture above draws every peak
+  near with no far swap: 2.4 to 3.6 million triangles in 100 to 150 draws. On
+  the ground the far swap and the build-by-sight rules bring that down. Phase 3
+  measures it.
 
 ## Render budget (docs/RENDER_RULES.md)
 

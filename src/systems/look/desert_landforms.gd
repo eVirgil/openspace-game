@@ -56,7 +56,76 @@ static func load_data(path: String = DATA_PATH) -> Dictionary:
 		push_error("DesertLandforms: cannot open %s" % path)
 		return {}
 	var d = JSON.parse_string(f.get_as_text())
-	return d if d is Dictionary else {}
+	if not d is Dictionary:
+		return {}
+	if path == DATA_PATH:
+		_name_versions(d)
+	return d
+
+
+## Mountain versions by name. `mountain_sets` in the shared file holds named
+## sets of extra versions (the Heights' spurs, giants, spires...), each with an
+## `id`. Any planet, the home world too, stands one by naming it where a version
+## number goes: a `planet_mountains` entry [lat, lon, "giant_crown"], a cluster's
+## `versions` or a course range peak's `variant`. A named version joins the end
+## of `mountain_variants` the first time it is used, so the numbered versions
+## keep their numbers and a set nobody names costs nothing.
+static func version_index(x, d: Dictionary) -> int:
+	if not x is String:
+		return int(x)
+	var vs: Array = d.get("mountain_variants", [])
+	for i in vs.size():
+		if str((vs[i] as Dictionary).get("id", "")) == x:
+			return i
+	for s in (d.get("mountain_sets", {}) as Dictionary).values():
+		if not s is Dictionary:
+			continue
+		for v in s.get("variants", []):
+			if str(v.get("id", "")) == x:
+				vs = vs.duplicate()             # never the planet file's own list
+				vs.append(v)
+				d["mountain_variants"] = vs
+				return vs.size() - 1
+	push_error("DesertLandforms: no mountain version named '%s'" % x)
+	return 0
+
+
+## Every named version in `d` (see version_index) made a number, on copies.
+static func _name_versions(d: Dictionary) -> void:
+	var pm: Array = d.get("planet_mountains", [])
+	if pm.any(func(e): return (e as Array).size() > 2 and e[2] is String):
+		var out: Array = []
+		for e in pm:
+			var c: Array = (e as Array).duplicate()
+			if c.size() > 2:
+				c[2] = version_index(c[2], d)
+			out.append(c)
+		d["planet_mountains"] = out
+	var cm: Array = d.get("course_mountains", [])
+	if cm.any(func(e): return (e.get("peaks", []) as Array).any(func(pk): return pk.get("variant", 0) is String)):
+		cm = cm.duplicate(true)
+		for e in cm:
+			for pk in e.get("peaks", []):
+				pk["variant"] = version_index(pk.get("variant", 0), d)
+		d["course_mountains"] = cm
+	var cl: Array = d.get("mountain_clusters", [])
+	if cl.any(func(c): return (c.get("versions", []) as Array).any(func(x): return x is String)):
+		cl = cl.duplicate(true)
+		for c in cl:
+			c["versions"] = (c.versions as Array).map(func(x): return version_index(x, d))
+		d["mountain_clusters"] = cl
+
+
+## The ids of a set's versions, all of them or one `size` class ("spur", "mid",
+## "giant", "tooth", "mesa", "terrace"): for a layout that picks by size.
+static func set_ids(set_name: String, size := "") -> Array:
+	var out: Array = []
+	var s = (load_data().get("mountain_sets", {}) as Dictionary).get(set_name, {})
+	if s is Dictionary:
+		for v in s.get("variants", []):
+			if size == "" or str(v.get("size", "")) == size:
+				out.append(str(v.id))
+	return out
 
 
 static var _for_cache := {}            ## planet id -> its landforms (load_for)
@@ -78,6 +147,7 @@ static func load_for(planet: Dictionary) -> Dictionary:
 	for k in lf:
 		if k != "note":
 			d[k] = lf[k]
+	_name_versions(d)                   # the planet's own named versions (version_index)
 	var avoid: Array = []               # the tunnel ranges' lines and the towns' peaks: no cluster peak on them
 	var towns := settlement_buttes(cfg, d)
 	var road_room := float(cfg.get("roads", {}).get("approach_m", 0.0))     # issue #882: room for the road in
@@ -99,7 +169,7 @@ static func load_for(planet: Dictionary) -> Dictionary:
 				for t in 9:
 					avoid.append([a.slerp(b, float(t) / 8.0), keep])
 		d["planet_mountains"] = (d.get("planet_mountains", []) as Array) \
-			+ mountain_clusters(lf.mountain_clusters, d, float(cfg.get("sphere_radius", 4000.0)), avoid)
+			+ mountain_clusters(d.mountain_clusters, d, float(cfg.get("sphere_radius", 4000.0)), avoid)
 	# Issue #877: each mountain town's own flat-topped peak, a version of its own.
 	if not towns.is_empty():
 		var vs: Array = (d.get("mountain_variants", []) as Array).duplicate()
