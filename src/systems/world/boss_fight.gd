@@ -97,9 +97,18 @@ func setup(c, g: NpcBody) -> void:
 	var p = _player()
 	if p != null and p.has_signal("downed"):
 		p.downed.connect(on_player_downed)
+	# Whichever garrison counts a downed player out (the town's, or with no Remnant
+	# left in town the first outpost's: TownDemo._make_garrisons) wakes you here.
+	var gars: Array = []
 	var gar = c.demo.get("garrison") if c.demo != null else null
 	if gar != null:
-		gar.wake_at = wake_spot
+		gars.append(gar)
+	var outs = c.demo.get("outposts") if c.demo != null else null
+	if outs != null:
+		gars.append_array(outs.garrisons.values())
+	for gr in gars:
+		if gr != null and is_instance_valid(gr):
+			gr.wake_at = wake_spot
 
 
 func line(key: String) -> String:
