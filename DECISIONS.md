@@ -2778,9 +2778,13 @@ Issue #902 (epic #873): the warlord on the red cruiser's bridge.
   already wakes a downed player; it now asks the fight for a spot (`wake_at`), so
   you wake in the cruiser's bay by your ship. The warlord is whole again, the
   wave's living troopers go, the crew you killed stay dead.
-- **The boarding codes gate Z, not the bay.** Without `red_cruiser_codes` the dock
-  key will not take you in and the pointer sends you to the fixer. Flying into
-  the bay by hand still works; a door over the bay mouth is left for later.
+- **The boarding codes gate Z, and the bay shield gates the rest.** Without
+  `red_cruiser_codes` the dock key will not take you in and the pointer sends you
+  to the fixer. The bay's shield is shut to you too (2026-12-02): a wall your ship
+  bumps off (never a crash) and your bolts stop on, with its own HP that heals
+  once left alone (`dock.shield` in `red_cruiser.json`; the crew's own bolts never
+  count). Shot down, it blows, the bay is open for good (saved with the world) and
+  Z takes you in as with the codes.
 
 ## The talk card is the shop list drawn small, not a new menu system (2026-11-29)
 
