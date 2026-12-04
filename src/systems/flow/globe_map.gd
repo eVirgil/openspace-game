@@ -1244,6 +1244,14 @@ static func _kind_label(kind: String) -> String:
 	return str(kind_cfg(kind).get("label", kind.capitalize()))
 
 
+## A location landmark's name as its map pin gives it (map.json "labels", else
+## its location's label), capitalised: "The spit outpost".
+static func landmark_label(lm: Dictionary) -> String:
+	var id := str(lm.get("id", ""))
+	var label := str(_location(str(lm.get("location", id))).get("label", ""))
+	return _cap(str(cfg().get("labels", {}).get(id, label)))
+
+
 ## "the deep dunes outpost" -> "The deep dunes outpost"
 static func _cap(s: String) -> String:
 	return s.substr(0, 1).to_upper() + s.substr(1) if s != "" else s
