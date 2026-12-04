@@ -1,7 +1,7 @@
 {
   "id": "dust",
   "label": "the dust crew",
-  "note": "Issue #882: the red world's race ladder (rung 3 of 3), the dust crew. They race out of their camp outside the start line (the landmark racers_camp_red_dust), on Dust Mile. Same shape as basin.json (read its note); their own rung order on this world: `after` is the red crew you must beat first.",
+  "note": "Issue #882: the red world's race ladder (rung 3 of 3), the dust crew. They race out of their camp outside the start line (the landmark racers_camp_red_dust), on Dust Mile. Same shape as basin.json (read its note), raced like the home ladder's Hard (crag.json: a pro and two aces, all on second-tier parts, the guns out after the first gate); their own rung order on this world: `after` is the red crew you must beat first.",
   "rung": 3,
   "difficulty": "Hard",
   "after": "ember",
@@ -33,10 +33,10 @@
       "paint": "dune",
       "parts": [
         "engine_2",
-        "thrusters_1",
-        "turbo_boosters"
+        "thrusters_2",
+        "cannons_2"
       ],
-      "skill": "ace"
+      "skill": "pro"
     },
     {
       "stand": [
@@ -56,9 +56,10 @@
       "paint": "race",
       "parts": [
         "engine_2",
-        "thrusters_1"
+        "thrusters_2",
+        "cannons_2"
       ],
-      "skill": "racer"
+      "skill": "ace"
     },
     {
       "stand": [
@@ -76,28 +77,30 @@
       },
       "paint": "crimson",
       "parts": [
-        "engine_1",
-        "thrusters_1",
-        "cannons_1",
-        "soft_top"
+        "engine_2",
+        "thrusters_2",
+        "cannons_2"
       ],
-      "skill": "racer"
+      "skill": "ace"
     }
   ],
   "rules": {
     "min_buy_in": 1000,
-    "buy_in_step": 250,
+    "buy_in_step": 1000,
     "buy_in_steps": 6,
-    "multiple": 12,
-    "shoot_from_lap": 2,
-    "off_course_m": 400.0,
+    "multiple": 18,
+    "shoot_from_lap": 1,
+    "hold_fire_gates": 1,
+    "off_course_m": 450.0,
     "crowd": [
-      5,
+      6,
       10
     ],
     "gear": [
       "seekers",
-      "mines"
+      "mines",
+      "deflector",
+      "nitro"
     ]
   },
   "lines": {
