@@ -32,7 +32,8 @@ func test_the_heights_set_has_every_size_and_each_fits_its_class() -> void:
 		assert_between(float(p.height), float(band[0]), float(band[1]), "%s: a %s's height" % [v.id, v.size])
 		assert_gt((p.tiers as Array).size(), 3, "%s: shelves to climb" % v.id)
 		assert_gt((p.caves as Array).size(), 0, "%s: a cave" % v.id)
-		assert_lte(float(p.radius), 130.0 if v.size != "terrace" else 260.0, "%s: its foot" % v.id)
+		# A terrace is a city centre's rock (the Crown's is the widest); the rest pack close.
+		assert_lte(float(p.radius), 130.0 if v.size != "terrace" else 370.0, "%s: its foot" % v.id)
 		tallest = maxf(tallest, float(p.height))
 	for size in HEIGHTS:
 		assert_gt(int(sizes.get(size, 0)), 0, "a %s in the set" % size)

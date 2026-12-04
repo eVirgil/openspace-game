@@ -146,6 +146,9 @@ Each phase is one PR, and the game works after each one.
 2. **The mountain set.** Done: 14 mountains in the style we have (rugged,
    tiered), in `content/look/desert_landforms.json` under
    `mountain_sets.heights`. See "The mountain set" below.
+   **The city pieces.** Done as a kit, not yet in the game: blocks, towers,
+   footbridges, edge streets, the skyway deck and merge ramps, stone and noir.
+   See "The city pieces" below. Phases 4, 5 and 7 place them.
 3. **The Heights on the ground.** The tool writes the peaks into
    `port_red.json` as `planet_mountains` (each peak with its size version). The
    old pockets go, the villages move onto their peaks (their tops instead of
@@ -188,7 +191,7 @@ Each phase is one PR, and the game works after each one.
 | giant | `giant_crown`, `giant_wall`, `giant_gate` | 120 to 131 m | 113 to 126 m | bare, or a village; the gate has a speeder tunnel |
 | tooth | `tooth_needle`, `tooth_horn`, `tooth_king` | 174 to 230 m | 63 to 93 m | bare spires between the centres |
 | mesa | `mesa_village` | 99 m | 117 m | a village: a flat top 58 m and more from the middle, a bench halfway up |
-| terrace | `terrace_city` | 100 m | 256 m | a city centre: a street every 20 m |
+| terrace | `terrace_city`, `terrace_crown` | 100 m, 80 m | 256 m, 367 m | a city centre: a street every 20 m. The Crown's is wider, its top 181 m and more from the middle for the port |
 
 Today's four mountains are 43 to 57 m tall with feet of 129 to 176 m.
 
@@ -206,6 +209,47 @@ Today's four mountains are 43 to 57 m tall with feet of 129 to 176 m.
   near with no far swap: 2.4 to 3.6 million triangles in 100 to 150 draws. On
   the ground the far swap and the build-by-sight rules bring that down. Phase 3
   measures it.
+
+## The city pieces
+
+![lantern at dusk](city_lantern_dusk.jpg)
+
+| | |
+|---|---|
+| ![crown at dusk](city_crown_dusk.jpg) | ![crown, golden hour](city_crown_golden.jpg) |
+| ![noir street](city_street_noir.jpg) | ![stone street](city_street_stone.jpg) |
+| ![on the skyway](city_skyway_deck.jpg) | ![merge ramps](city_merge_ramp.jpg) |
+| ![lantern, golden hour](city_lantern_golden.jpg) | |
+
+`src/systems/world/heights_city.gd` builds them, every number in
+`content/look/heights_city.json`. Every piece is boxes from the town building
+kit (`town_buildings.gd`), merged to one mesh a material. No new model, shader
+or texture.
+
+- **Blocks** back onto the wall above their shelf, in a ring round every shelf
+  and round the foot. Heights step by storey; a block one level tall has a
+  paved roof plaza level with the next street up, so a roof is a street.
+- **Footbridges** join neighbours at the lower roof, some with a second one two
+  storeys down.
+- **The edge street:** paving and a rail round every shelf. A wide shelf has a
+  second, lower row facing it, with an alley behind.
+- **Towers:** five profiles by turn (setbacks, a crown that overhangs, a taper,
+  a twin with a bridge, a wide foot), lit window bays between ledge bands, a
+  mast and a beacon. 30 to 150 m.
+- **The skyway** is a 16 m deck at 60 m on piers, a glow strip on each kerb and
+  lane dashes. **Merge ramps** leave level beside it, then spiral down to their
+  street. Where the deck is inside rock it is left out (a tunnel, phase 5).
+- **Two looks.** Stone: the town's plaster and warm lamps. Noir: the cruiser's
+  metal panel finishes, neon blade signs and strips in three colours, pipes and
+  roof tanks. A centre can be stone above a level and noir below it (the Crown).
+- **Cost.** A centre is built as six wedges, each with a full version and a
+  plain one that stands in past 400 m (the same shapes, a lit strip a storey).
+  Full: 283,000 to 498,000 triangles a centre. Plain: 31,000 to 80,000. In the
+  pictures the city adds 0.4 to 1.8 million triangles and 300 to 750 draws a
+  frame, shadows included. All four centres build in 0.7 s; in the game that is
+  staged by sight (phase 4).
+- **Not yet:** in the game, colliders, lifts and stairs between levels, doors
+  that open, signs with words, people.
 
 ## Render budget (docs/RENDER_RULES.md)
 

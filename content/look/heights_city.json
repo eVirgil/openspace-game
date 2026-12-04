@@ -1,0 +1,98 @@
+{
+  "note": "The Red Heights' city pieces (docs/planets/red_heights/PLAN.md), read by src/systems/world/heights_city.gd. Every piece is boxes from the town building kit, merged a material: blocks on a centre rock's shelves, towers, footbridges, the skyway and its merge ramps, edge rails, neon. Lengths in metres.",
+  "level_m": 20.0,
+  "floor_m": 3.2,
+  "block": {
+    "note": "A block backs onto the wall above its shelf, its door on the street side. `heights`: picked in turn by a hash; one of level_m makes its roof a plaza level with the next street up. A shelf narrower than min_shelf has none; one wider than second_row_shelf has a second, lower row along its edge, a street between. `ledge_floors`: a ledge every so many storeys.",
+    "depth": [8.0, 11.0],
+    "width": [8.0, 14.0],
+    "gap": [1.2, 4.5],
+    "heights": [16.0, 20.0, 26.0, 20.0, 32.0, 16.0, 38.0],
+    "edge_heights": [6.4, 9.6, 12.8],
+    "min_shelf": 13.0,
+    "second_row_shelf": 27.0,
+    "street_m": 5.0,
+    "ledge_floors": 1,
+    "foot_row": true
+  },
+  "walk": {
+    "note": "Footbridges: between two neighbouring blocks at the lower roof (share of the pairs that have one), and a second one `drop_floors` storeys lower on some.",
+    "share": 0.55,
+    "low_share": 0.3,
+    "drop_floors": 2,
+    "width": 2.4,
+    "max_span": 9.0
+  },
+  "rail": {
+    "note": "Along every shelf's edge: a low rail, lamps on a stone street, a neon strip on a noir one. step_deg: a rail piece every so many degrees round the rock.",
+    "step_deg": 4.0,
+    "height": 1.0,
+    "lamp_every": 5
+  },
+  "stone": {
+    "note": "The town's own plaster (LookMaterials.plaster, the planet's town style), warm windows and lamps.",
+    "tints": ["#d8c2a0", "#e2d0b0", "#cdb08a"],
+    "lamp": "#ffc46a",
+    "lamp_energy": 2.6
+  },
+  "noir": {
+    "note": "Metal panel walls (finishes of the cruiser metal shader we already compile: [finish, colour]), neon signs and strips, pipes and roof tanks. No new shader.",
+    "walls": [["plate", "#3d4248"], ["wall", "#4b423b"], ["hull", "#30353b"], ["plate", "#55483a"]],
+    "trim": ["trim", "#2a2c30"],
+    "neons": ["#ff3fa4", "#2bd9ff", "#ffb347"],
+    "neon_energy": 3.2,
+    "sign_share": 0.7,
+    "pipe_share": 0.6,
+    "tank_share": 0.4
+  },
+  "tower": {
+    "note": "A tall tower: one of `profiles` by turn, each a stack of sections ([share of the height, share of the width]); a wider section over a narrower one is a crown that overhangs. `twin`: a second, lower shaft beside it (that share of the height), a bridge between. A ledge band every band_floors storeys with lit window bays between (one bay every bay_m of wall, bay_w wide), a mast on top. A noir tower has a neon ring at each step. `widen`: its foot against the layout's width.",
+    "profiles": [
+      {
+        "sections": [[0.5, 1.0], [0.3, 0.76], [0.2, 0.54]]
+      },
+      {
+        "sections": [[0.6, 1.0], [0.26, 0.72], [0.14, 0.96]]
+      },
+      {
+        "sections": [[0.3, 1.0], [0.25, 0.86], [0.2, 0.72], [0.15, 0.58], [0.1, 0.44]]
+      },
+      {
+        "sections": [[0.7, 0.8], [0.3, 0.5]],
+        "twin": 0.72
+      },
+      {
+        "sections": [[0.16, 1.25], [0.62, 0.8], [0.22, 0.56]]
+      }
+    ],
+    "band_floors": 4,
+    "bay_m": 3.4,
+    "bay_w": 1.1,
+    "widen": 1.5,
+    "mast": [8.0, 16.0],
+    "min_h": 30.0
+  },
+  "skyway": {
+    "note": "The one-level highway and its merge ramps: a deck slab, kerbs with a glow strip, lane dashes, and a pier under it every pillar_every m where it runs over open ground. A stretch more than bury_m inside rock is left out (a tunnel, later).",
+    "thick": 1.2,
+    "kerb": 0.9,
+    "glow": "#2bd9ff",
+    "ramp_glow": "#ffb347",
+    "glow_energy": 3.0,
+    "dash": "#e9dcc4",
+    "pillar_every": 40.0,
+    "pillar": [2.6, 4.2],
+    "bury_m": 3.0,
+    "ramp_level_m": 140.0
+  },
+  "street": {
+    "note": "Paving along every shelf inside its rail: width_m wide.",
+    "width_m": 4.6
+  },
+  "far": {
+    "note": "A centre is built as `sectors` wedges round its middle. Past far_m from a wedge its plain version stands in (kit pieces without ledges, parapets, rail posts or single windows: a lit strip a storey).",
+    "sectors": 6,
+    "far_m": 400.0,
+    "margin_m": 30.0
+  }
+}
