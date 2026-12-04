@@ -3,6 +3,7 @@ extends RefCounted
 ## Issue #722: the plasma welder's rules, pure and static. Its numbers are the
 ## item's "weld" block (content/core/items/plasma_welder.json):
 ##   weld_s         seconds of holding E (or fire, welder drawn) to fix something
+##   ship_weld_s    the same for your wrecked ship: a bigger job, so longer
 ##   reach          how close (m) you stand to a WeldSpot
 ##   unwelded_hull  mid-race without a welder, the patch-up puts you back at this
 ##                  share of full hull
@@ -34,6 +35,11 @@ static func owned() -> bool:
 
 static func weld_s() -> float:
 	return float(cfg().get("weld_s", 2.0))
+
+
+## Seconds of holding to weld a wrecked ship back together (longer than weld_s).
+static func ship_weld_s() -> float:
+	return float(cfg().get("ship_weld_s", weld_s() * 3.0))
 
 
 ## Seconds to bring the welder up from hanging low to held out in front (and back).
