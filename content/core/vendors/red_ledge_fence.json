@@ -1,0 +1,22 @@
+{
+  "id": "red_ledge_fence",
+  "label": "Fence",
+  "location": "red_ledges",
+  "marker": "vendor_1",
+  "reach": 3.5,
+  "buys": [
+    "contraband",
+    "*"
+  ],
+  "bounties": false,
+  "buy_rate": 2.0,
+  "any_rate": 0.5,
+  "resells": false,
+  "sell_rate": 1.6,
+  "stock": [],
+  "endless": true,
+  "endless_stock": ["grenade"],
+  "prices": { "grenade": 40 },
+  "pitch": "The %s buys what comes down the mountain road, and asks nothing",
+  "note": "The red world's ledge hamlets' stall (Tarn, Scree, Kiln and Wren Ledge: port_red.json settlements.trade 'ledge', copied onto each hamlet's stall by Settlements._trade_for, which only moves its marker). Its own vendor, not the home port's fence: 'location' is no town's, so it pays no one's bounties (bounty_pays_at matches the contract's town) and puts no fence's run first (fence_run_open), and it sells none of the home fence's armour. Buys contraband at the home fence's rate (buy_rate 2.0, under the red port's 2.5: the port is still where the fixer's goods are worth carrying) and anything else at the gear trader's ('any_rate'). Sells grenades, nothing else."
+}

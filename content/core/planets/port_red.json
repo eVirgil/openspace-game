@@ -487,7 +487,7 @@
       "note": "What a place's stall sells (the port's vendors, content/core/vendors: same stock and prices), by kind, unless the place names its own (\"stall\"). bar: what its barkeep sells at the counter.",
       "town": "gear_trader",
       "ring": "food_stall",
-      "ledge": "fence",
+      "ledge": "red_ledge_fence",
       "bar": "food_stall"
     },
     "wake_m": 360.0,
