@@ -730,14 +730,19 @@ func _save_memory() -> void:
 
 
 ## Issue #703: write the world into the save at `path` with no cantina to do it
-## (open space builds no bar). The characters' memories and where you load (the
-## last planet's spot: SaveSystem.set_where never keeps open space) stay as they are.
+## (open space builds no bar). The characters' memories stay as they are, and so
+## does where you load (the last planet's spot: SaveSystem.set_where never keeps
+## open space), unless the warp drive has taken you to another system since: then
+## that system's main port, as set_where says (the save holds the system you are
+## in, so where you load must be in it too).
 static func save_world(path: String) -> void:
 	var s := SaveSystem.new()
 	if not s.load_from(path):
 		s.new_game()
 	s.set_world(WorldState.to_save())
 	s.data["credits"] = WorldState.credits
+	if PlanetGen.is_open_space(GameFlow.current_planet_id()):
+		s.set_where(PlanetGen.open_space_id(), Vector3.ZERO, false)
 	s.save_to(path)
 
 
