@@ -435,7 +435,8 @@ func _berth_of_visual(v: Node) -> int:
 	return -1
 
 
-## Issue #722: a wrecked ship can be welded for Welder.ship_flasks flasks.
+## Issue #722: a wrecked ship can be welded for Welder.ship_flasks flasks, held
+## for Welder.ship_weld_s (longer than anything else the welder fixes).
 func _add_weld_spot(v: Node3D) -> void:
 	var spot := WeldSpot.make(
 		func(): return berth_wrecked(_berth_of_visual(v)),
@@ -445,6 +446,7 @@ func _add_weld_spot(v: Node3D) -> void:
 		func(): weld_berth(_berth_of_visual(v)),
 		func(): return "" if Welder.can_pay_ship() else Story.line("weld_ship_flasks") % [Welder.ship_flasks(), Welder.flasks()])
 	spot.reach = 7.0                  # stand anywhere along her side
+	spot.weld_s = Welder.ship_weld_s()  # a ship is a bigger job than a speeder or a droid
 	spot.spark_height = 1.2
 	v.add_child(spot)
 
