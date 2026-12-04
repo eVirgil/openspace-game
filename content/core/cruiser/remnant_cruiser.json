@@ -117,11 +117,13 @@
     "cruiser_color": "#ff3030",
     "moon_color": "#a9b8ff",
     "show_within": 400.0,
-    "owner_colors": { "remnant": "#ff3030", "locals": "#5fe07a", "short": "#e0e050", "remnant_short": "#ffa030" },
+    "owner_colors": { "remnant": "#ff3030", "locals": "#5fe07a", "short": "#e0e050", "remnant_short": "#ffa030", "empty": "#9aa6b2" },
     "outpost_stalk": 0.12,
     "refresh_s": 0.5,
     "flash_s": 3.0,
-    "lines": { "wreck": "crash site", "here": "%s (here)" }
+    "lines_note": "here: the town (a barracks office's map) or the cruiser (the bridge's). On a planet with a front of its own (the red world, the tide world: content/core/story/territory.json 'fronts') the barracks offices' and station decks' maps pin that front's outposts by name with the F11 map's line under each, and the town's label counts them and says who holds its barracks (moon). Another system's cruiser on a table map (the red one over the red world) is named as itself and says who holds it (owned, owners; empty once taken). The ball takes its planet's look from its type's 'holo' block (content/core/planets/types.json: the tide world's sea).",
+    "lines": { "wreck": "crash site", "here": "%s (here)", "owners": { "remnant": "Remnant", "locals": "Locals", "empty": "Empty" },
+      "owned": "%s\n%s", "moon": "%s\nOutposts: %d Remnant, %d Locals\nBarracks: %s" }
   },
   "lines": {
     "dock_hint": "%s  ·  %.1f km  ·  [Z] to land in its bay",

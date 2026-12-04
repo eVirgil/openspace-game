@@ -36,6 +36,17 @@ extends Node3D
 ## a planet pins them too, and its town pin is that station's deck. Each outpost is
 ## named, with the F11 map's own line under it (GlobeMap.owner_status: "Held by the
 ## Remnant, 72:10 left"), its clock running down live.
+##
+## The red system's maps: a planet with a front of its own (the red world, the tide
+## world) has that front on its table maps (the barracks office's, the ring
+## station's deck): its outposts pinned and named like #838's, the town pin its
+## barracks, its label counting the outposts. The ball takes its planet's look
+## from its type's "holo" block (the tide world's sea: swell rows, no dunes, its
+## far isle a disc of land). A cruiser over the map that is not the home one (the
+## red cruiser) is named as itself and coloured by who holds it (table_cruiser).
+## The red cruiser's bridge map (setup_system) pins the red world's outposts and
+## port, and draws the tide world and the field (a cloud of rocks) as it draws a
+## moon, each with its outposts and barracks, because their fronts answer to it.
 
 const SHADER := preload("res://src/systems/look/shaders/holo.gdshader")
 
@@ -69,9 +80,10 @@ var _clutter: Array = []
 ## `cruiser_frame` is the cruiser's frame in the world (the parent's), `anchor` the
 ## ball's centre in it; `world` the planet's world data (its landmarks), `moons`
 ## the planet's neighbours ({ id, at, radius, child }), `names` labels by key
-## ("town", "cruiser", and each moon's id).
+## ("town", "cruiser", and each moon's id). `planet_id`: whose ball this is (the
+## planet you are on when left out): its look (surface_of) and its front.
 func setup(cfg: Dictionary, sp: PlanetSphere, cruiser_frame: Transform3D, anchor: Vector3, world: Dictionary,
-		moons: Array, names: Dictionary) -> void:
+		moons: Array, names: Dictionary, planet_id := "") -> void:
 	spec = cfg
 	sphere = sp
 	name = "HoloMap"
@@ -82,23 +94,31 @@ func setup(cfg: Dictionary, sp: PlanetSphere, cruiser_frame: Transform3D, anchor
 	_turn = Node3D.new()
 	_turn.name = "Turn"
 	add_child(_turn)
+	var pid := planet_id if planet_id != "" else GameFlow.current_planet_id()
 	var col := Color(str(spec.get("color", "#3fc8ff")))
-	# The ball, a fainter shell of grid over it, and the projector's beam under it.
-	var ball := _sphere(radius, _mat(col, 0.8, 0.06, 1.0, 0.0, 0.3))
+	# The ball (in its planet's look: the sea world's swell, a desert's dunes), a
+	# fainter shell of grid over it, any islands, and the projector's beam under it.
+	var look := surface_of(pid)
+	var ball := _sphere(radius, _mat(col, 0.8, float(look.get("fill", 0.06)), 1.0, 0.0, float(look.get("land", 0.3)),
+		float(look.get("sea", 0.0))))
 	_turn.add_child(ball)
 	_turn.add_child(_sphere(radius * 1.004, _mat(col, 0.7, 0.0, 0.25, 9.0, 0.0)))
+	_islands(pid, col)
 	_projector(col, radius * 0.95, radius * 0.6)
 	# The port, at the top of the ball (the map's origin), and the Remnant's
 	# outposts, each coloured by who holds it.
 	var here_line := str(spec.get("lines", {}).get("here", "%s"))
 	var here_town := str(spec.get("here_on", "cruiser")) == "town"
 	var town_name := str(names.get("town", ""))
-	if here_town and town_name != "":
+	if here_town and town_name != "" and bool(spec.get("town_here", true)):
 		town_name = here_line % town_name
+	# The planet's own front (the red world's, the tide world's): its barracks are
+	# the town pin, its outposts are pinned and named where they really are.
+	var front := Territory.front_for_planet(pid)
+	var town_id := Territory.barracks_of(front)
 	# Issue #838: on a planet whose station is a front's barracks (the ringed
 	# giant's), the town pin is that deck, and the front's station outposts are
 	# pinned where they really are.
-	var town_id := Territory.BARRACKS
 	for lm in StationHull.landmarks(world):
 		var sid := Territory.STATION + str(lm.get("id", ""))
 		var f := Territory.front_of(sid)
@@ -112,11 +132,19 @@ func setup(cfg: Dictionary, sp: PlanetSphere, cruiser_frame: Transform3D, anchor
 	var town_pin := _pin(sphere.map_dir(0.0, 0.0), owner_color(town_id), 0.28, town_name, true)
 	_place(town_id, town_pin)
 	_keep_apart(town_pin.label, 0)
+	var town_front := barracks_front(town_id)
+	if town_front != "" and town_pin.label != null:
+		# The town's label counts the front's outposts and says who holds the barracks.
+		(town_pin.label as Label3D).vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		_texts.append({ "label": town_pin.label, "text": func() -> String: return _moon_line(town_name, town_front) })
+	var front_posts: Array = Territory.outposts(front) if front != Territory.HOME else []
 	for lm in world.get("landmarks", []):
 		var id := str(lm.get("id", ""))
+		var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
 		if Story.OUTPOSTS.has(id):
-			var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
 			_place(id, _pin(sphere.map_dir(at.x, at.z), owner_color(id), float(spec.get("outpost_stalk", 0.12)), "", false))
+		elif front_posts.has(id):
+			_outpost_pin(id, sphere.map_dir(at.x, at.z), GlobeMap.landmark_label(lm))
 	# Every crash site on the world's map.
 	var wreck_col := Color(str(spec.get("wreck_color", "#ff4a2a")))
 	for lm in world.get("landmarks", []):
@@ -124,14 +152,72 @@ func setup(cfg: Dictionary, sp: PlanetSphere, cruiser_frame: Transform3D, anchor
 			continue
 		var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
 		_pin(sphere.map_dir(at.x, at.z), wreck_col, 0.16, str(spec.get("lines", {}).get("wreck", "")), false)
-	# The cruiser in its orbit, and the orbit itself (issue #321: not on a planet with none).
+	# The cruiser in its orbit, and the orbit itself (issue #321: not on a planet
+	# with none). Another system's cruiser (the red one) is named and held as its own.
 	if not bool(spec.get("no_cruiser", false)):
+		cruiser_flag = str(spec.get("cruiser_flag", ""))
 		var ship_name := str(names.get("cruiser", ""))
-		_orbiting_cruiser(cruiser_frame, ship_name if here_town else here_line % ship_name)
+		var ship_label := _orbiting_cruiser(cruiser_frame, ship_name if here_town else here_line % ship_name)
+		if cruiser_flag != "":
+			ship_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			_texts.append({ "label": ship_label, "text": func() -> String: return _owned(ship_name, CRUISER) })
 	# The moon (any child neighbour): its real direction, its distance squeezed.
 	for m in moons:
 		if bool(m.get("child", true)):
 			_moon(m, str(names.get(str(m.get("id", "")), "")))
+	_relabel()
+
+
+## The cruiser a table map (a barracks office's, a station deck's) shows over
+## `world`, written into `spec` and `names`: none (no_cruiser) on a world with no
+## cruiser landmark, else its frame in `sp`'s world, its own name (the red one is
+## not the home one) and, for one that is not the home cruiser, its taken flag
+## (cruiser_flag: it is the Remnant's until that is set). Returns the frame (over
+## the pole, 7 km up, when there is none).
+static func table_cruiser(world: Dictionary, sp: PlanetSphere, spec: Dictionary, names: Dictionary) -> Transform3D:
+	var lm := CruiserHull.landmark(world)
+	spec["no_cruiser"] = lm.is_empty()
+	if lm.is_empty():
+		return Transform3D(Basis.IDENTITY, sp.center + Vector3(0, sp.radius + 7000.0, 0))
+	var cid := CruiserHull.config_id(lm)
+	var data := CruiserHull.data_for(cid)
+	names["cruiser"] = NameHooks.vessel(data, "vessel:" + str(data.get("id", cid)))
+	if cid != CruiserHull.HOME_ID:
+		spec["cruiser_flag"] = str(data.get("flag", cid + "_taken"))
+	return Transform3D(Basis.IDENTITY, CruiserHull.frame_for(sp, lm).origin)
+
+
+## How planet `pid`'s ball looks on a holo map: its type's "holo" block
+## (content/core/planets/types.json): land (the dune tone's strength, 0.3 when
+## left out), sea (the swell lines over a sea world), fill (the ball's own glow).
+static func surface_of(pid: String) -> Dictionary:
+	var t := str(PlanetGen.build(pid).get("cfg", {}).get("type", "sand")) if pid != "" else "sand"
+	var got = PlanetGen.types().get("types", {}).get(t, {}).get("holo", {})
+	return got if got is Dictionary else {}
+
+
+## The planet's islands (its "islands" block: the tide world's far isle) as faint
+## discs of land on the sea, as wide as each island's shore.
+func _islands(pid: String, col: Color) -> void:
+	if pid == "" or sphere == null:
+		return
+	for isl in IslandProfile.islands_of(PlanetGen.build(pid), sphere):
+		var c: Vector3 = (isl.frame as Transform3D).origin.normalized()
+		var r := float(isl.cfg.get("shore_r", 160.0)) / sphere.radius * radius
+		var disc := MeshInstance3D.new()
+		disc.name = "Island_" + str(isl.id)
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = r
+		cyl.bottom_radius = r * 1.08
+		cyl.height = radius * 0.012
+		cyl.radial_segments = 24
+		cyl.rings = 1
+		disc.mesh = cyl
+		disc.material_override = _mat(col.lightened(0.25), 1.4, 0.55, 0.8, 0.0, 0.0)
+		disc.basis = PlanetSphere.tilt_to(c)
+		disc.position = c * (radius + cyl.height * 0.5)
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_turn.add_child(disc)
 
 
 ## The cruiser over the ball where it really is (heights squeezed), its bow along
@@ -167,10 +253,17 @@ func _moon(m: Dictionary, text: String) -> MeshInstance3D:
 	var rel: Vector3 = (m.at as Vector3) - sphere.center
 	var r := clampf(float(m.get("radius", 0.0)) / sphere.radius * radius, float(spec.get("moon_min_radius", 0.16)),
 		float(spec.get("moon_max_radius", 0.24)))
-	var moon := _sphere(r, _mat(mcol, 1.0, 0.2, 1.0, 5.0, 0.4))
+	var field := is_field(m)
+	var look := surface_of(str(m.get("id", ""))) if not field else {}
+	# A field (the red system's asteroid field) is a faint shell round a cloud of
+	# rocks, not a ball; a sea world (the tide world) has its swell, not dunes.
+	var moon := _sphere(r, _mat(mcol, 1.0, 0.0 if field else 0.2, 0.25 if field else 1.0, 0.0 if field else 5.0,
+		0.0 if field else float(look.get("land", 0.4)), float(look.get("sea", 0.0))))
 	moon.name = "Moon_" + str(m.get("id", ""))
 	moon.position = rel.normalized() * radius * float(spec.get("moon_at", 2.3))
 	_turn.add_child(moon)
+	if field:
+		moon.add_child(_rock_cloud(r, mcol, int(spec.get("field_rocks", 70))))
 	_turn.add_child(_ring(rel, moon.position.length(), mcol, 0.3))
 	var label := _label(moon.position + Vector3(0, r + 0.08, 0), text, mcol)
 	_turn.add_child(label)
@@ -214,8 +307,15 @@ func _projector(col: Color, top: float, under: float) -> void:
 ## holds it, by colour and by name, and changes live (refresh_owners). `flag` is
 ## this cruiser's taken flag (it is empty once taken); `names` labels by key
 ## ("cruiser").
+##
+## The red cruiser's map adds the planet's own front (`world`, `planet_id`: the red
+## world's barracks town at the top, its label counting the outposts, and its
+## outposts pinned), and every other world of the system whose front
+## answers to this cruiser (`cruiser_id`: the tide world and the field), drawn as
+## a moon is (_system_moon) in its true direction.
 func setup_system(cfg: Dictionary, sp: PlanetSphere, body: Dictionary, cruiser_frame: Transform3D, anchor: Vector3,
-		stations: Array, moons: Array, names: Dictionary, flag: String) -> void:
+		stations: Array, moons: Array, names: Dictionary, flag: String, world: Dictionary = {}, planet_id := "",
+		cruiser_id := "") -> void:
 	spec = cfg
 	sphere = sp
 	cruiser_flag = flag
@@ -240,16 +340,54 @@ func setup_system(cfg: Dictionary, sp: PlanetSphere, body: Dictionary, cruiser_f
 			_system_outpost(st)
 		else:
 			_system_station(st)
+	_front_on_ball(world, planet_id, str(names.get("town", "")))
 	if not bool(spec.get("no_cruiser", false)):
 		var ship_name := str(spec.get("lines", {}).get("here", "%s")) % str(names.get("cruiser", ""))
 		var label := _orbiting_cruiser(cruiser_frame, "")
 		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		_texts.append({ "label": label, "text": func() -> String: return _owned(ship_name, CRUISER) })
 	for m in moons:
-		if bool(m.get("child", true)):
+		if bool(m.get("child", true)) or answers_to(str(m.get("id", "")), cruiser_id):
 			_system_moon(m)
 	_projector(col, radius * 0.95, radius * 0.6)
 	_relabel()
+
+
+## Does planet `pid` have a front of its own that answers to cruiser config
+## `cruiser_id` (the tide world and the field answer to the red cruiser)?
+static func answers_to(pid: String, cruiser_id: String) -> bool:
+	if pid == "" or cruiser_id == "":
+		return false
+	var f := Territory.front_for_planet(pid)
+	return f != Territory.HOME and Territory.cruiser_of(f) == cruiser_id
+
+
+## The planet's own front on the system map's ball (the red world's, under the red
+## cruiser): its town at the top, coloured by who holds the barracks, its label
+## (`town_name`) counting the front's outposts and saying who holds the barracks,
+## and each outpost pinned where it really is, coloured by who holds it (no names:
+## the whole system's labels would bury the ball; the barracks offices' maps name
+## them). Nothing where the front's barracks are a station (the belt's: that
+## station's model says it).
+func _front_on_ball(world: Dictionary, pid: String, town_name: String) -> void:
+	if world.is_empty() or pid == "":
+		return
+	var f := Territory.front_for_planet(pid)
+	if f == Territory.HOME or Territory.is_station(Territory.barracks_of(f)):
+		return
+	var bid := Territory.barracks_of(f)
+	var pin := _pin(sphere.map_dir(0.0, 0.0), owner_color(bid), float(spec.get("town_stalk", 0.2)), " ", true)
+	var label := pin.label as Label3D
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_keep_apart(label, 0)
+	_place(bid, pin)
+	_texts.append({ "label": label, "text": func() -> String: return _moon_line(town_name, f) })
+	var posts: Array = Territory.outposts(f)
+	for lm in world.get("landmarks", []):
+		var id := str(lm.get("id", ""))
+		if posts.has(id):
+			var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
+			_place(id, _pin(sphere.map_dir(at.x, at.z), owner_color(id), float(spec.get("outpost_stalk", 0.12)), "", false))
 
 
 ## The planet's ring: a faint flat band from ring.inner to ring.outer planet radii
@@ -542,12 +680,62 @@ func _system_moon(m: Dictionary) -> void:
 	var barracks := Territory.barracks_of(f)
 	_place(barracks, _pin(Vector3.UP, owner_color(barracks), float(spec.get("outpost_stalk", 0.12)) * 0.8, "", true, moon, r, pk))
 	var outposts: Array = Territory.outposts(f)
-	for lm in PlanetGen.build(id).get("cfg", {}).get("landmarks", []):
+	var lms: Array = PlanetGen.build(id).get("cfg", {}).get("landmarks", [])
+	# A field's outposts sit on its biggest rocks (station landmarks, places
+	# "station_<id>") a kilometre or so round its dock: spread round the cloud.
+	var reach := 1.0
+	for lm in lms:
+		var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
+		reach = maxf(reach, Vector2(at.x, at.z).length())
+	for lm in lms:
 		var oid := str(lm.get("id", ""))
-		if outposts.has(oid):
-			var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
-			_place(oid, _pin(_ball_dir(at.x, at.z, mr), owner_color(oid), float(spec.get("outpost_stalk", 0.12)) * 0.6, "", false, moon, r, pk))
+		if outposts.has(Territory.STATION + oid):
+			oid = Territory.STATION + oid
+		elif not outposts.has(oid):
+			continue
+		var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
+		var dir := _ball_dir(at.x, at.z, mr)
+		if is_field(m):
+			dir = Vector3(at.x / reach, 0.5, at.z / reach).normalized()
+		_place(oid, _pin(dir, owner_color(oid), float(spec.get("outpost_stalk", 0.12)) * 0.6, "", false, moon, r, pk))
 	_texts.append({ "label": moon.get_meta("label"), "text": func() -> String: return _moon_line(moon_name, f) })
+
+
+## Is neighbour `m` an asteroid field (the field type: no ball, a cloud of rocks)?
+static func is_field(m: Dictionary) -> bool:
+	var t := str(m.get("type", ""))
+	if t == "":
+		t = str(PlanetGen.build(str(m.get("id", ""))).get("cfg", {}).get("type", ""))
+	return t == "field"
+
+
+## A cloud of rocks `r` round (a field on the system map): one MultiMesh of faceted
+## lumps, thicker toward the middle, the biggest one at the centre (its dock).
+func _rock_cloud(r: float, col: Color, count: int) -> MultiMeshInstance3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(spec.get("seed", 880))
+	var lump := SphereMesh.new()
+	lump.radius = 0.5
+	lump.height = 1.0
+	lump.radial_segments = 6
+	lump.rings = 3
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = lump
+	mm.instance_count = maxi(count, 1)
+	for i in mm.instance_count:
+		var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.6), rng.randf_range(-1, 1)).normalized()
+		var at := d * r * pow(rng.randf(), 0.7) if i > 0 else Vector3.ZERO
+		var size := r * (0.35 if i == 0 else lerpf(0.05, 0.16, pow(rng.randf(), 2.0)))
+		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
+		b = b.scaled(Vector3(size * rng.randf_range(0.7, 1.3), size * rng.randf_range(0.6, 1.0), size * rng.randf_range(0.8, 1.4)))
+		mm.set_instance_transform(i, Transform3D(b, at))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Rocks"
+	mmi.multimesh = mm
+	mmi.material_override = _mat(col, 1.3, 0.5, 0.9, 0.0, 0.0)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mmi
 
 
 ## Unit direction from a ball's centre (`r` metres) for its map point (x, z): as
@@ -802,7 +990,7 @@ func _sphere(r: float, mat: Material) -> MeshInstance3D:
 	return mi
 
 
-func _mat(col: Color, energy: float, fill: float, rim: float, grid: float, land: float) -> ShaderMaterial:
+func _mat(col: Color, energy: float, fill: float, rim: float, grid: float, land: float, sea := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter("color", col)
@@ -811,7 +999,8 @@ func _mat(col: Color, energy: float, fill: float, rim: float, grid: float, land:
 	m.set_shader_parameter("rim", rim)
 	m.set_shader_parameter("grid", grid)
 	m.set_shader_parameter("land", land)
-	m.set_shader_parameter("bands", 1.0 if grid > 0.0 or land > 0.0 else 0.0)
+	m.set_shader_parameter("sea", sea)
+	m.set_shader_parameter("bands", 1.0 if grid > 0.0 or land > 0.0 or sea > 0.0 else 0.0)
 	if _noise == null:
 		_noise = LookEnvironment.make_noise_texture(256, 3, 0.02)
 	m.set_shader_parameter("noise_tex", _noise)

@@ -1261,8 +1261,9 @@ func _system_holo(spec: Dictionary, table: Vector3) -> CruiserHolo:
 		moons = demo.planet.get("neighbours", [])
 	var body: Dictionary = demo.planet.get("cfg", {}).get("body", {}) if "planet" in demo else {}
 	var h := CruiserHolo.new()
+	var pid := str(demo.planet.get("id", "")) if "planet" in demo else ""
 	h.setup_system(spec, sp, body, frame, table + Vector3(0, float(spec.get("lift", 1.6)), 0), stations, moons,
-		{ "cruiser": vessel_name }, flag())
+		{ "cruiser": vessel_name, "town": NameHooks.town(ground.world) }, flag(), ground.world, pid, cfg_id)
 	_hull.add_child(h)
 	return h
 

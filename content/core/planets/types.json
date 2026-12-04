@@ -142,6 +142,7 @@
       "label": "ocean world",
       "ground": "ball",
       "deck": true,
+      "holo": { "note": "How this ball looks on a holo map (src/systems/world/cruiser_holo.gd surface_of: the barracks office's table, a system map's world): no dune tone (land 0, the default is 0.3), rows of swell sliding over it (sea), a little more of its own glow (fill), and its islands as discs of land.", "land": 0.0, "sea": 0.6, "fill": 0.1 },
       "default_style": "favela_rust",
       "enclosure_height": 0.0,
       "surface": { "kind": "water", "radius": 4500.0, "depth": 2.5, "flat_radius": 200.0, "up_blend": 300.0, "color": "#1d4f6e", "deep": "#0b2235", "foam": "#d8e8ec", "pad": "#7a4a2e", "roughness": 0.14, "metallic": 0.1,
