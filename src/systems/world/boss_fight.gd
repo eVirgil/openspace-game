@@ -132,6 +132,14 @@ func on_bridge(local: Vector3) -> bool:
 		and local.z <= float(cfg.get("start_z", CruiserHull.BRIDGE_Z.y - 8.0))
 
 
+## Anywhere in the bridge's room (cruiser frame), up to its great door: on_bridge
+## without start_z.
+func in_bridge_room(local: Vector3) -> bool:
+	return absf(local.x) <= CruiserHull.BRIDGE_X and local.y >= CruiserHull.BRIDGE_Y - 4.0 \
+		and local.y <= CruiserHull.BRIDGE_TOP and local.z >= CruiserHull.BRIDGE_Z.x - 2.0 \
+		and local.z <= CruiserHull.BRIDGE_Z.y + 1.0
+
+
 ## One frame of the fight with you at world point `p`, [E] held or not. What the
 ## shield banks show: "" (nothing), "ready" (at a bank, not holding), "holding",
 ## "cut" (one bank done), "broken" (the shield just fell), "done" (at a bank cut).
@@ -273,9 +281,26 @@ func _exit_tree() -> void:
 	Objective.boss = {}
 
 
-## NpcBody.guard_hit: nothing gets through the shield.
+## NpcBody.guard_hit: nothing gets through the shield. A hit before the fight has
+## begun begins it when you are in the bridge's room (shot from the strip by the
+## door, short of start_z), and does nothing from anywhere else, so he cannot be
+## worn down unsealed. And no one hit takes him past the next phase's mark: each
+## phase's waves, shield and lines come in turn (step enters it the next frame),
+## never all at once under a burst.
 func _guard(amount: float, _shooter: Node, _by_blade: bool) -> float:
-	return 0.0 if shield else amount
+	if done or warlord == null or not is_instance_valid(warlord):
+		return amount
+	if not started:
+		var p = _player()
+		if p == null or not in_bridge_room(cruiser.to_local_point(p.global_position)):
+			return 0.0
+		start()
+	if shield:
+		return 0.0
+	if phase + 1 < phases.size():
+		var mark := float(phases[phase + 1].get("at", 0.0)) * float(warlord.health.max_hp)
+		amount = minf(amount, maxf(0.0, float(warlord.health.hp) - mark))
+	return amount
 
 
 # ------------------------------------------------------------------ cover and lines
