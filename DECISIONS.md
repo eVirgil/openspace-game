@@ -2840,3 +2840,45 @@ needed better textures, and NPCs looked too much like the player.
   (random or named) for another choice in that part's list, settling named
   parts first and the rest in a random order. The club band, the one look whose
   fixed lists gave two, now wears the locals' darker legs.
+
+## The goggle head is filled with shapes in the fit, not rendered again (2026-12-03)
+
+The user: the goggle head "is a bad render that is part transparent and hollow.
+We need to fill in the gaps without doing a rerender, just add shapes inside of
+it and around it". Then: dark lenses, and "cut it down in triangles too".
+
+- **The gaps were in the generator's model.** The raw source has the same holes,
+  the mesh has no open edges and is already drawn two-sided: the hood is a thick
+  shell in torn pieces, and the lenses are clear glass over the inside of it.
+- **The shapes go into the piece's own triangles, in the fit.** A part's new
+  `fill` block (`tools/look/fill_piece.gd`, called from `fit_parts.gd` before the
+  weights are copied) adds them, so the head is still one mesh on one material
+  and follows the head joint like the rest. Alternative: primitives hung on the
+  head at runtime. Rejected: a second mesh and material on every NPC who wears
+  it, against render rules 1 and 2.
+- **The liner is measured from the hood, not an ellipsoid.** The hood's distance
+  from a centre is taken in every direction; directions with no cloth (the
+  holes, the face behind the mask) take their neighbours'; the skin is that,
+  smoothed and drawn in 4 mm, ending at the hood's own lower edge. An ellipsoid
+  either poked through the hood or sat centimetres inside it.
+- **Colour comes from 8 x 8 texels of the piece's own texture.** Each shape's
+  finish is painted into texels no triangle uses, and all its vertices read one
+  point of it (so no mip level bleeds in). The liner's swatch is the hood's
+  colour, so `recolor_fitted.gd` recolours it with the hood in every variant;
+  the lenses' is near black, under the recolour's brightness floor, so it stays.
+  Alternative: vertex colours or a second surface. Rejected: both need the
+  material changed at runtime.
+- **What the liner hides is dropped** (the hood's inner wall and everything
+  inside), which is a fifth of the triangles for free.
+- **Thinned by cells, because the mesh optimiser stalls.** meshoptimizer stops at
+  74,634 triangles on this piece (asked for 10,000): it is one tangle of
+  borders. `thin` moves the points in a cell that face the same way to one
+  place and joins those close in the texture, so no seam opens and no triangle
+  is stretched across the texture. 5.5 mm cells on the brass and 10 mm on the
+  cloth give 26,443; 7 mm on the brass (22,757) started to melt the mask's ribs.
+- **Rebuilding the kit is safe.** A plain `fit_parts.gd id=kit` run reproduces
+  `parts.glb` byte for byte (2 minutes), and with the fill only `goggles_head`
+  and its three textures differ.
+- **The three variants are 1024 px now,** like the teal one already was: the
+  old files were 2048 px, from before the piece's `texture_size`.
+
