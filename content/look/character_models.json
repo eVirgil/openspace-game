@@ -430,6 +430,15 @@
               0.95,
               0.278
             ]
+          },
+          "fill": {
+            "note": "The hood came back from the generator in shreds, see-through from every side, with clear lenses (tools/look/fill_piece.gd). liner: a closed skin just inside the hood, in the hood's colour a shade darker, so every tear shows cloth; what it hides is dropped. discs: dark smoked lenses in the two rings. thin: the mesh optimiser stops at 74,634 triangles on this piece; this takes it to about 26,000.",
+            "liner": {"center": [0.010, 0.74, 0.0], "shell": "#2ae3d3", "tol": 0.35, "inset": 0.004, "rings": 24, "sectors": 48, "pick": 0.8, "close": 1, "pit": 0.006, "smooth": 2, "skin": 0.006, "color": "#24c2b4", "rough": 0.62, "metal": 0.0},
+            "discs": [
+              {"center": [-0.066, 0.754, 0.145], "normal": [-0.60, 0.10, 0.79], "offset": 0.010, "radius": 0.054, "bulge": 0.004, "color": "#060608", "rough": 0.12, "metal": 0.0},
+              {"center": [0.089, 0.754, 0.143], "normal": [0.60, 0.10, 0.79], "offset": 0.010, "radius": 0.054, "bulge": 0.004, "color": "#060608", "rough": 0.12, "metal": 0.0}
+            ],
+            "thin": {"cell": 0.0055, "uv": 0.03, "shell": "#2ae3d3", "shell_cell": 0.010}
           }
         },
         "cantina_owner_legs": {
