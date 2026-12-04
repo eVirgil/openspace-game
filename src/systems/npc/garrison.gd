@@ -1129,6 +1129,7 @@ func _wake_in_pit() -> void:
 	# Issue #902: somewhere else to wake (by your ship in the red cruiser's bay, downed
 	# in its bridge fight) when wake_at says so; else the pit.
 	var spot: Vector3 = wake_at.call() if wake_at.is_valid() else Vector3.INF
+	var by_ship := spot != Vector3.INF      # woke by your ship (the cruiser's bay): it stays there
 	# Issue #918: your ranch, once you own it (the home planet): beside your bed.
 	var at_ranch := false
 	if spot == Vector3.INF:
@@ -1167,11 +1168,13 @@ func _wake_in_pit() -> void:
 		dr.forgive_player()
 	if at_ranch:
 		hud.toast(str(RanchDroid.config().get("labels", {}).get("wake", "You wake up at your ranch. They took %d cr.")) % taken, 4.0)
+	elif by_ship:
+		hud.toast("They took %d cr." % taken, 4.0)     # where you woke is the wake_at owner's line (the bridge fight's "retry")
 	else:
 		hud.toast("You wake up in the pit. They took %d cr." % taken, 4.0)
 	var pl = demo.get("pilot")
 	if pl != null and is_instance_valid(pl):
-		pl.woke_in_pit()                 # issue #368: your primary ship is on the pad
+		pl.woke_in_pit(not by_ship)      # issue #368: your primary ship is on the pad (not when you woke by it)
 
 
 ## The player died and woke in the pit: this garrison lets it go. The alarm and

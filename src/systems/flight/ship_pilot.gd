@@ -2694,10 +2694,12 @@ func _stow(i: int) -> void:
 
 
 ## You woke in the pit (downed, killed, a fall, a lost stolen ship): your primary is
-## on its pad, wherever it was, patched up if it was shot to pieces.
-func woke_in_pit() -> void:
+## on its pad, wherever it was, patched up if it was shot to pieces. `to_pit` false:
+## you woke somewhere else, by your ship (the red cruiser's bay, Garrison.wake_at),
+## so it stays where you left it.
+func woke_in_pit(to_pit := true) -> void:
 	woke.emit()
-	if piloting or berths.is_empty() or not Fleet.goes_to_pit():
+	if not to_pit or piloting or berths.is_empty() or not Fleet.goes_to_pit():
 		return
 	calling = false
 	if call_dock != null:
