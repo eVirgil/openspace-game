@@ -7,29 +7,30 @@ extends Node3D
 ## only draws it, and stands palms on it.
 ##
 ##   ground   one mesh over the island's profile (the very heights the collider
-##            has), cut by height into three surfaces: the beach in the home
-##            world's sand (sand.gdshader), the lower cone green (the lava moon's
-##            basalt shader, lava_rock.gdshader, in jungle colours, no lava), the
-##            upper cone and summit in its basalt, and the crater in the same shader
-##            with its lava level at the pit's, so its floor is molten and its wall
-##            glows over it. The bands' edges are smooth wavy rings. Round the
-##            shore it draws the sea itself, in the sea's own material, out to the
-##            profile's skirt_m: the sea leaves everything above the water there to
-##            it (PlanetTerrain.set_sea_islands), so the ball's coarse far mesh never
-##            pokes through.
+##            has) in one material (island_ground.gdshader): basalt on the upper
+##            cone and summit, jungle grass down the lower cone, a sand beach
+##            round the foot, and the crater's floor molten under the pit's lava
+##            level. The bands are not cut apart: each vertex carries how far it is
+##            past the grass's edge and the sand's (the look's green_at and
+##            sand_at, wobbling round the island) and whether it is in the crater,
+##            and the shader blends them there with noise, so the edges are ragged
+##            and natural (soil and tufts between grass and rock, dry grass and
+##            tufts on the sand). Round the shore it draws the sea itself, in the
+##            sea's own material, out to the profile's skirt_m: the sea leaves
+##            everything above the water there to it (PlanetTerrain.set_sea_islands),
+##            so the ball's coarse far mesh never pokes through.
 ##   palms    the reusable palm (PalmTree) at the block's `palms` spots, one
 ##            MultiMesh, a thin collider up each trunk.
 ##
-## Render rules: one mesh per material per island and one MultiMesh of palms, all
+## Render rules: two meshes per island (the ground, the sea round it), one shader
+## for the ground, and one MultiMesh of palms, all
 ## drawn only within `draw_m` (content/look/islands.json); built on a worker (the
 ## heights and the palm's textures) and finished in one frame; nothing ticks after.
 
 const LOOK_PATH := "res://content/look/islands.json"
-const SAND_SHADER := preload("res://src/systems/look/shaders/sand.gdshader")
-const LAVA_SHADER := preload("res://src/systems/look/shaders/lava_rock.gdshader")
+const GROUND_SHADER := preload("res://src/systems/look/shaders/island_ground.gdshader")
 const SEGMENTS := 256
-const WARP := 5                        ## rings either side of a band's edge pulled along with it
-const KINDS := ["rock", "green", "sand", "lava", "sea"]
+const KINDS := ["land", "sea"]
 
 var look: Dictionary = {}
 var islands: Array = []                ## IslandProfile.islands_of
@@ -114,10 +115,8 @@ static func prepare(sp: PlanetSphere, list: Array, lk: Dictionary) -> Dictionary
 
 
 ## The island's rings out from its middle: close together over the summit and
-## crater, wider down the cone, widest over the beach and the sea round it. Two of
-## them are the bands' edges (the look's green_at and sand_at, shares of the way
-## from the summit's edge to the cone's foot): { radii, k_green, k_sand }.
-static func _radii(p: Dictionary, lk: Dictionary) -> Dictionary:
+## crater, wider down the cone, widest over the beach and the sea round it.
+static func _radii(p: Dictionary) -> PackedFloat32Array:
 	var out := PackedFloat32Array([0.0])
 	var r := 0.0
 	var top := float(p.top_r)
@@ -132,22 +131,7 @@ static func _radii(p: Dictionary, lk: Dictionary) -> Dictionary:
 	while r < reach:
 		r += 1.0 if r < fine else (2.5 if r < foot else (3.0 if r < shore else 6.0))
 		out.append(minf(r, reach))
-	var green_r := top + float(lk.get("green_at", 0.45)) * (foot - top)
-	var sand_r := top + float(lk.get("sand_at", 0.93)) * (foot - top)
-	var kg := _nearest_ring(out, green_r)
-	out[kg] = green_r
-	var ks := _nearest_ring(out, sand_r)
-	out[ks] = sand_r
-	return { "radii": out, "k_green": kg, "k_sand": ks }
-
-
-## The index of the ring nearest radius r (not the middle or the last).
-static func _nearest_ring(radii: PackedFloat32Array, r: float) -> int:
-	var best := 1
-	for i in range(1, radii.size() - 1):
-		if absf(radii[i] - r) < absf(radii[best] - r):
-			best = i
-	return best
+	return out
 
 
 ## How far a band's edge wavers out (+) or in at angle a, metres.
@@ -160,37 +144,35 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 	var fr: Transform3D = isl.frame
 	var inv := fr.affine_inverse()
 	var sea := float(p.sea)
-	var rr := _radii(p, lk)
-	var radii: PackedFloat32Array = rr.radii
-	var k_green := int(rr.k_green)
-	var k_sand := int(rr.k_sand)
+	var radii := _radii(p)
 	var rings := radii.size()
-	var run := float(p.foot_r) - float(p.top_r)
+	var top := float(p.top_r)
+	var run := float(p.foot_r) - top
+	var green_r := top + float(lk.get("green_at", 0.45)) * run
+	var sand_r := top + float(lk.get("sand_at", 0.93)) * run
 	var amp_g := float(lk.get("green_wobble", 0.12)) * run
 	var amp_s := float(lk.get("sand_wobble", 0.05)) * run
+	var cr = p.get("crater")
 	var verts := PackedVector3Array()
 	var flat := PackedVector3Array()          # each point lowered (or raised) onto the still sea
 	var hs := PackedFloat32Array()
 	var dirs := PackedVector3Array()
+	var uvs := PackedVector2Array()           # metres past the grass's edge, past the sand's
+	var uv2s := PackedVector2Array()          # x: 1 inside the crater's rim
 	verts.resize(rings * SEGMENTS)
 	flat.resize(rings * SEGMENTS)
 	hs.resize(rings * SEGMENTS)
 	dirs.resize(rings * SEGMENTS)
+	uvs.resize(rings * SEGMENTS)
+	uv2s.resize(rings * SEGMENTS)
 	for j in SEGMENTS:
 		var a := TAU * float(j) / float(SEGMENTS)
-		# The bands' edges waver round the island: the rings near each edge are
-		# pulled with it (a tent over WARP rings either side), so an edge is one
-		# smooth wavy ring, never a saw of triangles.
-		var dg := _wobble(a, amp_g, 1.3)
-		var ds := _wobble(a, amp_s, 4.1)
+		# The bands' edges waver round the island in broad lobes; the shader breaks
+		# them up finer with noise.
+		var eg := green_r + _wobble(a, amp_g, 1.3)
+		var es := sand_r + _wobble(a, amp_s, 4.1)
 		for i in rings:
 			var r := radii[i]
-			for e in [[k_green, dg], [k_sand, ds]]:
-				var k: int = e[0]
-				var w := 1.0 - absf(float(i - k)) / float(WARP)
-				if w > 0.0:
-					var room := minf(radii[k] - radii[maxi(k - WARP, 0)], radii[mini(k + WARP, rings - 1)] - radii[k]) * 0.8
-					r += clampf(float(e[1]), -room, room) * w
 			var dir := (fr * Vector3(cos(a) * r, 0.0, sin(a) * r)).normalized()
 			var el := sp.elevation(dir)
 			var idx := i * SEGMENTS + j
@@ -198,6 +180,8 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 			flat[idx] = inv * (dir * (sp.radius + sea))
 			hs[idx] = el - sea
 			dirs[idx] = dir
+			uvs[idx] = Vector2(r - eg, r - es)
+			uv2s[idx] = Vector2(1.0 if cr != null and IslandProfile.crater_dist(p, dir) < float(cr.rim_r) else 0.0, 0.0)
 	var normals := PackedVector3Array()
 	normals.resize(verts.size())
 	for i in rings:
@@ -210,20 +194,12 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 			var ta := verts[i * SEGMENTS + (j + 1) % SEGMENTS] - verts[i * SEGMENTS + (j - 1 + SEGMENTS) % SEGMENTS]
 			var n := ta.cross(tr).normalized()
 			normals[k] = n if n.y >= 0.0 else -n
-	# Each quad's surface: by its ring (rock above the green's edge, green down to
-	# the sand's, sand below), the sea once a whole quad is under it, and the
-	# crater's triangles lava.
-	var cr = p.get("crater")
+	# Each quad is land, or the sea once a whole quad past the beach is under it.
 	var parts := {}
 	for kind in KINDS:
-		parts[kind] = [PackedVector3Array(), PackedVector3Array(), PackedInt32Array(), {}]
+		parts[kind] = [PackedVector3Array(), PackedVector3Array(), PackedInt32Array(), {},
+			PackedVector2Array(), PackedVector2Array()]
 	var add_tri := func(ia: int, ib: int, ic: int, kind: String) -> void:
-		if cr != null and kind != "sea":
-			var dm := (dirs[ia] + dirs[ib] + dirs[ic]).normalized()
-			# Inside the rim's crest: the crater's own material (the same rock, so the
-			# line it is cut along never shows; only its lava and glow differ).
-			if IslandProfile.crater_dist(p, dm) < float(cr.rim_r):
-				kind = "lava"
 		var part: Array = parts[kind]
 		for g in [ia, ib, ic]:
 			var local = part[3].get(g)
@@ -236,6 +212,8 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 				else:
 					part[0].append(verts[g])
 					part[1].append(normals[g])
+					part[4].append(uvs[g])
+					part[5].append(uv2s[g])
 			part[2].append(int(local))
 	var beach_r := float(p.beach_r)
 	for i in rings - 1:
@@ -245,13 +223,9 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 			var b := i * SEGMENTS + j2
 			var c := (i + 1) * SEGMENTS + j2
 			var d := (i + 1) * SEGMENTS + j
-			var kind := "rock"
-			if i >= k_sand:
-				kind = "sand"
-				if radii[i] >= beach_r and maxf(maxf(hs[a], hs[b]), maxf(hs[c], hs[d])) <= 0.02:
-					kind = "sea"
-			elif i >= k_green:
-				kind = "green"
+			var kind := "land"
+			if radii[i] >= beach_r and maxf(maxf(hs[a], hs[b]), maxf(hs[c], hs[d])) <= 0.02:
+				kind = "sea"
 			# Godot's front faces wind clockwise seen from above: (a, c, b), not (a, b, c),
 			# with the rings counted outward and the segments round toward +z.
 			if i > 0:
@@ -266,6 +240,9 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = part[0]
 		arr[Mesh.ARRAY_NORMAL] = part[1]
+		if kind != "sea":
+			arr[Mesh.ARRAY_TEX_UV] = part[4]
+			arr[Mesh.ARRAY_TEX_UV2] = part[5]
 		arr[Mesh.ARRAY_INDEX] = part[2]
 		surfaces[kind] = arr
 	# The palms: [x, z, scale, lean_deg, yaw_deg] in the island's frame, standing on its ground.
@@ -279,7 +256,7 @@ static func _island_arrays(sp: PlanetSphere, isl: Dictionary, lk: Dictionary) ->
 			* Basis(Vector3.BACK, -deg_to_rad(float(s[3]) if s.size() > 3 else 0.0))
 		palms.append(Transform3D(bs.scaled(Vector3.ONE * sc), at))
 	return { "id": isl.id, "frame": fr, "surfaces": surfaces, "palms": palms,
-		"lava_level": sea + IslandProfile.lava_height(p) }
+		"sea_level": sea, "lava_level": sea + IslandProfile.lava_height(p) if cr != null else -1.0e5 }
 
 
 ## On the main thread: the meshes, materials, palms and their colliders.
@@ -301,7 +278,7 @@ func _finish(prep: Dictionary) -> void:
 			var mi := MeshInstance3D.new()
 			mi.name = "Ground_" + str(kind)
 			mi.mesh = am
-			mi.material_override = sea_material if kind == "sea" else _material(str(kind), float(d.lava_level))
+			mi.material_override = sea_material if kind == "sea" else _material(float(d.sea_level), float(d.lava_level))
 			mi.visibility_range_end = draw_m
 			mi.visibility_range_end_margin = 60.0
 			root.add_child(mi)
@@ -339,17 +316,15 @@ func _finish(prep: Dictionary) -> void:
 	finished.emit()
 
 
-func _material(kind: String, lava_level: float) -> ShaderMaterial:
+## The island's ground material: the look's `ground` block over the shader's own
+## defaults, at this island's sea and lava levels (metres over the bare ball).
+func _material(sea_level: float, lava_level: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	var block: Dictionary = look.get(kind, {})
-	if kind == "sand":
-		m.shader = SAND_SHADER
-		m.set_shader_parameter("noise_tex", LookEnvironment.make_noise_texture(512, 3, 0.01))
-	else:
-		m.shader = LAVA_SHADER
-		m.set_shader_parameter("noise_tex", LookEnvironment.make_noise_texture(512, 3, 0.01))
-		m.set_shader_parameter("lava_level", lava_level if kind == "lava" else -1.0e5)   # rock and green: no lava
-		m.set_shader_parameter("safe_radius", 0.0)
+	var block: Dictionary = look.get("ground", {})
+	m.shader = GROUND_SHADER
+	m.set_shader_parameter("noise_tex", LookEnvironment.make_noise_texture(512, 3, 0.01))
+	m.set_shader_parameter("sea_level", sea_level)
+	m.set_shader_parameter("lava_level", lava_level)
 	for k in block:
 		var v = block[k]
 		m.set_shader_parameter(k, Color(str(v)) if v is String else v)
