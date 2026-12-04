@@ -119,6 +119,10 @@ func test_the_warlord_fights_in_phases_and_the_bridge_changes() -> void:
 	assert_true(f.wave.all(func(w): return c.to_local_point(w.global_position).z > CruiserHull.BRIDGE_Z.y), "from the landing behind the door")
 	_hurt_to(g, 0.3)
 	f.step(0.1, _bridge(c), false)
+	assert_eq(f.phase_id(), "reinforce", "one hit takes him no further than the next phase's mark")
+	assert_eq(g.health.hp, int(0.45 * g.health.max_hp), "held at the reinforce mark")
+	_hurt_to(g, 0.3)
+	f.step(0.1, _bridge(c), false)
 	assert_eq(f.phase_id(), "lockdown", "a third left: the lockdown")
 	assert_true(f.shutters_down, "the shutters drop")
 	assert_true(f.lights_red, "the lights go red")
@@ -149,6 +153,32 @@ func test_the_warlord_fights_in_phases_and_the_bridge_changes() -> void:
 	assert_false(f.shutters_down, "the shutters lift")
 	assert_false(f.lights_red, "the lights come back")
 	assert_eq(f.step(0.1, _bridge(c), false), "", "and it is over")
+
+
+func test_a_hit_before_the_fight_starts_it_or_does_nothing() -> void:
+	WorldState.set_flag(CODES)
+	var t = await _port()
+	var c = t.get("cruiser")
+	if c == null:
+		fail_test("no cruiser")
+		return
+	_woke(c)
+	var g: NpcBody = c.general
+	var f: BossFight = c.fight
+	var p = t.get("_player")
+	if g == null or f == null or p == null:
+		fail_test("no warlord fight")
+		return
+	p.global_position = c.frame.origin + Vector3(0, -5000, 0)
+	g.apply_damage_from(300.0, null)
+	assert_eq(g.health.hp, g.health.max_hp, "from off the bridge: nothing")
+	assert_false(f.started)
+	p.global_position = c.to_world(Vector3(0, CruiserHull.BRIDGE_Y + 0.1, CruiserHull.BRIDGE_Z.y - 3.0))
+	assert_false(f.on_bridge(c.to_local_point(p.global_position)), "the strip by the door, short of start_z")
+	g.apply_damage_from(float(g.health.max_hp), null)
+	assert_true(f.started, "a hit from the strip starts the fight")
+	assert_false(g.dead, "and cannot kill him unsealed")
+	assert_eq(g.health.hp, int(0.66 * g.health.max_hp), "held at the call's mark")
 
 
 func test_downed_on_the_bridge_it_starts_again() -> void:
