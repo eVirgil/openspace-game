@@ -4,11 +4,32 @@
   "floor_m": 3.2,
   "block": {
     "note": "A block backs onto the wall above its shelf, its door on the street side. `heights`: picked in turn by a hash; one of level_m makes its roof a plaza level with the next street up. A shelf narrower than min_shelf has none; one wider than second_row_shelf has a second, lower row along its edge, a street between. `ledge_floors`: a ledge every so many storeys.",
-    "depth": [8.0, 11.0],
-    "width": [8.0, 14.0],
-    "gap": [1.2, 4.5],
-    "heights": [16.0, 20.0, 26.0, 20.0, 32.0, 16.0, 38.0],
-    "edge_heights": [6.4, 9.6, 12.8],
+    "depth": [
+      8.0,
+      11.0
+    ],
+    "width": [
+      8.0,
+      14.0
+    ],
+    "gap": [
+      1.2,
+      4.5
+    ],
+    "heights": [
+      16.0,
+      20.0,
+      26.0,
+      20.0,
+      32.0,
+      16.0,
+      38.0
+    ],
+    "edge_heights": [
+      6.4,
+      9.6,
+      12.8
+    ],
     "min_shelf": 13.0,
     "second_row_shelf": 27.0,
     "street_m": 5.0,
@@ -31,15 +52,43 @@
   },
   "stone": {
     "note": "The town's own plaster (LookMaterials.plaster, the planet's town style), warm windows and lamps.",
-    "tints": ["#d8c2a0", "#e2d0b0", "#cdb08a"],
+    "tints": [
+      "#d8c2a0",
+      "#e2d0b0",
+      "#cdb08a"
+    ],
     "lamp": "#ffc46a",
     "lamp_energy": 2.6
   },
   "noir": {
     "note": "Metal panel walls (finishes of the cruiser metal shader we already compile: [finish, colour]), neon signs and strips, pipes and roof tanks. No new shader.",
-    "walls": [["plate", "#3d4248"], ["wall", "#4b423b"], ["hull", "#30353b"], ["plate", "#55483a"]],
-    "trim": ["trim", "#2a2c30"],
-    "neons": ["#ff3fa4", "#2bd9ff", "#ffb347"],
+    "walls": [
+      [
+        "plate",
+        "#3d4248"
+      ],
+      [
+        "wall",
+        "#4b423b"
+      ],
+      [
+        "hull",
+        "#30353b"
+      ],
+      [
+        "plate",
+        "#55483a"
+      ]
+    ],
+    "trim": [
+      "trim",
+      "#2a2c30"
+    ],
+    "neons": [
+      "#ff3fa4",
+      "#2bd9ff",
+      "#ffb347"
+    ],
     "neon_energy": 3.2,
     "sign_share": 0.7,
     "pipe_share": 0.6,
@@ -49,27 +98,99 @@
     "note": "A tall tower: one of `profiles` by turn, each a stack of sections ([share of the height, share of the width]); a wider section over a narrower one is a crown that overhangs. `twin`: a second, lower shaft beside it (that share of the height), a bridge between. A ledge band every band_floors storeys with lit window bays between (one bay every bay_m of wall, bay_w wide), a mast on top. A noir tower has a neon ring at each step. `widen`: its foot against the layout's width.",
     "profiles": [
       {
-        "sections": [[0.5, 1.0], [0.3, 0.76], [0.2, 0.54]]
+        "sections": [
+          [
+            0.5,
+            1.0
+          ],
+          [
+            0.3,
+            0.76
+          ],
+          [
+            0.2,
+            0.54
+          ]
+        ]
       },
       {
-        "sections": [[0.6, 1.0], [0.26, 0.72], [0.14, 0.96]]
+        "sections": [
+          [
+            0.6,
+            1.0
+          ],
+          [
+            0.26,
+            0.72
+          ],
+          [
+            0.14,
+            0.96
+          ]
+        ]
       },
       {
-        "sections": [[0.3, 1.0], [0.25, 0.86], [0.2, 0.72], [0.15, 0.58], [0.1, 0.44]]
+        "sections": [
+          [
+            0.3,
+            1.0
+          ],
+          [
+            0.25,
+            0.86
+          ],
+          [
+            0.2,
+            0.72
+          ],
+          [
+            0.15,
+            0.58
+          ],
+          [
+            0.1,
+            0.44
+          ]
+        ]
       },
       {
-        "sections": [[0.7, 0.8], [0.3, 0.5]],
+        "sections": [
+          [
+            0.7,
+            0.8
+          ],
+          [
+            0.3,
+            0.5
+          ]
+        ],
         "twin": 0.72
       },
       {
-        "sections": [[0.16, 1.25], [0.62, 0.8], [0.22, 0.56]]
+        "sections": [
+          [
+            0.16,
+            1.25
+          ],
+          [
+            0.62,
+            0.8
+          ],
+          [
+            0.22,
+            0.56
+          ]
+        ]
       }
     ],
     "band_floors": 4,
     "bay_m": 3.4,
     "bay_w": 1.1,
     "widen": 1.5,
-    "mast": [8.0, 16.0],
+    "mast": [
+      8.0,
+      16.0
+    ],
     "min_h": 30.0
   },
   "skyway": {
@@ -81,7 +202,10 @@
     "glow_energy": 3.0,
     "dash": "#e9dcc4",
     "pillar_every": 40.0,
-    "pillar": [2.6, 4.2],
+    "pillar": [
+      2.6,
+      4.2
+    ],
     "bury_m": 3.0,
     "ramp_level_m": 140.0
   },
@@ -94,5 +218,77 @@
     "sectors": 6,
     "far_m": 400.0,
     "margin_m": 30.0
+  },
+  "shanty": {
+    "note": "The shanty belt round a centre's foot, past its foot row of blocks: rows of small shacks from in_m to out_m beyond the rock's foot, row_m apart, stacked 1 to storeys_in floors against the rock and 1 to storeys_out at the belt's edge. Each floor is its own box, shoved a little off the one under it, often in its own colour; a sheet roof over each, a lit window on some, a tank on some roofs. `walls`: [plaster or a metal finish we already compile, colour]. No shack on the lift's side (gate_half_m each way), on a road or in a neighbouring rock.",
+    "in_m": 13.0,
+    "out_m": 50.0,
+    "row_m": 6.2,
+    "width": [
+      3.5,
+      6.0
+    ],
+    "depth": [
+      3.5,
+      4.5
+    ],
+    "gap": [
+      0.0,
+      1.3
+    ],
+    "alley_share": 0.06,
+    "floor_m": 2.6,
+    "storeys_in": 5.6,
+    "storeys_out": 2.4,
+    "shove_m": 0.9,
+    "yaw_jitter_deg": 12.0,
+    "own_colour_share": 0.55,
+    "window_share": 0.5,
+    "tank_share": 0.16,
+    "sign_share": 0.05,
+    "gate_half_m": 12.0,
+    "road_half_m": 7.0,
+    "walls": [
+      [
+        "plaster",
+        "#c9a27a"
+      ],
+      [
+        "plaster",
+        "#5f8f8a"
+      ],
+      [
+        "plaster",
+        "#c4694a"
+      ],
+      [
+        "plaster",
+        "#dccba6"
+      ],
+      [
+        "plaster",
+        "#7c8fb2"
+      ],
+      [
+        "plate",
+        "#6b4a35"
+      ],
+      [
+        "wall",
+        "#59544c"
+      ],
+      [
+        "hull",
+        "#7a3a2e"
+      ]
+    ],
+    "roof": [
+      "plate",
+      "#463930"
+    ],
+    "tank": [
+      "hull",
+      "#3f6f86"
+    ]
   }
 }

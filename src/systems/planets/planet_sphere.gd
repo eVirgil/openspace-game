@@ -55,6 +55,16 @@ var _flat_grid := {}                 ## cell key -> PackedInt32Array of pad indi
 var _flat_rects: Array[Rect2] = []
 var _flat_blends := PackedFloat64Array()
 var _flat_frames: Array = []          ## per pad: its frame (framed_site) or null
+## A pad with `round` (Vector3: map x, map z, radius) is that circle, not its
+## rect (which still bins it): a round rock's pad has no corners to stand proud.
+## A pad with `soft` (a level one: `y`, no plane) does not win the ground it
+## covers, it pulls it to its level by weight (1 inside, falling to 0 over its
+## blend), so pads of close-packed peaks meet in a slope, never a step (the Red
+## Heights; "the first pad a point is inside wins" left a cliff between two).
+var _flat_rounds := PackedVector3Array()
+var _flat_soft := PackedByteArray()
+var _flat_levels := PackedFloat64Array()
+var _flat_any_soft := false
 var _flat_indexed := -1              ## flat_sites.size() when binned; -1 = not binned
 var pad_y := 0.0
 var under_y := -0.12
@@ -331,6 +341,10 @@ func _index_flat_sites() -> void:
 	_flat_rects = []
 	_flat_blends = PackedFloat64Array()
 	_flat_frames = []
+	_flat_rounds = PackedVector3Array()
+	_flat_soft = PackedByteArray()
+	_flat_levels = PackedFloat64Array()
+	_flat_any_soft = false
 	for i in flat_sites.size():
 		var site: Dictionary = flat_sites[i]
 		var rect: Rect2 = site.get("rect", Rect2())
@@ -338,6 +352,11 @@ func _index_flat_sites() -> void:
 		_flat_rects.append(rect)
 		_flat_blends.append(b)
 		_flat_frames.append(site.get("frame"))
+		_flat_rounds.append(site.get("round", Vector3.ZERO))
+		var soft := bool(site.get("soft", false))
+		_flat_soft.append(1 if soft else 0)
+		_flat_levels.append(float(site.get("y", 0.0)))
+		_flat_any_soft = _flat_any_soft or soft
 		var reach := rect.grow(b)
 		for cz in range(floori(reach.position.y / FLAT_CELL), floori(reach.end.y / FLAT_CELL) + 1):
 			for cx in range(floori(reach.position.x / FLAT_CELL), floori(reach.end.x / FLAT_CELL) + 1):
@@ -359,11 +378,36 @@ func _apply_flat_sites(x: float, z: float, base_height: float) -> float:
 	var list: PackedInt32Array = found
 	var h := base_height
 	var p := Vector2(x, z)
+	if _flat_any_soft:
+		# The soft pads' pull first: their levels by weight, the ground itself
+		# making up what is left of one.
+		var sw := 0.0
+		var sy := 0.0
+		for i in list:
+			if _flat_soft[i] == 0:
+				continue
+			var rd := _flat_rounds[i]
+			var d := maxf(0.0, Vector2(x - rd.x, z - rd.y).length() - rd.z) if rd.z > 0.0 else _rect_dist(_flat_rects[i], p)
+			var b := _flat_blends[i]
+			if d >= b:
+				continue
+			var w := 1.0 - smoothstep(0.0, b, d)
+			sw += w
+			sy += w * _flat_levels[i]
+		if sw >= 1.0:
+			h = sy / sw
+		elif sw > 0.0:
+			h = sy + (1.0 - sw) * base_height
 	var dir := Vector3.ZERO                 # map_dir(x, z), worked out once for the framed pads
 	for i in list:
+		if _flat_soft[i] != 0:
+			continue
 		var distance := 0.0
 		var fr = _flat_frames[i]
-		if fr == null:
+		var rd := _flat_rounds[i]
+		if rd.z > 0.0:
+			distance = maxf(0.0, Vector2(x - rd.x, z - rd.y).length() - rd.z)
+		elif fr == null:
 			distance = _rect_dist(_flat_rects[i], p)
 		else:
 			if not _flat_rects[i].has_point(p):
@@ -385,9 +429,25 @@ func _apply_flat_sites(x: float, z: float, base_height: float) -> float:
 func _apply_flat_sites_all(x: float, z: float, base_height: float) -> float:
 	var h := base_height
 	var p := Vector2(x, z)
+	var sw := 0.0
+	var sy := 0.0
 	for site in flat_sites:
-		var rect: Rect2 = site.get("rect", Rect2())
-		var distance := _rect_dist(rect, p) if site.get("frame") == null else _frame_dist(site.frame, x, z)
+		if not bool(site.get("soft", false)):
+			continue
+		var d := _site_dist(site, p)
+		var b := maxf(0.1, float(site.get("blend", 8.0)))
+		if d < b:
+			var w := 1.0 - smoothstep(0.0, b, d)
+			sw += w
+			sy += w * float(site.get("y", 0.0))
+	if sw >= 1.0:
+		h = sy / sw
+	elif sw > 0.0:
+		h = sy + (1.0 - sw) * base_height
+	for site in flat_sites:
+		if bool(site.get("soft", false)):
+			continue
+		var distance := _site_dist(site, p)
 		var blend_distance := maxf(0.1, float(site.get("blend", 8.0)))
 		if distance >= blend_distance:
 			continue
@@ -523,6 +583,17 @@ func framed_site(at: Vector3, x_axis: Vector3, half: Vector2, blend: float, extr
 		"frame": { "c": c, "x": fx, "z": fz, "half": half } }
 	site.merge(extra, true)
 	return site
+
+
+## How far map point `p` is outside a pad (0 inside): its circle, its framed
+## box or its rect.
+func _site_dist(site: Dictionary, p: Vector2) -> float:
+	var rd: Vector3 = site.get("round", Vector3.ZERO)
+	if rd.z > 0.0:
+		return maxf(0.0, Vector2(p.x - rd.x, p.y - rd.y).length() - rd.z)
+	if site.get("frame") != null:
+		return _frame_dist(site.frame, p.x, p.y)
+	return _rect_dist(site.get("rect", Rect2()), p)
 
 
 static func _rect_dist(r: Rect2, p: Vector2) -> float:

@@ -243,6 +243,8 @@ func _build_by_sight() -> void:
 		return ranches != null and is_instance_valid(ranches) and ranches.late_step())
 	staged.add_trickle("settlements_late", func() -> bool:   # issue #877
 		return settlements != null and is_instance_valid(settlements) and settlements.late_step())
+	staged.add_trickle("heights_late", func() -> bool:       # the Red Heights' city wedges
+		return heights != null and is_instance_valid(heights) and heights.late_step())
 
 
 ## Issue #693: everything a handoff is still holding back, built now (tests).
@@ -419,7 +421,8 @@ func build_plan(staged_build: bool) -> Array:
 			# One piece of an outpost a frame: its ground, nav, look, ship or a trooper.
 			add.call("outpost_sites", LATER, func(_left): return (outposts == null or outposts.build_step()) \
 				and (ranches == null or ranches.build_step()) \
-				and (settlements == null or settlements.build_step()), true)
+				and (settlements == null or settlements.build_step()) \
+				and (heights == null or heights.build_step()), true)
 		add.call("npc_brains", LATER, func(st: StagedBuild) -> void: await _npc_brains(st), "sliced")
 		add.call("interceptor", LATER, func(): _build_interceptor(); return true)
 	add.call("islands", LATER, func(): _build_islands(not staged_build); return true)   # issue #1028
@@ -937,6 +940,8 @@ func _on_first_run_ai(on: bool) -> void:
 
 
 var roads: RoadNetwork                 ## issue #882: the planet's speeder roads (its `roads` block), or null
+const Heights := preload("res://src/systems/world/heights.gd")
+var heights                            ## the Red Heights' city centres (a planet's `heights` block), or null
 var _mats: LookMaterials
 func _flat_mats() -> LookMaterials:
 	if _mats == null:
@@ -1174,6 +1179,12 @@ func _build_outposts(now: bool = true) -> void:
 		roads.setup(self, pilot.ground.sphere(), planet)
 		add_child(roads)
 		roads.build()
+	if pilot != null and pilot.ground != null and Heights.on_planet(planet):
+		heights = Heights.new()               # the Red Heights: the city on its centre rocks
+		heights.setup(self, pilot.ground, planet)
+		add_child(heights)
+		if now:
+			heights.build()
 	var front := Territory.front_for_planet(pid)
 	var has_outposts := pid == PlanetGen.home_id() or (front != Territory.HOME and not Territory.outposts(front).is_empty())
 	if with_outposts and pilot != null and has_outposts:

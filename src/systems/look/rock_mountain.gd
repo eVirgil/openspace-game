@@ -422,6 +422,8 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		# Where each arch stands (the middle of its span, the shelf under it, the
 		# room under its lintel, the way it runs): for whatever hangs in a gateway.
 		out["arches"] = arch_spots
+	if v.has("face"):
+		out["face"] = v.face              # placement: its +X side toward this [lat, lon]
 	if not t_slot.is_empty() and not roofed.is_empty():
 		var roofs: Array = roofed.map(func(t): return t.poly)
 		out["tunnel"] = { "a": t_a, "half": t_half, "spring": spring, "crown": crown,
@@ -717,7 +719,8 @@ static func _tunnel_gates(path: PackedVector2Array, roofs: Array) -> Dictionary:
 		"s_entry": float(first), "s_exit": float(last) }
 
 
-## Where one goes on the ball: turned so its first cave faces downhill, and sunk to
+## Where one goes on the ball: turned so its first cave faces downhill (or, with
+## `face` in its version, so its +X side faces that [lat, lon]), and sunk to
 ## the lowest sand round its foot (at most `max_sink` m), so the cave is not full of
 ## sand and the foot never floats. { yaw (radians), sink (m) }. Pure maths on the
 ## sphere, so the ship's columns and the drawn rock agree.
@@ -740,6 +743,12 @@ static func placement(sp: PlanetSphere, map: Vector2, p: Dictionary, max_sink: f
 	# Basis(UP, yaw) turns angle atan2(z, x) down by yaw.
 	var caves: Array = p.caves
 	var yaw := (float(caves[0]) - low_a) if not caves.is_empty() else 0.0
+	if p.has("face"):
+		# A place's rock: its +X side (the gate, the lift) toward the road in.
+		var f: Array = p.face
+		var fm := sp.map_from_lat_lon(float(f[0]), float(f[1]))
+		var rel := g.affine_inverse() * sp.surface_at(fm.x, fm.y)
+		yaw = -atan2(rel.z, rel.x)
 	return { "yaw": yaw, "sink": clampf(-low, 0.0, max_sink), "frame": g }
 
 

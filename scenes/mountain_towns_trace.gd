@@ -3,8 +3,10 @@ extends SceneTree
 ## desert world): the mountain towns. Every place stands on its peak (PLACES_*),
 ## the people are there (PEOPLE_*), the lift carries you from the sand to the top
 ## (LIFT_*), you can stand on its bridge and walk into the town (TOP_*), the road
-## up Sootwell's peak is ground the whole way with nothing in a speeder's way
-## (ROAD_*), and the town costs no more frame than the port's street (FRAME_*).
+## up Highfold's peak is ground the whole way with nothing in a speeder's way
+## (ROAD_*), the town costs no more frame than the port's street (FRAME_*), and
+## the Red Heights' city stands on its centre rocks (HEIGHTS_*: built in wedges,
+## its roofs the ship's ground and solid underfoot, the lift's side left open).
 ## Writes test_results/mountain_towns_trace.txt for tests/test_mountain_towns_trace.gut.gd.
 ##
 ## Run: godot --headless --fixed-fps 60 --path . -s res://scenes/mountain_towns_trace.gd
@@ -132,8 +134,8 @@ func _run() -> void:
 	out("TOP_GATE_HEIGHT", snappedf(demo.pilot.ground.height_above(pl.global_position), 0.01))
 	out("FRAME_TOWN_MS", await worst_over(120))
 
-	# The road up Sootwell's peak: ground all the way, nothing in a speeder's way.
-	var so: Dictionary = st.place_by_id("sootwell")
+	# The road up Highfold's peak: ground all the way, nothing in a speeder's way.
+	var so: Dictionary = st.place_by_id("highfold")
 	var road: Dictionary = so.get("ramp", {})
 	var srock: Transform3D = so.rock
 	var sup := srock.basis.y.normalized()
@@ -175,7 +177,66 @@ func _run() -> void:
 	var sg: Vector3 = srock.affine_inverse() * Settlements.marker_point(so, "gate")
 	out("ROAD_END_TO_GATE_M", snappedf(Vector2(sg.x, sg.z).distance_to(Vector2((path[-1] as Vector3).x, (path[-1] as Vector3).z)), 0.1))
 	out("ROAD_START_SAND_DY", snappedf(float(road.y0) - float(st._sand_y(so, path[0])), 0.01))
+	await _heights(s)
 	_write()
+
+
+## The Red Heights' city on its centre rocks. `s` is the Pilgrims' Rest (its
+## rock carries the old town's shelves under it).
+func _heights(s: Dictionary) -> void:
+	var h = demo.get("heights")
+	out("HEIGHTS", h != null)
+	if h == null:
+		return
+	h.build()                                    # every wedge, as if all were in sight
+	await frames(20)
+	out("HEIGHTS_CENTRES", h.centres.size())
+	out("HEIGHTS_BOXES", h.boxes)
+	out("HEIGHTS_SHAPES", h.shapes)
+	out("HEIGHTS_SHACKS", h.shacks)
+	var wedges := 0
+	var worst_body := 0
+	for e in h.centres:
+		for w in e.wedges:
+			if w.near != null:
+				wedges += 1
+				for b in (w.near as Node3D).find_children("*", "StaticBody3D", true, false):
+					worst_body = maxi(worst_body, b.get_child_count())
+	out("HEIGHTS_WEDGES", wedges)
+	out("HEIGHTS_WORST_BODY", worst_body)
+	# A roof on the old town's first shelf: the ship's ground knows it and the
+	# player stands on it.
+	var e: Dictionary = h.centre("old_town")
+	var rock: Transform3D = e.rock
+	var up := rock.basis.y.normalized()
+	var pick: Dictionary = {}
+	for b in demo.pilot.ground.boxes:
+		if str(b.id).begins_with("heights/old_town/") and (b.max as Vector3).x > 5.0 and (b.max as Vector3).z > 5.0:
+			pick = b
+			break
+	out("HEIGHTS_ROOF_FOUND", not pick.is_empty())
+	if not pick.is_empty():
+		var top: Vector3 = (pick.xf as Transform3D) * Vector3(0, (pick.max as Vector3).y, 0)
+		out("HEIGHTS_ROOF_GROUND_DY", snappedf(demo.pilot.ground.height_above(top + up * 2.0) - 2.0, 0.01))
+		place(top + up * 1.2)
+		await frames(60)
+		out("HEIGHTS_ROOF_ON_FLOOR", demo._player.is_on_floor())
+		out("HEIGHTS_ROOF_PLAYER_DY", snappedf((demo._player.global_position - top).dot(up), 0.01))
+	# The lift's side of the rock is open: nothing of the city in the shaft or
+	# over the bridge from the lift to the town.
+	var blocked := 0
+	var lx := float(s.lift.x)
+	for i in 40:
+		var y := lerpf(float(s.lift.bottom) + 2.0, float(s.lift.top) + 2.0, i / 39.0)
+		if str(demo.pilot.ground.hit((s.rock as Transform3D) * Vector3(lx, y, 0.0), 1.0)).begins_with("heights/"):
+			blocked += 1
+	var deck: Array = s.lift.deck
+	for i in 40:
+		var x := lerpf(float(deck[0]), float(deck[1]), i / 39.0)
+		if str(demo.pilot.ground.hit((s.rock as Transform3D) * Vector3(x, float(s.height) + 1.5, 0.0), 1.0)).begins_with("heights/"):
+			blocked += 1
+	out("HEIGHTS_GATE_BLOCKED", blocked)
+	out("FRAME_HEIGHTS_MS", await worst_over(120))
 
 
 func _write() -> void:

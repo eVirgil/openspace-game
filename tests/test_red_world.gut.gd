@@ -60,10 +60,18 @@ func test_the_mountains_keep_to_pockets_with_sand_between() -> void:
 	var data := Landforms.load_for(planet)
 	var sp := _sphere()
 	var spots: Array = Landforms.mountain_spots(data, sp)
-	assert_gte(spots.size(), 40, "a planet of mountains")
-	assert_lte(spots.size(), 80, "but not so many it chokes the frame")
-	# Sand between every two loose peaks (course ranges are one piece).
-	var loose := spots.filter(func(m): return not m.has("course"))
+	# The Heights (docs/planets/red_heights/PLAN.md) pack ~180 peaks round the
+	# port, feet running together on purpose; the pockets beyond keep their sand.
+	var heights := {}
+	for e in Landforms.heights_of(planet.cfg).get("peaks", []):
+		heights[str(e[3])] = true
+	var in_heights := func(m: Dictionary) -> bool:
+		return heights.has(str(m.get("id", ""))) or str(m.get("id", "")).begins_with("butte_")
+	assert_gte(heights.size(), 150, "a packed district")
+	assert_lte(spots.size(), 260, "but not so many it chokes the frame")
+	# Sand between every two loose peaks of the pockets (course ranges are one piece).
+	var loose := spots.filter(func(m): return not m.has("course") and not in_heights.call(m))
+	assert_gte(loose.size(), 20, "the race country's pockets")
 	var tight := INF
 	for i in loose.size():
 		for j in range(i + 1, loose.size()):
@@ -96,7 +104,7 @@ func test_every_tunnel_range_is_roofed_end_to_end() -> void:
 				open += 1
 		assert_eq(open, 0, "%s: roofed from end to end" % m.id)
 		assert_gt(float(tn.gates.s_exit) - float(tn.gates.s_entry), 150.0, "%s: a real ride under rock" % m.id)
-	assert_eq(ranges, 6, "six tunnel ranges")
+	assert_eq(ranges, 3, "the race country's three tunnel ranges")
 
 
 func test_the_natives_keep_to_the_desert_half() -> void:

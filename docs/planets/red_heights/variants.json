@@ -1,0 +1,17 @@
+{
+  "spur_stack": {"foot":37.9,"height":31.8,"size":"spur","top":9.7},
+  "spur_knob": {"foot":53.5,"height":27.0,"size":"spur","top":15.9},
+  "spur_fang": {"foot":33.1,"height":52.1,"size":"spur","top":9.0},
+  "mid_steps": {"foot":74.8,"height":64.2,"size":"mid","top":15.2},
+  "mid_fin": {"foot":86.6,"height":67.7,"size":"mid","top":7.5},
+  "mid_table": {"foot":72.1,"height":69.3,"size":"mid","top":28.7},
+  "giant_crown": {"foot":112.5,"height":131.0,"size":"giant","top":15.6},
+  "giant_wall": {"foot":125.7,"height":120.5,"size":"giant","top":11.2},
+  "giant_gate": {"foot":124.6,"height":122.1,"size":"giant","top":19.5},
+  "tooth_needle": {"foot":63.4,"height":183.4,"size":"tooth","top":7.8},
+  "tooth_horn": {"foot":66.7,"height":174.1,"size":"tooth","top":19.4},
+  "tooth_king": {"foot":93.3,"height":230.1,"size":"tooth","top":14.1},
+  "mesa_village": {"foot":116.6,"height":98.8,"size":"mesa","top":58.0},
+  "terrace_city": {"foot":255.8,"height":100.0,"size":"terrace","top":88.4},
+  "terrace_crown": {"foot":366.6,"height":80.0,"size":"terrace","top":180.8}
+}

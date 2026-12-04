@@ -87,48 +87,6 @@
     "planet_mountains": [],
     "mountain_clusters": [
       {
-        "id": "north_pocket",
-        "lat": 62,
-        "lon": 5,
-        "spread_deg": 10,
-        "count": 8,
-        "gap_m": 55,
-        "versions": [
-          0,
-          1,
-          2
-        ],
-        "seed": 1
-      },
-      {
-        "id": "west_pocket",
-        "lat": 36,
-        "lon": -52,
-        "spread_deg": 12,
-        "count": 10,
-        "gap_m": 55,
-        "versions": [
-          2,
-          0,
-          1
-        ],
-        "seed": 2
-      },
-      {
-        "id": "east_pocket",
-        "lat": 32,
-        "lon": 52,
-        "spread_deg": 12,
-        "count": 10,
-        "gap_m": 55,
-        "versions": [
-          1,
-          2,
-          0
-        ],
-        "seed": 3
-      },
-      {
         "id": "mid_pocket",
         "lat": 2,
         "lon": -5,
@@ -172,135 +130,6 @@
       }
     ],
     "course_mountains": [
-      {
-        "id": "red_tunnel_port",
-        "path_ll": [
-          [
-            72,
-            10
-          ],
-          [
-            63,
-            15
-          ]
-        ],
-        "peaks": [
-          {
-            "along": 181.3,
-            "variant": 3,
-            "seed": 41,
-            "portal": "start"
-          },
-          {
-            "along": 321.3,
-            "variant": 3,
-            "seed": 47
-          },
-          {
-            "along": 461.3,
-            "variant": 3,
-            "seed": 47,
-            "portal": "end"
-          }
-        ],
-        "lights": {
-          "spacing_m": 9.0,
-          "inset_m": 1.0,
-          "size": [
-            0.3,
-            0.22,
-            1.6
-          ],
-          "colour": "#ffb04a",
-          "energy": 3.0
-        }
-      },
-      {
-        "id": "red_tunnel_west",
-        "path_ll": [
-          [
-            50,
-            -28
-          ],
-          [
-            43,
-            -38
-          ]
-        ],
-        "peaks": [
-          {
-            "along": 219.6,
-            "variant": 3,
-            "seed": 53,
-            "portal": "start"
-          },
-          {
-            "along": 359.6,
-            "variant": 3,
-            "seed": 59
-          },
-          {
-            "along": 499.6,
-            "variant": 3,
-            "seed": 59,
-            "portal": "end"
-          }
-        ],
-        "lights": {
-          "spacing_m": 9.0,
-          "inset_m": 1.0,
-          "size": [
-            0.3,
-            0.22,
-            1.6
-          ],
-          "colour": "#ffb04a",
-          "energy": 3.0
-        }
-      },
-      {
-        "id": "red_tunnel_east",
-        "path_ll": [
-          [
-            47,
-            28
-          ],
-          [
-            41,
-            40
-          ]
-        ],
-        "peaks": [
-          {
-            "along": 255.1,
-            "variant": 3,
-            "seed": 67,
-            "portal": "start"
-          },
-          {
-            "along": 395.1,
-            "variant": 3,
-            "seed": 73
-          },
-          {
-            "along": 535.1,
-            "variant": 3,
-            "seed": 73,
-            "portal": "end"
-          }
-        ],
-        "lights": {
-          "spacing_m": 9.0,
-          "inset_m": 1.0,
-          "size": [
-            0.3,
-            0.22,
-            1.6
-          ],
-          "colour": "#ffb04a",
-          "energy": 3.0
-        }
-      },
       {
         "id": "red_tunnel_mid_west",
         "path_ll": [
@@ -442,6 +271,10 @@
       "courses": []
     }
   },
+  "heights": {
+    "note": "The Red Heights (docs/planets/red_heights/PLAN.md): the packed mountains within 1.5 km of the port and the city centres on three of them. `file` is written by tools/planets/red_heights_layout.py: its peaks join this planet's mountains (DesertLandforms.load_for), its centres are dressed with the city pieces by the Heights node (src/systems/world/heights.gd), and the places, outposts and roads here must match it (tests/test_red_heights.gut.gd).",
+    "file": "res://content/core/heights/port_red.json"
+  },
   "settlements": {
     "clutter": { "on": true, "goods_odds": 0.8, "washing_odds": 0.5, "note": "Issue #944: the villages' lanes and stalls dressed like the port city's, a little fuller (town_kit.json clutter)." },
     "note": "Issue #877: the mountain country's towns, each on a flat-topped peak of its own (DesertLandforms.settlement_buttes adds the peak; SettlementGen lays the town out; Settlements builds, dresses and peoples it by sight). kind: town (TownGen with no landing bay, the place's kit laid over the shared one), ring (ranch houses round a yard in one round wall) or ledge (a hamlet on a low shelf). palette: its colours (content/look/settlements.json). folk: its people, <folk>_resident and so on in content/core/soldiers/. lift: a glass lift from the sand by its foot to the top. ramp: a lit road curling up round its peak, speeder wide. butte: its peak's numbers laid over the look file's (radius, top_radius, seed). Issue #944: a ring's houses (up to 8), residents, stalls (1 or 2) and well; a ledge's half (its size), houses (up to 5), residents, stalls and well; a town's size and residents.",
@@ -478,7 +311,7 @@
       "note": "The lit road: out_m past the peak's foot, width_m wide (kerbs inside that), climbing grade (rise over run) round the peak, a lamp every lamp_m on its outer kerb.",
       "out_m": 16.0,
       "width_m": 10.0,
-      "grade": 0.1,
+      "grade": 0.125,
       "segment_m": 9.0,
       "lamp_m": 18.0,
       "kerb_h": 0.8
@@ -497,8 +330,8 @@
         "id": "pilgrims_rest",
         "name": "the Pilgrims' Rest",
         "kind": "town",
-        "lat": 52.0,
-        "lon": -8.0,
+        "lat": 77.395,
+        "lon": 0.0,
         "palette": "pilgrim",
         "folk": "pilgrim",
         "cantina": "medium",
@@ -538,19 +371,15 @@
             }
           }
         },
-        "butte": {
-          "radius": 98,
-          "top_radius": 64,
-          "seed": 21
-        },
-        "note": "A pilgrims' stop on a high peak in the middle pocket, pale ochre and faded cloth. Its cantina is where the storyteller sits (#878). Up by the lift."
+        "butte": { "version": "terrace_city", "face": [90.0, 0.0] },
+        "note": "The old town of the Red Heights (docs/planets/red_heights/PLAN.md), the highest of the city centres: a pilgrims' stop on top of a terraced rock 880 m north of the port, pale ochre and faded cloth, the city's stone streets on the shelves under it. Its cantina is where the storyteller sits (#878). Up by the lift."
       },
       {
         "id": "highfold",
         "name": "Highfold",
         "kind": "ring",
-        "lat": 50.0,
-        "lon": 40.0,
+        "lat": 72.456,
+        "lon": 42.065,
         "palette": "highfold",
         "folk": "highfold",
         "cantina": "small",
@@ -559,22 +388,18 @@
         "stalls": 2,
         "well": true,
         "seed": 2,
-        "lift": true,
+        "ramp": true,
         "ring_r": 32,
         "apron": 6,
-        "butte": {
-          "radius": 92,
-          "top_radius": 58,
-          "seed": 23
-        },
+        "butte": { "version": "mesa_village", "face": [73.049, 35.636] },
         "note": "Eight ranch houses round one yard inside a shared round wall (issue #944: it was four), a small cantina, a fire, two stalls and a well, on a peak in the east pocket. Up by the lift."
       },
       {
         "id": "sootwell",
         "name": "Sootwell",
         "kind": "town",
-        "lat": 55.0,
-        "lon": -24.0,
+        "lat": 80.833,
+        "lon": -58.0,
         "palette": "soot",
         "folk": "soot",
         "cantina": "large",
@@ -582,7 +407,7 @@
         "size": 24,
         "seed": 5,
         "residents": 10,
-        "ramp": true,
+        "lift": true,
         "kit": {
           "aspect": 1.1,
           "apron": 6,
@@ -614,19 +439,15 @@
             }
           }
         },
-        "butte": {
-          "radius": 102,
-          "top_radius": 64,
-          "seed": 22
-        },
-        "note": "The mining town by the mid-west tunnel's mouth: rust and soot, square streets, a rough bar with a dancer on its stage (the only club up here). Up by the lit road."
+        "butte": { "version": "terrace_city", "face": [90.0, 0.0] },
+        "note": "Sootwell Foundry, the old mining town grown into the city's works (docs/planets/red_heights/PLAN.md): rust and soot on top of a terraced rock 640 m north-west of the port, metal-clad blocks and neon on the shelves under it, a rough bar with a dancer on its stage (the only club up here). Up by the lift."
       },
       {
         "id": "ledge_north",
         "name": "Tarn Ledge",
         "kind": "ledge",
-        "lat": 67.0,
-        "lon": -4.0,
+        "lat": 69.517,
+        "lon": -13.998,
         "palette": "pilgrim",
         "folk": "pilgrim",
         "seed": 4,
@@ -635,18 +456,15 @@
         "residents": 4,
         "stalls": 2,
         "well": true,
-        "butte": {
-          "radius": 36,
-          "top_radius": 21,
-          "seed": 24
-        }
+        "lift": true,
+        "butte": { "version": "mid_table", "face": [70.345, -9.07] }
       },
       {
         "id": "ledge_west",
         "name": "Scree Ledge",
         "kind": "ledge",
-        "lat": 40.0,
-        "lon": -50.0,
+        "lat": 73.009,
+        "lon": -43.135,
         "palette": "highfold",
         "folk": "highfold",
         "seed": 6,
@@ -655,18 +473,15 @@
         "residents": 4,
         "stalls": 2,
         "well": true,
-        "butte": {
-          "radius": 38,
-          "top_radius": 21,
-          "seed": 25
-        }
+        "lift": true,
+        "butte": { "version": "mesa_village", "face": [73.697, -36.519] }
       },
       {
         "id": "ledge_south_east",
         "name": "Kiln Ledge",
         "kind": "ledge",
-        "lat": -8.0,
-        "lon": 60.0,
+        "lat": 75.39,
+        "lon": 85.997,
         "palette": "soot",
         "folk": "soot",
         "seed": 7,
@@ -675,18 +490,15 @@
         "residents": 4,
         "stalls": 2,
         "well": true,
-        "butte": {
-          "radius": 36,
-          "top_radius": 21,
-          "seed": 26
-        }
+        "lift": true,
+        "butte": { "version": "mid_table", "face": [76.437, 99.489] }
       },
       {
         "id": "ledge_south_west",
         "name": "Wren Ledge",
         "kind": "ledge",
-        "lat": 28.0,
-        "lon": -68.0,
+        "lat": 70.663,
+        "lon": -80.001,
         "palette": "pilgrim",
         "folk": "pilgrim",
         "seed": 8,
@@ -695,11 +507,8 @@
         "residents": 4,
         "stalls": 2,
         "well": true,
-        "butte": {
-          "radius": 38,
-          "top_radius": 21,
-          "seed": 27
-        }
+        "lift": true,
+        "butte": { "version": "mid_table", "face": [69.637, -96.706] }
       }
     ]
   },
@@ -714,13 +523,13 @@
     "clear_m": 12.0,
     "peak_keep_m": 30.0,
     "roads": [
-      { "id": "tarn_road", "label": "the Tarn road", "from": "port", "to": "ledge_north", "via": [] },
-      { "id": "pilgrim_road", "label": "the Pilgrim road", "from": "port", "to": "pilgrims_rest", "via": ["tunnel:red_tunnel_port"] },
-      { "id": "soot_road", "label": "the Soot road", "from": "pilgrims_rest", "to": "sootwell", "via": [] },
-      { "id": "scree_road", "label": "the Scree road", "from": "sootwell", "to": "ledge_west", "via": ["tunnel:red_tunnel_west"] },
-      { "id": "wren_road", "label": "the Wren road", "from": "ledge_west", "to": "ledge_south_west", "via": [] },
-      { "id": "highfold_road", "label": "the Highfold road", "from": "port", "to": "highfold", "via": [] },
-      { "id": "kiln_road", "label": "the Kiln road", "from": "highfold", "to": "ledge_south_east", "via": ["tunnel:red_tunnel_east"] }
+      { "id": "soot_road", "label": "the Soot road", "from": "port", "to": "sootwell", "via": [] },
+      { "id": "pilgrim_road", "label": "the Pilgrim road", "from": "port", "to": "pilgrims_rest", "via": [] },
+      { "id": "highfold_road", "label": "the Highfold road", "from": "port", "to": "highfold", "via": [[84.127, 28.003], [83.462, 26.576], [82.501, 24.92], [81.432, 23.917], [80.446, 24.002], [79.565, 25.07], [78.688, 26.607], [77.837, 28.319], [77.036, 29.999], [76.361, 32.123], [75.758, 34.601], [75.088, 36.504], [74.244, 37.0], [73.049, 35.636]] },
+      { "id": "scree_road", "label": "the Scree road", "from": "port", "to": "ledge_west", "via": [[84.127, -28.003], [83.462, -26.576], [82.501, -24.92], [81.432, -23.917], [80.446, -24.002], [79.565, -25.07], [78.688, -26.607], [77.837, -28.319], [77.036, -29.999], [76.361, -32.123], [75.758, -34.601], [75.088, -36.504], [74.244, -37.0], [73.697, -36.519]] },
+      { "id": "tarn_road", "label": "the Tarn road", "from": "ledge_west", "to": "ledge_north", "via": [[73.697, -36.519], [74.244, -37.0], [74.029, -34.081], [73.645, -30.034], [73.153, -25.768], [72.668, -22.001], [72.353, -18.681], [72.109, -15.419], [71.709, -12.418], [70.949, -10.002], [70.345, -9.07]] },
+      { "id": "wren_road", "label": "the Wren road", "from": "port", "to": "ledge_south_west", "via": [[84.127, -90.0], [83.777, -92.586], [83.258, -95.866], [82.632, -98.598], [81.979, -99.996], [81.372, -99.903], [80.759, -99.07], [80.037, -98.241], [79.114, -98.002], [77.889, -98.604], [76.437, -99.489], [74.925, -100.069], [73.528, -100.0], [72.182, -99.122], [70.826, -97.862], [69.637, -96.706]] },
+      { "id": "kiln_road", "label": "the Kiln road", "from": "port", "to": "ledge_south_east", "via": [[84.127, 90.0], [83.777, 92.586], [83.258, 95.866], [82.632, 98.598], [81.979, 99.996], [81.372, 99.903], [80.759, 99.07], [80.037, 98.241], [79.114, 98.002], [77.889, 98.604], [76.437, 99.489]] }
     ]
   },
   "natives": {
@@ -766,9 +575,9 @@
       "kind": "location",
       "location": "remnant_outpost_red_spur",
       "at": [
-        -2158,
+        -1103.7,
         0,
-        -578
+        -586.8
       ],
       "yaw_deg": 345,
       "clear": 60,
@@ -779,9 +588,9 @@
       "kind": "location",
       "location": "remnant_outpost_red_gorge",
       "at": [
-        4931,
+        1103.7,
         0,
-        -2622
+        -586.8
       ],
       "yaw_deg": 208,
       "clear": 60

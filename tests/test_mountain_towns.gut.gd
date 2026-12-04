@@ -106,11 +106,11 @@ func test_the_lift_stands_clear_and_its_bridge_reaches_the_town() -> void:
 		assert_gt(float(l.top) - float(l.bottom), 20.0, id + ": a real ride")
 		var apron := float(s.lay.bounds.max[0]) - float(s.centre.x)
 		assert_lte(float(l.deck[0]), apron, id + ": the bridge reaches the apron")
-	assert_eq(lifts, 2)
+	assert_eq(lifts, 6, "the two centres and the four ledge hamlets ride up; Highfold has its road")
 
 
 func test_the_road_curls_up_once_round_its_peak_clear_of_the_rock() -> void:
-	var s: Dictionary = sites.sootwell
+	var s: Dictionary = sites.highfold
 	var rp: Dictionary = s.ramp
 	assert_lt(-float(rp.start_angle), TAU - 0.3, "once round: it never runs over itself")
 	assert_gt(float(rp.radius) - float(rp.width) * 0.5, float(s.plan.radius) + 5.0, "its inner kerb clear of the foot")

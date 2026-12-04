@@ -216,7 +216,11 @@ static func site(place: Dictionary, st: Dictionary, sp: PlanetSphere, m: Diction
 	if place.has("lift") and bool(place.lift):
 		var lc: Dictionary = st.get("lift", {})
 		var rr := float(lc.get("car_radius", 2.6))
-		var x := RockMountain._lobed(tiers[0], 0.0) + float(lc.get("out_m", 6.0)) + rr
+		# Past the foot's widest reach near the gate's side (a wide rock bulges).
+		var reach := 0.0
+		for i in 9:
+			reach = maxf(reach, RockMountain._lobed(tiers[0], deg_to_rad(-8.0 + 2.0 * float(i))))
+		var x := reach + float(lc.get("out_m", 6.0)) + rr
 		s["lift"] = { "x": x, "bottom": float(sand.call(0.0, x)), "top": h,
 			"deck": [minf(apron, top_edge) - 0.5, x - rr - 0.35] }
 	if place.has("ramp") and bool(place.ramp):

@@ -3,8 +3,9 @@ extends GutTest
 ## (scenes/mountain_towns_trace.gd, real physics, the real town scene on the red
 ## world): all seven places stand on their peaks with their folk and their
 ## stalls, the glass lift carries you from the sand to the top and you can walk
-## off its bridge into the town, the road up Sootwell's peak is ground and a
-## clear way the whole climb, and the town costs no more frame than the street.
+## off its bridge into the town, the road up Highfold's peak is ground and a
+## clear way the whole climb, the town costs no more frame than the street, and
+## the Red Heights' city stands on its centre rocks (docs/planets/red_heights).
 
 const Reader := preload("res://tests/trace_reader.gd")
 var t: Dictionary
@@ -34,13 +35,13 @@ func test_every_place_stands_with_its_folk() -> void:
 
 
 func test_the_lift_goes_from_the_sand_to_the_top() -> void:
-	assert_eq(_n("LIFTS"), 2.0, "the Pilgrims' Rest and Highfold")
-	assert_gt(_n("LIFT_CLIMB_M"), 25.0, "a real climb")
+	assert_eq(_n("LIFTS"), 6.0, "the Pilgrims' Rest, Sootwell and the four ledge hamlets")
+	assert_gt(_n("LIFT_CLIMB_M"), 80.0, "up a city rock: a real climb")
 	assert_eq(t.get("LIFT_AT_TOP"), "true")
 	assert_eq(_n("LIFT_RIDES"), 1.0, "with the player on it")
 	assert_lt(absf(_n("LIFT_PLAYER_DY")), 0.3, "standing on its car at the top")
 	assert_eq(t.get("LIFT_ON_FLOOR"), "true")
-	assert_lt(_n("LIFT_SECONDS"), 15.0)
+	assert_lt(_n("LIFT_SECONDS"), 25.0)
 
 
 func test_off_the_bridge_and_in_at_the_gate() -> void:
@@ -52,8 +53,8 @@ func test_off_the_bridge_and_in_at_the_gate() -> void:
 
 func test_the_road_up_is_ground_and_clear_the_whole_way() -> void:
 	assert_gt(_n("ROAD_POINTS"), 100.0)
-	assert_gt(_n("ROAD_CLIMB_M"), 25.0)
-	assert_gt(_n("ROAD_LEN_M"), 250.0, "a long climb round the peak")
+	assert_gt(_n("ROAD_CLIMB_M"), 80.0)
+	assert_gt(_n("ROAD_LEN_M"), 600.0, "a long climb round the peak")
 	assert_eq(_n("ROAD_BAD_GROUND"), 0.0, "a speeder's ground the whole way")
 	assert_eq(_n("ROAD_BLOCKED"), 0.0, "nothing in a speeder's way")
 	assert_eq(_n("ROAD_BAD_COLLIDER"), 0.0, "and something to walk on")
@@ -64,3 +65,22 @@ func test_the_road_up_is_ground_and_clear_the_whole_way() -> void:
 func test_the_town_costs_no_more_than_the_street() -> void:
 	assert_lt(_n("FRAME_TOWN_MS"), maxf(_n("FRAME_STREET_MS") * 1.5, 25.0))
 	assert_lt(_n("FRAME_TOWN_MS"), 50.0, "the frame budget")
+
+
+func test_the_city_stands_on_its_centre_rocks() -> void:
+	assert_eq(t.get("HEIGHTS"), "true", "the red world has its Heights")
+	assert_eq(_n("HEIGHTS_CENTRES"), 3.0)
+	assert_gt(_n("HEIGHTS_BOXES"), 3000.0, "every block, tower section and shack is the ship's ground")
+	assert_gt(_n("HEIGHTS_SHACKS"), 2000.0, "a shanty belt round each centre's foot")
+	assert_eq(_n("HEIGHTS_WEDGES"), 18.0, "six wedges a centre")
+	assert_gt(_n("HEIGHTS_SHAPES"), 700.0)
+	assert_lte(_n("HEIGHTS_WORST_BODY"), 48.0, "colliders in small bodies (render rules)")
+
+
+func test_a_city_roof_is_ground_and_the_lift_s_side_is_open() -> void:
+	assert_eq(t.get("HEIGHTS_ROOF_FOUND"), "true")
+	assert_lt(absf(_n("HEIGHTS_ROOF_GROUND_DY")), 0.3, "the ship's ground knows the roof")
+	assert_eq(t.get("HEIGHTS_ROOF_ON_FLOOR"), "true", "and it is solid underfoot")
+	assert_lt(absf(_n("HEIGHTS_ROOF_PLAYER_DY")), 0.3)
+	assert_eq(_n("HEIGHTS_GATE_BLOCKED"), 0.0, "nothing of the city in the lift's shaft or over its bridge")
+	assert_lt(_n("FRAME_HEIGHTS_MS"), maxf(_n("FRAME_STREET_MS") * 1.5, 25.0))

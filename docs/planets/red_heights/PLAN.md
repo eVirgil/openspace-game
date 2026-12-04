@@ -149,11 +149,11 @@ Each phase is one PR, and the game works after each one.
    **The city pieces.** Done as a kit, not yet in the game: blocks, towers,
    footbridges, edge streets, the skyway deck and merge ramps, stone and noir.
    See "The city pieces" below. Phases 4, 5 and 7 place them.
-3. **The Heights on the ground.** The tool writes the peaks into
-   `port_red.json` as `planet_mountains` (each peak with its size version). The
-   old pockets go, the villages move onto their peaks (their tops instead of
-   generated buttes) and the two outposts move in. Roads stay the old kind for
-   now.
+3. **The Heights on the ground.** Done: see "In the game" below. The tool
+   writes the peaks, the places, the two outposts and the valley roads into
+   `content/core/heights/port_red.json` and `port_red.json`. The old pockets
+   near the port go, the towns move onto named peaks, and three of the four
+   centres stand in the game with the city on them (the Crown is phase 4).
 4. **The Crown and the levels.** The port stays at y = 0 and the valley floor
    drops 80 m round it. The ball's ground falls away past the Crown, so no town
    coordinate moves. Terrace rings become town floors (the dome kit already lays
@@ -210,6 +210,62 @@ Today's four mountains are 43 to 57 m tall with feet of 129 to 176 m.
   the ground the far swap and the build-by-sight rules bring that down. Phase 3
   measures it.
 
+## In the game
+
+![the foundry and its shanty](game_foundry_shanty.jpg)
+
+| | |
+|---|---|
+| ![the foundry at dusk](game_foundry_shanty_dusk.jpg) | ![the Heights from above](game_heights_aerial.jpg) |
+| ![the foundry](game_foundry.jpg) | ![the old town](game_old_town.jpg) |
+| ![a shanty lane](game_shanty_lane.jpg) | ![the Pilgrim road](game_valley_road.jpg) |
+| ![a street on the old town's second shelf](game_old_town_street.jpg) | |
+
+Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
+
+- **The data.** `content/core/heights/port_red.json` is written by
+  `tools/planets/red_heights_layout.py` (never by hand): 185 peaks by name,
+  the three centres with their towers, where the seven places and two outposts
+  stand, and the seven valley roads. The planet names it in a `heights` block.
+  `DesertLandforms.load_for` adds the peaks to the planet's mountains, so they
+  are drawn, solid and on the map the way every mountain is.
+- **Sizes are real.** `tools/planets/heights_variants.gd` writes each mountain's
+  true foot, height and top to `variants.json`; the layout packs by those.
+- **Places.** The Pilgrims' Rest and Sootwell stand on the old town's and the
+  foundry's rocks (100 m up, a lift each; the city is on the shelves below
+  them). Highfold and Scree Hold are on 99 m mesas, the three other hamlets on
+  69 m tables. Highfold has the lit road up now (a 100 m rock is too wide for
+  Sootwell's old curl). A place's rock turns its gate to its road (`face`).
+- **Roads.** Seven valley roads, none through a tunnel. The three race courses
+  and their tunnel ranges further out are untouched. The three road tunnels
+  near the port are gone; the Tunnel road takes that over later.
+- **The valley floor.** A peak flattens a pad of ground under itself. With
+  feet a few metres apart the pads overlapped and the first one won, which
+  left cliffs up to 15 m where two met. Packed peaks now stand on round, level
+  pads that mix by weight where they meet (`PlanetSphere`: `soft`, `round`),
+  so the floor between them is a slope. A rock that carries a town or a centre
+  keeps a firm pad, flat in its own frame, wide enough for its lift, its road
+  and the shanty. The home world's pads are unchanged.
+- **The city** is `src/systems/world/heights.gd`. From arrival: every block,
+  tower section and shack as a box in the ship's ground (4,500 of them), and
+  each wedge's plain version. By sight (within 590 m of a wedge): its full
+  version, then its shacks, then its colliders in bodies of 48, each a step of
+  12 ms or less.
+- **The shanty belt.** Round each centre's foot, 13 to 50 m out: about 1,100
+  small shacks a centre in six rows, stacked up to five floors against the rock
+  and one or two at the edge, each floor shoved off the one under it and often
+  its own colour (painted plaster, scrap metal), sheet roofs, tanks, lit
+  windows, a few neon signs in the noir centres. It keeps off the roads, the
+  lift's side and the neighbouring rocks.
+- **Towers.** 28 on the three centres, tops 70 to 260 m over the valley (the
+  old town's stay low, the foundry's and Lantern's go high).
+- **Cost, measured in the scene.** The whole red world draws 2.1 to 5.4 million
+  triangles a frame in these pictures. The city's share is 0.23 to 1.4 million
+  and 350 to 870 draws, shadows included; from the port it is 0.33 million.
+- **Not yet:** the Crown (the port still stands on open sand inside a clear
+  ring), the skyway and merge ramps, stairs and lifts between shelves, people in
+  the city streets and the shanty, the six new villages, homesteads.
+
 ## The city pieces
 
 ![lantern at dusk](city_lantern_dusk.jpg)
@@ -248,8 +304,8 @@ or texture.
   pictures the city adds 0.4 to 1.8 million triangles and 300 to 750 draws a
   frame, shadows included. All four centres build in 0.7 s; in the game that is
   staged by sight (phase 4).
-- **Not yet:** in the game, colliders, lifts and stairs between levels, doors
-  that open, signs with words, people.
+- **Not yet:** lifts and stairs between levels, doors that open, signs with
+  words, people. (In the game and solid since phase 3.)
 
 ## Render budget (docs/RENDER_RULES.md)
 

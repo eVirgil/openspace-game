@@ -1,7 +1,7 @@
 extends GutTest
 ## The Red Heights' city pieces (src/systems/world/heights_city.gd, numbers in
 ## content/look/heights_city.json): blocks on a centre rock's shelves with
-## footbridges between, towers, the edge street, the skyway's deck and ramps,
+## footbridges between, the shanty belt, towers, the edge street, the skyway's deck and ramps,
 ## and the plain far version of each, all from the town building kit.
 
 const City := preload("res://src/systems/world/heights_city.gd")
@@ -128,6 +128,53 @@ func test_shelves_under_the_noir_line_are_noir_and_the_rest_stone() -> void:
 			plaster += 1
 	assert_eq(finishes, 1, "metal panel walls below the line")
 	assert_eq(plaster, 1, "the town's plaster above it")
+
+
+## The shanty belt: dense small shacks round the rock's foot, stacked higher
+## against the rock, off the lift's side and whatever it is told to keep off.
+func test_the_shanty_crowds_the_foot_and_keeps_off_the_gate_and_the_roads() -> void:
+	var mats := _mats()
+	var plan := _plan("terrace_city")
+	var sh: Dictionary = City.data().shanty
+	var n := int(City.data().far.sectors)
+	var keep := [[Vector2(-290.0, 0.0), 30.0]]
+	var near := _kits(mats, n)
+	var st: Dictionary = City.shanty(near, mats, plan, Transform3D.IDENTITY, "noir", 2, false, -1, true, keep)
+	assert_gt(int(st.shacks), 700, "a crowd of shacks (%d)" % int(st.shacks))
+	assert_eq((st.boxes as Array).size(), int(st.shacks), "a box a shack for the ship's ground")
+	var far := _kits(mats, n)
+	var st_far: Dictionary = City.shanty(far, mats, plan, Transform3D.IDENTITY, "noir", 2, true, -1, true, keep)
+	assert_eq(int(st_far.shacks), int(st.shacks), "the far belt is the same belt")
+	var t0: Dictionary = plan.tiers[0]
+	var tallest_in := 0.0
+	var tallest_out := 0.0
+	for b in st.boxes:
+		var o: Vector3 = (b[0] as Transform3D).origin
+		var p := Vector2(o.x, o.z)
+		var rel: Vector2 = p - (t0.centre as Vector2)
+		var past := rel.length() - RockMountain.wall(t0, rel.angle(), 0.0)
+		assert_between(past, float(sh.in_m), float(sh.out_m) + 1.0, "in the belt")
+		assert_false(p.x > 0.0 and absf(p.y) < float(sh.gate_half_m), "off the lift's side")
+		assert_gt(p.distance_to(keep[0][0]), float(keep[0][1]), "off what it is told to keep off")
+		if past < float(sh.in_m) + float(sh.row_m):
+			tallest_in = maxf(tallest_in, (b[1] as Vector3).y)
+		elif past > float(sh.out_m) - float(sh.row_m) * 1.5:
+			tallest_out = maxf(tallest_out, (b[1] as Vector3).y)
+	assert_gt(tallest_in, tallest_out, "stacked higher against the rock")
+	var near_roots := _flush(near)
+	var far_roots := _flush(far)
+	var solids := 0
+	for root in near_roots:
+		assert_lt(root.get_child_count(), 20, "a mesh a material")
+		for body in root.find_children("*", "StaticBody3D", true, false):
+			solids += body.get_child_count()
+	assert_eq(solids, int(st.shacks), "one collider a shack")
+	assert_lt(_tris(far_roots) * 3, _tris(near_roots), "the far belt is a box a shack")
+	# One wedge on its own is that wedge of the whole.
+	var one := _kits(mats, 1)
+	var st1: Dictionary = City.shanty(one, mats, plan, Transform3D.IDENTITY, "noir", 2, false, 2, true, keep)
+	assert_eq(int(st1.shacks), int(st.shacks))
+	assert_between((st1.boxes as Array).size(), 60, int(st.shacks) / 3)
 
 
 func test_towers_differ_by_profile_and_have_a_far_version() -> void:

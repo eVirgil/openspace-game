@@ -54,17 +54,17 @@ DUNE_ARC = (118, 242)   # bearings of the open dune side
 # streets above and below. `look`: stone (the port's dark red stone as it is now)
 # or noir (the same stone under metal panels, pipes and neon: rugged, lived in).
 CENTRES = [
-    {"id": "crown", "name": "the Crown", "at": (0, 0), "r": 330, "levels": [0, 5], "look": "stone",
+    {"id": "crown", "name": "the Crown", "at": (0, 0), "r": 370, "levels": [0, 5], "look": "stone",
      "towers_m": [120, 260], "towers": 14, "noir_below": 2,
      "note": "The port city: the landing pit and the bays on the level-4 crown streets, the tallest towers on the planet round them, and the Underways (levels 0 to 2) beneath it in noir."},
-    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 230, "levels": [0, 4], "look": "noir",
-     "towers_m": [70, 140], "towers": 8,
+    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 256, "place": "sootwell", "version": "terrace_city", "levels": [0, 4], "look": "noir",
+     "towers_m": [130, 240], "towers": 8, "more_towers": 6,
      "note": "The old mining town grown into the city's works: metal-clad blocks, pipe bridges, stacks and neon over the bars. The dancer's bar is here."},
-    {"id": "old_town", "name": "the Pilgrims' Rest", "at": (0, 880), "r": 220, "levels": [1, 5], "look": "stone",
-     "towers_m": [40, 70], "towers": 4,
+    {"id": "old_town", "name": "the Pilgrims' Rest", "at": (0, 880), "r": 256, "place": "pilgrims_rest", "version": "terrace_city", "levels": [1, 5], "look": "stone",
+     "towers_m": [70, 130], "towers": 4, "more_towers": 3,
      "note": "The old town, highest of the centres: stone terraces, stairs and shrines, no neon. The storyteller's cantina."},
-    {"id": "lantern", "name": "Lantern Market", "at": (58, 640), "r": 230, "levels": [0, 4], "look": "noir",
-     "towers_m": [80, 160], "towers": 9,
+    {"id": "lantern", "name": "Lantern Market", "at": (58, 640), "r": 256, "version": "terrace_city", "levels": [0, 4], "look": "noir",
+     "towers_m": [140, 260], "towers": 9, "more_towers": 6,
      "note": "The market: stacked stalls on every level, signs and lanterns, neon strips along the terrace edges, the busiest footbridges."},
 ]
 
@@ -94,33 +94,37 @@ MERGES = [
 # the villages and outposts, and the dunes road. Bearing/distance corners.
 VALLEY = [
     {"id": "dunes_road", "label": "the Dunes road", "way": [(180, 420), (180, 900), (176, 1600)]},
-    {"id": "west_road", "label": "the West road", "way": [(-75, 520), (-95, 760), (-100, 1150), (-96, 1480)]},
-    {"id": "east_road", "label": "the East road", "way": [(75, 520), (95, 760), (100, 1150), (96, 1480)]},
-    {"id": "north_west_road", "label": "the Scree road", "way": [(-45, 830), (-38, 1100), (-30, 1450)]},
-    {"id": "north_east_road", "label": "the Highfold road", "way": [(45, 830), (38, 1100), (30, 1450)]},
-    {"id": "tunnel_road", "label": "the Tunnel road", "way": [(-14, 1000), (-8, 1300), (-6, 1750)],
-     "note": "on through the port tunnel to the race country"},
+    {"id": "west_road", "label": "the West road", "way": [(-90, 410), (-100, 560), (-98, 760), (-100, 1150), (-96, 1480)]},
+    {"id": "east_road", "label": "the East road", "way": [(90, 410), (100, 560), (98, 760), (100, 1150), (96, 1480)]},
+    {"id": "north_west_road", "label": "the Scree road", "way": [(-28, 410), (-24, 667), (-30, 905), (-37, 1100), (-30, 1450)]},
+    {"id": "north_east_road", "label": "the Highfold road", "way": [(28, 410), (24, 667), (30, 905), (37, 1100), (30, 1450)]},
+    {"id": "tunnel_road", "label": "the Tunnel road", "way": [(-37, 1100), (-22, 1210), (-10, 1330), (-6, 1750)],
+     "note": "off the Scree road, on north to the race country"},
     {"id": "south_west_road", "label": "the Dunewatch road", "way": [(-125, 420), (-140, 640)]},
     {"id": "south_east_road", "label": "the Brazier road", "way": [(125, 420), (140, 640)]},
+    {"id": "soot_link", "label": "the Soot road", "way": [(-58, 410), (-58, 384)]},
+    {"id": "lantern_link", "label": "the Lantern road", "way": [(58, 410), (58, 384)]},
+    {"id": "pilgrim_link", "label": "the Pilgrim road", "way": [(0, 410), (0, 624)]},
 ]
 
 # Villages and outposts close round the city, each on a peak (or a knot of them)
 # of its own, its front gate toward its road and a front ramp up to it.
 VILLAGES = [
-    {"id": "highfold", "name": "Highfold", "kind": "ring", "folk": "highfold", "at": (36, 1240), "road": "north_east_road", "cls": "L"},
-    {"id": "scree", "name": "Scree Hold", "kind": "town", "size": 14, "folk": "highfold", "at": (-42, 1180), "road": "north_west_road", "cls": "L"},
-    {"id": "tarn", "name": "Tarn", "kind": "ledge", "folk": "pilgrim", "at": (-14, 1430), "road": "tunnel_road", "cls": "M"},
+    {"id": "highfold", "place": "highfold", "name": "Highfold", "kind": "ring", "folk": "highfold", "at": (36, 1240), "road": "north_east_road", "cls": "L",
+     "ramp": True},
+    {"id": "scree", "place": "ledge_west", "name": "Scree Hold", "kind": "town", "size": 14, "folk": "highfold", "at": (-42, 1180), "road": "north_west_road", "cls": "L"},
+    {"id": "tarn", "place": "ledge_north", "name": "Tarn", "kind": "ledge", "folk": "pilgrim", "at": (-14, 1430), "road": "tunnel_road", "cls": "M"},
     {"id": "ashcombe", "name": "Ashcombe", "kind": "ledge", "folk": "soot", "at": (12, 1380), "road": "tunnel_road", "cls": "M"},
     {"id": "redstair", "name": "Redstair", "kind": "multi", "parts": 2, "folk": "highfold", "at": (-88, 1020), "road": "west_road", "cls": "L"},
     {"id": "gallow", "name": "Gallow Ring", "kind": "ring", "folk": "highfold", "at": (-110, 1320), "road": "west_road", "cls": "L"},
-    {"id": "kiln", "name": "Kiln Stair", "kind": "multi", "parts": 3, "folk": "soot", "at": (86, 1020), "road": "east_road", "cls": "M"},
+    {"id": "kiln", "place": "ledge_south_east", "name": "Kiln Stair", "kind": "multi", "parts": 3, "folk": "soot", "at": (86, 1020), "road": "east_road", "cls": "M"},
     {"id": "cinder", "name": "Cinderhook", "kind": "ledge", "folk": "soot", "at": (110, 1320), "road": "east_road", "cls": "M"},
-    {"id": "wren", "name": "Wren", "kind": "ledge", "folk": "pilgrim", "at": (-80, 1350), "road": "west_road", "cls": "M"},
+    {"id": "wren", "place": "ledge_south_west", "name": "Wren", "kind": "ledge", "folk": "pilgrim", "at": (-80, 1350), "road": "west_road", "cls": "M"},
     {"id": "dunewatch", "name": "Dunewatch", "kind": "ledge", "folk": "pilgrim", "at": (-142, 720), "road": "south_west_road", "cls": "M"},
     {"id": "brazier", "name": "Brazier", "kind": "ledge", "folk": "soot", "at": (142, 720), "road": "south_east_road", "cls": "M"},
-    {"id": "spur_outpost", "name": "Remnant outpost (Spur)", "kind": "outpost", "folk": "remnant", "at": (-62, 1250), "road": "west_road", "cls": "pad",
+    {"id": "spur_outpost", "place": "remnant_outpost_red_spur", "name": "Remnant outpost (Spur)", "kind": "outpost", "folk": "remnant", "at": (-62, 1250), "road": "west_road", "cls": "pad",
      "note": "remnant_outpost_red_spur moved in from 2.2 km"},
-    {"id": "gorge_outpost", "name": "Remnant outpost (Gorge)", "kind": "outpost", "folk": "remnant", "at": (62, 1250), "road": "east_road", "cls": "pad",
+    {"id": "gorge_outpost", "place": "remnant_outpost_red_gorge", "name": "Remnant outpost (Gorge)", "kind": "outpost", "folk": "remnant", "at": (62, 1250), "road": "east_road", "cls": "pad",
      "note": "remnant_outpost_red_gorge moved in from 5.6 km"},
 ]
 
@@ -132,6 +136,19 @@ CLASSES = {
     "T": {"r": (45, 65), "h": (140, 200), "top": (6, 10)},   # a tooth: a tall spire, no town
 }
 HOMESTEAD_SHARE = 0.7
+# Spots no peak's foot comes near: (x, z, m). The dark station's spot over the port.
+KEEP_OUT = [(450.0, 0.0, 64.0)]
+RAMP_ROOM = 34.0        # a village's lit road: 16 m out from the foot, 10 m wide, and a kerb's room
+
+# The mountains that stand for each class (content/look/desert_landforms.json
+# mountain_sets.heights), and their real foot, height and flat top, written by
+# tools/planets/heights_variants.gd. A peak is packed by its real foot.
+with open(os.path.join(OUT, "variants.json")) as _f:
+    VARIANTS = json.load(_f)
+PICK = {"S": ["spur_stack", "spur_knob", "spur_fang"], "M": ["mid_steps", "mid_fin", "mid_table"],
+        "L": ["giant_crown", "giant_wall", "giant_gate"], "T": ["tooth_needle", "tooth_horn", "tooth_king"]}
+VILLAGE_PICK = {"L": "mesa_village", "M": "mid_table"}
+GAME_OUT = os.path.join(os.path.dirname(__file__), "..", "..", "content", "core", "heights", "port_red.json")
 
 NEON_PINK = "#ff3fa4"
 NEON_CYAN = "#3ff0ff"
@@ -256,6 +273,14 @@ def main():
         pts = catmull([polar(b, d) for b, d in v["way"]], False, 8)
         valley.append({"id": v["id"], "label": v["label"], "pts": pts, "note": v.get("note", "")})
 
+    # A valley road keeps off every centre's rock (the links end at its foot).
+    for v in valley:
+        for c in CENTRES:
+            cx, cz = polar(*c["at"])
+            gap = poly_dist((cx, cz), v["pts"]) - c["r"] - VALLEY_HALF
+            if gap < KEEP and not v["id"].endswith("_link"):
+                print("%s runs %.0f m from %s's rock" % (v["id"], gap, c["id"]))
+
     lanes = [(sky, SKY_HALF)] + [(r["pts"], RAMP_HALF) for r in ramps] + [(v["pts"], VALLEY_HALF) for v in valley]
     peaks = []
 
@@ -266,10 +291,13 @@ def main():
         return True
 
     def fits(p, r, gap, group):
+        for kx, kz, kr in KEEP_OUT:
+            if math.hypot(p[0] - kx, p[1] - kz) < r + kr:
+                return False
         for c in CENTRES:
             cx, cz = polar(*c["at"])
-            if math.hypot(p[0] - cx, p[1] - cz) < c["r"] + r * 0.4:
-                return False
+            if math.hypot(p[0] - cx, p[1] - cz) < c["r"] + r + 3.0:
+                return False          # a centre's rock keeps its shelves clear
         for q in peaks:
             same = q["group"] == group or "filler" in (q["group"], group)
             g = gap if (same and q["use"] not in ("village", "tooth")) else max(gap, 4.0)
@@ -277,11 +305,15 @@ def main():
                 return False
         return clear_of_lanes(p, r)
 
-    def peak(p, cls, group, use="bare", r=None):
-        c = CLASSES[cls]
+    def pick(cls, use="bare"):
+        ver = VILLAGE_PICK[cls] if use == "village" else rng.choice(PICK[cls])
+        return ver, VARIANTS[ver]["foot"]
+
+    def peak(p, cls, group, use, ver):
+        v = VARIANTS[ver]
         return {"id": "pk_%03d" % len(peaks), "x": round(p[0], 1), "z": round(p[1], 1),
-                "r": round(r if r else rng.uniform(*c["r"]), 1), "h": round(rng.uniform(*c["h"]), 1),
-                "top": round(rng.uniform(*c["top"]), 1), "cls": cls, "group": group, "use": use}
+                "r": v["foot"], "h": v["height"], "top": v["top"], "cls": cls, "group": group, "use": use,
+                "version": ver}
 
     # 1. each centre's terraces: rings of street cut into its knot of rock, one a
     #    level, the lowest widest; blocks stand between rings and span two levels.
@@ -310,13 +342,33 @@ def main():
                                    "look": c["look"] if c["id"] != "crown" else rng.choice(["stone", "stone", "noir"])})
                     break
 
+    # More towers for a centre, off a generator of their own so adding one never
+    # moves a peak (the main generator packs the mountains after this).
+    for ci, c in enumerate(CENTRES):
+        cx, cz = polar(*c["at"])
+        trng = random.Random(SEED * 31 + ci)
+        for _t in range(c.get("more_towers", 0)):
+            for _ in range(80):
+                a = trng.uniform(0, math.tau)
+                d = c["r"] * math.sqrt(trng.uniform(0.1, 0.8))
+                p = (cx + d * math.cos(a), cz + d * math.sin(a))
+                if poly_dist(p, sky) < SKY_HALF + 10:
+                    continue
+                if all(math.hypot(p[0] - q["x"], p[1] - q["z"]) > 30 for q in towers):
+                    towers.append({"centre": c["id"], "x": round(p[0], 1), "z": round(p[1], 1),
+                                   "h": round(trng.uniform(*c["towers_m"])), "w": round(trng.uniform(11, 20)),
+                                   "look": c["look"]})
+                    break
+
     # 2. teeth: tall spires between the centres, so the city looks out between giants.
-    for b, d in ((-30, 470), (30, 470), (-100, 560), (100, 560), (-150, 520), (150, 520), (-28, 1080), (28, 1080), (0, 600)):
+    for b, d in ((0, 1262), (-158, 545), (-12, 520), (12, 520), (-112, 640), (112, 640), (150, 520), (-28, 1180), (28, 1180)):
         for _ in range(60):
             p = polar(b + rng.uniform(-5, 5), d + rng.uniform(-40, 40))
-            r = rng.uniform(*CLASSES["T"]["r"])
+            ver, r = pick("T")
+            if (b, d) in ((0, 1262), (-158, 545)):
+                ver, r = "tooth_king", VARIANTS["tooth_king"]["foot"]     # the two tallest: north of the old town, and the dune side
             if fits(p, r, 4, "teeth"):
-                peaks.append(peak(p, "T", "teeth", "tooth", r))
+                peaks.append(peak(p, "T", "teeth", "tooth", ver))
                 break
 
     # 3. villages and outposts: each on its own peak (a pad for an outpost), then
@@ -330,25 +382,23 @@ def main():
             j = 0 if t == 0 else min(100, t * 2)
             p = (mid[0] + rng.uniform(-j, j), mid[1] + rng.uniform(-j, j))
             if v["cls"] == "pad":
-                if fits(p, 45, 6, v["id"]):
-                    lead = {"id": "pad_" + v["id"], "x": round(p[0], 1), "z": round(p[1], 1), "r": 45.0, "h": 0.0,
+                if fits(p, 62, 6, v["id"]):       # the outpost's clear circle (its landmark's `clear`)
+                    lead = {"id": "pad_" + v["id"], "x": round(p[0], 1), "z": round(p[1], 1), "r": 62.0, "h": 0.0,
                             "top": 40.0, "cls": "pad", "group": v["id"], "use": "village"}
                     break
                 continue
             cls = v["cls"]
-            r = rng.uniform(*CLASSES[cls]["r"])
-            if v["kind"] in ("town", "ring"):
-                r = max(r, 100)
+            ver, r = pick(cls, "village")
             if fits(p, r, 6, v["id"]):
-                lead = peak(p, cls, v["id"], "village", r)
-                if v["kind"] in ("town", "ring"):
-                    lead["top"] = round(max(lead["top"], 56), 1)
-                    lead["h"] = round(min(lead["h"], 110.0), 1)
+                lead = peak(p, cls, v["id"], "village", ver)
                 break
         if lead is None:
             print("no room for", v["id"])
             continue
         peaks.append(lead)
+        if v.get("ramp"):
+            # its lit road curls up round its foot (port_red.json settlements.ramp): room for it
+            KEEP_OUT.append((lead["x"], lead["z"], lead["r"] + RAMP_ROOM))
         rd = road_by[v["road"]]["pts"]
         q = rd[nearest_index(rd, (lead["x"], lead["z"]))]
         dd = math.hypot(q[0] - lead["x"], q[1] - lead["z"])
@@ -361,7 +411,7 @@ def main():
                        "foot": [round(foot[0], 1), round(foot[1], 1)], "gate": [round(gate[0], 1), round(gate[1], 1)],
                        "rise_m": lead["h"], "legs": legs, "leg_m": round(face), "facing": [round(ux, 3), round(uz, 3)]})
         lanes.append(([q, gate], 4.0))
-        places.append({"id": v["id"], "name": v["name"], "kind": v["kind"], "folk": v["folk"], "size": v.get("size"),
+        places.append({"id": v["id"], "place": v.get("place", ""), "name": v["name"], "kind": v["kind"], "folk": v["folk"], "size": v.get("size"),
                        "peaks": [lead["id"]], "road": v["road"], "note": v.get("note", "")})
 
     # 4. each village's knot: more rock packed round its peak, feet run together;
@@ -377,12 +427,11 @@ def main():
             d = lead["r"] + rng.uniform(10, 150)
             p = (lead["x"] + d * math.cos(a), lead["z"] + d * math.sin(a))
             cls = "L" if tries < 400 else ("M" if tries < 1200 else "S")
-            r = rng.uniform(*CLASSES[cls]["r"])
+            part = pl["kind"] == "multi" and len(pl["peaks"]) < parts and cls in ("M", "L")
+            ver, r = pick(cls, "village" if part else "bare")
             if fits(p, r, -0.4 * r + rng.uniform(0, 6), pl["id"]):
-                pk = peak(p, cls, pl["id"], "bare", r)
-                if pl["kind"] == "multi" and len(pl["peaks"]) < parts and cls in ("M", "L"):
-                    pk["use"] = "village"
-                    pk["top"] = round(max(pk["top"], 22), 1)
+                pk = peak(p, cls, pl["id"], "village" if part else "bare", ver)
+                if part:
                     pl["peaks"].append(pk["id"])
                 peaks.append(pk)
                 made += 1
@@ -397,9 +446,9 @@ def main():
             b = math.degrees(a) % 360
             if DUNE_ARC[0] < b < DUNE_ARC[1] and d > DUNE_R:
                 continue
-            r = rng.uniform(*CLASSES[cls]["r"])
+            ver, r = pick(cls)
             if fits(p, r, rng.uniform(*gap) * r, "filler"):
-                peaks.append(peak(p, cls, "filler", "bare", r))
+                peaks.append(peak(p, cls, "filler", "bare", ver))
 
     # 6. homesteads: one house, a shrine, a lookout, a well-house or a neon shack
     #    on most spare small and mid tops, a footpath down, no road.
@@ -458,6 +507,7 @@ def main():
         "places": places, "front_ramps": fronts, "bridges": bridges, "homesteads": homesteads,
         "classes": CLASSES, "stats": stats, "peaks": peaks,
     }
+    write_game(layout, byid={p["id"]: p for p in peaks})
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "layout.json"), "w") as f:
         json.dump(layout, f, indent=1)
@@ -467,6 +517,151 @@ def main():
     with open(os.path.join(OUT, "section.svg"), "w") as f:
         f.write(section_svg())
     print(json.dumps(stats, indent=1))
+
+
+# ---------------------------------------------------------------- the game's data
+# The roads the game lays today (port_red.json `roads`), each along a valley road
+# of the layout as far as its place's junction.
+GAME_ROADS = [
+    {"id": "soot_road", "label": "the Soot road", "from": "port", "to": "sootwell", "along": None},
+    {"id": "pilgrim_road", "label": "the Pilgrim road", "from": "port", "to": "pilgrims_rest", "along": None},
+    {"id": "highfold_road", "label": "the Highfold road", "from": "port", "to": "highfold", "along": "north_east_road"},
+    {"id": "scree_road", "label": "the Scree road", "from": "port", "to": "ledge_west", "along": "north_west_road"},
+    {"id": "tarn_road", "label": "the Tarn road", "from": "ledge_west", "to": "ledge_north", "along": "tunnel_road",
+     "start_on": "north_west_road"},
+    {"id": "wren_road", "label": "the Wren road", "from": "port", "to": "ledge_south_west", "along": "west_road"},
+    {"id": "kiln_road", "label": "the Kiln road", "from": "port", "to": "ledge_south_east", "along": "east_road"},
+]
+
+
+GAME_NOTE = ("The Red Heights as the game reads them (docs/planets/red_heights/PLAN.md). Written by "
+             "tools/planets/red_heights_layout.py: change the layout there and run it again, do not edit this by hand. "
+             "peaks: [latitude, longitude, a mountain of content/look/desert_landforms.json mountain_sets.heights, id], "
+             "added to the planet's mountains (DesertLandforms.load_for). centres: the city centres the Heights node "
+             "dresses with the city pieces (content/look/heights_city.json): rock (the mountain it stands on: a place's "
+             "butte or a peak here), look, towers ([m east, m south of its middle, its top's height, width, look]). "
+             "places, outposts and roads: what content/core/planets/port_red.json must say (a place's [lat, lon] and its "
+             "butte's version, a landmark's map spot, a road's corners).")
+
+
+def write_game(L, byid):
+    """content/core/heights/port_red.json: what the game reads (DesertLandforms,
+    the Heights node) and what port_red.json's places, roads and landmarks must
+    match (tests/test_red_heights.gut.gd)."""
+    held = {}                     # lead peak id -> the place that stands on it today
+    places, outposts = {}, {}
+    for pl in L["places"]:
+        lead = byid[pl["peaks"][0]]
+        if not pl["place"]:
+            continue
+        if pl["kind"] == "outpost":
+            outposts[pl["place"]] = [lead["x"], lead["z"]]
+            continue
+        held[lead["id"]] = pl["place"]
+        fr = next(f for f in L["front_ramps"] if f["place"] == pl["id"])
+        places[pl["place"]] = {"ll": lead["ll"], "version": lead["version"], "face": latlon(*fr["junction"]),
+                               "layout": pl["id"]}
+    peaks = [[p["ll"][0], p["ll"][1], p["version"], p["id"]] for p in L["peaks"]
+             if p["cls"] != "pad" and p["id"] not in held]
+    centres = []
+    for c in L["centres"]:
+        if "version" not in c:
+            continue              # the Crown: phase 4
+        cx, cz = polar(*c["at"])
+        ll = latlon(cx, cz)
+        rock = "butte_" + c["place"] if c.get("place") else "centre_" + c["id"]
+        if c.get("place"):
+            # its gate and lift on the port's side
+            places[c["place"]] = {"ll": ll, "version": c["version"], "face": [90.0, 0.0], "layout": c["id"]}
+        else:
+            peaks.append([ll[0], ll[1], c["version"], rock])
+        centres.append({"id": c["id"], "name": c["name"], "rock": rock, "look": c["look"],
+                        "towers": [[round(t["x"] - cx, 1), round(t["z"] - cz, 1), t["h"], t["w"], t["look"]]
+                                   for t in L["towers"] if t["centre"] == c["id"]]})
+    roads = []
+    valley = {v["id"]: v["pts"] for v in L["valley_roads"]}
+    lead_of = {pl["place"]: byid[pl["peaks"][0]] for pl in L["places"] if pl["place"]}
+    for r in GAME_ROADS:
+        via = []
+        if r["along"]:
+            pts = valley[r["along"]]
+            lead = lead_of[r["to"]]
+            j = nearest_index(pts, (lead["x"], lead["z"]))
+            way = [pts[i] for i in list(range(0, j, 2)) + [j]]
+            if r.get("start_on"):
+                # from its own place's junction along that road to where this one leaves it
+                on = valley[r["start_on"]]
+                a = nearest_index(on, (lead_of[r["from"]]["x"], lead_of[r["from"]]["z"]))
+                b = nearest_index(on, pts[0])
+                step = 1 if b >= a else -1
+                way = [on[i] for i in range(a, b, step)] + way
+            via = [latlon(*q) for q in way]
+        roads.append({"id": r["id"], "label": r["label"], "from": r["from"], "to": r["to"], "via": via})
+
+    def row(o):
+        return json.dumps(o, ensure_ascii=False)
+    out = ["{",
+           '  "note": ' + json.dumps(GAME_NOTE) + ",",
+           '  "pads": ' + row(PADS) + ",",
+           '  "peaks": [']
+    out += ["    " + row(p) + ("," if i < len(peaks) - 1 else "") for i, p in enumerate(peaks)]
+    out += ["  ],", '  "centres": [']
+    out += ["    " + row(c) + ("," if i < len(centres) - 1 else "") for i, c in enumerate(centres)]
+    out += ["  ],", '  "places": ' + row(places) + ",", '  "outposts": ' + row(outposts) + ",", '  "roads": [']
+    out += ["    " + row(r) + ("," if i < len(roads) - 1 else "") for i, r in enumerate(roads)]
+    out += ["  ]", "}", ""]
+    os.makedirs(os.path.dirname(GAME_OUT), exist_ok=True)
+    with open(GAME_OUT, "w") as f:
+        f.write("\n".join(out))
+    apply_planet(places, outposts, roads)
+
+
+# The ground under packed peaks (DesertLandforms.mountain_flat_sites): a round,
+# level pad a peak, the loose peaks' pads mixed by weight so the valley floors
+# between feet a few metres apart are smooth. A firm pad's margin covers a
+# town's road up (16 m out, 10 m wide).
+PADS = {"note": "Packed peaks stand on round, level pads that mix where they meet (PlanetSphere's soft pads); "
+                "a town's or centre's rock keeps a firm one for its lift and road, a centre's wide enough "
+                "(centre_margin_m) for the shanty belt round its foot.",
+        "level": True, "margin_m": 30.0, "blend_m": 50.0, "firm_blend_m": 110.0,
+        "centre_margin_m": 54.0}
+
+
+PLANET = os.path.join(os.path.dirname(__file__), "..", "..", "content", "core", "planets", "port_red.json")
+
+
+def apply_planet(places, outposts, roads):
+    """port_red.json kept in step: each place's lat, lon and butte, the two
+    outposts' spots and the road list. Edits the text in place (the file is
+    hand formatted), nothing else in it."""
+    import re
+    with open(PLANET) as f:
+        t = f.read()
+
+    def sub(start, pat, new, within):
+        nonlocal t
+        m = re.compile(pat).search(t, start)
+        assert m and m.start() - start < within, pat
+        t = t[:m.start()] + new + t[m.end():]
+
+    at_places = t.index('"places"')
+    for pid, info in places.items():
+        k = t.index('"id": "%s"' % pid, at_places)
+        sub(k, r'"lat": -?[0-9.]+', '"lat": %s' % info["ll"][0], 400)
+        sub(k, r'"lon": -?[0-9.]+', '"lon": %s' % info["ll"][1], 400)
+        sub(k, r'"butte": \{[^}]*\}', '"butte": { "version": "%s", "face": %s }' % (info["version"], json.dumps(info["face"])), 6000)
+    at_marks = t.index('"landmarks"')
+    for lid, (x, z) in outposts.items():
+        k = t.index('"id": "%s"' % lid, at_marks)
+        sub(k, r'"at": \[\s*-?[0-9.]+,\s*0,\s*-?[0-9.]+\s*\]', '"at": [\n        %s,\n        0,\n        %s\n      ]' % (x, z), 300)
+    a = t.index('"roads": [', t.index('"roads": {'))
+    b = t.index("\n    ]", a)
+    rows = ['      { "id": %s, "label": %s, "from": %s, "to": %s, "via": %s }'
+            % tuple(json.dumps(r[k]) for k in ("id", "label", "from", "to", "via")) for r in roads]
+    t = t[:a] + '"roads": [\n' + ",\n".join(rows) + t[b:]
+    json.loads(t)
+    with open(PLANET, "w") as f:
+        f.write(t)
 
 
 # ---------------------------------------------------------------- the map
