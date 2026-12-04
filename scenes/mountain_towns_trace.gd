@@ -140,32 +140,12 @@ func _run() -> void:
 	var srock: Transform3D = so.rock
 	var sup := srock.basis.y.normalized()
 	var path: Array = road.get("path", [])
-	var pts: Array = []
-	for i in range(1, path.size()):
-		var a: Vector3 = path[i - 1]
-		var b: Vector3 = path[i]
-		var n := maxi(1, int(a.distance_to(b) / 2.0))
-		for k in n:
-			pts.append(a.lerp(b, float(k) / float(n)))
-	pts.append(path[-1])
-	var bad_h := 0
-	var bad_hit := 0
-	var bad_ray := 0
-	var worst := 0.0
-	var space: PhysicsDirectSpaceState3D = demo.get_world_3d().direct_space_state
-	for q in pts:
-		var w: Vector3 = srock * q
-		var hover := w + sup * 1.5
-		var h: float = demo.pilot.ground.height_above(hover)
-		worst = maxf(worst, absf(h - 1.5))
-		if absf(h - 1.5) > 0.6:
-			bad_h += 1
-		if demo.pilot.ground.hit(hover, 1.2) != "":
-			bad_hit += 1
-		var ray := PhysicsRayQueryParameters3D.create(w + sup * 3.0, w - sup * 3.0)
-		var hit: Dictionary = space.intersect_ray(ray)
-		if hit.is_empty() or absf((hit.position - w).dot(sup)) > 0.7:
-			bad_ray += 1
+	var rd := _road_check(path, srock)
+	var pts: Array = rd.pts
+	var bad_h: int = rd.bad_h
+	var bad_hit: int = rd.bad_hit
+	var bad_ray: int = rd.bad_ray
+	var worst: float = rd.worst
 	out("ROAD_POINTS", pts.size())
 	out("ROAD_CLIMB_M", snappedf(float(so.height) - float(road.get("y0", 0.0)), 0.1))
 	out("ROAD_LEN_M", snappedf(float(road.get("radius", 0.0)) * -float(road.get("start_angle", 0.0)), 1.0))
@@ -179,6 +159,37 @@ func _run() -> void:
 	out("ROAD_START_SAND_DY", snappedf(float(road.y0) - float(st._sand_y(so, path[0])), 0.01))
 	await _heights(s)
 	_write()
+
+
+## A lit road's middle line (`path`, in `rock`'s frame) every 2 m: how many
+## points are not a speeder's ground (bad_h), have something solid in the way
+## (bad_hit) or nothing to walk on (bad_ray), and the worst ground error.
+func _road_check(path: Array, rock: Transform3D) -> Dictionary:
+	var up := rock.basis.y.normalized()
+	var pts: Array = []
+	for i in range(1, path.size()):
+		var a: Vector3 = path[i - 1]
+		var b: Vector3 = path[i]
+		var n := maxi(1, int(a.distance_to(b) / 2.0))
+		for k in n:
+			pts.append(a.lerp(b, float(k) / float(n)))
+	pts.append(path[-1])
+	var o := { "pts": pts, "bad_h": 0, "bad_hit": 0, "bad_ray": 0, "worst": 0.0 }
+	var space: PhysicsDirectSpaceState3D = demo.get_world_3d().direct_space_state
+	for q in pts:
+		var w: Vector3 = rock * q
+		var hover := w + up * 1.5
+		var h: float = demo.pilot.ground.height_above(hover)
+		o.worst = maxf(o.worst, absf(h - 1.5))
+		if absf(h - 1.5) > 0.6:
+			o.bad_h += 1
+		if demo.pilot.ground.hit(hover, 1.2) != "":
+			o.bad_hit += 1
+		var ray := PhysicsRayQueryParameters3D.create(w + up * 3.0, w - up * 3.0)
+		var hit: Dictionary = space.intersect_ray(ray)
+		if hit.is_empty() or absf((hit.position - w).dot(up)) > 0.7:
+			o.bad_ray += 1
+	return o
 
 
 ## The Red Heights' city on its centre rocks. `s` is the Pilgrims' Rest (its
@@ -236,6 +247,25 @@ func _heights(s: Dictionary) -> void:
 		if str(demo.pilot.ground.hit((s.rock as Transform3D) * Vector3(x, float(s.height) + 1.5, 0.0), 1.0)).begins_with("heights/"):
 			blocked += 1
 	out("HEIGHTS_GATE_BLOCKED", blocked)
+	# The Crown: the port's road down to the valley floor is a speeder's ground
+	# and solid the whole way, with nothing of the city in it.
+	var cw: Dictionary = (h.centre("crown") as Dictionary).get("way", {})
+	out("CROWN_WAY", not cw.is_empty())
+	if not cw.is_empty():
+		var rd := _road_check(cw.ramp.path, cw.rock)
+		out("CROWN_WAY_POINTS", (rd.pts as Array).size())
+		out("CROWN_WAY_DROP_M", snappedf(float(cw.height) - float(cw.ramp.y0), 0.1))
+		out("CROWN_WAY_BAD_GROUND", rd.bad_h)
+		out("CROWN_WAY_WORST_DH", snappedf(rd.worst, 0.01))
+		out("CROWN_WAY_BLOCKED", rd.bad_hit)
+		out("CROWN_WAY_BAD_COLLIDER", rd.bad_ray)
+		var worst_way := 0
+		for bd in (cw.root as Node3D).find_children("*", "StaticBody3D", true, false):
+			worst_way = maxi(worst_way, bd.get_child_count())
+		out("CROWN_WAY_WORST_BODY", worst_way)
+		# The valley floor at its foot is 80 m under the port's street.
+		var foot: Vector3 = (cw.rock as Transform3D) * (cw.ramp.path[0] as Vector3)
+		out("CROWN_FOOT_UNDER_PORT_M", snappedf(-foot.y, 0.1))
 	out("FRAME_HEIGHTS_MS", await worst_over(120))
 
 

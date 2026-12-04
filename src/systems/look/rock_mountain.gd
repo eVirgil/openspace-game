@@ -424,6 +424,8 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		out["arches"] = arch_spots
 	if v.has("face"):
 		out["face"] = v.face              # placement: its +X side toward this [lat, lon]
+	if v.has("seat"):
+		out["seat"] = v.seat              # placement: the port's own rock (the Crown)
 	if not t_slot.is_empty() and not roofed.is_empty():
 		var roofs: Array = roofed.map(func(t): return t.poly)
 		out["tunnel"] = { "a": t_a, "half": t_half, "spring": spring, "crown": crown,
@@ -725,6 +727,13 @@ static func _tunnel_gates(path: PackedVector2Array, roofs: Array) -> Dictionary:
 ## sand and the foot never floats. { yaw (radians), sink (m) }. Pure maths on the
 ## sphere, so the ship's columns and the drawn rock agree.
 static func placement(sp: PlanetSphere, map: Vector2, p: Dictionary, max_sink: float = 14.0) -> Dictionary:
+	if p.has("seat"):
+		# The port's own rock (the Red Heights' Crown): the town stands on its top,
+		# so it is level in the port's frame with its top `top_y` under the town's
+		# floor, whatever the ground round it does. `yaw_deg` turns its +X side.
+		var seat: Dictionary = p.seat
+		return { "yaw": deg_to_rad(float(seat.get("yaw_deg", 0.0))), "sink": 0.0,
+			"frame": Transform3D(Basis.IDENTITY, Vector3(map.x, float(seat.get("top_y", 0.0)) - float(p.height), map.y)) }
 	var base := sp.surface_at(map.x, map.y)
 	var g := Transform3D(PlanetSphere.tilt_to(sp.up_at(base)), base)
 	if p.has("range"):

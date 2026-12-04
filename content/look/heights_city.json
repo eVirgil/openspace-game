@@ -209,6 +209,14 @@
     "bury_m": 3.0,
     "ramp_level_m": 140.0
   },
+  "way": {
+    "note": "A centre's lit road down to the valley floor (the Crown's, from the port): its kerbs' and piers' colour, a lamp's post and glowing head (a glow, never a light), lamp_h m tall.",
+    "trim": "#6f6258",
+    "post": "#3b3631",
+    "glow": "#ffc46a",
+    "energy": 3.0,
+    "lamp_h": 4.5
+  },
   "street": {
     "note": "Paving along every shelf inside its rail: width_m wide.",
     "width_m": 4.6

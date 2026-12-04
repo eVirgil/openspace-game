@@ -66,6 +66,18 @@ var _flat_soft := PackedByteArray()
 var _flat_levels := PackedFloat64Array()
 var _flat_any_soft := false
 var _flat_indexed := -1              ## flat_sites.size() when binned; -1 = not binned
+## The Crown (the Red Heights: docs/planets/red_heights/PLAN.md): the port's
+## plateau stands on a rock, the valley floor far below it. The plateau is round
+## (`crown_rim` map metres; 0 = no crown) and the ground falls from it to the
+## rock's foot level over `crown_fall`, inside the rock's rim, where the rock
+## hides it. The foot level is a plane in the port's frame (`crown_base_y`) out
+## to `crown_pad`, then eases into the open ground over `crown_pad_blend`. The
+## open ground itself is lowered to meet it (dune_offset, by the terrain).
+var crown_rim := 0.0
+var crown_fall := 6.0
+var crown_base_y := 0.0
+var crown_pad := 0.0
+var crown_pad_blend := 110.0
 var pad_y := 0.0
 var under_y := -0.12
 var pad_margin := 30.0
@@ -317,6 +329,11 @@ func elevation(dir: Vector3, grow: float = 2.0, soft: float = 0.0) -> float:
 	var p := dir * radius
 	if not site_rect.has_area() or dir.y < 0.5:   # the town is never 60 degrees round
 		return _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset)
+	if crown_rim > 0.0:
+		var r := m.length()
+		if r < crown_pad + crown_pad_blend:
+			return _crown(dir, m, p, r, grow, soft)
+		return _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset)
 	var d := _rect_dist(site_rect, m)
 	var k := smoothstep(pad_margin, pad_margin + blend, d)
 	var flat := 0.0
@@ -325,6 +342,35 @@ func elevation(dir: Vector3, grow: float = 2.0, soft: float = 0.0) -> float:
 	if k <= 0.0:
 		return _apply_flat_sites(m.x, m.y, flat)
 	return _apply_flat_sites(m.x, m.y, lerpf(flat, _dunes(p, soft) - dune_offset, k))
+
+
+## The ground on and round the Crown, `r` map metres from the port: the town's
+## plateau out to the rim, the fall inside the rock, the rock's level foot, the
+## ease into the open ground and its pads. The plateau is the town's.
+func _crown(dir: Vector3, m: Vector2, p: Vector3, r: float, grow: float, soft: float) -> float:
+	var k := smoothstep(crown_rim, crown_rim + crown_fall, r)
+	var top := 0.0
+	if k < 1.0:
+		top = _plateau(dir) + _site_y(m.x, m.y, _rect_dist(site_rect, m), p, grow)
+		if k <= 0.0:
+			return top
+	# The foot is the Crown's own level out to crown_pad, whatever pad reaches in
+	# (a neighbouring centre's rock stands 15 m off and its pad is level in its
+	# own, leaning frame); past that it eases into the ground the pads make.
+	var low := (radius + crown_base_y) / maxf(dir.y, 0.05) - radius
+	var w := smoothstep(crown_pad, crown_pad + crown_pad_blend, r)
+	if w > 0.0:
+		low = lerpf(low, _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset), w)
+	return lerpf(top, low, k) if k < 1.0 else low
+
+
+## Seat the port on a crown (DesertLandforms.crown_of); {} takes it away.
+func set_crown(c: Dictionary) -> void:
+	crown_rim = float(c.get("rim", 0.0))
+	crown_fall = maxf(float(c.get("fall", 6.0)), 0.5)
+	crown_base_y = float(c.get("base_y", 0.0))
+	crown_pad = float(c.get("pad", 0.0))
+	crown_pad_blend = maxf(float(c.get("pad_blend", 110.0)), 1.0)
 
 
 ## The crest rounding a mesh with cells `cell` metres across asks elevation() for.

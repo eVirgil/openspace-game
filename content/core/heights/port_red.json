@@ -1,6 +1,7 @@
 {
   "note": "The Red Heights as the game reads them (docs/planets/red_heights/PLAN.md). Written by tools/planets/red_heights_layout.py: change the layout there and run it again, do not edit this by hand. peaks: [latitude, longitude, a mountain of content/look/desert_landforms.json mountain_sets.heights, id], added to the planet's mountains (DesertLandforms.load_for). centres: the city centres the Heights node dresses with the city pieces (content/look/heights_city.json): rock (the mountain it stands on: a place's butte or a peak here), look, towers ([m east, m south of its middle, its top's height, width, look]). places, outposts and roads: what content/core/planets/port_red.json must say (a place's [lat, lon] and its butte's version, a landmark's map spot, a road's corners).",
   "pads": {"note": "Packed peaks stand on round, level pads that mix where they meet (PlanetSphere's soft pads); a town's or centre's rock keeps a firm one for its lift and road, a centre's wide enough (centre_margin_m) for the shanty belt round its foot.", "level": true, "margin_m": 30.0, "blend_m": 50.0, "firm_blend_m": 110.0, "centre_margin_m": 54.0},
+  "crown": {"note": "The port's plateau on its rock (PlanetSphere's crown): the town's floor is level out to rim_m, the ground then falls over fall_m, inside the rock's top (the rock hides it), to the rock's foot, which is level out to pad_margin_m past it and eases into the open ground over pad_blend_m. drop_m lowers the open ground so it meets that foot. The rock is `rock`, a `version` with a seat.", "rock": "centre_crown", "version": "terrace_crown", "rim_m": 218.0, "fall_m": 6.0, "pad_margin_m": 54.0, "pad_blend_m": 110.0, "drop_m": 66.0},
   "peaks": [
     [71.524, -4.763, "tooth_king", "pk_000"],
     [81.708, -162.798, "tooth_king", "pk_001"],
@@ -144,7 +145,6 @@
     [76.123, 117.53, "spur_fang", "pk_146"],
     [71.235, -95.168, "spur_stack", "pk_147"],
     [73.083, 0.078, "spur_stack", "pk_148"],
-    [84.053, 13.738, "spur_stack", "pk_149"],
     [79.551, 115.905, "spur_stack", "pk_150"],
     [68.557, 99.036, "spur_fang", "pk_151"],
     [74.909, -33.345, "spur_fang", "pk_152"],
@@ -160,7 +160,6 @@
     [81.338, -11.823, "spur_stack", "pk_162"],
     [79.961, -104.223, "spur_stack", "pk_163"],
     [69.734, 99.771, "spur_stack", "pk_164"],
-    [83.704, -34.742, "spur_fang", "pk_165"],
     [75.249, 103.003, "spur_fang", "pk_166"],
     [68.706, -51.355, "spur_stack", "pk_167"],
     [69.928, 83.575, "spur_stack", "pk_168"],
@@ -178,24 +177,31 @@
     [68.609, 28.11, "spur_fang", "pk_180"],
     [82.564, 123.84, "spur_fang", "pk_181"],
     [68.761, -32.583, "spur_fang", "pk_182"],
-    [84.022, 36.631, "spur_fang", "pk_183"],
     [83.194, -171.467, "spur_fang", "pk_184"],
+    [90.0, 0.0, "terrace_crown", "centre_crown"],
     [80.833, 58.0, "terrace_city", "centre_lantern"]
   ],
   "centres": [
+    {"id": "crown", "name": "the Crown", "rock": "centre_crown", "look": "stone", "gate": true, "noir_below_m": 41.0, "road": {"note": "The port's lit road down to the valley floor (HillRamp, as a mountain town's road up): out_m past the rock's foot, width_m wide, grade (rise over run), from outside the port's gate (from_m from its middle, lift_m over the ground) over a bridge to the curl. The valley's roads leave hub_m on from its foot. pier: a pier's size [along, across], one under every pier_every-th piece and every bridge_pier_m under the bridge, none within pier_road_keep_m of a valley road.", "width_m": 12.0, "out_m": 16.0, "grade": 0.125, "segment_m": 9.0, "lamp_m": 18.0, "kerb_h": 0.8, "from_m": 200.0, "lift_m": 0.05, "hub_m": 26.0, "pier": [2.6, 3.8], "pier_every": 3, "bridge_pier_m": 30.0, "pier_road_keep_m": 9.0}, "hide_low": {"note": "While the eye is within within_m of the middle and less than under_m over the top's ground, what stands with its top more than top_below_m under that ground is not drawn.", "within_m": 178.0, "under_m": 8.0, "top_below_m": 12.0}, "towers": [[-265.4, -109.0, 113, 16, "stone"], [160.7, 269.1, 130, 14, "stone"], [161.1, -262.6, 187, 13, "stone"], [182.3, 223.7, 132, 20, "stone"], [-167.7, -283.5, 134, 15, "noir"], [-271.9, 135.3, 116, 19, "stone"], [-222.3, -190.2, 158, 17, "stone"], [261.0, -183.9, 153, 14, "stone"], [-62.4, 288.0, 168, 19, "stone"], [-25.7, 332.2, 130, 18, "noir"], [24.4, -284.0, 180, 18, "stone"], [70.3, -304.6, 160, 16, "stone"], [304.7, 131.3, 143, 12, "noir"], [-127.8, 284.3, 111, 18, "stone"], [-224.1, -249.2, 146, 17, "noir"], [-322.3, 99.5, 140, 17, "noir"]]},
     {"id": "foundry", "name": "Sootwell Foundry", "rock": "butte_sootwell", "look": "noir", "towers": [[-22.5, 192.8, 184, 17, "noir"], [-148.2, -88.6, 214, 13, "noir"], [62.8, 23.5, 202, 15, "noir"], [187.0, 61.0, 208, 18, "noir"], [-74.8, 171.1, 132, 16, "noir"], [-139.7, 1.1, 224, 13, "noir"], [-23.3, -154.6, 225, 21, "noir"], [19.8, -198.5, 226, 18, "noir"], [-130.8, -183.5, 185, 19, "noir"], [189.6, -46.7, 135, 17, "noir"], [-33.2, 77.2, 211, 15, "noir"], [-87.5, -4.4, 195, 18, "noir"], [-136.5, 71.6, 145, 13, "noir"], [-68.9, -95.5, 209, 16, "noir"]]},
     {"id": "old_town", "name": "the Pilgrims' Rest", "rock": "butte_pilgrims_rest", "look": "stone", "towers": [[-56.6, -42.3, 122, 15, "stone"], [202.4, -37.4, 76, 18, "stone"], [39.6, -189.8, 122, 16, "stone"], [138.1, -48.8, 109, 14, "stone"], [-102.0, -120.0, 78, 19, "stone"], [-112.5, -6.7, 112, 12, "stone"], [-37.2, -139.3, 73, 16, "stone"]]},
     {"id": "lantern", "name": "Lantern Market", "rock": "centre_lantern", "look": "noir", "towers": [[-79.3, -82.6, 163, 22, "noir"], [50.7, -134.5, 173, 16, "noir"], [196.9, 52.5, 213, 17, "noir"], [-101.2, 87.1, 155, 14, "noir"], [-107.5, -31.9, 152, 19, "noir"], [-161.8, 40.3, 243, 16, "noir"], [-162.4, -9.2, 161, 15, "noir"], [-205.3, 21.9, 161, 12, "noir"], [-131.7, -118.4, 241, 14, "noir"], [139.8, 120.0, 201, 20, "noir"], [78.1, -90.9, 212, 18, "noir"], [-138.5, -159.7, 250, 15, "noir"], [111.8, 81.2, 222, 17, "noir"], [-27.7, 81.7, 236, 18, "noir"], [-149.5, -65.4, 249, 14, "noir"]]}
   ],
-  "places": {"highfold": {"ll": [72.456, 42.065], "version": "mesa_village", "face": [73.049, 35.636], "layout": "highfold"}, "ledge_west": {"ll": [73.009, -43.135], "version": "mesa_village", "face": [73.697, -36.519], "layout": "scree"}, "ledge_north": {"ll": [69.517, -13.998], "version": "mid_table", "face": [70.345, -9.07], "layout": "tarn"}, "ledge_south_east": {"ll": [75.39, 85.997], "version": "mid_table", "face": [76.437, 99.489], "layout": "kiln"}, "ledge_south_west": {"ll": [70.663, -80.001], "version": "mid_table", "face": [69.637, -96.706], "layout": "wren"}, "sootwell": {"ll": [80.833, -58.0], "version": "terrace_city", "face": [90.0, 0.0], "layout": "foundry"}, "pilgrims_rest": {"ll": [77.395, 0.0], "version": "terrace_city", "face": [90.0, 0.0], "layout": "old_town"}},
+  "places": {"highfold": {"ll": [72.456, 42.065], "version": "mesa_village", "face": [73.049, 35.636], "layout": "highfold"}, "ledge_west": {"ll": [73.009, -43.135], "version": "mesa_village", "face": [73.697, -36.519], "layout": "scree"}, "ledge_north": {"ll": [69.517, -13.998], "version": "mid_table", "face": [70.345, -9.07], "layout": "tarn"}, "ledge_south_east": {"ll": [75.39, 85.997], "version": "mid_table", "face": [76.437, 99.489], "layout": "kiln"}, "ledge_south_west": {"ll": [70.663, -80.001], "version": "mid_table", "face": [69.637, -96.706], "layout": "wren"}, "sootwell": {"ll": [80.833, -58.0], "version": "terrace_city", "face": [83.462, -26.576], "layout": "foundry"}, "pilgrims_rest": {"ll": [77.395, 0.0], "version": "terrace_city", "face": [90.0, 0.0], "layout": "old_town"}},
   "outposts": {"remnant_outpost_red_spur": [-1103.7, -586.8], "remnant_outpost_red_gorge": [1103.7, -586.8]},
+  "junctions": {"crown_nw": [84.6, -28.0], "crown_w": [84.6, -90.0], "crown_ne": [84.6, 28.0], "crown_e": [84.6, 90.0], "soot_turn": [83.462, -26.576]},
   "roads": [
-    {"id": "soot_road", "label": "the Soot road", "from": "port", "to": "sootwell", "via": []},
-    {"id": "pilgrim_road", "label": "the Pilgrim road", "from": "port", "to": "pilgrims_rest", "via": []},
-    {"id": "highfold_road", "label": "the Highfold road", "from": "port", "to": "highfold", "via": [[84.127, 28.003], [83.462, 26.576], [82.501, 24.92], [81.432, 23.917], [80.446, 24.002], [79.565, 25.07], [78.688, 26.607], [77.837, 28.319], [77.036, 29.999], [76.361, 32.123], [75.758, 34.601], [75.088, 36.504], [74.244, 37.0], [73.049, 35.636]]},
-    {"id": "scree_road", "label": "the Scree road", "from": "port", "to": "ledge_west", "via": [[84.127, -28.003], [83.462, -26.576], [82.501, -24.92], [81.432, -23.917], [80.446, -24.002], [79.565, -25.07], [78.688, -26.607], [77.837, -28.319], [77.036, -29.999], [76.361, -32.123], [75.758, -34.601], [75.088, -36.504], [74.244, -37.0], [73.697, -36.519]]},
+    {"id": "underway_nw", "label": "the Underway", "from": "port", "to": "crown_nw", "via": [[84.46, -10.723], [84.507, -16.482], [84.553, -22.241]]},
+    {"id": "underway_west", "label": "the Underway", "from": "crown_nw", "to": "crown_w", "via": [[84.6, -34.0], [84.6, -40.0], [84.6, -46.0], [84.6, -52.0], [84.6, -58.0], [84.6, -64.0], [84.6, -70.0], [84.6, -76.0], [84.6, -82.0]]},
+    {"id": "underway_ne", "label": "the Underway", "from": "port", "to": "crown_ne", "via": [[84.6, -4.964], [84.6, 1.036], [84.6, 7.036], [84.6, 13.036], [84.6, 19.036]]},
+    {"id": "underway_east", "label": "the Underway", "from": "crown_ne", "to": "crown_e", "via": [[84.6, 34.0], [84.6, 40.0], [84.6, 46.0], [84.6, 52.0], [84.6, 58.0], [84.6, 64.0], [84.6, 70.0], [84.6, 76.0], [84.6, 82.0]]},
+    {"id": "pilgrim_road", "label": "the Pilgrim road", "from": "port", "to": "pilgrims_rest", "via": [[83.504, 0.0], [83.067, 0.0], [82.595, 0.0], [82.122, 0.0], [81.685, 0.0], [81.32, 0.0], [81.062, 0.0]]},
+    {"id": "north_west_road", "label": "the North-west road", "from": "crown_nw", "to": "soot_turn", "via": [[84.127, -28.003], [83.843, -27.412]]},
+    {"id": "soot_road", "label": "the Soot road", "from": "soot_turn", "to": "sootwell", "via": []},
+    {"id": "scree_road", "label": "the Scree road", "from": "soot_turn", "to": "ledge_west", "via": [[83.008, -25.715], [81.967, -24.303], [80.916, -23.808], [80.005, -24.457], [79.124, -25.802], [78.258, -27.459], [77.429, -29.173], [76.68, -30.953], [76.06, -33.377], [75.438, -35.677], [74.695, -36.97], [73.697, -36.519]]},
     {"id": "tarn_road", "label": "the Tarn road", "from": "ledge_west", "to": "ledge_north", "via": [[73.697, -36.519], [74.244, -37.0], [74.029, -34.081], [73.645, -30.034], [73.153, -25.768], [72.668, -22.001], [72.353, -18.681], [72.109, -15.419], [71.709, -12.418], [70.949, -10.002], [70.345, -9.07]]},
-    {"id": "wren_road", "label": "the Wren road", "from": "port", "to": "ledge_south_west", "via": [[84.127, -90.0], [83.777, -92.586], [83.258, -95.866], [82.632, -98.598], [81.979, -99.996], [81.372, -99.903], [80.759, -99.07], [80.037, -98.241], [79.114, -98.002], [77.889, -98.604], [76.437, -99.489], [74.925, -100.069], [73.528, -100.0], [72.182, -99.122], [70.826, -97.862], [69.637, -96.706]]},
-    {"id": "kiln_road", "label": "the Kiln road", "from": "port", "to": "ledge_south_east", "via": [[84.127, 90.0], [83.777, 92.586], [83.258, 95.866], [82.632, 98.598], [81.979, 99.996], [81.372, 99.903], [80.759, 99.07], [80.037, 98.241], [79.114, 98.002], [77.889, 98.604], [76.437, 99.489]]}
+    {"id": "highfold_road", "label": "the Highfold road", "from": "crown_ne", "to": "highfold", "via": [[84.127, 28.003], [83.462, 26.576], [82.501, 24.92], [81.432, 23.917], [80.446, 24.002], [79.565, 25.07], [78.688, 26.607], [77.837, 28.319], [77.036, 29.999], [76.361, 32.123], [75.758, 34.601], [75.088, 36.504], [74.244, 37.0], [73.049, 35.636]]},
+    {"id": "wren_road", "label": "the Wren road", "from": "crown_w", "to": "ledge_south_west", "via": [[84.127, -90.0], [83.777, -92.586], [83.258, -95.866], [82.632, -98.598], [81.979, -99.996], [81.372, -99.903], [80.759, -99.07], [80.037, -98.241], [79.114, -98.002], [77.889, -98.604], [76.437, -99.489], [74.925, -100.069], [73.528, -100.0], [72.182, -99.122], [70.826, -97.862], [69.637, -96.706]]},
+    {"id": "kiln_road", "label": "the Kiln road", "from": "crown_e", "to": "ledge_south_east", "via": [[84.127, 90.0], [83.777, 92.586], [83.258, 95.866], [82.632, 98.598], [81.979, 99.996], [81.372, 99.903], [80.759, 99.07], [80.037, 98.241], [79.114, 98.002], [77.889, 98.604], [76.437, 99.489]]}
   ]
 }

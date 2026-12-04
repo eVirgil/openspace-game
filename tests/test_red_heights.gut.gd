@@ -36,7 +36,10 @@ func before_all() -> void:
 func test_the_planet_names_its_heights_file() -> void:
 	assert_true(Heights.on_planet(planet), "the red world has city centres")
 	assert_gt((data.peaks as Array).size(), 150)
-	assert_eq((data.centres as Array).size(), 3, "the foundry, the old town and Lantern (the Crown comes later)")
+	assert_eq((data.centres as Array).size(), 4, "the Crown, the foundry, the old town and Lantern")
+	assert_eq(str(data.centres[0].id), "crown")
+	assert_true(data.centres[0].has("road"), "the Crown has the port's road down")
+	assert_eq(str(data.crown.rock), str(data.centres[0].rock), "and the ground's drop is round its rock")
 	var home = CoreScript.new()
 	home.load_from()
 	assert_false(Heights.on_planet(PlanetGen.build("port_red", home).cfg.duplicate().merged({ "heights": {} }, true)), "no file, no city")
@@ -163,7 +166,7 @@ func test_a_centre_stands_on_its_rock_gate_side_clear() -> void:
 	for c in data.centres:
 		assert_true(spots.has(str(c.rock)), "%s has its rock" % c.id)
 		var e: Dictionary = Heights.site(c, sp, spots[str(c.rock)], 1)
-		assert_eq(e.gate, str(c.rock).begins_with("butte_"))
+		assert_eq(e.gate, str(c.rock).begins_with("butte_") or bool(c.get("gate", false)))
 		assert_gt((e.towers as Array).size(), 1, "%s keeps towers" % c.id)
 		for t in e.towers:
 			var at := Vector2((t.xf as Transform3D).origin.x, (t.xf as Transform3D).origin.z)
@@ -181,12 +184,12 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 	h.setup(null, g, planet)
 	var before := g.boxes.size()
 	assert_false(h.build_step(), "the first step is one centre's far version")
-	assert_eq(h.centres.size(), 3)
+	assert_eq(h.centres.size(), 4)
 	var n := int(City.data().far.sectors)
 	assert_eq((h.centres[0].wedges as Array).size(), n, "a far version a wedge")
 	assert_gt(g.boxes.size() - before, 200, "its blocks and towers are in the ship's ground")
 	h.build()
-	assert_gt(h.boxes, 3000, "three centres of blocks and shacks")
+	assert_gt(h.boxes, 4000, "four centres of blocks and shacks")
 	assert_gt(h.shacks, 2000, "a shanty belt round each")
 	for e in h.centres:
 		assert_gt(int(e.shacks), 500, "%s has its belt" % e.id)
@@ -200,7 +203,7 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 			var far := (w.far as Node3D).find_children("*", "GeometryInstance3D", true, false)
 			var near := (w.near as Node3D).find_children("*", "GeometryInstance3D", true, false)
 			assert_gt(far.size(), 0)
-			assert_lt(far.size(), 18, "the far version is a mesh a material")
+			assert_lt(far.size(), 24, "the far version is a mesh a material (the Crown wears two looks)")
 			assert_eq((far[0] as GeometryInstance3D).visibility_range_begin, float(City.data().far.far_m))
 			assert_eq((near[0] as GeometryInstance3D).visibility_range_end, float(City.data().far.far_m))
 			for body in (w.near as Node3D).find_children("*", "StaticBody3D", true, false):
@@ -217,4 +220,135 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 	var b: Dictionary = g.boxes[before]
 	var rock: Transform3D = h.centres[0].rock
 	assert_lt(((b.xf as Transform3D).origin - rock.origin).length(), 400.0)
-	assert_true(str(b.id).begins_with("heights/foundry/"))
+	assert_true(str(b.id).begins_with("heights/crown/"))
+	# The port's road down: meshes a material, colliders in small bodies, and
+	# nothing of the city in a speeder's way on it.
+	var way: Dictionary = h.centres[0].way
+	var root: Node3D = way.root
+	assert_lt(root.find_children("*", "GeometryInstance3D", true, false).size(), 6, "deck, trim, posts, heads")
+	assert_eq(root.find_children("*", "Light3D", true, false).size(), 0, "its lamps are glows")
+	var shapes := 0
+	for body in root.find_children("*", "StaticBody3D", true, false):
+		assert_lte(body.get_child_count(), 48, "the road's colliders in small bodies")
+		shapes += body.get_child_count()
+	assert_eq(shapes, Settlements.way_up(way).size() + (way.piers as Array).size(), "every piece and pier is solid")
+	var in_way := 0
+	var off_deck := 0
+	for sg in way.ramp.segments:
+		var o: Vector3 = (sg.xf as Transform3D).origin
+		var at: Vector3 = (way.rock as Transform3D) * Vector3(o.x, (float(sg.y0) + float(sg.y1)) * 0.5, o.z)
+		var up := sp.up_at(at)
+		var what := str(g.hit(at + up * 2.6, 2.0))
+		if what != "" and not what.contains("/road_"):
+			in_way += 1
+		if absf(g.height_above(at + up * 1.5) - 1.5) > 0.6:
+			off_deck += 1
+	assert_eq(in_way, 0, "no block, tower or shack in the road down")
+	assert_eq(off_deck, 0, "the road down is the ship's ground the whole way")
+
+
+## The Crown: the port keeps its floor on a rock 80 m over the valley floor,
+## the rock's top hidden a hand under it, its foot on a level floor of sand.
+func test_the_crown_holds_the_port_over_the_valley() -> void:
+	var crown: Dictionary = Landforms.crown_of(planet.cfg)
+	assert_false(crown.is_empty())
+	var m: Dictionary = spots[str(data.crown.rock)]
+	var rock: Transform3D = Heights.rock_frame(sp, m)
+	var plan: Dictionary = m.plan
+	assert_almost_eq(rock.origin.y, float(crown.base_y), 0.01, "the rock's foot is the valley floor")
+	assert_lt(rock.origin.y, -75.0)
+	var over := 0.0
+	var top_out := INF
+	var floor_off := 0.0
+	var foot_off := 0.0
+	for i in 72:
+		var a := TAU * float(i) / 72.0
+		for r0: float in [0.0, 60.0, 120.0, 180.0, 210.0]:
+			var q := Vector2.from_angle(a) * r0
+			var gy := sp.surface_at(q.x, q.y).y
+			floor_off = maxf(floor_off, absf(gy))
+			top_out = minf(top_out, gy - (rock.origin.y + City.rock_height(plan, q)))
+		var r := float(crown.rim) + float(crown.fall) + 1.0
+		while r < float(crown.pad):
+			var q := Vector2.from_angle(a) * r
+			var gy := sp.surface_at(q.x, q.y).y
+			over = maxf(over, gy - (rock.origin.y + City.rock_height(plan, q)))
+			foot_off = maxf(foot_off, absf(gy - float(crown.base_y)))
+			r += 9.0
+	assert_lt(floor_off, 0.5, "the port's plateau is its floor (%.2f m)" % floor_off)
+	assert_gt(top_out, 0.3, "the rock's top never shows through the port's ground (%.2f m under)" % top_out)
+	assert_lt(over, 0.05, "past the rim the sand is never over the rock (%.2f m)" % over)
+	assert_lt(foot_off, 0.05, "the valley floor round the foot is level (%.2f m)" % foot_off)
+
+
+## From the port's streets the plateau hides what stands low round the Crown:
+## those parts are not drawn while the eye is up there, and the rule never
+## hides what the eye could see over the rim.
+func test_the_crown_s_low_city_is_not_drawn_from_the_port() -> void:
+	var c: Dictionary = data.centres[0]
+	var e: Dictionary = Heights.site(c, sp, spots[str(c.rock)], 1)
+	assert_true(e.has("hide"), "the Crown hides its low city from its top")
+	var hide: Dictionary = e.hide
+	var rock: Transform3D = e.rock
+	var crown: Dictionary = Landforms.crown_of(planet.cfg)
+	# The worst eye that still hides (furthest out, highest, with the ease a
+	# hidden state gets), looking over the rim: where the nearest thing can
+	# stand (the top tier's wall), its line is over everything called low.
+	var tiers: Array = e.plan.tiers
+	var inner := INF
+	for i in 72:
+		inner = minf(inner, RockMountain.wall(tiers[-1], TAU * float(i) / 72.0, float(e.plan.height)))
+	var rim := float(crown.rim)
+	var line := (float(hide.under) + 1.5) * (rim - inner) / (rim - float(hide.within) - 4.0)
+	assert_gt(line, float(hide.low_y) - float(hide.top), "nothing hidden shows over the rim (line %.1f m, low %.1f m)" % [line, float(hide.low_y) - float(hide.top)])
+	assert_true(Heights.on_top(hide, rock, rock * Vector3(100.0, float(hide.top) + 2.0, 40.0), false), "in the port's streets")
+	assert_false(Heights.on_top(hide, rock, rock * Vector3(100.0, float(hide.top) + 30.0, 40.0), true), "not from a ship over it")
+	assert_false(Heights.on_top(hide, rock, rock * Vector3(float(hide.within) + 20.0, float(hide.top) + 2.0, 0.0), true), "not from the rim")
+	assert_false(Heights.on_top(hide, rock, rock * Vector3(300.0, 22.0, 0.0), true), "not from a shelf street")
+	# A wedge keeps its low parts as a node of their own.
+	var h = Heights.new()
+	add_child_autofree(h)
+	h.setup(null, _ground(), planet)
+	h.build()
+	var lows := 0
+	for w in h.centre("crown").wedges:
+		if w.get("low") != null:
+			lows += (w.low as Node3D).find_children("*", "GeometryInstance3D", true, false).size()
+			assert_true((w.low as Node3D).visible, "drawn until the eye is on the top")
+	assert_gt(lows, 12, "every wedge of the Crown has its low parts apart")
+	for id in ["foundry", "old_town", "lantern"]:
+		for w in h.centre(id).wedges:
+			assert_null(w.get("low"), "the other centres are one piece a wedge")
+
+
+## The port's road down: a mountain town's lit road, from outside the gate to
+## the valley floor, and the valley's roads leave from its foot.
+func test_the_port_s_road_goes_down_to_the_valley_roads() -> void:
+	var c: Dictionary = data.centres[0]
+	var w: Dictionary = Heights.way_of(c, sp, spots[str(c.rock)])
+	var rock: Transform3D = w.rock
+	var b: Dictionary = w.ramp.bridge
+	var start := rock * Vector3(float(b.x0) + 1.0, float(b.y), 0.0)
+	assert_almost_eq(start.y, sp.surface_at(start.x, start.z).y, 0.3, "its bridge leaves from the port's ground")
+	assert_almost_eq(float(w.ramp.y0), 0.0, 0.3, "and its foot is on the valley floor")
+	for sg in w.ramp.segments:
+		assert_lt((float(sg.y1) - float(sg.y0)) / float(sg.len), float(c.road.grade) + 0.01, "never steeper than its grade")
+	Heights.way_piers(w, sp, RoadNetwork.plan(planet, sp))
+	assert_gt((w.piers as Array).size(), 20, "it stands on piers")
+	for r in RoadNetwork.plan(planet, sp):
+		for q in (r.pts as PackedVector2Array):
+			for p in w.piers:
+				var at := rock * (p[0] as Transform3D).origin
+				assert_gt(Vector2(at.x - q.x, at.z - q.y).length(), 6.0, "no pier on a valley road (%s)" % r.id)
+	var ends := RoadNetwork.road_ends(planet, sp)
+	assert_true(bool(ends.port.get("junction", false)), "the port's end is the road's foot")
+	var a0 := float(w.ramp.start_angle)
+	var foot := rock * Vector3(cos(a0) * float(w.ramp.radius), 0.0, sin(a0) * float(w.ramp.radius))
+	assert_lt((ends.port.at as Vector2).distance_to(Vector2(foot.x, foot.z)), 40.0)
+	for r in planet.cfg.roads.roads:
+		assert_true(ends.has(str(r.from)) and ends.has(str(r.to)), "%s joins places, junctions or the port" % r.id)
+	var out := {}
+	for r in planet.cfg.roads.roads:
+		if str(r.from) == "port":
+			out[str(r.id)] = true
+	assert_gt(out.size(), 2, "roads leave the foot west, east and north")

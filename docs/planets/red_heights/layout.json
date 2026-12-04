@@ -11291,17 +11291,25 @@
     0
    ],
    "r": 370,
+   "version": "terrace_crown",
+   "gate": true,
    "levels": [
     0,
     5
    ],
    "look": "stone",
+   "noir_below_m": 41.0,
    "towers_m": [
     120,
     260
    ],
    "towers": 14,
    "noir_below": 2,
+   "shelf_towers": 16,
+   "shelf_towers_m": [
+    110,
+    190
+   ],
    "note": "The port city: the landing pit and the bays on the level-4 crown streets, the tallest towers on the planet round them, and the Underways (levels 0 to 2) beneath it in noir."
   },
   {
@@ -11314,6 +11322,7 @@
    "r": 256,
    "place": "sootwell",
    "version": "terrace_city",
+   "gate_on": "north_west_road",
    "levels": [
     0,
     4
@@ -11566,118 +11575,6 @@
  ],
  "towers": [
   {
-   "centre": "crown",
-   "x": -194.6,
-   "z": 240.6,
-   "h": 171,
-   "w": 14,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": -94.6,
-   "z": -100.1,
-   "h": 252,
-   "w": 19,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": 24.0,
-   "z": 124.5,
-   "h": 238,
-   "w": 15,
-   "look": "noir"
-  },
-  {
-   "centre": "crown",
-   "x": 233.6,
-   "z": -124.8,
-   "h": 150,
-   "w": 21,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": -117.0,
-   "z": 286.4,
-   "h": 206,
-   "w": 16,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": -134.8,
-   "z": -160.3,
-   "h": 229,
-   "w": 19,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": 303.8,
-   "z": 47.5,
-   "h": 213,
-   "w": 15,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": 222.0,
-   "z": 173.5,
-   "h": 251,
-   "w": 14,
-   "look": "noir"
-  },
-  {
-   "centre": "crown",
-   "x": -104.0,
-   "z": 190.2,
-   "h": 145,
-   "w": 13,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": -179.3,
-   "z": 31.6,
-   "h": 196,
-   "w": 19,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": 86.9,
-   "z": -106.2,
-   "h": 252,
-   "w": 20,
-   "look": "noir"
-  },
-  {
-   "centre": "crown",
-   "x": 204.1,
-   "z": 200.6,
-   "h": 250,
-   "w": 17,
-   "look": "noir"
-  },
-  {
-   "centre": "crown",
-   "x": 134.7,
-   "z": -209.2,
-   "h": 206,
-   "w": 21,
-   "look": "stone"
-  },
-  {
-   "centre": "crown",
-   "x": -165.0,
-   "z": 179.4,
-   "h": 180,
-   "w": 15,
-   "look": "stone"
-  },
-  {
    "centre": "foundry",
    "x": -565.3,
    "z": -146.3,
@@ -11843,6 +11740,134 @@
    "z": -457.5,
    "h": 241,
    "w": 14,
+   "look": "noir"
+  },
+  {
+   "centre": "crown",
+   "x": -265.4,
+   "z": -109.0,
+   "h": 113,
+   "w": 16,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": 160.7,
+   "z": 269.1,
+   "h": 130,
+   "w": 14,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": 161.1,
+   "z": -262.6,
+   "h": 187,
+   "w": 13,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": 182.3,
+   "z": 223.7,
+   "h": 132,
+   "w": 20,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": -167.7,
+   "z": -283.5,
+   "h": 134,
+   "w": 15,
+   "look": "noir"
+  },
+  {
+   "centre": "crown",
+   "x": -271.9,
+   "z": 135.3,
+   "h": 116,
+   "w": 19,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": -222.3,
+   "z": -190.2,
+   "h": 158,
+   "w": 17,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": 261.0,
+   "z": -183.9,
+   "h": 153,
+   "w": 14,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": -62.4,
+   "z": 288.0,
+   "h": 168,
+   "w": 19,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": -25.7,
+   "z": 332.2,
+   "h": 130,
+   "w": 18,
+   "look": "noir"
+  },
+  {
+   "centre": "crown",
+   "x": 24.4,
+   "z": -284.0,
+   "h": 180,
+   "w": 18,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": 70.3,
+   "z": -304.6,
+   "h": 160,
+   "w": 16,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": 304.7,
+   "z": 131.3,
+   "h": 143,
+   "w": 12,
+   "look": "noir"
+  },
+  {
+   "centre": "crown",
+   "x": -127.8,
+   "z": 284.3,
+   "h": 111,
+   "w": 18,
+   "look": "stone"
+  },
+  {
+   "centre": "crown",
+   "x": -224.1,
+   "z": -249.2,
+   "h": 146,
+   "w": 17,
+   "look": "noir"
+  },
+  {
+   "centre": "crown",
+   "x": -322.3,
+   "z": 99.5,
+   "h": 140,
+   "w": 17,
    "look": "noir"
   },
   {
@@ -12803,10 +12828,6 @@
    "kind": "house"
   },
   {
-   "peak": "pk_149",
-   "kind": "neon_shack"
-  },
-  {
    "peak": "pk_150",
    "kind": "house"
   },
@@ -12840,10 +12861,6 @@
   },
   {
    "peak": "pk_164",
-   "kind": "house"
-  },
-  {
-   "peak": "pk_165",
    "kind": "house"
   },
   {
@@ -12896,10 +12913,6 @@
   },
   {
    "peak": "pk_182",
-   "kind": "house"
-  },
-  {
-   "peak": "pk_183",
    "kind": "house"
   }
  ],
@@ -12963,18 +12976,18 @@
  },
  "stats": {
   "centres": 4,
-  "towers": 50,
-  "tallest_tower_m": 252,
-  "peaks": 185,
+  "towers": 52,
+  "tallest_tower_m": 250,
+  "peaks": 182,
   "by_class": {
    "T": 8,
    "L": 43,
    "M": 43,
    "pad": 2,
-   "S": 89
+   "S": 86
   },
   "villages_and_outposts": 13,
-  "homesteads": 95,
+  "homesteads": 92,
   "bridges": 13,
   "skyway_km": 3.66,
   "merge_ramps": 22,
@@ -15365,22 +15378,6 @@
    ]
   },
   {
-   "id": "pk_149",
-   "x": 98.6,
-   "z": -403.3,
-   "r": 37.9,
-   "h": 31.8,
-   "top": 9.7,
-   "cls": "S",
-   "group": "filler",
-   "use": "homestead",
-   "version": "spur_stack",
-   "ll": [
-    84.053,
-    13.738
-   ]
-  },
-  {
    "id": "pk_150",
    "x": 656.2,
    "z": 318.7,
@@ -15618,22 +15615,6 @@
    "ll": [
     69.734,
     99.771
-   ]
-  },
-  {
-   "id": "pk_165",
-   "x": -250.5,
-   "z": -361.2,
-   "r": 33.1,
-   "h": 52.1,
-   "top": 9.0,
-   "cls": "S",
-   "group": "filler",
-   "use": "homestead",
-   "version": "spur_fang",
-   "ll": [
-    83.704,
-    -34.742
    ]
   },
   {
@@ -15906,22 +15887,6 @@
    "ll": [
     68.761,
     -32.583
-   ]
-  },
-  {
-   "id": "pk_183",
-   "x": 249.0,
-   "z": -334.9,
-   "r": 33.1,
-   "h": 52.1,
-   "top": 9.0,
-   "cls": "S",
-   "group": "filler",
-   "use": "homestead",
-   "version": "spur_fang",
-   "ll": [
-    84.022,
-    36.631
    ]
   },
   {

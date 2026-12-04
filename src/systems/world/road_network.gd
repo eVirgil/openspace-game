@@ -5,11 +5,15 @@ extends Node3D
 ## each mountain town's way up (#877), through the mountains' tunnels, a packed
 ## dirt strip on the sand under each and a simple lamp every so many metres.
 ##
-## A road is data: { id, from, to, via }. `from` and `to` are "port" or a place id
-## from the planet's `settlements`; `via` is [latitude, longitude] points and
-## "tunnel:<id>" (a `course_mountains` tunnel range: the road runs its whole
-## centre line, in whichever direction it meets it first). The road is straight
-## along the ground between its points (great circles, like a race course's legs).
+## A road is data: { id, from, to, via }. `from` and `to` are "port", a place id
+## from the planet's `settlements` or a junction (`junctions`: { id: [latitude,
+## longitude] }, a point roads meet at; a road runs straight to it). "port" is
+## out past the port's walls, or, when the port stands on a rock with a road
+## down (the Red Heights' Crown), that road's foot. `via` is [latitude,
+## longitude] points and "tunnel:<id>" (a `course_mountains` tunnel range: the
+## road runs its whole centre line, in whichever direction it meets it first).
+## The road is straight along the ground between its points (great circles,
+## like a race course's legs).
 ##
 ## The road changes nothing about the ground: the strip is a ribbon a hand's
 ## breadth over the sand (drawn near only), and the lamps are glow, never real
@@ -20,6 +24,7 @@ extends Node3D
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const LOOK_PATH := "res://content/look/roads.json"
+const HEIGHTS_PATH := "res://src/systems/world/heights.gd"
 const STEP_M := 10.0                   ## m of ground between a road's points
 
 var demo                               ## town_demo.gd, may be null (tests)
@@ -72,14 +77,25 @@ static func road_ends(planet: Dictionary, sphere: PlanetSphere) -> Dictionary:
 	var rc := cfg_of(planet)
 	var out := {}
 	out["port"] = { "at": Vector2.ZERO, "out_m": town_reach(planet) + float(rc.get("port_out_m", 60.0)) }
+	var jn: Dictionary = rc.get("junctions", {})
+	for k in jn:
+		var q := sphere.map_from_lat_lon(float(jn[k][0]), float(jn[k][1]))
+		out[str(k)] = { "at": q, "centre": q, "junction": true }
 	var cfg: Dictionary = planet.get("cfg", planet)
 	var st: Dictionary = cfg.get("settlements", {})
-	if st.is_empty():
+	var has_way := not (DesertLandforms.heights_of(cfg).get("centres", []) as Array).filter(func(c): return c.has("road")).is_empty()
+	if st.is_empty() and not has_way:
 		return out
 	var data := DesertLandforms.load_for(planet)
 	var spots := {}
 	for m in DesertLandforms.mountain_spots(data, sphere):
 		spots[str(m.id)] = m
+	if has_way:
+		# A port on a rock of its own (the Red Heights' Crown): its roads leave from
+		# the foot of its road down. (Loaded here: heights.gd plans roads itself.)
+		var foot: Dictionary = load(HEIGHTS_PATH).port_end(cfg, sphere, spots)
+		if not foot.is_empty():
+			out["port"] = foot
 	var app := float(rc.get("approach_m", 60.0))
 	for p in st.get("places", []):
 		var m: Dictionary = spots.get("butte_" + str(p.id), {})
@@ -161,30 +177,35 @@ static func _chain(r: Dictionary, ends: Dictionary, tunnels: Dictionary, sphere:
 		if seg.size() > 1 and sphere.ground_dist(from_c, seg[-1]) < sphere.ground_dist(from_c, seg[0]):
 			seg.reverse()
 		from_c = seg[-1]
-	var head: Array = _end_pts(a, mids, true, sphere, b.get("approach", b.at))
+	var head: Array = _end_pts(a, mids, true, sphere, b)
 	pts.append_array(head)
 	for i in mids.size():
 		pts.append_array(mids[i].pts)
-	var tail: Array = _end_pts(b, mids, false, sphere, a.get("approach", a.at))
+	var tail: Array = _end_pts(b, mids, false, sphere, a)
 	tail.reverse()
 	pts.append_array(tail)
 	return { "pts": pts, "tunnels": took, "size": pts.size() }
 
 
-## The points a road takes at one of its ends, outward first: the end and its
-## approach (a place), or the port's middle pushed out past its walls toward
-## the road's first corner (or, with none, toward the far end's approach).
-## A road whose own corner is already inside a place's approach runs straight
-## in from that corner: out to the approach and back would be a hairpin no
-## speeder can take.
-static func _end_pts(e: Dictionary, mids: Array, first: bool, sphere: PlanetSphere, far: Vector2) -> Array:
+## The points a road takes at one of its ends, outward first: a junction's own
+## point; a place's end and its approach; or the port's middle pushed out past
+## its walls toward the road's first corner (or, with none, toward the far
+## end's approach). A road whose next corner (or, with none, its far end) is
+## already inside a place's approach runs straight in from there: out to the
+## approach and back would be a hairpin no speeder can take.
+static func _end_pts(e: Dictionary, mids: Array, first: bool, sphere: PlanetSphere, other: Dictionary) -> Array:
+	if e.has("junction"):
+		return [e.at]
 	if e.has("approach"):
+		var next: Vector2 = other.at
 		if not mids.is_empty():
-			var next: Vector2 = mids[0].pts[0] if first else mids[-1].pts[-1]
-			if sphere.ground_dist(next, e.at) < sphere.ground_dist(e.approach, e.at):
-				return [e.at]
+			next = mids[0].pts[0] if first else mids[-1].pts[-1]
+		elif not other.has("junction"):
+			return [e.at, e.approach]      # town to town: each comes in square
+		if sphere.ground_dist(next, e.at) < sphere.ground_dist(e.approach, e.at):
+			return [e.at]
 		return [e.at, e.approach]
-	var toward := far
+	var toward: Vector2 = other.get("approach", other.at)
 	if not mids.is_empty():
 		var seg: Array = mids[0 if first else -1].pts
 		toward = seg[0]
@@ -278,6 +299,8 @@ static func cluster_avoid(cfg: Dictionary, data: Dictionary) -> Array:
 	var places := {}
 	for p in cfg.get("settlements", {}).get("places", []):
 		places[str(p.id)] = [float(p.lat), float(p.lon)]
+	for k in rc.get("junctions", {}):
+		places[str(k)] = rc.junctions[k]
 	var tunnels := {}
 	for e in data.get("course_mountains", []):
 		if e.has("path_ll"):

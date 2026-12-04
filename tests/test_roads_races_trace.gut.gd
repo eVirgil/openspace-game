@@ -25,7 +25,7 @@ func test_trace_exists() -> void:
 
 func test_every_town_is_on_a_road_to_the_port() -> void:
 	assert_eq(t.get("PLACE"), "port_red")
-	assert_eq(_n("ROADS"), 7.0)
+	assert_eq(_n("ROADS"), 12.0, "the Underway round the Crown's foot (four) and the valley roads off it")
 	assert_eq(_n("ROADS_TOWNS"), 7.0, "all seven places have a road")
 	assert_eq(_n("ROADS_JOINED"), 7.0, "and every one leads back to the port")
 	assert_eq(_n("ROADS_TUNNELS"), 0.0, "the Heights' roads thread the valleys; the race country keeps its tunnels")

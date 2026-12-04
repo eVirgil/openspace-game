@@ -66,7 +66,7 @@ level, the lowest ring widest. Towers stand on the rings.
 
 | Centre | Where | Levels | Look | Towers | What it is |
 |---|---|---|---|---|---|
-| **the Crown** | the port (0, 0), 330 m | L0 to L5 | stone above, noir L0 to L2 | 14, 120 to 260 m | The port city. The pit and bays are on L4 and keep a clear sky over them. The Underways are underneath. |
+| **the Crown** | the port (0, 0), 368 m | L0 to L4 | stone above, noir L0 to L2 | 16, 110 to 190 m | The port city. The pit and bays are on L4 and keep a clear sky over them. The Underways are underneath. |
 | **Sootwell Foundry** | 640 m NW | L0 to L4 | noir | 8, 70 to 140 m | The old mining town, grown into the city's works: metal-clad blocks, pipe bridges, stacks. The dancer's bar. |
 | **Lantern Market** | 640 m NE | L0 to L4 | noir | 9, 80 to 160 m | The market: stalls stacked on every level, neon along the terrace edges, the busiest footbridges. |
 | **the Pilgrims' Rest** | 880 m N | L1 to L5 | stone | 4, 40 to 70 m | The old town, the highest centre: stone stairs and shrines, no neon. The storyteller. |
@@ -154,12 +154,13 @@ Each phase is one PR, and the game works after each one.
    `content/core/heights/port_red.json` and `port_red.json`. The old pockets
    near the port go, the towns move onto named peaks, and three of the four
    centres stand in the game with the city on them (the Crown is phase 4).
-4. **The Crown and the levels.** The port stays at y = 0 and the valley floor
-   drops 80 m round it. The ball's ground falls away past the Crown, so no town
-   coordinate moves. Terrace rings become town floors (the dome kit already lays
-   floors and ramps at heights and homes on terraces). Blocks get a door on two
-   levels, plus footbridges, stairs and lifts (`lift.gd`). Add tall tower pieces
-   (setbacks, crowns, antennas, lit windows).
+4. **The Crown.** Done: see "The Crown" under "In the game". The port stays at
+   y = 0 on an 80 m rock of its own and the valley floor drops round it, so no
+   town coordinate moves. The city, 16 towers and a shanty stand on its shelves
+   and at its foot, a lit road runs down from outside the port's gate to the
+   valley floor, and the valley's roads leave from a road round its foot (the
+   Underway). Still to come from the first plan for this phase: shelves as town
+   floors with doors on two levels, and stairs and lifts between shelves.
 5. **The skyway and merge ramps.** A new road kind in `road_network.gd`: a deck
    at a level, pillars, edge glow strips, lane dashes, spirals, and cuts and
    portals where it passes through rock (as the course tunnels do). Speeders
@@ -223,10 +224,61 @@ Today's four mountains are 43 to 57 m tall with feet of 129 to 176 m.
 
 Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
 
+### The Crown
+
+![the port's road down at dusk](game_crown_way_dusk.jpg)
+
+| | |
+|---|---|
+| ![the Crown from the north](game_crown_aerial.jpg) | ![the road over Lantern's shanty](game_crown_viaduct.jpg) |
+| ![the Underway](game_crown_underway.jpg) | ![the Underway at dusk](game_crown_underway_dusk.jpg) |
+| ![the road down](game_crown_way.jpg) | ![the bridge from the port's gate](game_crown_bridge.jpg) |
+
+- **The ground.** The port's floor is a plateau 218 m across at y = 0. Past
+  its rim the ground falls 80.8 m in 6 m (inside the rock, so it is never
+  seen) to a level valley floor that reaches 422 m out and eases into the
+  ground round the neighbouring rocks over the next 110 m. The open ground of
+  the whole district sits 66 m lower than before, so every rock near the Crown
+  meets that floor (`PlanetSphere.set_crown`, numbers in the heights file's
+  `crown` block). No town coordinate moved.
+- **The rock** is `terrace_crown` with a `seat`: its top is held 0.8 m under
+  the port's floor and its foot on the valley floor, so the port stands on it
+  and the rock shows only from the rim down: three shelves at 20, 40 and 60 m,
+  each at least 20 m wide.
+- **The city on it.** Blocks on the three shelves and a row at the foot, stone
+  above 41 m and noir under it, 16 towers on the shelves with tops 30 to 110 m
+  over the port, and a shanty belt at the foot. The side toward the port's
+  gate stays open.
+- **The port's road down.** The lit road a mountain town has (`HillRamp`,
+  Settlements' pieces), 12 m wide: a level bridge from outside the port's east
+  gate out over the shelves, then a curl 650 m long down round the north-east
+  of the rock at 1 in 8 to the valley floor due north. It stands on piers 27 m
+  apart (none on a valley road), is a speeder's ground and solid from arrival,
+  and its lamps are glows. Nothing of the city stands in it: blocks, towers
+  and shacks keep out from under it where it is lower than their roofs, on
+  the Crown and on Lantern, whose foot it passes 16 m from.
+- **The Underway.** The Foundry's and Lantern's rocks stand 16 m from the
+  Crown's foot, so the road round the Crown's north foot hugs the rock, inside
+  the road down's piers. The valley's roads leave from junctions on it
+  (`roads.junctions`, a new kind of road end), and the "port" end of a road is
+  now the foot of the road down. Sootwell's lift turned to face its valley
+  road. Three peaks that stood in the way are gone (177 left).
+- **From the port's streets** the plateau hides the Crown's lower shelves and
+  its shanty, so a wedge keeps what stands low as nodes of their own and they
+  are not drawn while the eye is on the plateau (`hide_low`). The city's share
+  of the port street's frame fell from 0.92 to 0.45 million triangles.
+- **Cost, measured in the scene** with every wedge of all four centres built:
+  2.1 to 7.6 million triangles and 2,000 to 7,000 draws a frame; the city's
+  share is 0.34 to 2.2 million and 560 to 1,410 draws, shadows included. The
+  port street itself is the heaviest view (7.6 million, of which the city is
+  0.45).
+
+### The Heights
+
 - **The data.** `content/core/heights/port_red.json` is written by
-  `tools/planets/red_heights_layout.py` (never by hand): 185 peaks by name,
-  the three centres with their towers, where the seven places and two outposts
-  stand, and the seven valley roads. The planet names it in a `heights` block.
+  `tools/planets/red_heights_layout.py` (never by hand): 177 peaks by name,
+  the four centres with their towers, where the seven places and two outposts
+  stand, the roads and their junctions. The planet names it in a `heights` block.
   `DesertLandforms.load_for` adds the peaks to the planet's mountains, so they
   are drawn, solid and on the map the way every mountain is.
 - **Sizes are real.** `tools/planets/heights_variants.gd` writes each mountain's
@@ -236,7 +288,8 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
   them). Highfold and Scree Hold are on 99 m mesas, the three other hamlets on
   69 m tables. Highfold has the lit road up now (a 100 m rock is too wide for
   Sootwell's old curl). A place's rock turns its gate to its road (`face`).
-- **Roads.** Seven valley roads, none through a tunnel. The three race courses
+- **Roads.** Twelve roads (four stretches of the Underway and eight valley
+  roads off it), none through a tunnel. The three race courses
   and their tunnel ranges further out are untouched. The three road tunnels
   near the port are gone; the Tunnel road takes that over later.
 - **The valley floor.** A peak flattens a pad of ground under itself. With
@@ -247,7 +300,7 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
   keeps a firm pad, flat in its own frame, wide enough for its lift, its road
   and the shanty. The home world's pads are unchanged.
 - **The city** is `src/systems/world/heights.gd`. From arrival: every block,
-  tower section and shack as a box in the ship's ground (4,500 of them), and
+  tower section and shack as a box in the ship's ground (6,300 of them), and
   each wedge's plain version. By sight (within 590 m of a wedge): its full
   version, then its shacks, then its colliders in bodies of 48, each a step of
   12 ms or less.
@@ -257,14 +310,16 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
   its own colour (painted plaster, scrap metal), sheet roofs, tanks, lit
   windows, a few neon signs in the noir centres. It keeps off the roads, the
   lift's side and the neighbouring rocks.
-- **Towers.** 28 on the three centres, tops 70 to 260 m over the valley (the
-  old town's stay low, the foundry's and Lantern's go high).
+- **Towers.** 28 on the three outer centres, tops 70 to 260 m over the valley
+  (the old town's stay low, the foundry's and Lantern's go high), and 16 on the
+  Crown.
 - **Cost, measured in the scene.** The whole red world draws 2.1 to 5.4 million
   triangles a frame in these pictures. The city's share is 0.23 to 1.4 million
   and 350 to 870 draws, shadows included; from the port it is 0.33 million.
-- **Not yet:** the Crown (the port still stands on open sand inside a clear
-  ring), the skyway and merge ramps, stairs and lifts between shelves, people in
-  the city streets and the shanty, the six new villages, homesteads.
+- **Not yet:** the skyway and merge ramps (traffic coming down the port's road
+  heads west at its foot and turns there for the east; the skyway's spirals
+  replace that), stairs and lifts between shelves, people in the city streets
+  and the shanty, the six new villages, homesteads.
 
 ## The city pieces
 

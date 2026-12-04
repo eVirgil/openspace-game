@@ -85,6 +85,8 @@ func test_the_mountains_keep_to_pockets_with_sand_between() -> void:
 	for lm in planet.get("world", {}).get("landmarks", []):
 		keep.append(Vector2(float(lm.at[0]), float(lm.at[2])))
 	for m in spots:
+		if (m.plan as Dictionary).has("seat"):
+			continue                     # the Crown: the port stands on it
 		for k in keep:
 			assert_gt(sp.ground_dist(m.map, k) - float(m.plan.radius), 60.0, "%s stands clear of %s" % [m.get("id", "?"), str(k)])
 

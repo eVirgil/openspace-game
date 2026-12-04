@@ -292,6 +292,11 @@ static func for_planet(planet: Dictionary) -> PlanetTerrain:
 		pt.set_radius(r)
 	pt.cache_key = "%s/%d" % [str(planet.get("id", "")), int(r)]
 	var site := SpaceTravel.site_of(planet.get("town", {}))
+	# The Red Heights' Crown: the port on its rock, the open ground lowered round it.
+	var crown := DesertLandforms.crown_of(planet.get("cfg", planet))
+	if not crown.is_empty():
+		pt.dune_offset += float(crown.drop)
+		pt.sphere.set_crown(crown)
 	pt.configure_site(site.floor, site.walls, site.sunken, 0.0)
 	# The mountains' playas before the race gates' pads: a gate at a tunnel's mouth
 	# stands on its mountain's level sand (the first site a point is inside wins).

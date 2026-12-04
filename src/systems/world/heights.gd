@@ -17,10 +17,18 @@ extends Node3D
 ##   - by sight: a wedge's full version (windows, ledges, rails, signs) and its
 ##     colliders, a wedge a step, once the camera is within far_m and `LEAD_M`;
 ##     from then the far version draws only past far.far_m.
+## A centre with a `road` (the Crown, under the port) has a lit road down from
+## its top to the valley floor: a mountain town's road up (HillRamp, Settlements'
+## pieces) on piers of its own, ground and solid from the start. The planet's
+## valley roads leave from its foot (RoadNetwork's "port" end).
+## A centre with `hide_low` (the Crown) has a wide top the player stands on:
+## from up there the top itself hides what stands low on the shelves and the
+## shanty, so a wedge keeps those as nodes of their own and they are not drawn
+## while the eye is on the top (one small check a frame for that centre; nothing
+## else here ticks).
 ## A centre that stands on a place's rock (its `rock` is "butte_<place>") keeps
 ## the place's top clear (the town is there) and the gate's side open (its lift
-## and bridge). Render rules: kit boxes merged a material, glows not lights,
-## nothing ticks here.
+## and bridge). Render rules: kit boxes merged a material, glows not lights.
 
 const City := preload("res://src/systems/world/heights_city.gd")
 const Kit := preload("res://src/systems/world/town_buildings.gd")
@@ -38,6 +46,7 @@ var boxes := 0                     ## boxes put in the ship's ground
 var shapes := 0                    ## box colliders made so far (the near wedges')
 var shacks := 0                    ## shacks in the shanty belts
 var _queue: Array = []
+var _watched: Array = []           ## the centres with `hide` (see _process)
 var _started := false
 var _whole := false
 
@@ -101,15 +110,27 @@ func _start() -> void:
 		spots[str(m.id)] = m
 	var roads: Array = demo.roads.roads if demo != null and demo.get("roads") != null else RoadNetwork.plan(planet, sp)
 	var k := 0
+	var ways: Array = []
 	for c in data.get("centres", []):
 		k += 1
 		var m: Dictionary = spots.get(str(c.rock), {})
 		if m.is_empty():
 			continue
 		var e := site(c, sp, m, k)
-		e["keep"] = keep_out(e, sp, spots.values(), roads)
+		var w := way_of(c, sp, m)
+		if not w.is_empty():
+			way_piers(w, sp, roads)
+			e["way"] = w
+			ways.append(w)
 		centres.append(e)
+	for e in centres:
+		e["keep"] = keep_out(e, sp, spots.values(), roads, ways)
+		# No tower through a road in the air.
+		e.towers = (e.towers as Array).filter(func(t): return not City.in_keep(e.keep, Vector2(t.xf.origin.x, t.xf.origin.z),
+			0.0, Vector2.ONE * float(t.w) * 0.7, float(t.xf.origin.y) + float(t.h), true))
 		_queue.append(_far.bind(e))
+	_watched = centres.filter(func(e): return e.has("hide"))
+	set_process(not _watched.is_empty() and demo != null and demo.has_method("sight_eye"))
 
 
 ## A centre on its rock: { id, look, plan, rock (the mesh's frame), gate (it
@@ -117,10 +138,9 @@ func _start() -> void:
 ## look, i, sector }] }.
 static func site(c: Dictionary, sp: PlanetSphere, m: Dictionary, seed: int) -> Dictionary:
 	var p: Dictionary = m.plan
-	var pl := RockMountain.placement(sp, m.map, p)
-	var g: Transform3D = pl.frame
-	var rock := Transform3D(g.basis * Basis(Vector3.UP, float(pl.yaw)), g.origin - g.basis.y * float(pl.sink))
-	var gate := str(c.rock).begins_with("butte_")
+	var g: Transform3D = RockMountain.placement(sp, m.map, p).frame
+	var rock := rock_frame(sp, m)
+	var gate := str(c.rock).begins_with("butte_") or bool(c.get("gate", false))
 	var n := int(City.data().far.sectors)
 	var min_h := float(City.data().tower.min_h)
 	var inv := rock.affine_inverse()
@@ -140,13 +160,163 @@ static func site(c: Dictionary, sp: PlanetSphere, m: Dictionary, seed: int) -> D
 		towers.append({ "xf": Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, base, at.y)),
 			"h": maxf(min_h, float(t[2]) - base), "w": float(t[3]), "look": str(t[4]), "i": seed * 100 + i,
 			"sector": City.sector_of(at, n) })
-	return { "id": str(c.id), "look": str(c.get("look", "stone")), "plan": p, "rock": rock, "gate": gate,
+	var e := { "id": str(c.id), "look": str(c.get("look", "stone")), "plan": p, "rock": rock, "gate": gate,
+		"noir_below": float(c.get("noir_below_m", 0.0)),
 		"seed": seed, "towers": towers, "map": m.map, "wedges": [] }
+	if c.has("hide_low"):
+		# The top's ground in the rock's frame, and what counts as low under it.
+		var top := (inv * sp.surface_at((m.map as Vector2).x, (m.map as Vector2).y)).y
+		e["hide"] = { "top": top, "within": float(c.hide_low.within_m), "under": float(c.hide_low.under_m),
+			"low_y": top - float(c.hide_low.top_below_m), "on": false }
+	return e
 
 
-## What the shanty belt round centre `e` keeps off, as circles in the rock's
-## frame [Vector2, radius]: every other rock's foot and every road within reach.
-static func keep_out(e: Dictionary, sp: PlanetSphere, mountains: Array, roads: Array) -> Array:
+## A rock's mesh frame on the ground (RockMountain's placement, turned and sunk).
+static func rock_frame(sp: PlanetSphere, m: Dictionary) -> Transform3D:
+	var pl := RockMountain.placement(sp, m.map, m.plan)
+	var g: Transform3D = pl.frame
+	return Transform3D(g.basis * Basis(Vector3.UP, float(pl.yaw)), g.origin - g.basis.y * float(pl.sink))
+
+
+# ------------------------------------------------------------------ the road down
+
+## A centre's lit road down from its top to the valley floor (its `road` block:
+## HillRamp's numbers, `from_m` where its bridge leaves the top, `lift_m` its deck
+## over the top's ground), in the shape Settlements' way_up, way_parts and
+## way_solids take: { id, height, kerb_h, ramp, rock, cfg, plan, piers: [] }.
+## {} with no road.
+static func way_of(c: Dictionary, sp: PlanetSphere, m: Dictionary) -> Dictionary:
+	if not c.has("road"):
+		return {}
+	var rc: Dictionary = c.road
+	var p: Dictionary = m.plan
+	var rock := rock_frame(sp, m)
+	var inv := rock.affine_inverse()
+	var mid: Vector2 = m.map
+	# The top it leaves from: the ground under its bridge's first stretch (the
+	# port's plateau, outside its gate), and `lift_m` over the highest of it.
+	var from := float(rc.get("from_m", 200.0))
+	var top := -INF
+	for i in 6:
+		var q := sp.world_to_map(rock * Vector3(from + 3.0 * float(i), 0.0, 0.0))
+		top = maxf(top, (inv * sp.surface_at(q.x, q.y)).y)
+	top += float(rc.get("lift_m", 0.05))
+	var r := float(p.radius) + float(rc.get("out_m", 16.0)) + float(rc.get("width_m", 10.0)) * 0.5
+	var sand := func(a: float) -> float:
+		var q := sp.world_to_map(rock * Vector3(cos(a) * r, 0.0, sin(a) * r))
+		return (inv * sp.surface_at(q.x, q.y)).y
+	var ramp := HillRamp.plan(rc, float(p.radius), top, from + 3.0, sand)
+	return { "id": str(c.id), "height": top, "kerb_h": float(rc.get("kerb_h", 0.8)), "ramp": ramp, "rock": rock,
+		"cfg": rc, "plan": p, "piers": [] }
+
+
+## Where the planet's roads leave the port from when it stands on a rock with a
+## road down: `hub_m` on from that road's foot (RoadNetwork.road_ends: a
+## junction). `spots`: the planet's mountains by id. {} with no such road.
+static func port_end(cfg: Dictionary, sp: PlanetSphere, spots: Dictionary) -> Dictionary:
+	for c in DesertLandforms.heights_of(cfg).get("centres", []):
+		var m: Dictionary = spots.get(str(c.get("rock", "")), {})
+		if not c.has("road") or m.is_empty():
+			continue
+		var w := way_of(c, sp, m)
+		var a0 := float(w.ramp.start_angle)
+		var r := float(w.ramp.radius)
+		var at := Vector3(cos(a0) * r, 0.0, sin(a0) * r) + Vector3(sin(a0), 0.0, -cos(a0)) * float(c.road.get("hub_m", 26.0))
+		var q := sp.world_to_map((w.rock as Transform3D) * at)
+		return { "at": q, "centre": q, "junction": true }
+	return {}
+
+
+## The road's piers, into `w.piers` ([Transform3D in the rock's frame, size]): one
+## under every `pier_every`-th piece down to a metre under the ground (moved on a
+## piece, or left out, where a valley road passes under), and one every
+## `bridge_pier_m` under the bridge where it runs over the rock's shelves.
+static func way_piers(w: Dictionary, sp: PlanetSphere, roads: Array) -> void:
+	var rc: Dictionary = w.cfg
+	var rock: Transform3D = w.rock
+	var inv := rock.affine_inverse()
+	var size: Array = rc.get("pier", [2.6, 3.8])
+	var every := maxi(1, int(rc.get("pier_every", 3)))
+	var keep := float(rc.get("pier_road_keep_m", 9.0))
+	var mid := sp.world_to_map(rock.origin)
+	var near: Array = []
+	for road in roads:
+		for q: Vector2 in road.pts:
+			if q.distance_to(mid) < float(w.ramp.radius) + 40.0:
+				near.append(q)
+	var clear := func(at: Vector3) -> bool:
+		var q := sp.world_to_map(rock * at)
+		for n: Vector2 in near:
+			if q.distance_to(n) < keep:
+				return false
+		return true
+	var piers: Array = w.piers
+	var segs: Array = w.ramp.segments
+	var i := every - 1
+	while i < segs.size():
+		for j: int in [i, i + 1, i - 1]:
+			if j >= segs.size() or not clear.call((segs[j].xf as Transform3D).origin):
+				continue
+			var xf: Transform3D = segs[j].xf
+			var under := (float(segs[j].y0) + float(segs[j].y1)) * 0.5 - Settlements.SLAB
+			var q := sp.world_to_map(rock * xf.origin)
+			var foot := (inv * sp.surface_at(q.x, q.y)).y - 1.0
+			if under - foot > 1.5:
+				piers.append([xf * Transform3D(Basis.IDENTITY, Vector3(0, (under + foot) * 0.5, 0)), Vector3(float(size[0]), under - foot, float(size[1]))])
+			break
+		i += every
+	var b: Dictionary = w.ramp.bridge
+	var under := float(b.y) - Settlements.SLAB
+	var step := float(rc.get("bridge_pier_m", 30.0))
+	var x := float(b.x1) - float(w.ramp.width) - step
+	while x > float(b.x0):
+		var foot := City.rock_height(w.plan, Vector2(x, 0.0))
+		if foot > 0.5 and under - foot > 3.0 and clear.call(Vector3(x, 0.0, 0.0)):
+			piers.append([Transform3D(Basis.IDENTITY, Vector3(x, (under + foot - 1.0) * 0.5, 0)), Vector3(float(size[0]), under - foot + 1.0, float(size[1]))])
+		x -= step
+
+
+## What a road in the air keeps clear in centre `e`'s frame, as City.in_keep's
+## circles: under each piece and along the bridge nothing as tall as the deck
+## ([Vector2, radius, the height things stay under]); at a pier nothing at all.
+static func way_keep(w: Dictionary, e: Dictionary) -> Array:
+	var to: Transform3D = (e.rock as Transform3D).affine_inverse() * (w.rock as Transform3D)
+	var reach := float(e.plan.radius) + float(City.data().shanty.out_m) + 30.0
+	var half := float(w.ramp.width) * 0.5 + 4.0
+	var out: Array = []
+	for sg in w.ramp.segments:
+		var o: Vector3 = (sg.xf as Transform3D).origin
+		var l := to * Vector3(o.x, (float(sg.y0) + float(sg.y1)) * 0.5, o.z)
+		if Vector2(l.x, l.z).length() < reach:
+			out.append([Vector2(l.x, l.z), half, l.y - Settlements.SLAB - 2.5])
+	# The run in to its foot, from where the valley's roads leave (port_end).
+	var a0 := float(w.ramp.start_angle)
+	var r := float(w.ramp.radius)
+	var d := 0.0
+	while d < float(w.cfg.get("hub_m", 26.0)) + 12.0:
+		var l := to * (Vector3(cos(a0) * r, 0.0, sin(a0) * r) + Vector3(sin(a0), 0.0, -cos(a0)) * d)
+		if Vector2(l.x, l.z).length() < reach:
+			out.append([Vector2(l.x, l.z), half])
+		d += 5.0
+	var b: Dictionary = w.ramp.bridge
+	var x := float(b.x0)
+	while x <= float(b.x1):
+		var l := to * Vector3(x, float(b.y), 0.0)
+		if Vector2(l.x, l.z).length() < reach:
+			out.append([Vector2(l.x, l.z), half, l.y - Settlements.SLAB - 2.5])
+		x += 6.0
+	for p in w.piers:
+		var l := to * (p[0] as Transform3D).origin
+		if Vector2(l.x, l.z).length() < reach:
+			out.append([Vector2(l.x, l.z), maxf((p[1] as Vector3).x, (p[1] as Vector3).z) * 0.5 + 1.5])
+	return out
+
+
+## What the city on centre `e` keeps off, as circles in the rock's frame
+## (City.in_keep: [Vector2, radius] or [Vector2, radius, the height things stay
+## under]): every other rock's foot, every road within reach, and each road in
+## the air (`ways`: way_of's).
+static func keep_out(e: Dictionary, sp: PlanetSphere, mountains: Array, roads: Array, ways: Array = []) -> Array:
 	var sh: Dictionary = City.data().shanty
 	var reach := float(e.plan.radius) + float(sh.out_m) + 12.0
 	var inv: Transform3D = (e.rock as Transform3D).affine_inverse()
@@ -170,6 +340,8 @@ static func keep_out(e: Dictionary, sp: PlanetSphere, mountains: Array, roads: A
 				if q.distance_to(here) < reach:
 					var l := inv * sp.surface_at(q.x, q.y)
 					out.append([Vector2(l.x, l.z), half])
+	for w in ways:
+		out.append_array(way_keep(w, e))
 	return out
 
 
@@ -195,8 +367,8 @@ func _far(e: Dictionary) -> void:
 	for j in n:
 		kits.append(Kit.new(mats, _look()))
 	var rock: Transform3D = e.rock
-	var st: Dictionary = City.dress_centre(kits, mats, e.plan, rock, e.look, 0.0, e.seed, true, -1,
-		GATE_KEEP_M if e.gate else 0.0)
+	var st: Dictionary = City.dress_centre(kits, mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, true, -1,
+		GATE_KEEP_M if e.gate else 0.0, e.get("keep", []))
 	var all: Array = st.boxes
 	for t in e.towers:
 		for b in City.tower(kits[int(t.sector)], mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i), true):
@@ -211,9 +383,13 @@ func _far(e: Dictionary) -> void:
 			var hh: Vector3 = (b[1] as Vector3) * 0.5
 			ground.add_box("heights/%s/%d" % [e.id, i], "building", -hh, hh, "", false, rock * (b[0] as Transform3D))
 			i += 1
+		if e.has("way"):
+			boxes += _way_ground(e.way)
 		ground.invalidate_index()
 		boxes += all.size()
 	e["blocks"] = int(st.blocks)
+	if e.has("way"):
+		_queue.push_front(_way_look.bind(e.way))
 	for j in n:
 		(e.wedges as Array).append({ "far": null, "near": null, "shanty": null, "box": AABB(), "at": Vector3.ZERO, "queued": false })
 		_queue.push_front(_far_mesh.bind(e, n - 1 - j, kits[n - 1 - j]))
@@ -231,6 +407,86 @@ func _far_mesh(e: Dictionary, j: int, kit) -> void:
 	w.box = City.wedge_box(root)
 	w.at = (w.box as AABB).get_center()
 	w.far = root
+
+
+## The road down in the ship's ground: its pieces (a speeder rides them), its
+## kerbs, its bridge and its piers. How many boxes.
+func _way_ground(w: Dictionary) -> int:
+	var rock: Transform3D = w.rock
+	var n := 0
+	for p in Settlements.way_up(w):
+		ground.add_box("heights/%s/%s" % [w.id, p.id], str(p.kind), p.min, p.max, str(p.get("rise", "")), false, rock * (p.xf as Transform3D))
+		n += 1
+	for b in w.piers:
+		var hh: Vector3 = (b[1] as Vector3) * 0.5
+		ground.add_box("heights/%s/pier_%d" % [w.id, n], "building", -hh, hh, "", false, rock * (b[0] as Transform3D))
+		n += 1
+	return n
+
+
+## The road down as meshes, a material each (deck, trim, lamp posts, lamp
+## heads: glows, never lights), in the rock's frame; its colliders are the next
+## steps, a body of Kit.SHAPES_PER_BODY each.
+func _way_look(w: Dictionary) -> void:
+	var mats := _mats()
+	var kit = Kit.new(mats, _look())
+	kit.solid = false
+	var lk: Dictionary = City.data().way
+	var trim := mats.flat(Color(str(lk.trim)), 0.8)
+	kit._xf = w.rock
+	Settlements.way_parts(kit, w, mats.paving(1.1), trim, func(_q: Vector3) -> float: return 0.0)
+	for b in w.piers:
+		var sz: Vector3 = b[1]
+		kit.part(kit.box(sz.x, sz.y, sz.z), trim, (b[0] as Transform3D).origin, (b[0] as Transform3D).basis)
+	Settlements.lamp_parts(kit, w.ramp.lamps, mats.flat(Color(str(lk.post)), 0.7, 0.3),
+		City.glow(mats, Color(str(lk.glow)), float(lk.energy)), float(lk.lamp_h))
+	var root := Node3D.new()
+	root.name = "%sWay" % str(w.id).to_pascal_case()
+	add_child(root)
+	kit.flush_merged(root, w.rock)
+	w["root"] = root
+	var n := Settlements.way_up(w).size()
+	for k in range(0, n, Kit.SHAPES_PER_BODY):
+		_queue.push_front(_way_solid.bind(w, k))
+	var piers: Array = (w.piers as Array).map(func(b): return [(w.rock as Transform3D) * (b[0] as Transform3D), b[1]])
+	for k in range(0, piers.size(), Kit.SHAPES_PER_BODY):
+		_queue.push_front(_solid.bind(root, piers.slice(k, k + Kit.SHAPES_PER_BODY)))
+	shapes += n + piers.size()
+
+
+func _way_solid(w: Dictionary, from: int) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Way%d" % from
+	Settlements.way_solids(body, w, from, Kit.SHAPES_PER_BODY)
+	(w.root as Node3D).add_child(body)
+	body.global_transform = w.rock
+
+
+## Is the eye on a centre's wide top, where the top hides what stands low
+## round it? (`on`: it was, so a little further before it is not.)
+static func on_top(hide: Dictionary, rock: Transform3D, eye: Vector3, on: bool) -> bool:
+	var l := rock.affine_inverse() * eye
+	var h := l.y - float(hide.top)
+	var ease := 1.0 if on else 0.0
+	return Vector2(l.x, l.z).length() < float(hide.within) + 4.0 * ease and h < float(hide.under) + 1.5 * ease and h > -3.0
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+## The one thing checked a frame, and only for a centre with a wide top (the
+## Crown): is the eye up on it? Its low parts are drawn or not on the change.
+func _process(_dt: float) -> void:
+	var eye: Vector3 = demo.sight_eye()
+	for e in _watched:
+		var on := on_top(e.hide, to_global_xf(e.rock), eye, bool(e.hide.on))
+		if on != bool(e.hide.on):
+			e.hide.on = on
+			for w in e.wedges:
+				for part in [w.get("low"), w.get("shanty")]:
+					if part != null:
+						(part as Node3D).visible = not on
 
 
 func _take_in_sight() -> void:
@@ -255,11 +511,15 @@ func _near(e: Dictionary, j: int) -> void:
 	var mats := _mats()
 	var kit = Kit.new(mats, _look())
 	var rock: Transform3D = e.rock
-	City.dress_centre([kit], mats, e.plan, rock, e.look, 0.0, e.seed, false, j, GATE_KEEP_M if e.gate else 0.0)
+	var low = Kit.new(mats, _look()) if e.has("hide") else null
+	City.dress_centre([kit], mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, false, j, GATE_KEEP_M if e.gate else 0.0,
+		e.get("keep", []), low, float(e.hide.low_y) if e.has("hide") else -INF)
 	for t in e.towers:
 		if int(t.sector) == j:
 			City.tower(kit, mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i))
 	_queue.push_front(_shanty.bind(e, j))
+	if low != null:
+		_queue.push_front(_near_mesh.bind(e, j, low, "Low"))
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Near"))
 
 
@@ -285,11 +545,19 @@ func _near_mesh(e: Dictionary, j: int, kit, what: String) -> void:
 	var w: Dictionary = (e.wedges as Array)[j]
 	City.set_range(root, w.box, false)
 	shapes += solids.size()
+	if what != "Near" and e.has("hide"):
+		root.visible = not bool(e.hide.on)
 	if what == "Shanty":
 		w.shanty = root                 # the wedge is whole: its far version steps back
 		City.set_range(w.far, w.box, true)
+	elif what == "Low":
+		w["low"] = root
 	else:
 		w.near = root
+
+
+func to_global_xf(xf: Transform3D) -> Transform3D:
+	return global_transform * xf if is_inside_tree() else xf
 
 
 func _solid(root: Node3D, some: Array) -> void:

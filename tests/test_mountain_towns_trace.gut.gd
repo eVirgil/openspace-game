@@ -69,10 +69,10 @@ func test_the_town_costs_no_more_than_the_street() -> void:
 
 func test_the_city_stands_on_its_centre_rocks() -> void:
 	assert_eq(t.get("HEIGHTS"), "true", "the red world has its Heights")
-	assert_eq(_n("HEIGHTS_CENTRES"), 3.0)
+	assert_eq(_n("HEIGHTS_CENTRES"), 4.0, "the Crown, the foundry, the old town and Lantern")
 	assert_gt(_n("HEIGHTS_BOXES"), 3000.0, "every block, tower section and shack is the ship's ground")
 	assert_gt(_n("HEIGHTS_SHACKS"), 2000.0, "a shanty belt round each centre's foot")
-	assert_eq(_n("HEIGHTS_WEDGES"), 18.0, "six wedges a centre")
+	assert_eq(_n("HEIGHTS_WEDGES"), 24.0, "six wedges a centre")
 	assert_gt(_n("HEIGHTS_SHAPES"), 700.0)
 	assert_lte(_n("HEIGHTS_WORST_BODY"), 48.0, "colliders in small bodies (render rules)")
 
@@ -84,3 +84,14 @@ func test_a_city_roof_is_ground_and_the_lift_s_side_is_open() -> void:
 	assert_lt(absf(_n("HEIGHTS_ROOF_PLAYER_DY")), 0.3)
 	assert_eq(_n("HEIGHTS_GATE_BLOCKED"), 0.0, "nothing of the city in the lift's shaft or over its bridge")
 	assert_lt(_n("FRAME_HEIGHTS_MS"), maxf(_n("FRAME_STREET_MS") * 1.5, 25.0))
+
+
+func test_the_port_s_road_runs_down_the_crown() -> void:
+	assert_eq(t.get("CROWN_WAY"), "true", "the Crown has the port's road down")
+	assert_gt(_n("CROWN_WAY_POINTS"), 300.0)
+	assert_gt(_n("CROWN_WAY_DROP_M"), 75.0, "from the port's ground to the valley floor")
+	assert_gt(_n("CROWN_FOOT_UNDER_PORT_M"), 75.0)
+	assert_eq(_n("CROWN_WAY_BAD_GROUND"), 0.0, "a speeder's ground the whole way")
+	assert_eq(_n("CROWN_WAY_BLOCKED"), 0.0, "nothing of the city in a speeder's way")
+	assert_eq(_n("CROWN_WAY_BAD_COLLIDER"), 0.0, "and something to walk on")
+	assert_lte(_n("CROWN_WAY_WORST_BODY"), 48.0, "its colliders in small bodies (render rules)")

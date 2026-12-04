@@ -109,6 +109,27 @@ static func named_variant(id: String, d: Dictionary = {}) -> Dictionary:
 ## `peaks` ([lat, lon, version name, id], added to the planet's mountains) and
 ## `centres` (the Heights node's city centres). {} without one.
 static var _heights_cache := {}
+## The planet's Crown, if its `heights` file has one: the port's plateau stands
+## on a rock over a valley floor that drops round it. { rim, fall, base_y, pad,
+## pad_blend, drop } for PlanetSphere.set_crown: the plateau's radius, the width
+## of the fall inside the rock's rim, the level of the rock's foot in the port's
+## frame (its `seat` and its height), how far that level holds and blends out,
+## and how far the open ground is lowered so it meets it. {} = none.
+static func crown_of(cfg: Dictionary) -> Dictionary:
+	var c: Dictionary = heights_of(cfg).get("crown", {})
+	if c.is_empty():
+		return {}
+	var d := load_data()
+	var v := named_variant(str(c.get("version", "")), d)
+	if v.is_empty() or not v.has("seat"):
+		return {}
+	var p := RockMountain.plan(v, d.get("mountain", {}))
+	return { "rim": float(c.get("rim_m", 200.0)), "fall": float(c.get("fall_m", 6.0)),
+		"base_y": float((v.seat as Dictionary).get("top_y", 0.0)) - float(p.height),
+		"pad": float(p.radius) + float(c.get("pad_margin_m", 50.0)), "pad_blend": float(c.get("pad_blend_m", 110.0)),
+		"drop": float(c.get("drop_m", 0.0)), "foot": float(p.radius) }
+
+
 static func heights_of(cfg: Dictionary) -> Dictionary:
 	var hb = cfg.get("heights", null)
 	if not hb is Dictionary or str(hb.get("file", "")) == "":
@@ -664,7 +685,8 @@ func _build_planet_mountains(terrain: PlanetTerrain, mats: LookMaterials, clear:
 		var p: Dictionary = m.plan
 		var radius := float(p.radius)
 		# A range on a race course stands over its line on purpose (its tunnel).
-		if _hits(clear, map.x, map.y, radius) or (not m.has("course") and _in_circles(map.x, map.y, radius, true)):
+		# (The port's own rock stands under the town on purpose: `seat`.)
+		if not p.has("seat") and (_hits(clear, map.x, map.y, radius) or (not m.has("course") and _in_circles(map.x, map.y, radius, true))):
 			continue
 		var made := _mountain(p, int(m.variant))
 		var pl := RockMountain.placement(sp, map, p)
@@ -886,6 +908,8 @@ static func mountain_flat_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
 	for c in hd.get("centres", []):
 		centre_rocks[str(c.rock)] = true
 	for m in mountain_spots(data, sp):
+		if m.plan.has("seat"):
+			continue                    # the port's rock: its level foot is the sphere's own (PlanetSphere.crown_*)
 		var map: Vector2 = m.map
 		var base := sp.surface_at(map.x, map.y)
 		var g := Transform3D(PlanetSphere.tilt_to(sp.up_at(base)), base)

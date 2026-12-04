@@ -156,9 +156,10 @@ func _run() -> void:
 			room.append(half - 1.0)
 		var end: Vector3 = route[-1]
 		# A track loops: carry the line a little past the road's end so its aim ahead
-		# never turns back to the start as it arrives.
+		# never turns back to the start as it arrives (a short road's further: on a
+		# loop of a dozen points the aim is back at the start from the first metre).
 		var last := (pts[-1] - pts[-2]).normalized()
-		for k in range(1, 5):
+		for k in range(1, maxi(5, 40 - pts.size())):
 			var q := pts[-1] + last * 5.0 * k
 			route.append(sp.surface_at(q.x, q.y) + ground.up_at(sp.surface_at(q.x, q.y)) * 1.0)
 			room.append(half - 1.0)

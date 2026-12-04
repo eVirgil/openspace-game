@@ -111,6 +111,21 @@ static func rock_height(plan: Dictionary, p: Vector2) -> float:
 	return 0.0
 
 
+## Is a box (middle `p` in the rock's frame, turned `a` round, `half` its half
+## sizes along and across that turn, its top at `top`) in one of `keep`'s
+## circles? A circle is [Vector2, radius] (nothing stands there) or [Vector2,
+## radius, y] (only what stays under y does). `ceiled`: only the second kind.
+static func in_keep(keep: Array, p: Vector2, a: float, half: Vector2, top: float, ceiled := false) -> bool:
+	for kc in keep:
+		var has_y := (kc as Array).size() > 2
+		if (ceiled and not has_y) or (has_y and top < float(kc[2])):
+			continue
+		var d := ((kc[0] as Vector2) - p).rotated(-a)
+		if Vector2(maxf(absf(d.x) - half.x, 0.0), maxf(absf(d.y) - half.y, 0.0)).length_squared() < float(kc[1]) * float(kc[1]):
+			return true
+	return false
+
+
 static func _in_ways(arcs: Array, a: float, margin: float) -> bool:
 	for arc in arcs:
 		if absf(angle_difference(float(arc[0]), a)) < float(arc[1]) + margin:
@@ -312,6 +327,7 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 	var roof: Material = _finish(mats, sh.roof)
 	var tank: Material = _finish(mats, sh.tank)
 	var rows := maxi(1, int((float(sh.out_m) - float(sh.in_m)) / float(sh.row_m)))
+	var roof_max := (float(sh.storeys_in) + 1.0) * fl + 2.0
 	var n := seed * 7919
 	for row in rows:
 		var off := float(sh.in_m) + float(row) * float(sh.row_m)
@@ -332,6 +348,9 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 				continue
 			var blocked := false
 			for kc in keep:
+				# (under a road in the air a shack may stand, if the deck clears its roof)
+				if (kc as Array).size() > 2 and float(kc[2]) > roof_max:
+					continue
 				if p.distance_squared_to(kc[0]) < (float(kc[1]) + w * 0.6) * (float(kc[1]) + w * 0.6):
 					blocked = true
 					break
@@ -434,9 +453,12 @@ static func set_range(root: Node3D, box: AABB, far: bool) -> int:
 ## the city: see the top of this file. `style` is the centre's look; shelves
 ## under `noir_below_y` m are noir whatever it is (the Crown's Underways). The
 ## top shelf is left clear (the port on the Crown, a square elsewhere) but for
-## its rail. { blocks, walks, rails }.
+## its rail. `low_kit`: what stands with its top under `low_y` goes to that kit
+## instead (the Crown: its plateau hides those from the port's streets, so they
+## are a node of their own that is not drawn from up there). { blocks, walks, rails }.
 static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Transform3D, style: String,
-		noir_below_y: float, seed: int, far := false, only := -1, gate_keep := 0.0) -> Dictionary:
+		noir_below_y: float, seed: int, far := false, only := -1, gate_keep := 0.0, keep: Array = [],
+		low_kit = null, low_y := -INF) -> Dictionary:
 	var d := data()
 	var bk: Dictionary = d.block
 	var wk: Dictionary = d.walk
@@ -480,14 +502,24 @@ static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, fra
 			var plaza := is_equal_approx(hgt, level) and k >= 0
 			var rm := r_in + depth * 0.5
 			var p: Vector2 = ic + Vector2.from_angle(ac) * rm
+			# The foot row keeps off the valley's roads and the next rock (a
+			# shallower block where that is enough); every row keeps out from under a
+			# road in the air that is lower than its roof.
+			var kept := in_keep(keep, p, ac, Vector2(depth, wz) * 0.5, y + hgt, k >= 0)
+			if kept and k < 0 and depth > float(bk.depth[0]):
+				depth = float(bk.depth[0])
+				rm = r_in + depth * 0.5
+				p = ic + Vector2.from_angle(ac) * rm
+				kept = in_keep(keep, p, ac, Vector2(depth, wz) * 0.5, y + hgt)
 			# The gate's side (the rock's +X) stays open: a place's lift and its bridge.
-			if gate_keep > 0.0 and p.x > 0.0 and absf(p.y) < gate_keep + wz * 0.5:
+			if kept or (gate_keep > 0.0 and p.x > 0.0 and absf(p.y) < gate_keep + wz * 0.5):
 				a += 2.0 * half + gap / maxf(r_in, 20.0)
 				prev = {}
 				continue
 			var sec := sector_of(p, ns)
 			var mine := only < 0 or sec == only
-			var kit = kits[sec if only < 0 else 0]
+			var high = kits[sec if only < 0 else 0]
+			var kit = low_kit if low_kit != null and y + hgt < low_y else high
 			var bx := Transform3D(Basis(Vector3.UP, -ac), Vector3(p.x, y, p.y))
 			if mine:
 				block(kit, mats, frame * bx, depth, wz, hgt, st, n_id, plaza, far)
@@ -500,13 +532,14 @@ static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, fra
 				var span := p0.distance_to(p1)
 				if span > 1.0 and span <= float(wk.max_span) and _h(n_id, 3, 21) < float(wk.share):
 					var wy := y + minf(hgt, float(prev.h))
+					var wkit = low_kit if low_kit != null and wy + 2.0 < low_y else high
 					if mine:
-						walk(kit, mats, frame, Vector3(p0.x, wy, p0.y), Vector3(p1.x, wy, p1.y), float(wk.width), st, n_id, far)
+						walk(wkit, mats, frame, Vector3(p0.x, wy, p0.y), Vector3(p1.x, wy, p1.y), float(wk.width), st, n_id, far)
 					out.walks += 1
 					var low := wy - fl * float(wk.drop_floors)
 					if low > y + fl * 1.5 and _h(n_id, 4, 21) < float(wk.low_share):
 						if mine:
-							walk(kit, mats, frame, Vector3(p0.x, low, p0.y), Vector3(p1.x, low, p1.y), float(wk.width), st, n_id + 1, far)
+							walk(wkit, mats, frame, Vector3(p0.x, low, p0.y), Vector3(p1.x, low, p1.y), float(wk.width), st, n_id + 1, far)
 						out.walks += 1
 			prev = { "a1": a + 2.0 * half, "rm": rm, "h": hgt }
 			# The lower row on a wide shelf, an alley behind it and its doors on the
@@ -518,14 +551,16 @@ static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, fra
 				var q: Vector2 = oc + Vector2.from_angle(ac) * (RockMountain.wall(tiers[k], ac, y) - EDGE_M - float(d.street.width_m) - 0.6 - d2 * 0.5)
 				var h2 := float(edge_h[absi(hash([n_id, 6])) % edge_h.size()])
 				var bx2 := Transform3D(Basis(Vector3.UP, -ac), Vector3(q.x, y, q.y))
-				if mine:
-					block(kit, mats, frame * bx2, d2, wz, h2, st, n_id + 500, false, far)
+				var kept2 := in_keep(keep, q, ac, Vector2(d2, wz) * 0.5, y + h2, true)
+				if mine and not kept2:
+					block(low_kit if low_kit != null and y + h2 < low_y else high, mats, frame * bx2, d2, wz, h2, st, n_id + 500, false, far)
 					boxes.append([bx2 * Transform3D(Basis.IDENTITY, Vector3(0, h2 * 0.5, 0)), Vector3(d2, h2, wz)])
 				out.blocks += 1
 			a += 2.0 * half + gap / maxf(r_in, 20.0)
 	for k in tiers.size():
 		var y := float(tiers[k].top)
-		out.rails += rail(kits, mats, tiers[k], frame, "noir" if y < noir_below_y - 0.5 else style, k, far, only)
+		out.rails += rail([low_kit] if low_kit != null and y + 8.0 < low_y else kits, mats, tiers[k], frame,
+			"noir" if y < noir_below_y - 0.5 else style, k, far, only)
 	return out
 
 

@@ -54,10 +54,11 @@ DUNE_ARC = (118, 242)   # bearings of the open dune side
 # streets above and below. `look`: stone (the port's dark red stone as it is now)
 # or noir (the same stone under metal panels, pipes and neon: rugged, lived in).
 CENTRES = [
-    {"id": "crown", "name": "the Crown", "at": (0, 0), "r": 370, "levels": [0, 5], "look": "stone",
-     "towers_m": [120, 260], "towers": 14, "noir_below": 2,
+    {"id": "crown", "name": "the Crown", "at": (0, 0), "r": 370, "version": "terrace_crown", "gate": True,
+     "levels": [0, 5], "look": "stone", "noir_below_m": 41.0,
+     "towers_m": [120, 260], "towers": 14, "noir_below": 2, "shelf_towers": 16, "shelf_towers_m": [110, 190],
      "note": "The port city: the landing pit and the bays on the level-4 crown streets, the tallest towers on the planet round them, and the Underways (levels 0 to 2) beneath it in noir."},
-    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 256, "place": "sootwell", "version": "terrace_city", "levels": [0, 4], "look": "noir",
+    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 256, "place": "sootwell", "version": "terrace_city", "gate_on": "north_west_road", "levels": [0, 4], "look": "noir",
      "towers_m": [130, 240], "towers": 8, "more_towers": 6,
      "note": "The old mining town grown into the city's works: metal-clad blocks, pipe bridges, stacks and neon over the bars. The dancer's bar is here."},
     {"id": "old_town", "name": "the Pilgrims' Rest", "at": (0, 880), "r": 256, "place": "pilgrims_rest", "version": "terrace_city", "levels": [1, 5], "look": "stone",
@@ -342,6 +343,30 @@ def main():
                                    "look": c["look"] if c["id"] != "crown" else rng.choice(["stone", "stone", "noir"])})
                     break
 
+    # The Crown's towers stand on its shelves, round the port and clear of it: the
+    # port town is the rock's whole top, and ships come down to it. Their own
+    # generator, in place of the ones drawn above (which stay drawn, so no peak
+    # moves). Kept off the gate's side (+x), where the port's road comes in.
+    for c in CENTRES:
+        if "shelf_towers" not in c:
+            continue
+        cx, cz = polar(*c["at"])
+        towers[:] = [t for t in towers if t["centre"] != c["id"]]
+        top, foot = VARIANTS[c["version"]]["top"], VARIANTS[c["version"]]["foot"]
+        srng = random.Random(SEED * 57)
+        for _t in range(c["shelf_towers"]):
+            for _ in range(80):
+                a = srng.uniform(0, math.tau)
+                d = srng.uniform(top + 22, foot - 30)
+                p = (cx + d * math.cos(a), cz + d * math.sin(a))
+                if p[0] > cx and abs(p[1] - cz) < 40:
+                    continue
+                if all(math.hypot(p[0] - q["x"], p[1] - q["z"]) > 44 for q in towers):
+                    towers.append({"centre": c["id"], "x": round(p[0], 1), "z": round(p[1], 1),
+                                   "h": round(srng.uniform(*c["shelf_towers_m"])), "w": round(srng.uniform(12, 20)),
+                                   "look": "noir" if d > top + 60 else "stone"})
+                    break
+
     # More towers for a centre, off a generator of their own so adding one never
     # moves a peak (the main generator packs the mountains after this).
     for ci, c in enumerate(CENTRES):
@@ -481,6 +506,23 @@ def main():
                 bridges.append({"from": a["id"], "to": b["id"], "kind": "bridge" if abs(a["h"] - b["h"]) < 25 else "ramp",
                                 "span_m": round(d - a["top"] - b["top"], 1)})
 
+    # No peak in the port's road or on the Underway (both hug the Crown's north
+    # half): taken out here, after everything is drawn, so no other peak moves.
+    foot_r, _fa = crown_road_foot()
+    gone = {p["id"] for p in peaks if p["z"] < 30.0
+            and math.hypot(p["x"], p["z"]) - p["r"] < foot_r + CROWN_ROAD["width_m"] * 0.5 + 6.0}
+    # Nor between a centre and the valley road its gate turns to (the Foundry's).
+    for c in CENTRES:
+        if c.get("gate_on"):
+            at = polar(*c["at"])
+            on = next(v["pts"] for v in valley if v["id"] == c["gate_on"])
+            turn = on[nearest_index(on, at)]
+            gone |= {p["id"] for p in peaks if math.hypot(p["x"] - at[0], p["z"] - at[1]) > 5.0
+                     and seg_dist((p["x"], p["z"]), turn, at) < p["r"] + VALLEY_HALF + 6.0}
+    assert not any(q in gone for pl in places for q in pl["peaks"]), gone
+    peaks[:] = [p for p in peaks if p["id"] not in gone]
+    homesteads[:] = [h for h in homesteads if h["peak"] not in gone]
+    bridges[:] = [b for b in bridges if b["from"] not in gone and b["to"] not in gone]
     for p in peaks:
         p["ll"] = latlon(p["x"], p["z"])
     counts = {}
@@ -523,14 +565,22 @@ def main():
 # The roads the game lays today (port_red.json `roads`), each along a valley road
 # of the layout as far as its place's junction.
 GAME_ROADS = [
-    {"id": "soot_road", "label": "the Soot road", "from": "port", "to": "sootwell", "along": None},
-    {"id": "pilgrim_road", "label": "the Pilgrim road", "from": "port", "to": "pilgrims_rest", "along": None},
-    {"id": "highfold_road", "label": "the Highfold road", "from": "port", "to": "highfold", "along": "north_east_road"},
-    {"id": "scree_road", "label": "the Scree road", "from": "port", "to": "ledge_west", "along": "north_west_road"},
+    {"id": "underway_nw", "label": "the Underway", "from": "port", "to": "crown_nw", "ring": "west_from_foot"},
+    {"id": "underway_west", "label": "the Underway", "from": "crown_nw", "to": "crown_w", "ring": [-124.0, -174.0]},
+    {"id": "underway_ne", "label": "the Underway", "from": "port", "to": "crown_ne", "ring": "east_from_foot"},
+    {"id": "underway_east", "label": "the Underway", "from": "crown_ne", "to": "crown_e", "ring": [-56.0, -6.0]},
+    {"id": "pilgrim_road", "label": "the Pilgrim road", "from": "port", "to": "pilgrims_rest", "along": "pilgrim_link",
+     "whole": True, "skip": 2},
+    {"id": "north_west_road", "label": "the North-west road", "from": "crown_nw", "to": "soot_turn", "along": "north_west_road",
+     "to_turn": "foundry"},
+    {"id": "soot_road", "label": "the Soot road", "from": "soot_turn", "to": "sootwell", "along": None},
+    {"id": "scree_road", "label": "the Scree road", "from": "soot_turn", "to": "ledge_west", "along": "north_west_road",
+     "from_turn": "foundry"},
     {"id": "tarn_road", "label": "the Tarn road", "from": "ledge_west", "to": "ledge_north", "along": "tunnel_road",
      "start_on": "north_west_road"},
-    {"id": "wren_road", "label": "the Wren road", "from": "port", "to": "ledge_south_west", "along": "west_road"},
-    {"id": "kiln_road", "label": "the Kiln road", "from": "port", "to": "ledge_south_east", "along": "east_road"},
+    {"id": "highfold_road", "label": "the Highfold road", "from": "crown_ne", "to": "highfold", "along": "north_east_road"},
+    {"id": "wren_road", "label": "the Wren road", "from": "crown_w", "to": "ledge_south_west", "along": "west_road"},
+    {"id": "kiln_road", "label": "the Kiln road", "from": "crown_e", "to": "ledge_south_east", "along": "east_road"},
 ]
 
 
@@ -564,37 +614,87 @@ def write_game(L, byid):
     peaks = [[p["ll"][0], p["ll"][1], p["version"], p["id"]] for p in L["peaks"]
              if p["cls"] != "pad" and p["id"] not in held]
     centres = []
+    valley = {v["id"]: v["pts"] for v in L["valley_roads"]}
+    turns = {}                    # a centre's turn off its valley road: where its gate faces
     for c in L["centres"]:
         if "version" not in c:
-            continue              # the Crown: phase 4
+            continue
         cx, cz = polar(*c["at"])
         ll = latlon(cx, cz)
         rock = "butte_" + c["place"] if c.get("place") else "centre_" + c["id"]
+        extra = {k: c[k] for k in ("gate", "noir_below_m") if k in c}
+        if c["id"] == "crown":
+            extra["road"] = CROWN_ROAD
+            # From the port's streets the plateau hides what stands low round it.
+            extra["hide_low"] = {"note": "While the eye is within within_m of the middle and less than under_m over the top's "
+                                         "ground, what stands with its top more than top_below_m under that ground is not drawn.",
+                                 "within_m": CROWN["rim_m"] - 40.0, "under_m": 8.0, "top_below_m": 12.0}
         if c.get("place"):
-            # its gate and lift on the port's side
-            places[c["place"]] = {"ll": ll, "version": c["version"], "face": [90.0, 0.0], "layout": c["id"]}
+            # Its gate and lift on the port's side, or where its valley road passes
+            # (the Foundry: the Crown's foot is 16 m off its port side).
+            face = [90.0, 0.0]
+            if c.get("gate_on"):
+                on = valley[c["gate_on"]]
+                turns[c["id"]] = on[nearest_index(on, (cx, cz))]
+                face = latlon(*turns[c["id"]])
+            places[c["place"]] = {"ll": ll, "version": c["version"], "face": face, "layout": c["id"]}
         else:
             peaks.append([ll[0], ll[1], c["version"], rock])
-        centres.append({"id": c["id"], "name": c["name"], "rock": rock, "look": c["look"],
+        centres.append({"id": c["id"], "name": c["name"], "rock": rock, "look": c["look"], **extra,
                         "towers": [[round(t["x"] - cx, 1), round(t["z"] - cz, 1), t["h"], t["w"], t["look"]]
                                    for t in L["towers"] if t["centre"] == c["id"]]})
     roads = []
-    valley = {v["id"]: v["pts"] for v in L["valley_roads"]}
     lead_of = {pl["place"]: byid[pl["peaks"][0]] for pl in L["places"] if pl["place"]}
+    foot_r, foot_a = crown_road_foot()
+    junctions = {k: latlon(*ring(UNDERWAY_R, a)) for k, a in JUNCTIONS.items()}
+    for k, q in turns.items():
+        junctions["soot_turn" if k == "foundry" else k + "_turn"] = latlon(*q)
     for r in GAME_ROADS:
         via = []
-        if r["along"]:
+        if r.get("ring") == "west_from_foot":
+            # on from the road's foot, easing in to the Underway's line
+            a1 = JUNCTIONS[r["to"]]
+            n = max(2, round((foot_a - a1) / 6.0))
+            way = [ring(foot_r + (UNDERWAY_R - foot_r) * i / n, foot_a + (a1 - foot_a) * i / n) for i in range(1, n)]
+            via = [latlon(*q) for q in way]
+        elif r.get("ring") == "east_from_foot":
+            # back along the road's inner side, inside its piers
+            a1 = JUNCTIONS[r["to"]]
+            a = foot_a
+            way = []
+            while a < a1 - 3.0:
+                way.append(ring(UNDERWAY_R, a))
+                a += 6.0
+            via = [latlon(*q) for q in way]
+        elif r.get("ring"):
+            a, a1 = r["ring"]
+            step = 6.0 if a1 > a else -6.0
+            way = []
+            while (a - a1) * step <= 0:
+                way.append(ring(UNDERWAY_R, a))
+                a += step
+            via = [latlon(*q) for q in way]
+        elif r["along"]:
             pts = valley[r["along"]]
-            lead = lead_of[r["to"]]
-            j = nearest_index(pts, (lead["x"], lead["z"]))
-            way = [pts[i] for i in list(range(0, j, 2)) + [j]]
+            if r.get("whole"):
+                way = pts[r.get("skip", 0):]
+            else:
+                j0 = 0
+                if r.get("from_turn"):
+                    j0 = nearest_index(pts, turns[r["from_turn"]]) + 1
+                if r.get("to_turn"):
+                    j = nearest_index(pts, turns[r["to_turn"]]) - 1
+                else:
+                    j = nearest_index(pts, (lead_of[r["to"]]["x"], lead_of[r["to"]]["z"]))
+                # (a road off the Underway starts where its valley road does, 33 m out)
+                way = [pts[i] for i in list(range(j0, j, 2)) + [j]] if j >= j0 else []
             if r.get("start_on"):
                 # from its own place's junction along that road to where this one leaves it
                 on = valley[r["start_on"]]
                 a = nearest_index(on, (lead_of[r["from"]]["x"], lead_of[r["from"]]["z"]))
-                b = nearest_index(on, pts[0])
-                step = 1 if b >= a else -1
-                way = [on[i] for i in range(a, b, step)] + way
+                b2 = nearest_index(on, pts[0])
+                step = 1 if b2 >= a else -1
+                way = [on[i] for i in range(a, b2, step)] + way
             via = [latlon(*q) for q in way]
         roads.append({"id": r["id"], "label": r["label"], "from": r["from"], "to": r["to"], "via": via})
 
@@ -603,17 +703,19 @@ def write_game(L, byid):
     out = ["{",
            '  "note": ' + json.dumps(GAME_NOTE) + ",",
            '  "pads": ' + row(PADS) + ",",
+           '  "crown": ' + row(CROWN) + ",",
            '  "peaks": [']
     out += ["    " + row(p) + ("," if i < len(peaks) - 1 else "") for i, p in enumerate(peaks)]
     out += ["  ],", '  "centres": [']
     out += ["    " + row(c) + ("," if i < len(centres) - 1 else "") for i, c in enumerate(centres)]
-    out += ["  ],", '  "places": ' + row(places) + ",", '  "outposts": ' + row(outposts) + ",", '  "roads": [']
+    out += ["  ],", '  "places": ' + row(places) + ",", '  "outposts": ' + row(outposts) + ",",
+            '  "junctions": ' + row(junctions) + ",", '  "roads": [']
     out += ["    " + row(r) + ("," if i < len(roads) - 1 else "") for i, r in enumerate(roads)]
     out += ["  ]", "}", ""]
     os.makedirs(os.path.dirname(GAME_OUT), exist_ok=True)
     with open(GAME_OUT, "w") as f:
         f.write("\n".join(out))
-    apply_planet(places, outposts, roads)
+    apply_planet(places, outposts, roads, junctions)
 
 
 # The ground under packed peaks (DesertLandforms.mountain_flat_sites): a round,
@@ -627,10 +729,52 @@ PADS = {"note": "Packed peaks stand on round, level pads that mix where they mee
         "centre_margin_m": 54.0}
 
 
+# The port's road down and the Underway (the road round the Crown's foot that
+# the valley roads leave from). The road is the mountain towns' lit road
+# (HillRamp): out past the rock's foot, down from the gate's bridge on the east,
+# round the north side to the valley floor. The Underway hugs the Crown's foot
+# inside that road's piers: the Foundry's and Lantern's rocks stand only 16 m
+# off the Crown's, so there is no room further out.
+CROWN_ROAD = {"note": "The port's lit road down to the valley floor (HillRamp, as a mountain town's road up): out_m "
+                      "past the rock's foot, width_m wide, grade (rise over run), from outside the port's gate (from_m "
+                      "from its middle, lift_m over the ground) over a bridge to the curl. The valley's roads leave "
+                      "hub_m on from its foot. pier: a pier's size [along, across], one under every pier_every-th "
+                      "piece and every bridge_pier_m under the bridge, none within pier_road_keep_m of a valley road.",
+              "width_m": 12.0, "out_m": 16.0, "grade": 0.125, "segment_m": 9.0, "lamp_m": 18.0, "kerb_h": 0.8,
+              "from_m": 200.0, "lift_m": 0.05, "hub_m": 26.0, "pier": [2.6, 3.8], "pier_every": 3, "bridge_pier_m": 30.0,
+              "pier_road_keep_m": 9.0}
+CROWN_RISE = 80.8                 # the port's floor over the rock's foot (the rock's height and its seat)
+UNDERWAY_R = 377.0                # the Underway's middle, from the port
+JUNCTIONS = {"crown_nw": -118.0, "crown_w": -180.0, "crown_ne": -62.0, "crown_e": 0.0}   # where on it (degrees: 0 east, -90 north)
+
+
+def ring(r, a):
+    a = math.radians(a)
+    return (r * math.cos(a), r * math.sin(a))
+
+
+def crown_road_foot():
+    """(the road's middle radius, the angle its foot stands at) as HillRamp plans it."""
+    r = VARIANTS["terrace_crown"]["foot"] + CROWN_ROAD["out_m"] + CROWN_ROAD["width_m"] * 0.5
+    return r, -math.degrees(CROWN_RISE / CROWN_ROAD["grade"] / r)
+
+
+# The Crown: the port stays where it is and the valley floor drops round it
+# (DesertLandforms.crown_of, PlanetSphere.set_crown). rim_m must hold the town's
+# floor (its far corners are 213 m out); the fall has to end a far-ground cell
+# (25 m) inside the rock's top, which is 262 m and more from the middle.
+CROWN = {"note": "The port's plateau on its rock (PlanetSphere's crown): the town's floor is level out to rim_m, "
+                 "the ground then falls over fall_m, inside the rock's top (the rock hides it), to the rock's foot, "
+                 "which is level out to pad_margin_m past it and eases into the open ground over pad_blend_m. "
+                 "drop_m lowers the open ground so it meets that foot. The rock is `rock`, a `version` with a seat.",
+         "rock": "centre_crown", "version": "terrace_crown", "rim_m": 218.0, "fall_m": 6.0,
+         "pad_margin_m": 54.0, "pad_blend_m": 110.0, "drop_m": 66.0}
+
+
 PLANET = os.path.join(os.path.dirname(__file__), "..", "..", "content", "core", "planets", "port_red.json")
 
 
-def apply_planet(places, outposts, roads):
+def apply_planet(places, outposts, roads, junctions):
     """port_red.json kept in step: each place's lat, lon and butte, the two
     outposts' spots and the road list. Edits the text in place (the file is
     hand formatted), nothing else in it."""
@@ -655,6 +799,14 @@ def apply_planet(places, outposts, roads):
         k = t.index('"id": "%s"' % lid, at_marks)
         sub(k, r'"at": \[\s*-?[0-9.]+,\s*0,\s*-?[0-9.]+\s*\]', '"at": [\n        %s,\n        0,\n        %s\n      ]' % (x, z), 300)
     a = t.index('"roads": [', t.index('"roads": {'))
+    # the junctions line just before the road list (written fresh each time)
+    line = '"junctions": %s,\n    ' % json.dumps(junctions)
+    k = t.rfind('"junctions": {', t.index('"roads": {'), a)
+    if k >= 0:
+        t = t[:k] + t[a:]
+        a = k
+    t = t[:a] + line + t[a:]
+    a += len(line)
     b = t.index("\n    ]", a)
     rows = ['      { "id": %s, "label": %s, "from": %s, "to": %s, "via": %s }'
             % tuple(json.dumps(r[k]) for k in ("id", "label", "from", "to", "via")) for r in roads]
@@ -689,6 +841,15 @@ def map_svg(L, byid):
     for v in L["valley_roads"]:
         o.append('<polyline points="%s" fill="none" stroke="#6b4a36" stroke-width="%.1f" stroke-linejoin="round" stroke-linecap="round"/>' % (poly(v["pts"]), 12 * S + 2))
         o.append('<polyline points="%s" fill="none" stroke="#c9a67c" stroke-width="0.8" stroke-dasharray="3 5"/>' % poly(v["pts"]))
+    # The Underway round the Crown's north foot, and the port's road down over
+    # it: the bridge out of the east gate, then the curl to the valley floor.
+    foot_r, foot_a = crown_road_foot()
+    under = [ring(UNDERWAY_R, a) for a in range(-180, 1, 4)]
+    o.append('<polyline points="%s" fill="none" stroke="#6b4a36" stroke-width="%.1f" stroke-linecap="round"/>' % (poly(under), 8 * S + 1.5))
+    down = [(CROWN_ROAD["from_m"], 0.0)] + [ring(foot_r, foot_a * i / 30.0) for i in range(31)]
+    hub = ring(foot_r, foot_a)
+    down.append((hub[0] - CROWN_ROAD["hub_m"], hub[1]))
+    way_svg = '<polyline points="%s" fill="none" stroke="#ffd28a" stroke-width="%.1f" stroke-linejoin="round"/>' % (poly(down), CROWN_ROAD["width_m"] * S + 1.0)
     col = {"T": "#5a2016", "L": "#7b3420", "M": "#9a4a2c", "S": "#b8663e"}
     for p in sorted(L["peaks"], key=lambda q: q["h"]):
         x, y = P(p["x"], p["z"])
@@ -771,6 +932,9 @@ def map_svg(L, byid):
     for v in L["valley_roads"]:
         x, z = v["pts"][-1]
         o.append('<text x="%.1f" y="%.1f" font-size="10" font-style="italic" text-anchor="middle" fill="#3a2a22">%s</text>' % (*P(x * 1.03, z * 1.03 + (12 if z > 0 else -4)), v["label"]))
+    o.append(way_svg)
+    x, y = P(*ring(foot_r + 40, foot_a * 0.45))
+    o.append('<text x="%.1f" y="%.1f" font-size="10" font-style="italic" fill="#3a2a22" stroke="#f6ead2" stroke-width="2.5" paint-order="stroke">the port\'s road down</text>' % (x, y))
     x, y = P(*polar(-128, 470))
     o.append('<text x="%.1f" y="%.1f" font-size="13" font-weight="bold" font-style="italic" fill="%s" stroke="#141014" stroke-width="3" paint-order="stroke">THE SKYWAY · one level, 60 m</text>' % (x - 150, y, NEON_CYAN))
     o.append('<text x="%.1f" y="%.1f" font-size="20" font-style="italic" text-anchor="middle" fill="#8a5a3a">open red dunes: natives, the barge, the worm</text>' % (ox, oz + 380))
