@@ -72,6 +72,13 @@ func setup(town_scene) -> void:
 
 
 ## The rocks drawn (with the look only).
+## Off the field (flown away, a new game, the town rebuilt): its job's pointer
+## stays here. goal is static so the Objective can read it, but it means this
+## field's rocks, and nowhere else (the next field scene sets it again).
+func _exit_tree() -> void:
+	goal = {}
+
+
 func dress(mats: LookMaterials) -> void:
 	if L.is_empty():
 		return
