@@ -409,7 +409,10 @@ static func collect(to: String) -> Dictionary:
 	p["net"] = int(p.net) + bonus          # issue #901: a career's heist may pay a purse on top
 	WorldState.credits += int(p.net)
 	var friend := "imperial_remnant" if to == "general" else "locals"
-	WorldState.change_standing(friend, int(cfg().get("paid_standing", 3)))
+	# A job with its own standing (a career's heist: bar_board.json, through
+	# job_standing below) moves it that way only, not paid_standing on top.
+	if (WorldState.job(job_id).get("standing", {}) as Dictionary).is_empty():
+		WorldState.change_standing(friend, int(cfg().get("paid_standing", 3)))
 	WorldState.bump("heists_paid")
 	WorldState.job_standing(job_id)        # issue #901: its career's rung and its flag (the boarding codes)
 	WorldState.log_event(line("log_paid") % [Story.outpost_label(target()), int(p.net)])
