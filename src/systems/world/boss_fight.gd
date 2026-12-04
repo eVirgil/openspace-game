@@ -54,7 +54,7 @@ var lights_red := false
 var wave: Array = []                 ## NpcBody, the waves' troopers
 var wave_droids: Array = []          ## DroidUnit, the waves' droids
 var cover_i := 0                     ## the cover spot the boss holds
-var resets := 0                      ## times you went down and it started again
+var resets := 0                      ## times it started again (you went down, or left the cruiser)
 var last_said := ""
 var _cover_left := 0.0
 var _line_left := 0.0
@@ -97,9 +97,18 @@ func setup(c, g: NpcBody) -> void:
 	var p = _player()
 	if p != null and p.has_signal("downed"):
 		p.downed.connect(on_player_downed)
+	# Whichever garrison counts a downed player out (the town's, or with no Remnant
+	# left in town the first outpost's: TownDemo._make_garrisons) wakes you here.
+	var gars: Array = []
 	var gar = c.demo.get("garrison") if c.demo != null else null
 	if gar != null:
-		gar.wake_at = wake_spot
+		gars.append(gar)
+	var outs = c.demo.get("outposts") if c.demo != null else null
+	if outs != null:
+		gars.append_array(outs.garrisons.values())
+	for gr in gars:
+		if gr != null and is_instance_valid(gr):
+			gr.wake_at = wake_spot
 
 
 func line(key: String) -> String:
@@ -130,6 +139,14 @@ func on_bridge(local: Vector3) -> bool:
 	return absf(local.x) <= CruiserHull.BRIDGE_X and local.y >= CruiserHull.BRIDGE_Y - 4.0 \
 		and local.y <= CruiserHull.BRIDGE_TOP and local.z >= CruiserHull.BRIDGE_Z.x - 2.0 \
 		and local.z <= float(cfg.get("start_z", CruiserHull.BRIDGE_Z.y - 8.0))
+
+
+## Anywhere in the bridge's room (cruiser frame), up to its great door: on_bridge
+## without start_z.
+func in_bridge_room(local: Vector3) -> bool:
+	return absf(local.x) <= CruiserHull.BRIDGE_X and local.y >= CruiserHull.BRIDGE_Y - 4.0 \
+		and local.y <= CruiserHull.BRIDGE_TOP and local.z >= CruiserHull.BRIDGE_Z.x - 2.0 \
+		and local.z <= CruiserHull.BRIDGE_Z.y + 1.0
 
 
 ## One frame of the fight with you at world point `p`, [E] held or not. What the
@@ -273,9 +290,26 @@ func _exit_tree() -> void:
 	Objective.boss = {}
 
 
-## NpcBody.guard_hit: nothing gets through the shield.
+## NpcBody.guard_hit: nothing gets through the shield. A hit before the fight has
+## begun begins it when you are in the bridge's room (shot from the strip by the
+## door, short of start_z), and does nothing from anywhere else, so he cannot be
+## worn down unsealed. And no one hit takes him past the next phase's mark: each
+## phase's waves, shield and lines come in turn (step enters it the next frame),
+## never all at once under a burst.
 func _guard(amount: float, _shooter: Node, _by_blade: bool) -> float:
-	return 0.0 if shield else amount
+	if done or warlord == null or not is_instance_valid(warlord):
+		return amount
+	if not started:
+		var p = _player()
+		if p == null or not in_bridge_room(cruiser.to_local_point(p.global_position)):
+			return 0.0
+		start()
+	if shield:
+		return 0.0
+	if phase + 1 < phases.size():
+		var mark := float(phases[phase + 1].get("at", 0.0)) * float(warlord.health.max_hp)
+		amount = minf(amount, maxf(0.0, float(warlord.health.hp) - mark))
+	return amount
 
 
 # ------------------------------------------------------------------ cover and lines
@@ -413,6 +447,20 @@ func _tick_droids() -> void:
 func on_player_downed() -> void:
 	if done or not started:
 		return
+	_reset()
+	_retry_note = true
+
+
+## Off the cruiser mid-fight (out the opened door in the call phase, down the
+## ramps and away in your ship): the fight starts again from the top the next time
+## you are on the bridge, and its bar and the banks' pointer go with you.
+func _walked_away() -> void:
+	_reset()
+
+
+## The fight back to before it began: the warlord whole at his post, the banks
+## whole, the doors open, the shutters up, the lights back and the waves gone.
+func _reset() -> void:
 	resets += 1
 	started = false
 	phase = -1
@@ -449,7 +497,6 @@ func on_player_downed() -> void:
 			dc.remove_site_unit(u)
 	wave_droids.clear()
 	Objective.boss = {}
-	_retry_note = true
 	_hide_hud()
 
 
@@ -735,9 +782,12 @@ func _process(dt: float) -> void:
 	var gear = demo.get("gear")
 	if bool(p.get("is_downed")):
 		return
-	if _retry_note and cruiser.aboard(p.global_position):
+	var on_board: bool = cruiser.aboard(p.global_position)
+	if _retry_note and on_board:
 		_retry_note = false
 		_toast(line("retry"))
+	if started and not on_board:
+		_walked_away()
 	var busy: bool = p.get("locked") == true or p.get("piloting") == true \
 		or (gear != null and (not gear.focus.is_empty() or gear.menu.is_open()))
 	var held := not busy and InputMap.has_action("interact") and Input.is_action_pressed("interact")

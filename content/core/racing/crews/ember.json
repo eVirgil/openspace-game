@@ -1,7 +1,7 @@
 {
   "id": "ember",
   "label": "the ember crew",
-  "note": "Issue #882: the red world's race ladder (rung 2 of 3), the ember crew. They race out of their camp outside the start line (the landmark racers_camp_red_ember), on Ember Run. Same shape as basin.json (read its note); their own rung order on this world: `after` is the red crew you must beat first.",
+  "note": "Issue #882: the red world's race ladder (rung 2 of 3), the ember crew. They race out of their camp outside the start line (the landmark racers_camp_red_ember), on Ember Run. Same shape as basin.json (read its note), raced like the home ladder's Medium (salt.json: two aces on second-tier parts, the guns out after the first gate); their own rung order on this world: `after` is the red crew you must beat first.",
   "rung": 2,
   "difficulty": "Medium",
   "after": "scorch",
@@ -33,8 +33,10 @@
       "paint": "gold",
       "parts": [
         "engine_2",
-        "thrusters_1",
-        "turbo_boosters"
+        "thrusters_2",
+        "cannons_2",
+        "turbo_boosters",
+        "soft_top"
       ],
       "skill": "ace"
     },
@@ -56,9 +58,10 @@
       "paint": "crimson",
       "parts": [
         "engine_2",
-        "thrusters_1"
+        "thrusters_2",
+        "cannons_2"
       ],
-      "skill": "racer"
+      "skill": "ace"
     },
     {
       "stand": [
@@ -77,27 +80,28 @@
       "paint": "tide",
       "parts": [
         "engine_1",
-        "thrusters_1",
-        "cannons_1",
-        "soft_top"
+        "thrusters_1"
       ],
       "skill": "racer"
     }
   ],
   "rules": {
     "min_buy_in": 600,
-    "buy_in_step": 250,
+    "buy_in_step": 500,
     "buy_in_steps": 6,
-    "multiple": 12,
-    "shoot_from_lap": 2,
-    "off_course_m": 400.0,
+    "multiple": 15,
+    "shoot_from_lap": 1,
+    "hold_fire_gates": 1,
+    "off_course_m": 450.0,
     "crowd": [
-      5,
+      6,
       10
     ],
     "gear": [
       "seekers",
-      "mines"
+      "mines",
+      "deflector",
+      "nitro"
     ]
   },
   "lines": {

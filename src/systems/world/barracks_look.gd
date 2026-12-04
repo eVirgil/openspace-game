@@ -330,13 +330,8 @@ func _make_holo(h: Dictionary) -> CruiserHolo:
 	var spec: Dictionary = (CruiserHull.data().get("holo", {}) as Dictionary).duplicate(true)
 	for k in BarracksHall.spec().get("holo", {}):
 		spec[k] = BarracksHall.spec().holo[k]
-	var lm := CruiserHull.landmark(world)
-	var frame := Transform3D(Basis.IDENTITY, sp.center + Vector3(0, sp.radius + 7000.0, 0))
-	if lm.is_empty():
-		spec["no_cruiser"] = true
-	else:
-		frame = Transform3D(Basis.IDENTITY, CruiserHull.frame_for(sp, lm).origin)
-	var names := { "town": NameHooks.town(world), "cruiser": NameHooks.vessel(CruiserHull.data(), "vessel:" + str(CruiserHull.data().get("id", "remnant_cruiser"))) }
+	var names := { "town": NameHooks.town(world) }
+	var frame := CruiserHolo.table_cruiser(world, sp, spec, names)
 	var moons: Array = []
 	var travel = pilot.travel if pilot != null else null
 	if travel != null:

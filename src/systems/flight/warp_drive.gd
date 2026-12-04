@@ -229,7 +229,19 @@ func _warp_step(dt: float) -> void:
 func _leave() -> void:
 	var sys := target
 	var hand := arrival(sys)
+	# The view you warped in (cockpit or chase, where the camera sat behind the
+	# ship) and the hour, as a plain flight out of a planet carries them
+	# (SpaceTravel's handoff): the cockpit stays the cockpit, the light stays put.
+	var chase = pilot.get("chase") if pilot != null else null
+	var atmo = pilot.get("atmo") if pilot != null else null
+	if chase != null and atmo != null:
+		hand["camera_mode"] = chase.mode
+		hand["camera"] = atmo.transform().affine_inverse() * chase.xform
 	var extra := { "handoff": hand, "warp": sys }
+	var look = pilot.demo.get("look") if pilot != null and pilot.get("demo") != null else null
+	if look != null:
+		extra["hour"] = float(look.hour)
+		extra["preset"] = str(look.current)
 	last_travel = { "to": PlanetGen.open_space_id(), "system": sys, "extra": extra }
 	if not change:
 		return

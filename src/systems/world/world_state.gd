@@ -505,12 +505,14 @@ static func _career_job_done(b: Dictionary) -> void:
 	if c == "":
 		return
 	var rung := int(b.get("rung", 0))
+	var rungs: Array = career_cfg(c).get("rungs", [])
 	var was := career_rung_open(c, rung + 1)
 	bump("career_%s_%d" % [c, rung])
-	if not was and career_rung_open(c, rung + 1):
-		var rungs: Array = career_cfg(c).get("rungs", [])
-		var next: Dictionary = rungs[rung + 1] if rung + 1 < rungs.size() else {}
-		var line := str(rungs[rung].get("line", "")) if rung < rungs.size() else ""
+	# The top rung opens nothing (the ring station's vault is the last job): no
+	# "Trusted With More" banner with no rung to name.
+	if rung + 1 < rungs.size() and not was and career_rung_open(c, rung + 1):
+		var next: Dictionary = rungs[rung + 1]
+		var line := str(rungs[rung].get("line", ""))
 		if line != "":
 			log_event(line)
 		QuestNews.push("career_rung", str(next.get("title", "")))
@@ -892,8 +894,19 @@ static func _start_smuggle(j: Dictionary) -> bool:
 	# and neither does the general's (issue #251: his goods never reach the fence).
 	story["took_run"] = str(j.get("location", "")) == "port_town" and smuggle_to() == "fence"
 	bump("smuggle_runs")
-	log_event(("The general sent you after contraband: " if smuggle_to() == "general" else "Oda set up a drop: ") + str(j.get("text", "")))
+	log_event(_drop_log(j) + str(j.get("text", "")))
 	return true
+
+
+## Who set up drop `j`, for the log: the general, a career's fixer (in their
+## career's town), or Oda.
+static func _drop_log(j: Dictionary) -> String:
+	if smuggle_to() == "general":
+		return "The general sent you after contraband: "
+	var c := str(j.get("career", ""))
+	if c != "":
+		return "The fixer in %s set up a drop: " % str(career_cfg(c).get("town_label", "town"))
+	return "Oda set up a drop: "
 
 
 ## How many drops have been put out (each one's pickup id is smuggle_<run>).

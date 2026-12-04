@@ -20,6 +20,7 @@ var block := Callable()
 var done := Callable()
 var use_e := true
 var reach := -1.0                   ## metres; < 0 = Welder.reach()
+var weld_s := -1.0                  ## seconds of holding to weld it; < 0 = Welder.weld_s()
 var spark_height := 0.6             ## where the sparks land, metres above the spot
 
 
@@ -58,6 +59,10 @@ func blocked() -> String:
 func weld() -> void:
 	if done.is_valid():
 		done.call()
+
+
+func hold_s() -> float:
+	return weld_s if weld_s > 0.0 else Welder.weld_s()
 
 
 func range_m() -> float:

@@ -28,6 +28,10 @@ extends SceneTree
 ##              flat_normal: true irons the normal map flat there too),
 ##            recolor: as a dress's, bakes a new base colour into the piece (the
 ##              nomad heads came back grey and brass and are baked to sand and bone),
+##            fill: { liner, discs, thin } fills a piece the generator left torn or
+##              hollow with plain shapes instead of a new render, and thins what the
+##              mesh optimiser can not (tools/look/fill_piece.gd: the goggle head's
+##              hood came back in shreds, see-through from every side),
 ##            texture_size: largest side of the piece's textures in pixels (keeps
 ##              parts.glb under GitHub's 100 MB file limit),
 ##            after_dress: true fits the piece after the outfits, so a new piece's
@@ -69,6 +73,7 @@ const CFG_PATH := "res://content/look/character_models.json"
 const CELL := 0.03
 const Prep := preload("res://tools/look/prep_character.gd")
 const Recolor := preload("res://tools/look/recolor_fitted.gd")
+const Fill := preload("res://tools/look/fill_piece.gd")
 
 var _sockets := {}                 ## fit.socket: the joints heads and bodies are made to (see _head_on_socket)
 
@@ -183,6 +188,10 @@ func _fit(target: MeshInstance3D, ref_mesh: Mesh, pc: Dictionary) -> void:
 		_align_top(arr, ref_arr[Mesh.ARRAY_VERTEX], float(pc.align_top))
 	if float(pc.get("straighten", 0.0)) > 0.0:
 		_straighten(arr, float(pc.straighten), ref_arr[Mesh.ARRAY_VERTEX])
+	if pc.has("fill"):
+		var filled: Array = Fill.apply(arr, src[1], pc.fill)
+		arr = filled[0]
+		src[1] = filled[1]
 	var per := (ref_arr[Mesh.ARRAY_BONES] as PackedInt32Array).size() / (ref_arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	_skin_from(arr, ref_arr, per)
 	target.mesh = _mesh(arr, src[1], per)

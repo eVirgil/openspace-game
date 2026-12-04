@@ -1384,8 +1384,10 @@ func _refresh_system(centre: bool, sys := "") -> void:
 			system_view.cruisers.append({ "id": "cruiser:" + str(c.planet), "planet": str(c.planet), "pos": c.pos,
 				"label": GlobeMap.cruiser_label(c), "color": GlobeMap.cruiser_color(c),
 				"status": GlobeMap.line("cruiser_at") % [GlobeMap.planet_name(str(c.planet)), GlobeMap.cruiser_status(c)] })
-		system_view.stations = []
+		_chart_stations(sys)
 		system_view.sun = PlanetGen.system_sun(null, sys)
+		system_view.sun_name = PlanetGen.sun_id(sys)
+		system_view.sun_color = _star_color(sys)
 		system_view.player = Vector3.INF
 		system_view.heading = Vector2.ZERO
 		system_view.others = []
@@ -1402,13 +1404,10 @@ func _refresh_system(centre: bool, sys := "") -> void:
 		system_view.cruisers.append({ "id": "cruiser:" + str(c.planet), "planet": str(c.planet), "pos": c.pos,
 			"label": GlobeMap.cruiser_label(c), "color": GlobeMap.cruiser_color(c),
 			"status": GlobeMap.line("cruiser_at") % [GlobeMap.planet_name(str(c.planet)), GlobeMap.cruiser_status(c)] })
-	system_view.stations = []
-	var st_col := Color(str(GlobeMap.look().get("pins", {}).get("station", {}).get("color", "#9fd0e8")))
-	for st in GlobeMap.system_stations():
-		system_view.stations.append({ "id": "station:" + str(st.planet), "planet": str(st.planet), "pos": st.pos,
-			"label": GlobeMap.station_label(st), "color": st_col,
-			"status": GlobeMap.line("station_at") % GlobeMap.planet_name(str(st.planet)) })
+	_chart_stations()
 	system_view.sun = PlanetGen.system_sun()
+	system_view.sun_name = ""
+	system_view.sun_color = _star_color(PlanetGen.current_system())
 	system_view.player = Vector3.INF
 	system_view.heading = Vector2.ZERO
 	system_view.others = []
@@ -1441,6 +1440,25 @@ func _refresh_system(centre: bool, sys := "") -> void:
 	if centre or system_view.pan == Vector2.ZERO:
 		system_view.reset()
 	system_view.queue_redraw()
+
+
+## The stations of system `sys` ("" this one) onto the chart.
+func _chart_stations(sys := "") -> void:
+	system_view.stations = []
+	var st_col := Color(str(GlobeMap.look().get("pins", {}).get("station", {}).get("color", "#9fd0e8")))
+	for st in GlobeMap.system_stations(sys):
+		system_view.stations.append({ "id": "station:" + str(st.planet), "planet": str(st.planet), "pos": st.pos,
+			"label": GlobeMap.station_label(st), "color": st_col,
+			"status": GlobeMap.line("station_at") % GlobeMap.planet_name(str(st.planet)) })
+
+
+## A system's sun on the chart in its own star's colour (types.json systems'
+## "star"), the home sun in the look's (clear: SystemView keeps the look's).
+func _star_color(sys: String) -> Color:
+	if sys == PlanetGen.HOME_SYSTEM:
+		return Color(0, 0, 0, 0)
+	var c := str(PlanetGen.systems().get(sys, {}).get("star", {}).get("color", ""))
+	return Color(c) if c != "" else Color(0, 0, 0, 0)
 
 
 ## Where you are and which way you look, the other LAN players (on foot or in a
@@ -2252,6 +2270,7 @@ func lan_arrive(planet_id: String, reload := true) -> void:
 	SaveSlots.enter(WorldState.FREEPLAY, persist)
 	GameFlow.resumed = true                 # the host's planet, not where the save was left
 	GameFlow.planet_id = "" if planet_id == PlanetGen.home_id() or PlanetGen.build(planet_id).is_empty() else planet_id
+	WorldState.system = PlanetGen.system_of(GameFlow.current_planet_id())   # the host's planet's system, not the save's
 	WorldState.set_flag(WorldState.FREE_OPENING, false)
 	ShipSalesman.greeted = true
 	NetSession.guest_spawn = true

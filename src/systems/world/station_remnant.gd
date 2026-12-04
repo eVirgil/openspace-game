@@ -581,11 +581,15 @@ func _make_holo(spot: Vector3) -> Node3D:
 	var spec: Dictionary = (CruiserHull.data().get("holo", {}) as Dictionary).duplicate(true)
 	for k in BarracksHall.spec().get("holo", {}):
 		spec[k] = BarracksHall.spec().holo[k]
-	spec["no_cruiser"] = CruiserHull.landmark(world).is_empty()
-	var frame := Transform3D(Basis.IDENTITY, sp.center + Vector3(0, sp.radius + 7000.0, 0))
-	if not bool(spec.no_cruiser):
-		frame = Transform3D(Basis.IDENTITY, CruiserHull.frame_for(sp, CruiserHull.landmark(world)).origin)
-	var names := { "town": station.label(), "cruiser": NameHooks.vessel(CruiserHull.data(), "vessel:" + str(CruiserHull.data().get("id", "remnant_cruiser"))) }
+	var names := { "town": station.label() }
+	# On a planet whose front's barracks are in its town (the red world, under this
+	# ring station), the map's town pin is that town, not this deck: named as the
+	# town, not "here".
+	var f := Territory.front_for_planet(GameFlow.current_planet_id())
+	if f != Territory.HOME and Territory.barracks_of(f) != place:
+		names["town"] = NameHooks.town(world)
+		spec["town_here"] = false
+	var frame := CruiserHolo.table_cruiser(world, sp, spec, names)
 	var moons: Array = []
 	var travel = pilot.travel if pilot != null else null
 	if travel != null:

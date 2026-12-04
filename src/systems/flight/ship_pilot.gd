@@ -435,7 +435,8 @@ func _berth_of_visual(v: Node) -> int:
 	return -1
 
 
-## Issue #722: a wrecked ship can be welded for Welder.ship_flasks flasks.
+## Issue #722: a wrecked ship can be welded for Welder.ship_flasks flasks, held
+## for Welder.ship_weld_s (longer than anything else the welder fixes).
 func _add_weld_spot(v: Node3D) -> void:
 	var spot := WeldSpot.make(
 		func(): return berth_wrecked(_berth_of_visual(v)),
@@ -445,6 +446,7 @@ func _add_weld_spot(v: Node3D) -> void:
 		func(): weld_berth(_berth_of_visual(v)),
 		func(): return "" if Welder.can_pay_ship() else Story.line("weld_ship_flasks") % [Welder.ship_flasks(), Welder.flasks()])
 	spot.reach = 7.0                  # stand anywhere along her side
+	spot.weld_s = Welder.ship_weld_s()  # a ship is a bigger job than a speeder or a droid
 	spot.spark_height = 1.2
 	v.add_child(spot)
 
@@ -2694,10 +2696,12 @@ func _stow(i: int) -> void:
 
 
 ## You woke in the pit (downed, killed, a fall, a lost stolen ship): your primary is
-## on its pad, wherever it was, patched up if it was shot to pieces.
-func woke_in_pit() -> void:
+## on its pad, wherever it was, patched up if it was shot to pieces. `to_pit` false:
+## you woke somewhere else, by your ship (the red cruiser's bay, Garrison.wake_at),
+## so it stays where you left it.
+func woke_in_pit(to_pit := true) -> void:
 	woke.emit()
-	if piloting or berths.is_empty() or not Fleet.goes_to_pit():
+	if not to_pit or piloting or berths.is_empty() or not Fleet.goes_to_pit():
 		return
 	calling = false
 	if call_dock != null:

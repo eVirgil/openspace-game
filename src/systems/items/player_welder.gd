@@ -6,7 +6,8 @@ extends Node
 ##   blocked:    the spot's reason ("needs 10 flasks of refined quantonium")
 ##   else:       "[Hold E] Weld <it>", or for a spot whose E is taken (a parked
 ##               speeder: E mounts it) "[Hold fire] Weld <it>" with the welder out.
-## Hold E (or fire, welder drawn) for Welder.weld_s and the spot is welded. While
+## Hold E (or fire, welder drawn) for the spot's hold_s (Welder.weld_s, or longer
+## for a ship) and it is welded. While
 ## you hold it the welder is in your hand, sparks flying off its tip
 ## (PlayerWeapons.welding) and off the thing being welded (spark_target), and a
 ## bar fills; let go or walk off and it stops. When it is done the hand goes back
@@ -77,8 +78,8 @@ func tick(dt: float) -> String:
 	spark_target(_spark_point(p.global_position, focus), true)
 	var hud = _hud()
 	if hud != null:
-		hud.set_progress(progress / maxf(Welder.weld_s(), 0.01))
-	if progress < Welder.weld_s():
+		hud.set_progress(progress / maxf(focus.hold_s(), 0.01))
+	if progress < focus.hold_s():
 		return ""
 	var what := focus.what()
 	focus.weld()
@@ -130,7 +131,7 @@ func prompt_text() -> String:
 		return line("blocked") % [what, why]
 	if progress > 0.0:
 		return line("welding") % what
-	return (line("hold_e") if focus.use_e else line("hold_fire")) % [what, Welder.weld_s()]
+	return (line("hold_e") if focus.use_e else line("hold_fire")) % [what, focus.hold_s()]
 
 
 func _prompt() -> void:

@@ -285,8 +285,8 @@ func door_id() -> String:
 func door_hit(amount: float, shooter: Node = null) -> void:
 	if not door_shut() or amount <= 0.0:
 		return
-	if shooter != null and is_instance_valid(shooter) and str(shooter.get("faction")) == "remnant":
-		return
+	if shooter != null and is_instance_valid(shooter) and str(shooter.get("faction")) in ["imperial_remnant", "remnant"]:
+		return                         # the crew's own bolts (troopers and droids are "imperial_remnant")
 	door_hp -= amount
 	_door_quiet = 0.0
 	if door_hp <= 0.0:
@@ -1261,8 +1261,9 @@ func _system_holo(spec: Dictionary, table: Vector3) -> CruiserHolo:
 		moons = demo.planet.get("neighbours", [])
 	var body: Dictionary = demo.planet.get("cfg", {}).get("body", {}) if "planet" in demo else {}
 	var h := CruiserHolo.new()
+	var pid := str(demo.planet.get("id", "")) if "planet" in demo else ""
 	h.setup_system(spec, sp, body, frame, table + Vector3(0, float(spec.get("lift", 1.6)), 0), stations, moons,
-		{ "cruiser": vessel_name }, flag())
+		{ "cruiser": vessel_name, "town": NameHooks.town(ground.world) }, flag(), ground.world, pid, cfg_id)
 	_hull.add_child(h)
 	return h
 

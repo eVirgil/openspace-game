@@ -2,6 +2,18 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## The goggle head is solid, with dark lenses (2026-12-03)
+
+- **No more see-through hood.** The brass goggle mask on a hood (the frost
+  folk, the soot and highfold folk, the barge crowd, the garment merchant's
+  stock) came from the generator in shreds: you could see through the sides
+  and the back, and into the head through the lenses. It now has a closed
+  cloth lining just inside the hood, so every tear shows cloth, in all four
+  colours (teal, oxblood, sand, violet).
+- **Dark smoked lenses** in the two brass rings, in place of the clear glass.
+- **Lighter to draw:** 74,634 triangles down to 26,443. No new render, no
+  new material or texture, and no change to any other kit piece.
+
 ## The tide town is a villa town (2026-12-03)
 
 - **Houses and towers** are the ranch's Lydian Casa: the casa's stone or
