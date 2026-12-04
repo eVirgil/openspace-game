@@ -285,8 +285,8 @@ func door_id() -> String:
 func door_hit(amount: float, shooter: Node = null) -> void:
 	if not door_shut() or amount <= 0.0:
 		return
-	if shooter != null and is_instance_valid(shooter) and str(shooter.get("faction")) == "remnant":
-		return
+	if shooter != null and is_instance_valid(shooter) and str(shooter.get("faction")) in ["imperial_remnant", "remnant"]:
+		return                         # the crew's own bolts (troopers and droids are "imperial_remnant")
 	door_hp -= amount
 	_door_quiet = 0.0
 	if door_hp <= 0.0:
