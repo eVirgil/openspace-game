@@ -54,7 +54,7 @@ var lights_red := false
 var wave: Array = []                 ## NpcBody, the waves' troopers
 var wave_droids: Array = []          ## DroidUnit, the waves' droids
 var cover_i := 0                     ## the cover spot the boss holds
-var resets := 0                      ## times you went down and it started again
+var resets := 0                      ## times it started again (you went down, or left the cruiser)
 var last_said := ""
 var _cover_left := 0.0
 var _line_left := 0.0
@@ -413,6 +413,20 @@ func _tick_droids() -> void:
 func on_player_downed() -> void:
 	if done or not started:
 		return
+	_reset()
+	_retry_note = true
+
+
+## Off the cruiser mid-fight (out the opened door in the call phase, down the
+## ramps and away in your ship): the fight starts again from the top the next time
+## you are on the bridge, and its bar and the banks' pointer go with you.
+func _walked_away() -> void:
+	_reset()
+
+
+## The fight back to before it began: the warlord whole at his post, the banks
+## whole, the doors open, the shutters up, the lights back and the waves gone.
+func _reset() -> void:
 	resets += 1
 	started = false
 	phase = -1
@@ -449,7 +463,6 @@ func on_player_downed() -> void:
 			dc.remove_site_unit(u)
 	wave_droids.clear()
 	Objective.boss = {}
-	_retry_note = true
 	_hide_hud()
 
 
@@ -735,9 +748,12 @@ func _process(dt: float) -> void:
 	var gear = demo.get("gear")
 	if bool(p.get("is_downed")):
 		return
-	if _retry_note and cruiser.aboard(p.global_position):
+	var on_board: bool = cruiser.aboard(p.global_position)
+	if _retry_note and on_board:
 		_retry_note = false
 		_toast(line("retry"))
+	if started and not on_board:
+		_walked_away()
 	var busy: bool = p.get("locked") == true or p.get("piloting") == true \
 		or (gear != null and (not gear.focus.is_empty() or gear.menu.is_open()))
 	var held := not busy and InputMap.has_action("interact") and Input.is_action_pressed("interact")
