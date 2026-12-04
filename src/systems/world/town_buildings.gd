@@ -9,7 +9,7 @@ extends RefCounted
 ##   - a simple window (framed amber pane with a visor; a porthole on round walls)
 ##   - a short + tall antenna relay on the roof (dish mast, lattice mast, beacon)
 ##
-## Looks: hut_round, hut_block, hut_stepped, hut_long (market side), tower_block,
+## Looks: hut_round, hut_block, hut_stepped, hut_long (market side), bunkhouse, tower_block,
 ## tower_round, tower_wide (barracks side), shop, hall, upper, watchtower, bridge,
 ## cistern. A town style with a roof (the "villa" preset) dresses the houses and
 ## towers as the ranch's casa instead (TownVilla). `face` ("+x", "-x", "+z", "-z") is the door side. `style: "gray_garrison"`
@@ -575,6 +575,68 @@ func _look_hut_long(b: Dictionary, lx: float, lz: float, h: float) -> void:
 	var end := length * 0.5 - 0.8
 	antennas(Vector3(0 if long_z else -end, h + vr - 0.15, -end if long_z else 0), 2.4 + _rng.randf(), 0.0 if long_z else PI * 0.5)
 	_door_clutter(lx * 0.5, dz, lz)
+
+
+## Issue #1014: an inmates' bunkhouse (AZ-406's prison farm): a long, low block,
+## its door in the middle of the long front wall with the block's number stencilled
+## big beside it (its "number", else the digits its id ends in), shuttered windows
+## all along the front, a flat roof with an overhang and vents on it.
+func _look_bunkhouse(b: Dictionary, lx: float, lz: float, h: float) -> void:
+	# Bare prison metal, not plaster: a town style repaints plaster to its own wall
+	# tint (the station's sand), and a bunkhouse is grey whoever's town it stands in.
+	var mat: Material = b.wall_mat if b.get("wall_mat") is Material else mats.flat(Color("#7c8080"), 0.75)
+	const LEAN := 0.03
+	part(frustum(lx, lz, h, LEAN), mat, Vector3(0, h * 0.5, 0))
+	solid_part(box(lx + 0.6, 0.22, lz + 0.6), trim, Vector3(0, h + 0.11, 0))
+	var front := wall_at(lx * 0.5, 1.2, h, LEAN)
+	door(on_wall(front - 0.02, 0, 0))
+	part(box(1.1, 0.1, 2.2), trim, Vector3(lx * 0.5 + 0.4, 2.7, 0))       # the visor over the door
+	# The number: a pale plate with dark stencilled digits, left of the door.
+	var plate := mats.flat(Color("#c4c7c2"), 0.8)
+	var ink := mats.flat(Color("#1d2022"), 0.7)
+	var num := str(b.get("number", ""))
+	if num == "":
+		var digits := RegEx.create_from_string("(\\d+)$").search(str(b.get("id", "")))
+		num = "%02d" % int(digits.get_string(1)) if digits != null else "00"
+	var pz := 1.9
+	var py := 1.75
+	part(box(0.06, 1.0, 1.1), plate, Vector3(front + 0.03, py, pz))
+	for i in num.length():
+		_stencil(int(num[i]), Vector3(front + 0.07, py, pz + 0.22 - 0.44 * i), ink)
+	# Shuttered windows along the front, clear of the door and the number.
+	var n := int((lz - 1.6) / 2.4)
+	for k in n:
+		var z := -lz * 0.5 + 0.8 + 1.2 + k * 2.4
+		if absf(z) < 1.5 or absf(z - pz) < 1.3:
+			continue
+		var wy := minf(h * 0.6, h - 0.8)
+		part(box(0.2, 0.8, 1.2), trim, Vector3(front + 0.02, wy, z))
+		for s in 4:
+			part(box(0.07, 0.13, 1.06), metal, Vector3(front + 0.1, wy - 0.27 + s * 0.18, z), Basis(Vector3.BACK, 0.35))
+	# Roof vents along the ridge.
+	var was := solid
+	solid = true
+	for k in 3:
+		var z := -lz * 0.32 + lz * 0.32 * k
+		part(box(0.9, 0.5, 0.9), metal, Vector3(-lx * 0.15, h + 0.47, z))
+		part(box(1.1, 0.08, 1.1), trim, Vector3(-lx * 0.15, h + 0.76, z))
+	solid = was
+
+
+## Seven-segment strokes for digit `d` on a wall facing +X, centred on `at` (a
+## stencilled number you read from the front: its right is -Z).
+const _SEGS := { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg" }
+func _stencil(d: int, at: Vector3, ink: Material) -> void:
+	const W := 0.3
+	const H := 0.6
+	const T := 0.07
+	var spots := { "a": [0.0, H * 0.5, true], "g": [0.0, 0.0, true], "d": [0.0, -H * 0.5, true],
+		"f": [-W * 0.5, H * 0.25, false], "b": [W * 0.5, H * 0.25, false],
+		"e": [-W * 0.5, -H * 0.25, false], "c": [W * 0.5, -H * 0.25, false] }
+	for s in str(_SEGS.get(d, "")):
+		var sp: Array = spots[s]
+		var size := box(0.02, T, W) if bool(sp[2]) else box(0.02, H * 0.5, T)
+		part(size, ink, at + Vector3(0, float(sp[1]), -float(sp[0])))
 
 
 func _look_tower_block(b: Dictionary, lx: float, lz: float, h: float) -> void:

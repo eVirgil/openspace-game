@@ -1,0 +1,6 @@
+{
+  "id": "field_inmate_stocky",
+  "base": "field_inmate",
+  "archetype": "field_inmate_stocky",
+  "note": "Issue #1014: a short, heavy-set inmate. Everything else is field_inmate's."
+}

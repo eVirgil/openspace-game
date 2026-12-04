@@ -208,7 +208,9 @@
         "lighter": "#f2ebdc",
         "blue": "#46648c",
         "red": "#963c30",
-        "yellow": "#d6ad3c"
+        "yellow": "#d6ad3c",
+        "grey": "#8a8b88",
+        "ash": "#626462"
       }
     },
     "min_claim_tris": 300
@@ -606,7 +608,9 @@
           "worn_lighter": "lighter",
           "worn_blue": "blue",
           "worn_red": "red",
-          "worn_yellow": "yellow"
+          "worn_yellow": "yellow",
+          "worn_grey": "grey",
+          "worn_ash": "ash"
         },
         "cloth": ["blue", "red"],
         "normal": "res://assets/characters/kit/parts_model_normal11.png",

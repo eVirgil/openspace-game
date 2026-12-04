@@ -29,6 +29,7 @@ extends PlatformWorld
 ## greybox too (the traces walk it); dress() adds the looks.
 
 const TownDecor := preload("res://src/systems/world/town_decor.gd")
+const FarmDressing := preload("res://src/systems/planets/farm_dressing.gd")
 const RING_SEG := 128
 const LINER_SEG := 96
 const DOME_SEG := 64
@@ -1085,12 +1086,31 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 	var hazard := PrimBatch.new()
 	var grow := PrimBatch.new()
 	var beds: Array = []
+	# Issue #1014: a farm bulb's crops, pipes, tanks and harvest (FarmDressing),
+	# from its station block's "farm" numbers; ramps break its pipes.
+	var farm_cfg := {}
+	for w in st.get("domes", []):
+		if w.has("farm"):
+			farm_cfg["dome_" + str(w.id)] = w.farm
+	var farms := {}
+	var ramps := {}
+	if not farm_cfg.is_empty():
+		for b in demo.town.boxes():
+			if str(b.get("kind", "")) == "ramp" and farm_cfg.has(str(b.get("zone", ""))):
+				(ramps.get_or_add(str(b.zone), []) as Array).append(
+					[Vector3(float(b.min[0]), float(b.min[1]), float(b.min[2])), Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))])
 	for b in demo.town.boxes():
 		var draw := str(b.get("draw", ""))
 		if draw == "":
 			continue
 		var mn := Vector3(float(b.min[0]), float(b.min[1]), float(b.min[2]))
 		var mx := Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))
+		var zone := str(b.get("zone", ""))
+		var farm: FarmDressing = null
+		if farm_cfg.has(zone):
+			if not farms.has(zone):
+				farms[zone] = FarmDressing.new(farm_cfg[zone])
+			farm = farms[zone]
 		match draw:
 			"wreck":
 				var grey := demo.get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
@@ -1104,6 +1124,19 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 				var len := (mx.x - mn.x) if along_x else (mx.z - mn.z)
 				var mid := Vector3((mn.x + mx.x) * 0.5, top + 2.4, (mn.z + mx.z) * 0.5)
 				grow.add_box(Vector3(len - 1.0, 0.18, 0.6) if along_x else Vector3(0.6, 0.18, len - 1.0), Transform3D(Basis.IDENTITY, mid))
+				if farm != null:
+					farm.add_bed(mn, mx, str(b.get("crop", "low")), str(b.id))
+			"terrace":
+				if farm != null:
+					farm.add_terrace(mn, mx, str(b.get("face", "")), ramps.get(zone, []))
+			"tank", "harvest":
+				var grey := demo.get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
+				if grey != null:
+					grey.visible = false
+				if farm != null and draw == "tank":
+					farm.add_tank(mn, mx)
+				elif farm != null:
+					farm.add_harvest(mn, mx, str(b.get("style", "crates")), str(b.id))
 	var metal := mats.hull(-50.0, 3.0)
 	if not hull.is_empty():
 		_batch("WreckSection", hull, metal)
@@ -1111,6 +1144,11 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 		var hz := mats.glow(_col("trim", "#c9a227"))
 		hz.emission_energy_multiplier = 1.2
 		_batch("WreckHazard", hazard, hz)
+	for zone in farms:
+		var root := Node3D.new()
+		root.name = "Farm_" + str(zone)
+		add_child(root)
+		(farms[zone] as FarmDressing).commit(root, mats)
 	if beds.is_empty():
 		return
 	var soil := mats.flat(Color("#3a2c1e"), 0.95, 0.0)

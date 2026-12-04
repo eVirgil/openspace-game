@@ -86,6 +86,9 @@ var club_said: Array = []         ## issue #392: what the club's patrons have sa
 var _club_talk: Dictionary = {}   ## locals_lines.json "club_talk" ({} when the town has no club)
 var _club_lines: Array = []       ## its lines for this club's style
 var _club_next := 0.0             ## game seconds before a patron may talk again
+var _pass_talk: Dictionary = {}   ## issue #1014: locals_lines.json "pass_talk" (lines by group, how near, how often)
+var _pass_next := 0.0             ## game seconds before anyone may mutter a pass_talk line again
+var pass_said: Array = []         ## what was muttered as you passed (tests)
 
 ## Where these people are, for the alarm toast (the town's locals, a village, the
 ## barge, the station): set by whoever builds them (TownAlarm.toast_text).
@@ -121,6 +124,8 @@ func setup(town_demo, all: Array) -> void:
 		_club_talk = CoreContent.read_json(LINES_PATH).get("club_talk", {})
 		_club_lines = _club_talk.get(style, [])
 		_club_next = float(_club_talk.get("locals_say_first_s", 3.0))
+	_pass_talk = CoreContent.read_json(LINES_PATH).get("pass_talk", {})
+	_pass_next = float(_pass_talk.get("first_s", 4.0))
 	for g in members:
 		if (not (g.has_meta("outpost") or g.has_meta("ranch")) or not is_same(members, demo.locals)) and not on_barracks(g):
 			_adopt(g)              # (issue #187: the town's leaves the outposts' and ranches' locals to theirs)
@@ -220,6 +225,7 @@ func _physics_process(dt: float) -> void:
 		var calm: Array = alive if scared.is_empty() else alive.filter(func(g): return not scared.has(g))
 		_calm_talk(calm, ppos)
 		_club_chat(calm, ppos)
+		_pass_chat(calm, ppos)
 
 
 func _run_brain(g: NpcBody, dt: float, ppos: Vector3) -> void:
@@ -235,6 +241,8 @@ func _run_brain(g: NpcBody, dt: float, ppos: Vector3) -> void:
 		b.cover = _pick_cover(g, b)
 	if scared.has(g):
 		_cower(g, b)
+	elif alarm.active() and bool(g.profile.get("noncombat", false)):
+		_hunker(g, b)
 	g.carry_out(b, dt)
 	if b.bark != "":
 		_say(g, b.bark)
@@ -422,6 +430,20 @@ func _cower(g: NpcBody, b: GuardBrain) -> void:
 		b.face = g.global_position * 2.0 - (s.at as Vector3)
 
 
+## Issue #1014: someone who never fights (profile "noncombat": the prison farm's
+## inmates) while the alarm is up: crouched where they stand, facing away from the
+## trouble; no gun, no shouting.
+func _hunker(g: NpcBody, b: GuardBrain) -> void:
+	b.fire = false
+	b.aim = Vector3.INF
+	b.bark = ""
+	b.go_to = Vector3.INF
+	b.sprint = false
+	b.crouch = true
+	var at: Vector3 = alarm.last_known
+	b.face = g.global_position * 2.0 - at if at != Vector3.INF else Vector3.INF
+
+
 # ------------------------------------------------------------------ events
 
 ## The player hurt someone this director speaks for who is not one of its bodies
@@ -603,6 +625,36 @@ func _club_chat(alive: Array, ppos: Vector3) -> void:
 	_club_next = _clock + float(_club_talk.get("locals_say_every_s", 12.0))
 	club_said.append(text)
 	g.say(text, 3.5, false)
+
+
+## Issue #1014: calm, someone with a profile "pass_talk" group you walk close by
+## mutters one of its lines (locals_lines.json "pass_talk"), at most one every so
+## often for the town, never the same line twice running.
+func _pass_chat(alive: Array, ppos: Vector3) -> void:
+	if _pass_talk.is_empty() or ppos == Vector3.INF or _clock < _pass_next:
+		return
+	var reach := float(_pass_talk.get("say_m", 3.5))
+	var best: NpcBody = null
+	var bd := reach
+	for g in alive:
+		if not g.profile.has("pass_talk"):
+			continue
+		var d: float = g.global_position.distance_to(ppos)
+		if d <= bd:
+			bd = d
+			best = g
+	if best == null:
+		return
+	var list: Array = _pass_talk.get(str(best.profile.pass_talk), [])
+	if list.is_empty():
+		return
+	var text := str(list[_rng.randi() % list.size()])
+	if pass_said.size() > 0 and list.size() > 1:
+		while text == str(pass_said.back()):
+			text = str(list[_rng.randi() % list.size()])
+	_pass_next = _clock + float(_pass_talk.get("every_s", 14.0))
+	pass_said.append(text)
+	best.say(text, 3.5, false)
 
 
 func _say(g: NpcBody, key: String) -> void:
