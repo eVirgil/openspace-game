@@ -233,6 +233,8 @@ static func travel(tree: SceneTree, to: String, ship_id: String = "", name: Stri
 	planet_id = to
 	if not PlanetGen.is_open_space(to):
 		WorldState.system = PlanetGen.system_of(to)     # issue #874: landing anywhere puts you in its system
+	elif not PlanetGen.is_open_space(from) and not extra.has("warp"):
+		WorldState.system = PlanetGen.system_of(from)   # taking off: the open space round the planet you left
 	flown_ship = ship_id
 	in_flight = false
 	arrival = { "mode": "handoff" if extra.has("handoff") else "travel", "from": from, "to": to, "ship": ship_id, "name": name,

@@ -2252,6 +2252,7 @@ func lan_arrive(planet_id: String, reload := true) -> void:
 	SaveSlots.enter(WorldState.FREEPLAY, persist)
 	GameFlow.resumed = true                 # the host's planet, not where the save was left
 	GameFlow.planet_id = "" if planet_id == PlanetGen.home_id() or PlanetGen.build(planet_id).is_empty() else planet_id
+	WorldState.system = PlanetGen.system_of(GameFlow.current_planet_id())   # the host's planet's system, not the save's
 	WorldState.set_flag(WorldState.FREE_OPENING, false)
 	ShipSalesman.greeted = true
 	NetSession.guest_spawn = true
