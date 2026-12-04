@@ -44,6 +44,8 @@ var bodies: Array = []                  ## GlobeMap.system
 var cruisers: Array = []                ## [{ id: "cruiser:<planet>", planet, pos (system frame), label, status, color }]
 var stations: Array = []                ## [{ id: "station:<planet>", planet, pos (system frame), label, status, color }]
 var sun := Vector3.INF                  ## issue #576: the sun (system frame), INF = none
+var sun_name := ""                      ## the shown system's sun (what a planet is "near"), "" = this system's
+var sun_color := Color(0, 0, 0, 0)      ## the shown system's star colour; clear = the look's (the home sun's)
 var player := Vector3.INF               ## you (system frame), INF = not known
 var heading := Vector2.ZERO             ## the way you look, (x, z) in the system frame (ZERO = none)
 var others: Array = []                  ## LAN: the other players, [{ id, pos (system frame), name }]
@@ -420,7 +422,7 @@ func _draw() -> void:
 	if sun.is_finite():
 		var sl: Dictionary = lk.get("sun", {})
 		var sr := float(sl.get("radius_px", 9.0))
-		var sc := Color(str(sl.get("color", "#ffd88a")))
+		var sc := sun_color if sun_color.a > 0.0 else Color(str(sl.get("color", "#ffd88a")))
 		draw_circle(project(sun), sr * 1.9, Color(sc, float(sl.get("glow_alpha", 0.18))))
 		draw_circle(project(sun), sr, sc)
 	var t := GlobeView.pulse()
@@ -484,7 +486,7 @@ func _draw_orbits(col: Color) -> void:
 		var near := str(b.get("near", ""))
 		if near == "" or not host_of(b).is_empty():     # drawn beside its host: its orbit is the host's
 			continue
-		if near == PlanetGen.sun_id():
+		if near == (sun_name if sun_name != "" else PlanetGen.sun_id()):
 			if sun.is_finite():
 				_orbit(project(sun), project(sun).distance_to(body_px(b)), col)
 			continue
