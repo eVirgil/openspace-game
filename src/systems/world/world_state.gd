@@ -505,12 +505,14 @@ static func _career_job_done(b: Dictionary) -> void:
 	if c == "":
 		return
 	var rung := int(b.get("rung", 0))
+	var rungs: Array = career_cfg(c).get("rungs", [])
 	var was := career_rung_open(c, rung + 1)
 	bump("career_%s_%d" % [c, rung])
-	if not was and career_rung_open(c, rung + 1):
-		var rungs: Array = career_cfg(c).get("rungs", [])
-		var next: Dictionary = rungs[rung + 1] if rung + 1 < rungs.size() else {}
-		var line := str(rungs[rung].get("line", "")) if rung < rungs.size() else ""
+	# The top rung opens nothing (the ring station's vault is the last job): no
+	# "Trusted With More" banner with no rung to name.
+	if rung + 1 < rungs.size() and not was and career_rung_open(c, rung + 1):
+		var next: Dictionary = rungs[rung + 1]
+		var line := str(rungs[rung].get("line", ""))
 		if line != "":
 			log_event(line)
 		QuestNews.push("career_rung", str(next.get("title", "")))
