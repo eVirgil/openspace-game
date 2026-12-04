@@ -160,6 +160,7 @@ func test_the_red_crews_are_a_ladder_at_their_own_camps() -> void:
 		var camp := str(c.hangout.near)
 		assert_true(lms.has(camp), "%s: its camp is on the world" % c.id)
 		assert_true(FileAccess.file_exists("res://content/core/locations/%s.json" % camp))
+		assert_false(CoreScript.shared().get_location(camp).is_empty(), "%s: in the manifest, so it is built" % camp)
 		var course := RaceCourse.load_course(str(c.course))
 		var start := Vector2(float(course.gates[0].at[0]), float(course.gates[0].at[1]))
 		var at := Vector2(float(lms[camp].at[0]), float(lms[camp].at[2]))
