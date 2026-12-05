@@ -78,6 +78,10 @@ var crown_fall := 6.0
 var crown_base_y := 0.0
 var crown_pad := 0.0
 var crown_pad_blend := 110.0
+## A paved Crown (the Red Heights' quarter round the port's wall): how far the
+## sand lies under that paving, from the town's own floor out to the rim. 0 = the
+## top outside the town is sand.
+var crown_under := 0.0
 var pad_y := 0.0
 var under_y := -0.12
 var pad_margin := 30.0
@@ -351,7 +355,12 @@ func _crown(dir: Vector3, m: Vector2, p: Vector3, r: float, grow: float, soft: f
 	var k := smoothstep(crown_rim, crown_rim + crown_fall, r)
 	var top := 0.0
 	if k < 1.0:
-		top = _plateau(dir) + _site_y(m.x, m.y, _rect_dist(site_rect, m), p, grow)
+		var d := _rect_dist(site_rect, m)
+		if crown_under > 0.0 and d > 0.0:
+			# A paved top: the sand lies level under the paving, as under the town's.
+			top = _plateau(dir) + pad_y - crown_under * smoothstep(0.0, UNDER_INSET, d)
+		else:
+			top = _plateau(dir) + _site_y(m.x, m.y, d, p, grow)
 		if k <= 0.0:
 			return top
 	# The foot is the Crown's own level out to crown_pad, whatever pad reaches in
@@ -364,6 +373,24 @@ func _crown(dir: Vector3, m: Vector2, p: Vector3, r: float, grow: float, soft: f
 	return lerpf(top, low, k) if k < 1.0 else low
 
 
+## The level of the port's plateau over map (x, z): the town's floor, whatever
+## the sand does under it.
+func plateau_at(x: float, z: float) -> Vector3:
+	var dir := map_dir(x, z)
+	return center + dir * (radius + _plateau(dir) + pad_y)
+
+
+## How far the sand at map (x, z) lies under a paved Crown's paving (crown_under):
+## 0 on open ground and inside the town.
+func paving_over(x: float, z: float) -> float:
+	if crown_rim <= 0.0 or crown_under <= 0.0:
+		return 0.0
+	var m := Vector2(x, z)
+	if m.length() >= crown_rim:
+		return 0.0
+	return crown_under * smoothstep(0.0, UNDER_INSET, _rect_dist(site_rect, m))
+
+
 ## Seat the port on a crown (DesertLandforms.crown_of); {} takes it away.
 func set_crown(c: Dictionary) -> void:
 	crown_rim = float(c.get("rim", 0.0))
@@ -371,6 +398,7 @@ func set_crown(c: Dictionary) -> void:
 	crown_base_y = float(c.get("base_y", 0.0))
 	crown_pad = float(c.get("pad", 0.0))
 	crown_pad_blend = maxf(float(c.get("pad_blend", 110.0)), 1.0)
+	crown_under = maxf(float(c.get("under", 0.0)), 0.0)
 
 
 ## The crest rounding a mesh with cells `cell` metres across asks elevation() for.

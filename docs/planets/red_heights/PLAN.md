@@ -190,6 +190,12 @@ Each phase is one PR, and the game works after each one.
    Market is the market (four neon colours, awnings, stalls, lantern strings
    and lines over the street, billboards, more footbridges). The Crown's
    lower shelves stay plain noir, and every noir block can have a wall vent.
+   **The Crown's top.** Done: see "The Crown's top" under "In the game". The
+   port keeps its wall, with eight more ways through it. Inside the wall stand
+   only the fine houses (the ranch's casa and the tall blocks). The small
+   homes moved outside: a quarter of 1,200 of them in tight rows round the
+   wall, out to the rim, on one paving. Still to come for the Crown: the big
+   metal landing bay and its ship seller, the people, the band (their own PRs).
 8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
    piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
    and top-to-top speeder bridges.
@@ -293,6 +299,64 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
   share is 0.34 to 2.2 million and 560 to 1,410 draws, shadows included. The
   port street itself is the heaviest view (7.6 million, of which the city is
   0.45).
+
+### The Crown's top
+
+![the Crown's top from the south](game_top_aerial.jpg)
+
+| | |
+|---|---|
+| ![before: a bare plateau round the wall](game_top_before.jpg) | ![after: the quarter round the wall](game_top_after.jpg) |
+| ![the street along the wall](game_top_wall_street.jpg) | ![an avenue to a new gate](game_top_avenue.jpg) |
+| ![a doorway in the north wall](game_top_door.jpg) | ![the fine houses inside](game_top_inside.jpg) |
+
+The top of the Crown was the walled port in the middle of a bare plateau. It
+is now built over from the wall to the rim.
+
+- **Inside the wall: the fine houses.** The red world's `town_kit` overrides
+  the shared kit's huts: every hut look carries `"villa": "casa"`, so it is
+  dressed as the ranch's casa (tile roof, plaster, `TownVilla`), on lots of
+  12 m. With the tall blocks the port has, that is 78 casas and 51 blocks
+  inside the wall. A look's `villa` is a new key of the town kit: one villa
+  roof in a town of another style.
+- **The wall keeps standing, with more ways through.** The kit's `wall` block
+  takes a `gates` list: `{ side, at (0 to 1 along the side), width, kind }`,
+  kind `gate` (a wide opening under a lintel), `door` (a doorway, lintel at
+  `door_height`) or `gap` (open to the sky). The port has eight: three in the
+  north wall, three in the south, two in the west, and the main gate in the
+  east as before. Each cuts the side's wall box into pieces, adds a lintel
+  box of kind `overhead` and a `gate_<side>_<n>` way point, and keeps the
+  town's lots off a strip inside it, so a street runs in from each. A town
+  with no `gates` builds the three plain walls it always did.
+- **Outside the wall: the quarter.** The port's small homes, 1,200 of them
+  (`HeightsCity.quarter`, numbers in `content/look/heights_city.json`
+  `quarter`). Rows run round the wall, each a set distance from it: straight
+  along a side, an arc round a corner. Rows stand back to back in pairs with
+  a lane of 3 to 4 m between pairs and the doors on the lanes. A street 7 m
+  wide runs along the wall, an avenue 7 m wide runs from every opening in the
+  wall straight out to the rim, a walk runs along the rim, and the main gate's
+  apron and the speeder seller's post stay clear. A home is the town's hut in
+  a few boxes (flat roof behind a parapet, an upper storey at the back, a
+  barrel roof, a round drum under a dome), four heights, the town's plaster
+  and band colours, the town's door on a third of them. No towers on the top.
+- **One paving, and it is the floor.** The quarter stands on one paved piece
+  from the wall and the apron out to 2.2 m inside the rock's rim, level with
+  the town's floor. The sand lies 12 cm under it, as it does under the town's
+  own paving (`PlanetSphere.crown_under`, the crown block's `under_m`); before,
+  the sand outside the wall rolled up to half a metre. What walks on the
+  paving stands on the mesh itself (one shape); the ship's ground has it as
+  162 boxes. The road down leaves from the paving.
+- **Built like the rest of the city.** A wedge at a time, by sight; the far
+  version is one box a home in the wedge's far meshes. Near, all six wedges
+  are 333,000 triangles in 108 meshes (a mesh a material a wedge) and 1,900
+  box colliders in bodies of 48; far, 14,500 triangles in 12 meshes. Only a
+  home's body throws a shadow. Planning all 1,200 homes takes about 50 ms,
+  spread over the wedges' steps.
+- **Cost, measured in the scene.** Port views draw 1.5 to 2 million more
+  triangles a frame with the quarter than without (the heaviest, looking at
+  the south wall from inside: 9.7 to 11.6 million, shadows included). Timed
+  with the quarter shown and then hidden in six views, a frame costs the same
+  to within the noise (under 1 ms of 28).
 
 ### The Heights
 

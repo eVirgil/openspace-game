@@ -798,6 +798,7 @@ def write_game(L, byid):
         extra = {k: c[k] for k in ("gate", "noir_below_m", "district") if k in c}
         if c["id"] == "crown":
             extra["road"] = CROWN_ROAD
+            extra["quarter"] = CROWN_QUARTER
             # From the port's streets the plateau hides what stands low round it.
             extra["hide_low"] = {"note": "While the eye is within within_m of the middle and less than under_m over the top's "
                                          "ground, what stands with its top more than top_below_m under that ground is not drawn.",
@@ -985,9 +986,22 @@ def crown_road_foot():
 CROWN = {"note": "The port's plateau on its rock (PlanetSphere's crown): the town's floor is level out to rim_m, "
                  "the ground then falls over fall_m, inside the rock's top (the rock hides it), to the rock's foot, "
                  "which is level out to pad_margin_m past it and eases into the open ground over pad_blend_m. "
-                 "drop_m lowers the open ground so it meets that foot. The rock is `rock`, a `version` with a seat.",
-         "rock": "centre_crown", "version": "terrace_crown", "rim_m": 218.0, "fall_m": 6.0,
+                 "drop_m lowers the open ground so it meets that foot. under_m: the top outside the town is paved (the "
+                 "quarter), and the sand lies this far under that paving, as under the town's own. The rock is `rock`, "
+                 "a `version` with a seat.",
+         "rock": "centre_crown", "version": "terrace_crown", "rim_m": 218.0, "fall_m": 6.0, "under_m": 0.12,
          "pad_margin_m": 54.0, "pad_blend_m": 110.0, "drop_m": 66.0}
+
+
+# The Crown's top outside the port's wall: the port's small homes, in rings of
+# lanes on one paving from the wall to the rim (HeightsCity.quarter; its sizes
+# are look numbers, content/look/heights_city.json `quarter`).
+CROWN_QUARTER = {"note": "The quarter round the port's wall on the Crown's top (Heights.quarter_of, HeightsCity.quarter; "
+                         "sizes in content/look/heights_city.json `quarter`): the port's small homes, in rings of lanes "
+                         "from the wall to the rim, an avenue out from every gate in the wall. apron_keep: metres along "
+                         "the wall from the main gate's middle [from, to] of the apron that stay clear (the gate's "
+                         "street, the speeder seller's post).",
+                 "apron_keep": [-22.0, 64.0]}
 
 
 PLANET = os.path.join(os.path.dirname(__file__), "..", "..", "content", "core", "planets", "port_red.json")

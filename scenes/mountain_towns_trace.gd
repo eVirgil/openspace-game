@@ -177,6 +177,9 @@ func _run() -> void:
 ## A lit road's middle line (`path`, in `rock`'s frame) every 2 m: how many
 ## points are not a speeder's ground (bad_h), have something solid in the way
 ## (bad_hit) or nothing to walk on (bad_ray), and the worst ground error.
+## STEP_M: a sloped piece's line runs under the level deck it meets (the top of
+## the port's road down, half a 9 m piece at 1 in 8 under its bridge: 0.6 m).
+const STEP_M := 0.65
 func _road_check(path: Array, rock: Transform3D) -> Dictionary:
 	var up := rock.basis.y.normalized()
 	var pts: Array = []
@@ -194,7 +197,7 @@ func _road_check(path: Array, rock: Transform3D) -> Dictionary:
 		var hover := w + up * 1.5
 		var h: float = demo.pilot.ground.height_above(hover)
 		o.worst = maxf(o.worst, absf(h - 1.5))
-		if absf(h - 1.5) > 0.6:
+		if absf(h - 1.5) > STEP_M:
 			o.bad_h += 1
 		if demo.pilot.ground.hit(hover, 1.2) != "":
 			o.bad_hit += 1
@@ -203,7 +206,7 @@ func _road_check(path: Array, rock: Transform3D) -> Dictionary:
 		if hit.is_empty() or absf((hit.position - w).dot(up)) > 0.7:
 			o.bad_ray += 1
 			(o.bad_at as Array).append([q, "ray", "none" if hit.is_empty() else snappedf((hit.position - w).dot(up), 0.01)])
-		if absf(h - 1.5) > 0.6:
+		if absf(h - 1.5) > STEP_M:
 			(o.bad_at as Array).append([q, "ground", snappedf(h - 1.5, 0.01)])
 	return o
 

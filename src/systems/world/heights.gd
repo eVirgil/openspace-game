@@ -51,6 +51,7 @@ var centres: Array = []            ## { id, look, plan, rock, gate, seed, towers
 var boxes := 0                     ## boxes put in the ship's ground
 var shapes := 0                    ## box colliders made so far (the near wedges')
 var shacks := 0                    ## shacks in the shanty belts
+var homes := 0                     ## homes in the quarters on the tops
 var sky: Dictionary = {}           ## the skyway (skyway_of), {} with none
 var _queue: Array = []
 var _watched: Array = []           ## the centres with `hide` (see _process)
@@ -124,6 +125,10 @@ func _start() -> void:
 		if m.is_empty():
 			continue
 		var e := site(c, sp, m, k)
+		var town: Dictionary = demo.town.data if demo != null and demo.get("town") != null else planet.get("town", {})
+		var q := quarter_of(c, sp, e, town, data.get("crown", {}))
+		if not q.is_empty():
+			e["quarter"] = q
 		var w := way_of(c, sp, m)
 		if not w.is_empty():
 			way_piers(w, sp, roads)
@@ -190,6 +195,57 @@ static func site(c: Dictionary, sp: PlanetSphere, m: Dictionary, seed: int) -> D
 	return e
 
 
+## A centre's quarter on its top, round the town that stands there (its
+## `quarter` block; the Crown's: the port's small homes outside its wall), as
+## HeightsCity.quarter takes it, all in the rock's frame: { y (the top's
+## ground), centre, rect (the town's wall, from its layout's bounds), gates:
+## [[where, which way out]] (the layout's "gate" markers), clear: [Rect2] (the
+## apron by the main gate, `apron_keep` along the wall from the gate's middle:
+## the speeder seller's post stands there), tier (the rock's top: the rim),
+## rim (where the level ground ends) }. {} with no quarter or no town.
+static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dictionary, crown: Dictionary) -> Dictionary:
+	var bd: Dictionary = town.get("bounds", {})
+	if not c.has("quarter") or bd.is_empty():
+		return {}
+	var qc: Dictionary = c.quarter
+	var inv := (e.rock as Transform3D).affine_inverse()
+	var map: Vector2 = e.map
+	# The town's floor (not the sand under its paving): what the quarter stands on.
+	var y := (inv * sp.plateau_at(map.x, map.y)).y
+	# The town's own frame is the world's: its floor is level at the middle.
+	var a := inv * Vector3(float(bd.min[0]), 0.0, float(bd.min[1]))
+	var b := inv * Vector3(float(bd.max[0]), 0.0, float(bd.max[1]))
+	var rect := Rect2(minf(a.x, b.x), minf(a.z, b.z), absf(b.x - a.x), absf(b.z - a.z))
+	var tiers: Array = e.plan.tiers
+	var tier: Dictionary = tiers[tiers.size() - 1]
+	var gates: Array = []
+	var main := Vector2.ZERO
+	for m in town.get("markers", []):
+		var id := str(m.get("id", ""))
+		if id != "gate" and not id.begins_with("gate_"):
+			continue
+		var g := inv * Vector3(float(m.pos[0]), 0.0, float(m.pos[2]))
+		var at := Vector2(g.x, g.z)
+		var sides := [[at.x - rect.position.x, Vector2.LEFT], [rect.end.x - at.x, Vector2.RIGHT],
+			[at.y - rect.position.y, Vector2.UP], [rect.end.y - at.y, Vector2.DOWN]]
+		sides.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
+		gates.append([at, sides[0][1]])
+		if id == "gate":
+			main = at
+	var clear: Array = []
+	var hole := rect
+	var keep: Array = qc.get("apron_keep", [-20.0, 20.0])
+	for bx in town.get("boxes", []):
+		if str(bx.get("id", "")) == "gate_apron":
+			var p0 := inv * Vector3(float(bx.min[0]), 0.0, float(bx.min[2]))
+			var p1 := inv * Vector3(float(bx.max[0]), 0.0, float(bx.max[2]))
+			clear.append(Rect2(minf(p0.x, p1.x), main.y + float(keep[0]), absf(p1.x - p0.x), float(keep[1]) - float(keep[0])))
+			# The apron is the town's own paving: the top's paving butts it.
+			hole = hole.merge(Rect2(minf(p0.x, p1.x), minf(p0.z, p1.z), absf(p1.x - p0.x), absf(p1.z - p0.z)))
+	return { "y": y, "centre": tier.centre, "rect": rect, "hole": hole, "gates": gates, "clear": clear, "tier": tier,
+		"rim": float(crown.get("rim_m", 200.0)) }
+
+
 ## A rock's mesh frame on the ground (RockMountain's placement, turned and sunk).
 static func rock_frame(sp: PlanetSphere, m: Dictionary) -> Transform3D:
 	var pl := RockMountain.placement(sp, m.map, m.plan)
@@ -218,7 +274,7 @@ static func way_of(c: Dictionary, sp: PlanetSphere, m: Dictionary) -> Dictionary
 	var top := -INF
 	for i in 6:
 		var q := sp.world_to_map(rock * Vector3(from + 3.0 * float(i), 0.0, 0.0))
-		top = maxf(top, (inv * sp.surface_at(q.x, q.y)).y)
+		top = maxf(top, (inv * sp.surface_at(q.x, q.y)).y + sp.paving_over(q.x, q.y))
 	top += float(rc.get("lift_m", 0.05))
 	var r := float(p.radius) + float(rc.get("out_m", 16.0)) + float(rc.get("width_m", 10.0)) * 0.5
 	var sand := func(a: float) -> float:
@@ -842,6 +898,12 @@ func _far(e: Dictionary) -> void:
 	all.append_array(sh.boxes)
 	e["shacks"] = int(sh.shacks)
 	shacks += int(sh.shacks)
+	if e.has("quarter"):
+		var qr: Dictionary = City.quarter(kits, mats, rock, e.quarter, e.seed, true, -1, e.get("bins", []))
+		all.append_array(qr.boxes)
+		e["homes"] = int(qr.homes)
+		homes += int(qr.homes)
+		_queue.push_front(_terrace.bind(e))
 	if ground != null:
 		var i := 0
 		for b in all:
@@ -858,6 +920,40 @@ func _far(e: Dictionary) -> void:
 	for j in n:
 		(e.wedges as Array).append({ "far": null, "near": null, "shanty": null, "box": AABB(), "at": Vector3.ZERO, "queued": false })
 		_queue.push_front(_far_mesh.bind(e, n - 1 - j, kits[n - 1 - j]))
+
+
+## The paving a centre's quarter stands on: one mesh, and where it is the
+## floor (past the level ground's end) boxes in the ship's ground and solid.
+func _terrace(e: Dictionary) -> void:
+	var rock: Transform3D = e.rock
+	var root := Node3D.new()
+	root.name = "%sTerrace" % str(e.id).to_pascal_case()
+	add_child(root)
+	var mi := MeshInstance3D.new()
+	mi.mesh = City.terrace_mesh(e.quarter)
+	mi.material_override = _mats().paving(float(City.data().quarter.terrace.tile_m))
+	mi.transform = rock
+	root.add_child(mi)
+	# What walks on it stands on the mesh itself (one shape: the rim is ragged,
+	# and boxes would leave holes or lips along it); the ship's ground has it as
+	# a few boxes.
+	var body := Kit._props_body()
+	var cs := CollisionShape3D.new()
+	cs.shape = mi.mesh.create_trimesh_shape()
+	cs.transform = rock
+	body.add_child(cs)
+	root.add_child(body)
+	shapes += 1
+	var i := 0
+	for b in City.terrace_boxes(e.quarter):
+		var hh: Vector3 = (b[1] as Vector3) * 0.5
+		if ground != null:
+			ground.add_box("heights/%s/terrace_%d" % [e.id, i], "floor", -hh, hh, "", false, rock * (b[0] as Transform3D))
+		i += 1
+	if ground != null:
+		ground.invalidate_index()
+	boxes += i
+	e["terrace"] = root
 
 
 ## One wedge's far version as meshes, a material each.
@@ -1044,6 +1140,8 @@ func _near(e: Dictionary, j: int) -> void:
 		if int(t.sector) == j:
 			City.tower(kit, mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i))
 	_queue.push_front(_shanty.bind(e, j))
+	if e.has("quarter"):
+		_queue.push_front(_quarter.bind(e, j))
 	if low != null:
 		_queue.push_front(_near_mesh.bind(e, j, low, "Low"))
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Near"))
@@ -1055,6 +1153,14 @@ func _shanty(e: Dictionary, j: int) -> void:
 	var kit = Kit.new(mats, _look())
 	City.shanty([kit], mats, e.plan, e.rock, e.look, e.seed, false, j, e.gate, e.get("bins", []))
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Shanty"))
+
+
+## One wedge of the quarter on the top planned; its meshes and colliders after it.
+func _quarter(e: Dictionary, j: int) -> void:
+	var mats := _mats()
+	var kit = Kit.new(mats, _look())
+	City.quarter([kit], mats, e.rock, e.quarter, e.seed, false, j, e.get("bins", []))
+	_queue.push_front(_near_mesh.bind(e, j, kit, "Quarter"))
 
 
 func _near_mesh(e: Dictionary, j: int, kit, what: String) -> void:
@@ -1071,9 +1177,12 @@ func _near_mesh(e: Dictionary, j: int, kit, what: String) -> void:
 	var w: Dictionary = (e.wedges as Array)[j]
 	City.set_range(root, w.box, false)
 	shapes += solids.size()
-	if what != "Near" and e.has("hide"):
+	if what in ["Shanty", "Low"] and e.has("hide"):
 		root.visible = not bool(e.hide.on)
-	if what == "Shanty":
+	if what == "Quarter":
+		w["quarter"] = root             # on the top: never hidden from it
+		City.body_shadows_only(root)
+	elif what == "Shanty":
 		w.shanty = root                 # the wedge is whole: its far version steps back
 		City.set_range(w.far, w.box, true)
 	elif what == "Low":

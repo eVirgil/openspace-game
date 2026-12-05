@@ -241,7 +241,8 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 		var what := str(g.hit(at + up * 2.6, 2.0))
 		if what != "" and not what.contains("/road_"):
 			in_way += 1
-		if absf(g.height_above(at + up * 1.5) - 1.5) > 0.6:
+		# (The road's last piece runs under the bridge's first: half a 9 m piece at 1 in 8, 0.6 m.)
+		if absf(g.height_above(at + up * 1.5) - 1.5) > 0.65:
 			off_deck += 1
 	assert_eq(in_way, 0, "no block, tower or shack in the road down")
 	assert_eq(off_deck, 0, "the road down is the ship's ground the whole way")
@@ -510,3 +511,190 @@ func test_the_skyway_is_a_level_loop_with_merge_ramps_and_a_slip() -> void:
 			gap += 1
 	assert_eq(gap, 1, "the deck's kerb is open on the road's side only")
 	assert_lt(absf((loop[j] - (slip.at as Vector3)).dot(sp.up_at(loop[j]))), 2.0, "where the road is at the deck's height")
+
+
+## The port on the Crown keeps its wall, with more ways through it (gates,
+## doorways under a lintel, open gaps), and only fine houses stand inside: the
+## ranch's casa and the tall blocks.
+func test_the_port_s_wall_has_more_ways_through_and_fine_houses_inside() -> void:
+	var town: Dictionary = planet.town
+	var tl = load("res://src/systems/world/town_layout.gd").new()
+	tl.load_from_dict(town)
+	assert_eq(tl.validate(), [], "the town is still a valid town")
+	var pieces := {}
+	var lintels := 0
+	var villas := 0
+	var plain := 0
+	var towers := 0
+	for b in town.boxes:
+		var id := str(b.id)
+		for side in ["west", "north", "south"]:
+			if id.begins_with("wall_%s_" % side):
+				pieces[side] = int(pieces.get(side, 0)) + 1
+		if id.ends_with("_lintel") and id.begins_with("gate_"):
+			lintels += 1
+			assert_eq(str(b.kind), "overhead")
+			assert_gte(float(b.min[1]), 2.2, "%s is over a head" % id)
+		if b.has("look") and str(b.look).begins_with("hut_"):
+			if b.has("villa"):
+				villas += 1
+			else:
+				plain += 1
+		if b.has("look") and str(b.look).begins_with("tower_"):
+			towers += 1
+	assert_eq(int(pieces.get("north", 0)), 4, "three ways through the north wall")
+	assert_eq(int(pieces.get("south", 0)), 4, "three through the south")
+	assert_eq(int(pieces.get("west", 0)), 3, "two through the west")
+	assert_eq(lintels, 7, "the main gate, the new gates and doorways have a lintel; gaps are open")
+	assert_gt(villas, 50, "the houses inside are the ranch's casa (%d)" % villas)
+	assert_eq(plain, 0, "no plain hut inside the wall")
+	assert_gt(towers, 30, "and the tall blocks (%d)" % towers)
+	var ways := 0
+	for m in town.markers:
+		if str(m.id).begins_with("gate_"):
+			ways += 1
+	assert_gte(ways, 8, "a way point at every new opening")
+	# A town that asks for none keeps its plain three walls.
+	var other: Dictionary = PlanetGen.build("port_tide", CoreScript.shared())
+	var ids := {}
+	for b in other.get("town", {}).get("boxes", []):
+		ids[str(b.id)] = true
+	if ids.has("wall_east") or ids.has("wall_north"):
+		assert_true(ids.has("wall_north") and ids.has("wall_south") and ids.has("wall_west"), "another planet's wall is whole")
+		assert_false(ids.has("wall_north_1"))
+
+
+## The sand lies under the Crown's paving outside the wall, as it does under
+## the town's own, and the road down leaves from that paving.
+func test_the_sand_lies_under_the_crown_s_paving() -> void:
+	var crown: Dictionary = Landforms.crown_of(planet.cfg)
+	assert_gt(float(crown.under), 0.05)
+	assert_almost_eq(sp.crown_under, float(crown.under), 0.0001)
+	for q: Vector2 in [Vector2(0, 150), Vector2(-190, 20), Vector2(140, -160), Vector2(200, 0), Vector2(60, 200)]:
+		assert_almost_eq(sp.surface_at(q.x, q.y).y, -float(crown.under), 0.005, "the sand at %s" % q)
+		assert_almost_eq(sp.plateau_at(q.x, q.y).y, 0.0, 0.3, "the floor over it")
+		assert_almost_eq(sp.paving_over(q.x, q.y), float(crown.under), 0.0001)
+	assert_eq(sp.paving_over(0.0, 0.0), 0.0, "none inside the town")
+	assert_eq(sp.paving_over(0.0, 400.0), 0.0, "none off the top")
+	var c: Dictionary = data.centres[0]
+	var m: Dictionary = spots[str(c.rock)]
+	var w: Dictionary = Heights.way_of(c, sp, m)
+	var top := ((w.rock as Transform3D) * Vector3(float(c.road.from_m) + 3.0, float(w.height), 0.0)).y
+	assert_almost_eq(top, float(c.road.lift_m), 0.02, "the road's deck is lift_m over the paving (%.3f)" % top)
+
+
+## The Crown's top outside the wall: the port's small homes in tight rows
+## round it, out to the rim, on one paving that is the floor.
+func test_the_crown_s_top_is_a_quarter_of_small_homes_round_the_wall() -> void:
+	var c: Dictionary = data.centres[0]
+	var e: Dictionary = Heights.site(c, sp, spots[str(c.rock)], 1)
+	var q: Dictionary = Heights.quarter_of(c, sp, e, planet.town, data.crown)
+	assert_false(q.is_empty(), "the Crown has a quarter")
+	var rock: Transform3D = e.rock
+	assert_almost_eq((rock * Vector3(0.0, float(q.y), 0.0)).y, 0.0, 0.01, "it stands on the town's floor, not the sand under it")
+	assert_eq((q.gates as Array).size(), 9, "the main gate and the eight new ways")
+	var qd: Dictionary = City.data().quarter
+	var mats := LookMaterials.new()
+	mats.style = TownStyle.parse("red_rock")
+	var kits: Array = []
+	var Kit = load("res://src/systems/world/town_buildings.gd")
+	for i in int(City.data().far.sectors):
+		kits.append(Kit.new(mats, null))
+	var st: Dictionary = City.quarter(kits, mats, rock, q, int(e.seed), true)
+	assert_gt(int(st.homes), 900, "a dense quarter (%d homes)" % int(st.homes))
+	assert_eq((st.boxes as Array).size(), int(st.homes), "far, a box a home")
+	var rect: Rect2 = q.rect
+	var street := rect.grow(float(qd.wall_street_m) - 0.05)
+	var in_street := 0
+	var off_rim := 0
+	var in_avenue := 0
+	var in_apron := 0
+	var by_side := { "n": 0, "s": 0, "e": 0, "w": 0 }
+	for b in st.boxes:
+		var xf: Transform3D = b[0]
+		var sz: Vector3 = b[1]
+		var p := Vector2(xf.origin.x, xf.origin.z)
+		by_side["n" if p.y > rect.end.y else ("s" if p.y < rect.position.y else ("e" if p.x > 0.0 else "w"))] += 1
+		for sx in [-0.5, 0.5]:
+			for sz2 in [-0.5, 0.5]:
+				var k3: Vector3 = xf * Vector3(sz.x * sx, 0.0, sz.z * sz2)
+				var k := Vector2(k3.x, k3.z)
+				if street.has_point(k):
+					in_street += 1
+				var kc: Vector2 = k - (q.centre as Vector2)
+				if kc.length() > City.terrace_edge(q, kc.angle()) - float(qd.edge_m) + 0.05:
+					off_rim += 1
+				for g in q.gates:
+					var v: Vector2 = k - (g[0] as Vector2)
+					if v.dot(g[1]) > 0.0 and absf(v.dot((g[1] as Vector2).orthogonal())) < float(qd.avenue_m) * 0.5 - 0.05:
+						in_avenue += 1
+		for cr in q.clear:
+			if (cr as Rect2).has_point(p):
+				in_apron += 1
+	assert_eq(in_street, 0, "the street along the wall is clear")
+	assert_eq(off_rim, 0, "every home is inside the rim's walk")
+	assert_eq(in_avenue, 0, "an avenue runs out from every gate")
+	assert_eq(in_apron, 0, "the main gate's apron is clear")
+	for side in by_side:
+		assert_gt(int(by_side[side]), 100, "homes all the way round (%s: %d)" % [side, int(by_side[side])])
+	# The paving is the floor: its boxes cover the top from the wall to its edge.
+	var boxes: Array = City.terrace_boxes(q)
+	assert_lt(boxes.size(), 200, "in a few big pieces (%d)" % boxes.size())
+	var hole: Rect2 = q.hole
+	var bare := 0
+	var tried := 0
+	for i in 2400:
+		var a := TAU * City._h(i, 1, 9)
+		var r := City._h(i, 2, 9) * (City.terrace_edge(q, a) - 2.0)
+		var p: Vector2 = (q.centre as Vector2) + Vector2.from_angle(a) * r
+		if hole.has_point(p):
+			continue
+		tried += 1
+		var on := false
+		for b in boxes:
+			var l: Vector3 = (b[0] as Transform3D).affine_inverse() * Vector3(p.x, (b[0] as Transform3D).origin.y, p.y)
+			if absf(l.x) <= (b[1] as Vector3).x * 0.5 and absf(l.z) <= (b[1] as Vector3).z * 0.5:
+				on = true
+				break
+		if not on:
+			bare += 1
+	assert_gt(tried, 900)
+	assert_eq(bare, 0, "no hole in the ship's ground up to 2 m from the ragged edge")
+	for b in boxes:
+		assert_almost_eq((b[0] as Transform3D).origin.y + (b[1] as Vector3).y * 0.5, float(q.y), 0.001, "level with the town's floor")
+	var tm: ArrayMesh = City.terrace_mesh(q)
+	assert_almost_eq(tm.get_aabb().end.y, float(q.y), 0.001, "the paving's top is that floor")
+	# In the world: built by sight like the rest, a mesh a material, the homes
+	# solid in small bodies, only their bodies throwing a shadow.
+	var g := _ground()
+	var h = Heights.new()
+	add_child_autofree(h)
+	h.setup(null, g, planet)
+	h.build()
+	var ce: Dictionary = h.centre("crown")
+	assert_between(int(ce.homes), int(st.homes) - 40, int(st.homes), "all of them but what the skyway's piers and towers keep off")
+	assert_not_null(ce.get("terrace"), "the paving stands")
+	var floors := (ce.terrace as Node3D).find_children("*", "CollisionShape3D", true, false)
+	assert_eq(floors.size(), 1, "what walks on it stands on the paving itself, one shape")
+	assert_true((floors[0] as CollisionShape3D).shape is ConcavePolygonShape3D)
+	var casting := 0
+	var quiet := 0
+	for w in ce.wedges:
+		assert_not_null(w.get("quarter"), "every wedge has its part of the quarter")
+		var root: Node3D = w.quarter
+		assert_true(root.visible, "never hidden from the top")
+		var meshes := root.find_children("*", "GeometryInstance3D", true, false)
+		assert_lt(meshes.size(), 40, "a mesh a material (%d)" % meshes.size())
+		for gi in meshes:
+			if (gi as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				quiet += 1
+			else:
+				casting += 1
+		for body in root.find_children("*", "StaticBody3D", true, false):
+			assert_lte(body.get_child_count(), 48, "colliders in small bodies")
+	assert_gt(casting, 5, "the homes' bodies throw shadows")
+	assert_gt(quiet, 10, "their doors, windows and trim do not (%d of %d)" % [quiet, quiet + casting])
+	# A walker on the paving stands on the ship's ground at the town's level.
+	for at2: Vector2 in [Vector2(0, 118), Vector2(-200, -68), Vector2(120, -180), Vector2(-175, 150), Vector2(0, 240)]:
+		var at := Vector3(at2.x, 1.5, at2.y)
+		assert_almost_eq(g.height_above(at), 1.5, 0.05, "the floor at %s" % at2)

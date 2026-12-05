@@ -431,5 +431,77 @@
       "hull",
       "#3f6f86"
     ]
+  },
+  "quarter": {
+    "note": "The quarter round a walled town on a centre's top (the Crown: the port's small homes, outside its wall; HeightsCity.quarter). Rings of homes round the town, back to back in pairs (back_m between their backs), a lane (lane_m) between pairs, the doors on the lanes. wall_street_m: the street along the town's wall. edge_m: the walk along the rim. avenue_m: the street from each of the wall's gates straight out to the rim. width, depth, gap: a home and the slot beside it. heights: a home's wall, picked by a hash; its band is one of `bands` by that height, its plaster one of `tints` (the town's own). looks: [kind, weight]: block (a flat roof behind a parapet), stepped (an upper storey upper_m high at the back), long (a barrel roof), round (a drum under a dome). yard_share: lots left empty. door_share: the homes with the town's arched door (the rest have a plain one, a sixth the triangles). terrace: the paving it all stands on, one piece from the town's wall and apron out to inset_m inside the rock's rim, level with the town's floor (the sand lies under it: the heights file's crown under_m) and thick_m deep; `segments` round. It is the floor: what walks on it stands on the mesh, and the ship's ground has it as rows row_m deep across the top, then solid_sectors boxes from lap_m inside what the rows cover out to the edge.",
+    "wall_street_m": 7.0,
+    "edge_m": 4.0,
+    "avenue_m": 7.0,
+    "lane_m": [
+      3.0,
+      4.0
+    ],
+    "back_m": 0.6,
+    "width": [
+      6.0,
+      9.5
+    ],
+    "depth": [
+      5.5,
+      7.5
+    ],
+    "gap": [
+      0.5,
+      2.2
+    ],
+    "heights": [
+      3.6,
+      4.2,
+      4.8,
+      5.4
+    ],
+    "bands": [
+      "#2f7a78",
+      "#b8322a",
+      "#d9a441",
+      "#d8c2a0"
+    ],
+    "tints": [
+      "#d8c2a0",
+      "#e2d0b0",
+      "#cdb08a"
+    ],
+    "looks": [
+      [
+        "block",
+        5
+      ],
+      [
+        "stepped",
+        3
+      ],
+      [
+        "long",
+        2
+      ],
+      [
+        "round",
+        1
+      ]
+    ],
+    "upper_m": 2.4,
+    "window_share": 0.85,
+    "roof_box_share": 0.3,
+    "yard_share": 0.08,
+    "terrace": {
+      "thick_m": 0.9,
+      "row_m": 20.0,
+      "inset_m": 2.2,
+      "tile_m": 1.6,
+      "segments": 192,
+      "solid_sectors": 144,
+      "lap_m": 8.0
+    },
+    "door_share": 0.34
   }
 }

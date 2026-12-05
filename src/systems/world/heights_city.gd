@@ -540,6 +540,406 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 	return out
 
 
+# ---------------------------------------------------------------- the quarter on a top
+
+## The quarter round a walled town on a centre's top (the Crown: the port's
+## small homes, outside its wall): see heights_city.json `quarter`. Rows of
+## homes round the town's wall, each row a set distance from it (straight along
+## a side, an arc round a corner), back to back in pairs with a lane between
+## pairs, their doors on the lanes; a street along the wall, a walk along the
+## rim, an avenue from each of the wall's gates straight out to the rim.
+## `q` (Heights.quarter_of, all in the rock's frame): { y (the top's floor),
+## centre, rect (the town's wall, its outer faces), gates: [[Vector2 at,
+## Vector2 out]], clear: [Rect2 nothing stands in], tier (the rock's top tier:
+## the rim) }. `keep`: as the shanty's. Near, a home is solid (a box, two with
+## an upper storey). `far`: one plain box a home. `only`: one wedge of it.
+## { homes, boxes: [[Transform3D in the rock's frame, size]] } of what it built.
+static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dictionary, seed: int,
+		far := false, only := -1, keep = []) -> Dictionary:
+	var d := data()
+	var qd: Dictionary = d.quarter
+	var ns := kits.size() if only < 0 else int(d.far.sectors)
+	var out := { "homes": 0, "boxes": [] }
+	var rect: Rect2 = q.rect
+	var c: Vector2 = q.centre
+	var tier: Dictionary = q.tier
+	var top := float(tier.top)
+	var dmax := float(qd.depth[1])
+	var back := float(qd.back_m)
+	# How far a row can stand from the wall: the rim's farthest reach from it.
+	var far_off := 0.0
+	for i in 96:
+		var a := TAU * float(i) / 96.0
+		var pr: Vector2 = c + Vector2.from_angle(a) * RockMountain.wall(tier, a, top)
+		far_off = maxf(far_off, _rect_dist(rect, pr))
+	# The wall's sides and corners, going round: [from, along, length, out].
+	var x0 := rect.position.x
+	var x1 := rect.end.x
+	var z0 := rect.position.y
+	var z1 := rect.end.y
+	var sides := [
+		[Vector2(x0, z0), Vector2.RIGHT, x1 - x0, Vector2.UP],
+		[Vector2(x1, z0), Vector2.DOWN, z1 - z0, Vector2.RIGHT],
+		[Vector2(x1, z1), Vector2.LEFT, x1 - x0, Vector2.DOWN],
+		[Vector2(x0, z1), Vector2.UP, z1 - z0, Vector2.LEFT]]
+	var off := float(qd.wall_street_m)
+	var row := 0
+	var st := { "n": seed * 9973 }
+	while off + float(qd.depth[0]) < far_off:
+		var facing_in := row % 2 == 0
+		for k in 4:
+			var sd: Array = sides[k]
+			var from: Vector2 = sd[0]
+			var along: Vector2 = sd[1]
+			var outw: Vector2 = sd[3]
+			# Along the side.
+			var s := _h(seed, row * 8 + k, 71) * float(qd.gap[1])
+			while s < float(sd[2]):
+				var lot := _lot(qd, st)
+				var w: float = lot.w
+				var dp: float = lot.dp
+				var at := s + w * 0.5
+				s += w + float(lot.gap)
+				if s - float(lot.gap) > float(sd[2]) or lot.yard:
+					continue
+				# A row's fronts stand in line on its lane; its backs wander.
+				var oc := off + dp * 0.5 if facing_in else off + dmax - dp * 0.5
+				_quarter_home(kits, mats, frame, q, out, from + along * at + outw * oc, outw, lot, facing_in, far, only, ns, keep)
+			# Round the corner at the side's end: the next side's first corner.
+			var corner: Vector2 = (sides[(k + 1) % 4] as Array)[0]
+			var a0 := outw.angle()
+			var a := 0.0
+			while a < PI * 0.5:
+				var lot := _lot(qd, st)
+				var w: float = lot.w
+				var dp: float = lot.dp
+				var oc := off + dp * 0.5 if facing_in else off + dmax - dp * 0.5
+				# The angle a home takes is by its inner face (its corners must not cross).
+				var inner := oc - dp * 0.5
+				if inner < w * 0.5 + 0.5:
+					break
+				var half := asin(w * 0.5 / inner)
+				var ac := a + half
+				a += 2.0 * half + float(lot.gap) / inner
+				if a - float(lot.gap) / inner > PI * 0.5 or lot.yard:
+					continue
+				var u := Vector2.from_angle(a0 + ac)
+				_quarter_home(kits, mats, frame, q, out, corner + u * oc, u, lot, facing_in, far, only, ns, keep)
+		# Back to back, then a lane.
+		off += dmax + (back if facing_in else lerpf(float(qd.lane_m[0]), float(qd.lane_m[1]), _h(seed, row, 73)))
+		row += 1
+	return out
+
+
+## The next lot of a row: { w, dp, gap, yard, n }.
+static func _lot(qd: Dictionary, st: Dictionary) -> Dictionary:
+	st.n = int(st.n) + 1
+	var n: int = st.n
+	return { "n": n,
+		"w": snappedf(lerpf(float(qd.width[0]), float(qd.width[1]), _h(n, 0, 72)), 0.5),
+		"dp": snappedf(lerpf(float(qd.depth[0]), float(qd.depth[1]), _h(n, 1, 72)), 0.5),
+		"gap": lerpf(float(qd.gap[0]), float(qd.gap[1]), _h(n, 2, 72)),
+		"yard": _h(n, 3, 72) < float(qd.yard_share) }
+
+
+## How far `p` is outside `r` (0 inside it).
+static func _rect_dist(r: Rect2, p: Vector2) -> float:
+	return Vector2(maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0), maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0)).length()
+
+
+## One home of the quarter at `p`, its back or its door (`facing_in`) to the
+## town along `u` (out from the wall): built if it is whole inside the rim's
+## walk, off the gates' avenues, off `q.clear` and `keep`.
+static func _quarter_home(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dictionary, out: Dictionary,
+		p: Vector2, u: Vector2, lot: Dictionary, facing_in: bool, far: bool, only: int, ns: int, keep) -> void:
+	var qd: Dictionary = data().quarter
+	var c: Vector2 = q.centre
+	var tier: Dictionary = q.tier
+	var top := float(tier.top)
+	var y := float(q.y)
+	var w: float = lot.w
+	var dp: float = lot.dp
+	var n: int = lot.n
+	var t := u.orthogonal()
+	# Inside the rim's walk: every corner of it.
+	var edge := float(qd.edge_m) + float(qd.terrace.inset_m)
+	for sx in [-0.5, 0.5]:
+		for sz in [-0.5, 0.5]:
+			var pc: Vector2 = p + u * dp * sx + t * w * sz - c
+			if pc.length() + edge > RockMountain.wall(tier, pc.angle(), top):
+				return
+	# Off the avenues out from the gates.
+	var street := float(qd.wall_street_m)
+	var ave := float(qd.avenue_m) * 0.5
+	for g in q.gates:
+		var v: Vector2 = p - (g[0] as Vector2)
+		var gd: Vector2 = g[1]
+		var perp := gd.orthogonal()
+		var reach := absf(perp.dot(u)) * dp * 0.5 + absf(perp.dot(t)) * w * 0.5
+		if v.dot(gd) > -street and absf(v.dot(perp)) < ave + reach:
+			return
+	for cr in q.clear:
+		if (cr as Rect2).grow(Vector2(dp, w).length() * 0.5).has_point(p):
+			return
+	var heights: Array = qd.heights
+	var kinds: Array = qd.looks
+	var kind_sum := 0.0
+	for k in kinds:
+		kind_sum += float(k[1])
+	var level := int(_h(n, 4, 72) * float(heights.size())) % heights.size()
+	var h := float(heights[level])
+	var pick := _h(n, 5, 72) * kind_sum
+	var kind := str(kinds[0][0])
+	for k in kinds:
+		pick -= float(k[1])
+		if pick < 0.0:
+			kind = str(k[0])
+			break
+	var ac := u.angle()
+	if in_keep(keep, p, ac, Vector2(dp, w) * 0.5, y + h + (float(qd.upper_m) if kind == "stepped" else 0.0)):
+		return
+	var sec := sector_of(p - c, ns)
+	out.homes += 1
+	if only >= 0 and sec != only:
+		return
+	var kit = kits[sec if only < 0 else 0]
+	var bx := Transform3D(Basis(Vector3.UP, -ac + (PI if facing_in else 0.0)), Vector3(p.x, y, p.y))
+	kit._xf = frame * bx
+	# The band the homes stand at in the world (their plaster's band is by height).
+	var world_y := (frame * Vector3(c.x, y, c.y)).y
+	for b in home(kit, mats, dp, w, h, n, level, kind, world_y, far):
+		(out.boxes as Array).append([bx * (b[0] as Transform3D), b[1]])
+
+
+## A home's wall: the town's plaster, its band `band_y` up in the world.
+static func home_mat(mats: LookMaterials, i: int, level: int, band_y: float) -> Material:
+	var qd: Dictionary = data().quarter
+	var ts: Array = qd.tints
+	var bs: Array = qd.bands
+	var m := mats.plaster(0.0, band_y, Color(str(bs[level % bs.size()])), Color(str(ts[absi(i) % ts.size()])))
+	_bodies[m.get_instance_id()] = true
+	return m
+
+
+## Only a home's body throws a shadow: its door, visor, windows and parapet sit
+## on that body, and a shadow pass a home for each of them is what a top of a
+## thousand homes can not pay (render rules: budget what is drawn).
+static var _bodies := {}
+static func body_shadows_only(root: Node3D) -> int:
+	var off := 0
+	for ch in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := ch as GeometryInstance3D
+		var m: Material = gi.material_override
+		if m == null or not _bodies.has(m.get_instance_id()):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			off += 1
+	return off
+
+
+## One small home in the kit's frame (its base on the origin, +X its door
+## side), `lx` deep and `lz` wide: the town's huts in a few boxes, with the
+## town's own door and window. `kind`: block (a flat roof behind a parapet),
+## stepped (an upper storey at the back, a terrace in front of it), long (a
+## barrel roof), round (a drum under a dome). `level`: which of the quarter's
+## heights it is (its band's colour). `far`: one plain box. What stands in the
+## ship's ground: [[Transform3D in the home's frame, size]].
+static func home(kit, mats: LookMaterials, lx: float, lz: float, h: float, i: int, level: int, kind: String,
+		world_y: float, far := false) -> Array:
+	var qd: Dictionary = data().quarter
+	var out: Array = [[Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(lx, h, lz)]]
+	if far:
+		var ts: Array = qd.tints
+		kit.part(kit.box(lx, h, lz), mats.plaster(0.0, -1000.0, LookMaterials.CLOTH_TEAL, Color(str(ts[absi(i) % 2]))), Vector3(0, h * 0.5, 0))
+		return out
+	var mat := home_mat(mats, i, level, snappedf(world_y + h - 0.5, 0.1))
+	var at: Transform3D = kit._xf
+	var front := lx * 0.5
+	var dz := clampf((_h(i, 6, 74) - 0.5) * (lz - 2.4), -lz * 0.5 + 1.2, lz * 0.5 - 1.2)
+	var win_y := minf(h * 0.58, h - 1.0)
+	var win_z := dz + (2.2 if dz < 0.0 else -2.2)
+	var window := _h(i, 7, 74) < float(qd.window_share) and absf(win_z) < lz * 0.5 - 0.8
+	if kind == "round":
+		var r := minf(lx, lz) * 0.5
+		kit.part(kit.cyl(r * 0.97, r, h, 14), mat, Vector3(0, h * 0.5, 0))
+		kit.part(kit.ball(snappedf(r * 0.86, 0.25), snappedf(r * 0.5, 0.25), true, 12), mat, Vector3(0, h, 0))
+		kit.part(kit.cyl(0.22, 0.32, 0.35, 8), kit.trim, Vector3(0, h + snappedf(r * 0.5, 0.25) + 0.1, 0))
+		_home_door(kit, TownBuildings.on_round(r - 0.04, 0, 0.0), i)
+		if window:
+			kit.window(TownBuildings.on_round(r - 0.02, win_y, 0.9), 0.9, 0.55)
+		out[0] = [Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(r * 1.7, h, r * 1.7)]
+		out.append([Transform3D(Basis.IDENTITY, Vector3(0, h + r * 0.2, 0)), Vector3(r * 1.2, r * 0.4, r * 1.2)])
+	else:
+		var hb := h - 0.6 if kind == "long" else h
+		kit.part(kit.box(lx, hb, lz), mat, Vector3(0, hb * 0.5, 0))
+		out[0] = [Transform3D(Basis.IDENTITY, Vector3(0, hb * 0.5, 0)), Vector3(lx, hb, lz)]
+		_home_door(kit, TownBuildings.on_wall(front - 0.02, 0, dz), i)
+		kit.part(kit.box(0.8, 0.1, 2.0), kit.trim, Vector3(front + 0.25, 2.65, dz))      # the visor over the door
+		match kind:
+			"stepped":
+				# The upper storey at the back, a terrace in front of it.
+				var up := float(qd.upper_m)
+				var ux := snappedf(lx * 0.5, 0.5)
+				var uz := snappedf(lz * 0.64, 0.5)
+				var cx := -lx * 0.5 + ux * 0.5 + 0.2
+				kit.part(kit.box(ux, up, uz), mat, Vector3(cx, hb + up * 0.5, 0))
+				kit.part(kit.box(ux + 0.3, 0.18, uz + 0.3), kit.trim, Vector3(cx, hb + up + 0.09, 0))
+				kit.part(kit.box(0.22, 0.45, lz - 0.1), mat, Vector3(front - 0.16, hb + 0.225, 0))
+				kit.window(TownBuildings.on_wall(cx + ux * 0.5, hb + up * 0.55, 0), 1.0, 0.55)
+				out.append([Transform3D(Basis.IDENTITY, Vector3(cx, hb + up * 0.5, 0)), Vector3(ux, up, uz)])
+			"long":
+				# A barrel roof along the long side.
+				var long_z := lz >= lx
+				var vr := snappedf(minf(lx, lz) * 0.46, 0.25)
+				var length := maxf(lx, lz) - 0.3
+				kit.part(kit.cyl(vr, vr, length, 10), mat, Vector3(0, hb - 0.05, 0), TownBuildings.AXIS_Z if long_z else TownBuildings.AXIS_X)
+				out.append([Transform3D(Basis.IDENTITY, Vector3(0, hb + vr * 0.35, 0)),
+					Vector3(vr * 1.4, vr * 0.7, length) if long_z else Vector3(length, vr * 0.7, vr * 1.4)])
+			_:
+				# A flat roof behind a parapet, something standing on it.
+				var pt := 0.22
+				var ph := 0.45
+				kit.part(kit.box(lx, ph, pt), mat, Vector3(0, hb + ph * 0.5, lz * 0.5 - pt * 0.5))
+				kit.part(kit.box(lx, ph, pt), mat, Vector3(0, hb + ph * 0.5, -lz * 0.5 + pt * 0.5))
+				kit.part(kit.box(pt, ph, lz - 2.0 * pt), mat, Vector3(front - pt * 0.5, hb + ph * 0.5, 0))
+				kit.part(kit.box(pt, ph, lz - 2.0 * pt), mat, Vector3(-front + pt * 0.5, hb + ph * 0.5, 0))
+				if _h(i, 8, 74) < float(qd.roof_box_share):
+					kit.part(kit.box(1.2, 0.8, 1.0), kit.trim, Vector3(-lx * 0.2, hb + 0.4, lz * 0.18))
+		if window and kind != "stepped":
+			kit.window(TownBuildings.on_wall(front, win_y, win_z), 1.0, 0.6)
+	for b in out:
+		kit.add_collider(at * (b[0] as Transform3D), b[1])
+	return out
+
+
+## A home's door on the wall frame `on` (+X out of the wall, its foot on the
+## origin): the town's arched door on `door_share` of them, a plain one on the
+## rest (a frame, a panel 2 cm prouder, the same light bar), a sixth the
+## triangles.
+static func _home_door(kit, on: Transform3D, i: int) -> void:
+	if _h(i, 9, 74) < float(data().quarter.door_share):
+		kit.door(on)
+		return
+	kit._at(on, kit.box(0.12, 2.3, 1.7), kit.trim, Vector3(0.02, 1.15, 0))
+	kit._at(on, kit.box(0.1, 2.1, 1.3), kit.panel, Vector3(0.05, 1.05, 0))
+	kit._at(on, kit.box(0.04, 0.08, 0.9), kit.door_glow, Vector3(0.12, 1.85, 0))
+
+
+## How far the top's paving reaches at angle `a` from its middle: `inset`
+## inside the rock's rim.
+static func terrace_edge(q: Dictionary, a: float) -> float:
+	var tier: Dictionary = q.tier
+	return RockMountain.wall(tier, a, float(tier.top)) - float(data().quarter.terrace.inset_m)
+
+
+## The top's paving round the town's wall, one piece, out to the rim: the
+## streets the quarter stands on, level with the town's own floor (the sand
+## lies under it: PlanetSphere.crown_under), butted to the wall and the gate's
+## apron (`q.hole`), with a skirt down to the rock's own top. In the rock's frame.
+static func terrace_mesh(q: Dictionary) -> ArrayMesh:
+	var td: Dictionary = data().quarter.terrace
+	var rect: Rect2 = q.get("hole", q.rect)
+	var c: Vector2 = q.centre
+	var y := float(q.y)
+	var y0 := y - float(td.thick_m)
+	var n := int(td.segments)
+	var angles: Array = []
+	for i in n:
+		angles.append(TAU * float(i) / float(n) - PI)
+	for corner in [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]:
+		angles.append((corner - c).angle())
+	angles.sort()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var ring: Array = []                  # [inner, outer] at each angle
+	for a: float in angles:
+		var dir := Vector2.from_angle(a)
+		var tx := ((rect.end.x if dir.x > 0.0 else rect.position.x) - c.x) / dir.x if absf(dir.x) > 1e-6 else INF
+		var tz := ((rect.end.y if dir.y > 0.0 else rect.position.y) - c.y) / dir.y if absf(dir.y) > 1e-6 else INF
+		var pi: Vector2 = c + dir * minf(tx, tz)
+		var po: Vector2 = c + dir * terrace_edge(q, a)
+		ring.append([Vector3(pi.x, y, pi.y), Vector3(po.x, y, po.y)])
+	for i in ring.size():
+		var p: Array = ring[i]
+		var p2: Array = ring[(i + 1) % ring.size()]
+		if (p[0] as Vector3).distance_squared_to(p2[0]) < 1e-8 and (p[1] as Vector3).distance_squared_to(p2[1]) < 1e-8:
+			continue                              # a corner's angle that was on the round too
+		LookMeshKit.add_quad(st, p[0], p2[0], p2[1], p[1], Vector3.UP)
+		var o: Vector3 = p[1]
+		var o2: Vector3 = p2[1]
+		var outw := Vector3(o.x + o2.x - 2.0 * c.x, 0.0, o.z + o2.z - 2.0 * c.y).normalized()
+		LookMeshKit.add_quad(st, o, o2, Vector3(o2.x, y0, o2.z), Vector3(o.x, y0, o.z), outw)
+	st.generate_normals()
+	return st.commit()
+
+
+## The paving as boxes for the ship's ground (what walks on it stands on the
+## mesh itself; these are not drawn, so they lap): [[Transform3D in the rock's
+## frame, size]]. Rows `row_m` deep across the top, clear of the town and its
+## apron (`q.hole`), as far as fits inside the paving's edge, then a box a
+## sector from inside what the rows cover out to that edge (the middle of the
+## edge's reach across the sector: the rock's rim is ragged).
+static func terrace_boxes(q: Dictionary) -> Array:
+	var td: Dictionary = data().quarter.terrace
+	var c: Vector2 = q.centre
+	var hole: Rect2 = q.get("hole", q.rect)
+	var n := int(td.solid_sectors)
+	var thick := float(td.thick_m)
+	var y := float(q.y) - thick * 0.5
+	var g := maxf(float(td.get("row_m", 20.0)), 2.0)
+	var reach := INF                              # the paving's nearest edge
+	for i in n * 4:
+		reach = minf(reach, terrace_edge(q, TAU * float(i) / float(n * 4)))
+	reach -= 1.0
+	var out: Array = []
+	# A row from z0 to z1 (from the middle) holds x out to where its far side
+	# meets `reach`; the rows beside the hole stop at it.
+	var row := func(z0: float, z1: float, beside: bool) -> void:
+		var far := maxf(absf(z0), absf(z1))
+		if far >= reach or z1 - z0 < 0.01:
+			return
+		var x := sqrt(reach * reach - far * far)
+		var runs: Array = [[-x, x]]
+		if beside:
+			runs = [[-x, hole.position.x - c.x], [hole.end.x - c.x, x]]
+		for r in runs:
+			if float(r[1]) - float(r[0]) < 0.5:
+				continue
+			out.append([Transform3D(Basis.IDENTITY, Vector3(c.x + (float(r[0]) + float(r[1])) * 0.5, y, c.y + (z0 + z1) * 0.5)),
+				Vector3(float(r[1]) - float(r[0]), thick, z1 - z0)])
+	var h0 := hole.position.y - c.y
+	var h1 := hole.end.y - c.y
+	row.call(h0, h1, true)
+	var z := h1
+	while z < reach:
+		row.call(z, minf(z + g, reach - 0.01), false)
+		z += g
+	z = h0
+	while z > -reach:
+		row.call(maxf(z - g, -reach + 0.01), z, false)
+		z -= g
+	# What the rows cover for sure: every point this far from the middle.
+	var covered := sqrt(maxf(reach * reach - 2.0 * g * reach, 1.0))
+	var r0 := minf(float(q.rim), covered) - float(td.lap_m)
+	for i in n:
+		var a0 := TAU * float(i) / float(n)
+		var a1 := TAU * float(i + 1) / float(n)
+		var lo := INF
+		var hi := 0.0
+		for k in 5:
+			var te := terrace_edge(q, lerpf(a0, a1, float(k) / 4.0))
+			lo = minf(lo, te)
+			hi = maxf(hi, te)
+		var r1 := (lo + hi) * 0.5
+		if r1 < r0 + 1.0:
+			continue
+		var am := (a0 + a1) * 0.5
+		var mid: Vector2 = c + Vector2.from_angle(am) * (r0 + r1) * 0.5
+		out.append([Transform3D(Basis(Vector3.UP, -am), Vector3(mid.x, y, mid.y)),
+			Vector3(r1 - r0, thick, 2.0 * r1 * tan(PI / float(n)) + 0.2)])
+	return out
+
+
 # ---------------------------------------------------------------- sectors
 
 ## A centre is built as wedges round its middle (far.sectors of them), a kit a

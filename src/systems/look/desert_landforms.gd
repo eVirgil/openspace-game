@@ -114,7 +114,8 @@ static var _heights_cache := {}
 ## pad_blend, drop } for PlanetSphere.set_crown: the plateau's radius, the width
 ## of the fall inside the rock's rim, the level of the rock's foot in the port's
 ## frame (its `seat` and its height), how far that level holds and blends out,
-## and how far the open ground is lowered so it meets it. {} = none.
+## how far the open ground is lowered so it meets it, and how far the sand lies
+## under the top's paving outside the town (0 = that top is sand). {} = none.
 static func crown_of(cfg: Dictionary) -> Dictionary:
 	var c: Dictionary = heights_of(cfg).get("crown", {})
 	if c.is_empty():
@@ -127,7 +128,7 @@ static func crown_of(cfg: Dictionary) -> Dictionary:
 	return { "rim": float(c.get("rim_m", 200.0)), "fall": float(c.get("fall_m", 6.0)),
 		"base_y": float((v.seat as Dictionary).get("top_y", 0.0)) - float(p.height),
 		"pad": float(p.radius) + float(c.get("pad_margin_m", 50.0)), "pad_blend": float(c.get("pad_blend_m", 110.0)),
-		"drop": float(c.get("drop_m", 0.0)), "foot": float(p.radius) }
+		"drop": float(c.get("drop_m", 0.0)), "foot": float(p.radius), "under": float(c.get("under_m", 0.0)) }
 
 
 static func heights_of(cfg: Dictionary) -> Dictionary:

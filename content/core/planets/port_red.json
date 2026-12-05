@@ -73,7 +73,32 @@
         ],
         "weight": 2
       }
-    ]
+    ],
+    "huts_note": "The Crown inside its wall is the fine quarter: no small homes (those stand outside the wall, in the Heights' quarter round the top: content/core/heights/port_red.json, the crown's `quarter`). A house here is a villa, the ranch's casa on the town kit's boxes (`villa`: a roof from content/look/town_styles.json `roofs`, TownVilla.cfg_for), on bigger lots; the towers above are the tall apartments.",
+    "lot": 12.0,
+    "huts": [
+      { "look": "hut_stepped", "w": [8, 10], "d": [7, 9], "h": [4.5, 5.5], "weight": 3, "villa": "casa" },
+      { "look": "hut_block", "w": [8, 10], "d": [7, 9], "h": [4.5, 5.5], "weight": 3, "villa": "casa" },
+      { "look": "hut_long", "w": [9, 10], "d": [6, 7], "h": [4.0, 4.5], "weight": 2, "villa": "casa" }
+    ],
+    "wall": {
+      "note": "The shared kit's wall (thickness, height, the east gate's width) with more ways through it (TownGen._gated_walls): the Crown's wall is kept, but the quarter outside it comes and goes. at: 0 to 1 along the side from its west or south end. kind gate: a wide opening under a lintel; door: a doorway, the wall carried over it from door_height; gap: the wall stops and starts again. gate_reach: metres kept clear inside each one.",
+      "thickness": 2.0,
+      "height": 6.0,
+      "gate_width": 12.0,
+      "gate_reach": 24.0,
+      "door_height": 3.4,
+      "gates": [
+        { "side": "north", "at": 0.2, "width": 10.0, "kind": "gate" },
+        { "side": "north", "at": 0.5, "width": 3.5, "kind": "door" },
+        { "side": "north", "at": 0.8, "width": 7.0, "kind": "gap" },
+        { "side": "south", "at": 0.2, "width": 7.0, "kind": "gap" },
+        { "side": "south", "at": 0.5, "width": 10.0, "kind": "gate" },
+        { "side": "south", "at": 0.8, "width": 3.5, "kind": "door" },
+        { "side": "west", "at": 0.2, "width": 10.0, "kind": "gate" },
+        { "side": "west", "at": 0.8, "width": 3.5, "kind": "door" }
+      ]
+    }
   },
   "fixer": { "id": "fixer", "soldier": "red_broker", "card": "res://content/core/npcs/red_broker_card.json", "near": "cantina_door", "offset": [-21.5, -10.8], "face": "cantina_door", "reach": 2.6, "note": "Issue #901: the fixer at the far end of the bar, watching the cantina door (PlanetGen.add_talker): [E] to talk; she hands out the red career (board/bar_board.json careers.red_broker)." },
   "locals": {

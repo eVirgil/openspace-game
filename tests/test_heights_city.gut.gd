@@ -313,3 +313,68 @@ func test_the_deck_stands_on_piers_over_open_ground_and_stops_in_rock() -> void:
 	var buried: Dictionary = City.deck(k2[0], mats, pts, 16.0, Color.CYAN, func(_p: Vector2) -> float: return 90.0)
 	assert_eq(int(buried.slabs), 0, "inside rock it is a tunnel, later")
 	assert_eq(int(buried.piers), 0)
+
+
+## A quarter on a top, as Heights.quarter_of makes it for the Crown: a walled
+## town's rect in the middle, a gate a side.
+func _quarter_site() -> Dictionary:
+	var plan := _plan("terrace_crown")
+	var tiers: Array = plan.tiers
+	var tier: Dictionary = tiers[tiers.size() - 1]
+	var c: Vector2 = tier.centre
+	var rect := Rect2(c.x - 150.0, c.y - 113.0, 300.0, 226.0)
+	return { "y": float(plan.height) + 0.8, "centre": c, "rect": rect, "hole": rect, "tier": tier, "rim": 218.0,
+		"gates": [[Vector2(rect.end.x, c.y), Vector2.RIGHT], [Vector2(c.x, rect.end.y), Vector2.DOWN],
+			[Vector2(rect.position.x, c.y - 60.0), Vector2.LEFT], [Vector2(c.x + 80.0, rect.position.y), Vector2.UP]],
+		"clear": [Rect2(rect.end.x, c.y - 20.0, 30.0, 60.0)] }
+
+
+## The quarter on a top: small homes in rows round the wall, no two finishes
+## on one plane, a box a home from far off, and a near budget a home.
+func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane() -> void:
+	var SameLevel = load("res://tests/same_level.gd")
+	var mats := _mats()
+	var q := _quarter_site()
+	var n := int(City.data().far.sectors)
+	var tris := {}
+	var homes := 0
+	for far in [false, true]:
+		Kit.audit = []
+		var kits := _kits(mats, n)
+		var st: Dictionary = City.quarter(kits, mats, Transform3D.IDENTITY, q, 3, far)
+		var solids := 0
+		for k in kits:
+			solids += (k._solids as Array).size()
+		var roots := _flush(kits)
+		var audit: Array = Kit.audit
+		Kit.audit = null
+		var shown := 0
+		for e in audit:
+			shown += SameLevel.seen(SameLevel.find(e.boxes)).size()
+		assert_eq(shown, 0, "no two finishes on one plane show (%s)" % ("far" if far else "near"))
+		tris[far] = _tris(roots)
+		homes = int(st.homes)
+		assert_gt(homes, 900, "a dense quarter (%d)" % homes)
+		if far:
+			assert_eq((st.boxes as Array).size(), homes, "far, a box a home")
+			assert_eq(solids, 0, "and nothing solid")
+			var draws := 0
+			for root in roots:
+				draws += root.find_children("*", "GeometryInstance3D", true, false).size()
+			assert_lte(draws, 3 * n, "a mesh a plaster a wedge (%d)" % draws)
+		else:
+			assert_between(solids, homes, homes * 2, "a home is solid: a box, two with an upper storey")
+			var quiet := 0
+			for root in roots:
+				quiet += City.body_shadows_only(root)
+			assert_gt(quiet, n, "what is not a home's body throws no shadow")
+	assert_lt(int(tris[false]), homes * 320, "a home near is a few boxes and a door (%d triangles a home)" % (int(tris[false]) / homes))
+	assert_lt(int(tris[true]), homes * 14, "far, one box (%d)" % (int(tris[true]) / homes))
+	# One wedge of it is that wedge's homes and no others.
+	var one := _kits(mats, 1)
+	var s1: Dictionary = City.quarter(one, mats, Transform3D.IDENTITY, q, 3, true, 2)
+	assert_eq(int(s1.homes), homes, "it counts the whole quarter")
+	assert_between((s1.boxes as Array).size(), homes / (n * 3), homes / 2, "and builds a wedge of it")
+	for b in s1.boxes:
+		var o: Vector3 = (b[0] as Transform3D).origin
+		assert_eq(City.sector_of(Vector2(o.x, o.z) - (q.centre as Vector2), n), 2)
