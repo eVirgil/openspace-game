@@ -2701,13 +2701,27 @@ func _stow(i: int) -> void:
 ## so it stays where you left it.
 func woke_in_pit(to_pit := true) -> void:
 	woke.emit()
-	if not to_pit or piloting or berths.is_empty() or not Fleet.goes_to_pit():
+	if not to_pit or piloting or berths.is_empty():
 		return
-	calling = false
-	if call_dock != null:
-		docking = false                # a call's way into a station's bay, cut short
-		call_dock = null
-	bring_primary_to_pit()
+	if Fleet.goes_to_pit():
+		calling = false
+		if call_dock != null:
+			docking = false                # a call's way into a station's bay, cut short
+			call_dock = null
+		bring_primary_to_pit()
+	_unsink_owned()                    # issue #962: none of yours left sunk in a floor
+
+
+## Issue #962: each of your ships here that has sunk into a floor stood back on top
+## of it and saved there. One already on the floor, one in the air and ships that
+## are not yours (bays, outposts) stay as they are.
+func _unsink_owned() -> void:
+	for i in berths.size():
+		if berth_key(i) == "" or bool(berths[i].get("destroyed", false)) or not is_instance_valid(berths[i].visual):
+			continue
+		if i == berth and (piloting or atmo.state != AtmoFlight.State.PARKED):
+			continue
+		_unsink(i)
 
 
 ## The primary on the pit pad: moved there (or brought from wherever it is, another
