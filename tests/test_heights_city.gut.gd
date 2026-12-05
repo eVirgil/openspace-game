@@ -1,0 +1,173 @@
+extends GutTest
+## The Red Heights' city pieces (src/systems/world/heights_city.gd, numbers in
+## content/look/heights_city.json): blocks on a centre rock's shelves with
+## footbridges between, towers, the edge street, the skyway's deck and ramps,
+## and the plain far version of each, all from the town building kit.
+
+const City := preload("res://src/systems/world/heights_city.gd")
+const Kit := preload("res://src/systems/world/town_buildings.gd")
+const Landforms := preload("res://src/systems/look/desert_landforms.gd")
+
+
+func _mats() -> LookMaterials:
+	var m := LookMaterials.new()
+	m.style = TownStyle.parse("red_rock")
+	return m
+
+
+func _plan(id: String) -> Dictionary:
+	var data := Landforms.load_data()
+	for v in data.mountain_sets.heights.variants:
+		if v.id == id:
+			return RockMountain.plan(v, data.mountain)
+	return {}
+
+
+func _kits(mats: LookMaterials, n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append(Kit.new(mats, null))
+	return out
+
+
+func _flush(kits: Array) -> Array:
+	var roots: Array = []
+	for k in kits:
+		var root := Node3D.new()
+		add_child_autofree(root)
+		k.flush_merged(root, Transform3D.IDENTITY)
+		roots.append(root)
+	return roots
+
+
+func _tris(roots: Array) -> int:
+	var n := 0
+	for root in roots:
+		for ch in root.find_children("*", "MeshInstance3D", true, false):
+			var m: Mesh = (ch as MeshInstance3D).mesh
+			for s in m.get_surface_count():
+				var idx: int = m.surface_get_array_index_len(s)
+				n += (idx if idx > 0 else m.surface_get_array_len(s)) / 3
+	return n
+
+
+func test_the_numbers_load_and_every_tower_profile_adds_up() -> void:
+	var d := City.data()
+	assert_gt(float(d.level_m), 0.0)
+	assert_gt(int(d.far.sectors), 1, "a centre is built in wedges")
+	assert_gt((d.tower.profiles as Array).size(), 3, "more than one tower shape")
+	for prof in d.tower.profiles:
+		var sum := 0.0
+		for sec in prof.sections:
+			sum += float(sec[0])
+		assert_almost_eq(sum, 1.0, 0.001, "a profile's sections share the whole height")
+	assert_eq((d.noir.neons as Array).size(), 3)
+
+
+func test_rock_height_is_the_shelf_under_a_spot() -> void:
+	var plan := _plan("terrace_city")
+	assert_almost_eq(City.rock_height(plan, plan.tiers[-1].centre), float(plan.height), 0.01, "the top over the middle")
+	assert_eq(City.rock_height(plan, Vector2(float(plan.radius) + 50.0, 0.0)), 0.0, "sand outside the foot")
+	var t0: Dictionary = plan.tiers[0]
+	var edge := RockMountain.wall(t0, 0.0, float(t0.top)) - 2.0
+	assert_almost_eq(City.rock_height(plan, t0.centre + Vector2(edge, 0.0)), float(t0.top), 0.01, "the first shelf at its edge")
+
+
+func test_sectors_cover_the_circle() -> void:
+	var seen := {}
+	for i in 360:
+		seen[City.sector_of(Vector2.from_angle(deg_to_rad(float(i))) * 100.0, 6)] = true
+	assert_eq(seen.size(), 6)
+	assert_eq(City.sector_of(Vector2(-40, 12), 1), 0)
+
+
+func test_a_centre_fills_its_shelves_and_merges_a_material() -> void:
+	var mats := _mats()
+	var plan := _plan("terrace_city")
+	var n := int(City.data().far.sectors)
+	var near := _kits(mats, n)
+	var st: Dictionary = City.dress_centre(near, mats, plan, Transform3D.IDENTITY, "noir", 0.0, 3)
+	assert_gt(int(st.blocks), 200, "blocks on every shelf")
+	assert_gt(int(st.walks), 60, "footbridges between neighbours")
+	assert_gt(int(st.rails), 150, "a rail round every shelf")
+	var far := _kits(mats, n)
+	var st_far: Dictionary = City.dress_centre(far, mats, plan, Transform3D.IDENTITY, "noir", 0.0, 3, true)
+	assert_eq(st_far, st, "the far version is the same city")
+	var near_roots := _flush(near)
+	var far_roots := _flush(far)
+	for root in near_roots:
+		assert_gt(root.get_child_count(), 0, "every wedge has buildings")
+		assert_lt(root.get_child_count(), 30, "one mesh a material, not one a box")
+	var nt := _tris(near_roots)
+	var ft := _tris(far_roots)
+	assert_lt(nt, 400000, "a centre near stays under 400k triangles (%d)" % nt)
+	assert_lt(ft * 5, nt, "the far version is a fifth of that or less (%d)" % ft)
+	# The two versions of a wedge swap at one distance, off one box.
+	assert_gt(City.far_swap(near_roots[0], far_roots[0]), 2)
+	var far_m := float(City.data().far.far_m)
+	var a := near_roots[0].get_child(0) as GeometryInstance3D
+	var b := far_roots[0].get_child(0) as GeometryInstance3D
+	assert_eq(a.visibility_range_end, far_m)
+	assert_eq(b.visibility_range_begin, far_m)
+	assert_true((a.transform * a.custom_aabb).is_equal_approx(b.transform * b.custom_aabb), "measured from the same box")
+
+
+func test_shelves_under_the_noir_line_are_noir_and_the_rest_stone() -> void:
+	var mats := _mats()
+	var plan := _plan("terrace_crown")
+	var kits := _kits(mats, 1)
+	City.dress_centre(kits, mats, plan, Transform3D.IDENTITY, "stone", 40.0, 1)
+	var root: Node3D = _flush(kits)[0]
+	var finishes := 0
+	var plaster := 0
+	for ch in root.find_children("*", "GeometryInstance3D", true, false):
+		var mat := (ch as GeometryInstance3D).material_override
+		if mat == City.wall_mat(mats, "noir", 0):
+			finishes += 1
+		if mat == City.wall_mat(mats, "stone", 0):
+			plaster += 1
+	assert_eq(finishes, 1, "metal panel walls below the line")
+	assert_eq(plaster, 1, "the town's plaster above it")
+
+
+func test_towers_differ_by_profile_and_have_a_far_version() -> void:
+	var mats := _mats()
+	var tris: Array = []
+	for i in (City.data().tower.profiles as Array).size():
+		var kits := _kits(mats, 1)
+		City.tower(kits[0], mats, Transform3D.IDENTITY, 120.0, 14.0, "noir", i)
+		tris.append(_tris(_flush(kits)))
+		assert_gt(int(tris[i]), 500, "profile %d builds" % i)
+	var kf := _kits(mats, 1)
+	City.tower(kf[0], mats, Transform3D.IDENTITY, 120.0, 14.0, "noir", 0, true)
+	assert_lt(_tris(_flush(kf)), int(tris[0]), "the far tower is plainer")
+
+
+func test_a_merge_ramp_leaves_level_and_comes_down_evenly() -> void:
+	var pts: Array = []
+	for i in 21:
+		pts.append([float(i) * 20.0, 0.0])
+	var out := City.ramp_points(pts, 60.0, 20.0, 100.0)
+	assert_eq(out.size(), 21)
+	assert_eq(out[0].y, 60.0)
+	assert_eq(out[5].y, 60.0, "level beside the skyway for its first stretch")
+	assert_almost_eq(out[20].y, 20.0, 0.001)
+	for i in range(1, out.size()):
+		assert_true(out[i].y <= out[i - 1].y + 0.001, "never back up")
+
+
+func test_the_deck_stands_on_piers_over_open_ground_and_stops_in_rock() -> void:
+	var mats := _mats()
+	var pts := PackedVector3Array()
+	for i in 21:
+		pts.append(Vector3(float(i) * 20.0, 60.0, 0.0))
+	var kits := _kits(mats, 1)
+	var open: Dictionary = City.deck(kits[0], mats, pts, 16.0, Color.CYAN, func(_p: Vector2) -> float: return 0.0)
+	assert_eq(int(open.slabs), 20)
+	assert_gt(int(open.piers), 5, "a pier every so often")
+	var root: Node3D = _flush(kits)[0]
+	assert_lt(root.get_child_count(), 8, "the deck is a mesh a material")
+	var k2 := _kits(mats, 1)
+	var buried: Dictionary = City.deck(k2[0], mats, pts, 16.0, Color.CYAN, func(_p: Vector2) -> float: return 90.0)
+	assert_eq(int(buried.slabs), 0, "inside rock it is a tunnel, later")
+	assert_eq(int(buried.piers), 0)

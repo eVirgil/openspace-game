@@ -69,6 +69,11 @@ system is planet files with `"system"` (or a `near` on its sun) and a line in
 
 ## The red desert world (issue #875)
 
+The red world is being rebuilt as the Red Heights, a mountain city round the
+port. The layout and the plan are in
+[`red_heights/PLAN.md`](red_heights/PLAN.md). Until it lands, this section
+describes the world as it is.
+
 `port_red.json` is the red system's main world, and the planet to copy for a
 world built from the home world's parts with its own changes laid over them:
 

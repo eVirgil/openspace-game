@@ -1,0 +1,285 @@
+# The Red Heights: the red world's mountain city
+
+> The red planet layout is not right. The mountains should have more variation
+> and be closer, way closer. In a small region it's mostly dense mountains, tall
+> and short, and cities and towns on pretty much all of them [...] it could just
+> be a single house. The speeder ramps and roads should connect directly to the
+> front of the towns and be more like a highway system [...] every town should
+> be on a mountain or set of mountains, including the main port town. Tall
+> mountains.
+>
+> It's like a big city like we have plus all the outposts and villages very
+> close by, and the city center is much more dense. Think about Chongqing [...]
+> walkways and terraces often sit at different levels between blocks. The 5th
+> floor might be ground floor for the street next to it. There's a speeder road
+> highway that is one level that goes between the different city centers [...]
+> We might need to make some really tall buildings. Keep the design and
+> aesthetic we have but add some of the cyber noir neons and metallic panels
+> [...] The connections on the highways should be more like merge ramps.
+
+This is the layout and the plan. The mountains are made (see "The mountain
+set"); the build follows in the order under "Phases".
+
+| | |
+|---|---|
+| ![map](layout.svg) | ![section](section.svg) |
+
+- `layout.svg`: the map. `section.svg`: a city centre in section, showing the
+  levels.
+- `layout.json`: every peak, centre, terrace, tower, road, ramp, village,
+  homestead and bridge, in map metres and in `[lat, lon]` for `port_red.json`.
+- Made by `python3 tools/planets/red_heights_layout.py`. It is deterministic,
+  so change the numbers at the top of the file and run it again.
+
+## What is wrong today
+
+| | Today | The Heights |
+|---|---|---|
+| Mountain country | 6 pockets, each 700 to 900 m across, 1.7 to 2.4 km apart | one district, 1.5 km round the port; feet touch and run into ridges |
+| Peaks | ~70, all 100 to 130 m across the foot, ~60 m tall | ~200 in four sizes: spurs (24 to 50 m tall) to teeth (140 to 200 m) |
+| Places | the port plus 7, 1.6 to 2.7 km out | 4 city centres, 13 villages and outposts within 1.4 km, ~80 homesteads |
+| Port | on flat sand | on the Crown: its streets 80 m over the valley floor |
+| Roads | dirt strips that meet a curl ramp's foot or a lift | one level skyway, merge ramps, valley roads, front ramps to the gates |
+
+## The layout
+
+### Levels
+
+The city is built in street levels 20 m apart, five floors of 4 m. A block
+stands on one street and its 6th storey opens onto the next street up the
+slope. Footbridges cross between blocks at any level. Lifts and stairs climb
+the shelves.
+
+| Level | Height | What is there |
+|---|---|---|
+| L0 | 0 m | the valley floor: valley roads, the Underways, the works' yards |
+| L1 | 20 m | the low streets |
+| L2 | 40 m | the mid terraces |
+| L3 | 60 m | **the skyway**, and the terraces it runs through |
+| L4 | 80 m | the crown streets: the port's pit, bays and cantina |
+| L5 | 100 m | the high terraces; towers run on up to 260 m |
+
+### The four city centres
+
+Each centre is a knot of mountains with streets cut into the rock, one ring a
+level, the lowest ring widest. Towers stand on the rings.
+
+| Centre | Where | Levels | Look | Towers | What it is |
+|---|---|---|---|---|---|
+| **the Crown** | the port (0, 0), 330 m | L0 to L5 | stone above, noir L0 to L2 | 14, 120 to 260 m | The port city. The pit and bays are on L4 and keep a clear sky over them. The Underways are underneath. |
+| **Sootwell Foundry** | 640 m NW | L0 to L4 | noir | 8, 70 to 140 m | The old mining town, grown into the city's works: metal-clad blocks, pipe bridges, stacks. The dancer's bar. |
+| **Lantern Market** | 640 m NE | L0 to L4 | noir | 9, 80 to 160 m | The market: stalls stacked on every level, neon along the terrace edges, the busiest footbridges. |
+| **the Pilgrims' Rest** | 880 m N | L1 to L5 | stone | 4, 40 to 70 m | The old town, the highest centre: stone stairs and shrines, no neon. The storyteller. |
+
+The centres are 300 to 400 m apart from edge to edge, close enough that they
+read as one big city.
+
+### The skyway and merge ramps
+
+- **The skyway** is one closed loop, 3.7 km long. Its deck is 16 m wide and
+  stays **level at L3 (60 m) the whole way round**. It runs on pillars over the
+  valleys, along cuts in the mountains' shoulders and through the middle of every
+  centre, between the towers. It also passes the Crown's south face, where the
+  Dunes road leaves.
+- **Merge ramps** (22, an off ramp and an on ramp at 11 points). An off ramp's
+  lane pulls out beside the deck over 90 m, runs beside it, then turns away into
+  a **spiral** that climbs or drops about one level a turn, 38 m across, to its
+  street. An on ramp is the same backwards and merges into the lane. This is the
+  stacked spiral interchange of a mountain city. There are no T junctions on the
+  skyway.
+- **Valley roads** (6 km, on the ground, L0) run from the bottom of the spirals
+  out to the villages and outposts. They also carry the Dunes road and the
+  Tunnel road, which goes through the port tunnel to the race country.
+- **Front ramps.** Each village's slip road leaves its valley road and climbs its
+  peak's front face in switchbacks at a 0.15 grade. It arrives square at the
+  front gate, which faces the road. The gate sits on the road side, not on the
+  far side of a curl.
+
+### Villages, outposts and homesteads
+
+- **13 villages and outposts, all within 1.4 km.** Highfold and Gallow Ring are
+  rings. Scree Hold is a town. Redstair and Kiln Stair are multi-peak villages
+  across 2 and 3 tops, joined by bridges. Tarn, Ashcombe, Wren, Cinderhook,
+  Dunewatch and Brazier are ledges. The Remnant outposts Spur and Gorge move in
+  from 2.2 and 5.6 km onto pads among the peaks.
+- **Homesteads.** About 70% of the spare small and mid tops get one thing: a
+  house, a shrine, a lookout, a well-house or a neon shack, with a footpath and
+  no road.
+- **Bridges.** Where two tops in one knot carry something and their feet run
+  together, a speeder bridge joins them. Where the heights differ by more than
+  25 m it is a ramp instead.
+- **Teeth.** Nine bare spires, 140 to 200 m tall, stand between the centres, so
+  the city looks out between giants.
+
+### The look
+
+Keep the dark red stone we have. Add a second look, **noir**, for the lower
+levels and the rougher districts (the Foundry, the Market and the Crown's
+Underways):
+
+- metal panel cladding, as a finish of the metal shader we already compile
+  (`cruiser_metal`);
+- pipes, vents, cables, grilles and signs, as boxes from the building kit;
+- neon strips along terrace edges and signs over doors, as cached glows from a
+  short colour list in `content/look/` (pink, cyan, amber).
+
+The old town and the upper Crown stay as they are.
+
+### What stays and what goes
+
+- **Stays:** the open dune half (natives, the party barge, the worm and the two
+  dune outposts), the dark station over the port, the cruiser, the three race
+  courses with their tunnels and the middle pockets round them, 5 to 6 km out
+  (the race country), and the racers' camps.
+- **Goes:** the north, west and east pockets and the red_tunnel_port, west and
+  east ranges. The Heights replace them, and the Tunnel road takes over the port
+  tunnel's job. The old road list goes too.
+- **Moves:** every place and NPC keeps its folk, card and name, on a new peak
+  (Sootwell and the Pilgrims' Rest become city centres).
+
+## Phases
+
+Each phase is one PR, and the game works after each one.
+
+1. **Layout and plan.** This PR: the map, the section, `layout.json` and the
+   tool that makes them.
+2. **The mountain set.** Done: 14 mountains in the style we have (rugged,
+   tiered), in `content/look/desert_landforms.json` under
+   `mountain_sets.heights`. See "The mountain set" below.
+   **The city pieces.** Done as a kit, not yet in the game: blocks, towers,
+   footbridges, edge streets, the skyway deck and merge ramps, stone and noir.
+   See "The city pieces" below. Phases 4, 5 and 7 place them.
+3. **The Heights on the ground.** The tool writes the peaks into
+   `port_red.json` as `planet_mountains` (each peak with its size version). The
+   old pockets go, the villages move onto their peaks (their tops instead of
+   generated buttes) and the two outposts move in. Roads stay the old kind for
+   now.
+4. **The Crown and the levels.** The port stays at y = 0 and the valley floor
+   drops 80 m round it. The ball's ground falls away past the Crown, so no town
+   coordinate moves. Terrace rings become town floors (the dome kit already lays
+   floors and ramps at heights and homes on terraces). Blocks get a door on two
+   levels, plus footbridges, stairs and lifts (`lift.gd`). Add tall tower pieces
+   (setbacks, crowns, antennas, lit windows).
+5. **The skyway and merge ramps.** A new road kind in `road_network.gd`: a deck
+   at a level, pillars, edge glow strips, lane dashes, spirals, and cuts and
+   portals where it passes through rock (as the course tunnels do). Speeders
+   ride it the way they ride the lit ramps now.
+6. **Valley roads and front ramps.** Valley roads use the current road kind.
+   Front ramps become a new way up (switchbacks to a gate that faces the road),
+   replacing the curl for villages.
+7. **Noir.** The look on the districts named above.
+8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
+   piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
+   and top-to-top speeder bridges.
+9. **Could have:** speeders moving on the skyway, crowds that follow the levels,
+   and the city's signs naming the next exit.
+
+## The mountain set
+
+![line-up](mountains_lineup.jpg)
+
+| | |
+|---|---|
+| ![spire](mountain_tooth_king.jpg) | ![giant](mountain_giant_crown.jpg) |
+| ![gate](mountain_giant_gate.jpg) | ![mesa](mountain_mesa_village.jpg) |
+| ![packed](mountains_packed.jpg) | ![skyline](mountains_skyline.jpg) |
+
+| Size | Names | Height | Foot | For |
+|---|---|---|---|---|
+| spur | `spur_stack`, `spur_knob`, `spur_fang` | 27 to 52 m | 33 to 54 m | a homestead, or bare |
+| mid | `mid_steps`, `mid_fin`, `mid_table` | 64 to 69 m | 72 to 87 m | a hamlet |
+| giant | `giant_crown`, `giant_wall`, `giant_gate` | 120 to 131 m | 113 to 126 m | bare, or a village; the gate has a speeder tunnel |
+| tooth | `tooth_needle`, `tooth_horn`, `tooth_king` | 174 to 230 m | 63 to 93 m | bare spires between the centres |
+| mesa | `mesa_village` | 99 m | 117 m | a village: a flat top 58 m and more from the middle, a bench halfway up |
+| terrace | `terrace_city`, `terrace_crown` | 100 m, 80 m | 256 m, 367 m | a city centre: a street every 20 m. The Crown's is wider, its top 181 m and more from the middle for the port |
+
+Today's four mountains are 43 to 57 m tall with feet of 129 to 176 m.
+
+- **New in the builder** (`rock_mountain.gd`), all off unless a version asks:
+  cliff bands (a wide bench under a tall wall, so a tall peak is benches and
+  cliffs and not even steps), rock arches, buttress and needle sizes to the
+  peak's scale, and ramps to the first shelves only (above that it is a jetpack
+  climb).
+- **Any planet can use them, the home world too.** Name one where a version
+  number goes: `[lat, lon, "giant_crown"]` in `planet_mountains`, or in a
+  cluster's `versions`. The four numbered versions keep their numbers and their
+  shapes.
+- **Cost.** 5,300 to 21,100 triangles each drawn near (today's are 13,800 to
+  21,100) and 1,700 to 5,600 far. The packed picture above draws every peak
+  near with no far swap: 2.4 to 3.6 million triangles in 100 to 150 draws. On
+  the ground the far swap and the build-by-sight rules bring that down. Phase 3
+  measures it.
+
+## The city pieces
+
+![lantern at dusk](city_lantern_dusk.jpg)
+
+| | |
+|---|---|
+| ![crown at dusk](city_crown_dusk.jpg) | ![crown, golden hour](city_crown_golden.jpg) |
+| ![noir street](city_street_noir.jpg) | ![stone street](city_street_stone.jpg) |
+| ![on the skyway](city_skyway_deck.jpg) | ![merge ramps](city_merge_ramp.jpg) |
+| ![lantern, golden hour](city_lantern_golden.jpg) | |
+
+`src/systems/world/heights_city.gd` builds them, every number in
+`content/look/heights_city.json`. Every piece is boxes from the town building
+kit (`town_buildings.gd`), merged to one mesh a material. No new model, shader
+or texture.
+
+- **Blocks** back onto the wall above their shelf, in a ring round every shelf
+  and round the foot. Heights step by storey; a block one level tall has a
+  paved roof plaza level with the next street up, so a roof is a street.
+- **Footbridges** join neighbours at the lower roof, some with a second one two
+  storeys down.
+- **The edge street:** paving and a rail round every shelf. A wide shelf has a
+  second, lower row facing it, with an alley behind.
+- **Towers:** five profiles by turn (setbacks, a crown that overhangs, a taper,
+  a twin with a bridge, a wide foot), lit window bays between ledge bands, a
+  mast and a beacon. 30 to 150 m.
+- **The skyway** is a 16 m deck at 60 m on piers, a glow strip on each kerb and
+  lane dashes. **Merge ramps** leave level beside it, then spiral down to their
+  street. Where the deck is inside rock it is left out (a tunnel, phase 5).
+- **Two looks.** Stone: the town's plaster and warm lamps. Noir: the cruiser's
+  metal panel finishes, neon blade signs and strips in three colours, pipes and
+  roof tanks. A centre can be stone above a level and noir below it (the Crown).
+- **Cost.** A centre is built as six wedges, each with a full version and a
+  plain one that stands in past 400 m (the same shapes, a lit strip a storey).
+  Full: 283,000 to 498,000 triangles a centre. Plain: 31,000 to 80,000. In the
+  pictures the city adds 0.4 to 1.8 million triangles and 300 to 750 draws a
+  frame, shadows included. All four centres build in 0.7 s; in the game that is
+  staged by sight (phase 4).
+- **Not yet:** in the game, colliders, lifts and stairs between levels, doors
+  that open, signs with words, people.
+
+## Render budget (docs/RENDER_RULES.md)
+
+The Heights put far more on screen than the red world does now, so every phase
+measures draws and primitives in a probe from the Crown's streets, the skyway
+and a village. GPU ms is noisy here, so it is not the measure.
+
+- **Peaks:** about 200 peaks share about 12 meshes, with the far swap we have
+  and colliders near only.
+- **City centres:** built and peopled by sight, as the settlements are now. Far
+  away, each centre is one merged mesh per material plus a window-glow MultiMesh.
+- **Towers:** boxes before models. Lit windows are one glow material.
+- **Skyway:** merged per stretch. Lamps and neon are glow, never real lights.
+- **Homesteads:** merged per patch of ground, and not drawn far away.
+
+## What can not change
+
+Nothing here needs it. There is still one scene, the ball is still walkable all
+the way round, and the town data format is still boxes, markers, routes and
+zones, with heights where the dome kit already uses them. Looks go through
+`LookMaterials`, names live in `content/core/`, there are no new shaders,
+autoloads or plugins, and every name is our own.
+
+## Open questions
+
+1. Port at L4 (80 m) and skyway at L3 (60 m): are those heights right, or should
+   the city be taller still?
+2. Is it right to keep the race country 5 to 6 km out, with the Tunnel road
+   leading to it?
+3. Is Sootwell becoming the Foundry, and the Pilgrims' Rest staying the stone
+   old town, the right split for the noir look?
+4. Do the new village names (Ashcombe, Redstair, Gallow Ring, Cinderhook,
+   Dunewatch, Brazier) work?

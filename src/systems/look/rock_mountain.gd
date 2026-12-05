@@ -80,11 +80,21 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		table[i] = rr
 	var tiers: Array = []
 	var pieces: Array = []
+	# Cliff bands (a version with `cliff_tiers`): on those tiers the shelf is a
+	# `bench` [least, most m] and the wall over it rises `cliff_rise`, so a tall
+	# version is benches under cliffs, not even steps all the way up.
+	var cliff_tiers := {}
+	for ck in v.get("cliff_tiers", []):
+		cliff_tiers[int(ck)] = true
+	var cliff_rise: Array = v.get("cliff_rise", rise)
+	var bench: Array = v.get("bench", shelf)
 	for k in int(v.get("tiers", 8)):
+		var band := cliff_tiers.has(k)
 		var t := { "centre": Vector2.ZERO, "radius": _mean(table), "top": y, "table": table,
 			"shrink": rng.randf_range(float(lean[0]), float(lean[1])), "bury": bury, "smooth": [] }
 		tiers.append(t)
-		var s_k := rng.randf_range(float(shelf[0]), float(shelf[1]))
+		var s_k := rng.randf_range(float(bench[0]), float(bench[1])) if band \
+			else rng.randf_range(float(shelf[0]), float(shelf[1]))
 		var wob := rng.randf_range(-0.5, 0.5)
 		var b2 := rng.randf_range(0.1, 0.35)
 		var ph2 := rng.randf() * TAU
@@ -99,7 +109,8 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		if least < min_top:
 			break
 		table = next
-		y += rng.randf_range(float(rise[0]), float(rise[1]))
+		y += rng.randf_range(float(cliff_rise[0]), float(cliff_rise[1])) if band \
+			else rng.randf_range(float(rise[0]), float(rise[1]))
 
 	# Ways up: a ramp to every shelf and a jump stair round the other side, each
 	# where there is shelf below to stand on, the ramps turning round the mountain.
@@ -164,6 +175,7 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		slots.append(slot)
 		zones.append(_zone(Geometry2D.offset_polygon(slot, clear)[0]))
 	var a := rng.randf() * TAU
+	var ways_to := int(v.get("ways_to", 9999))
 	for k in tiers.size():
 		var t: Dictionary = tiers[k]
 		var below = tiers[k - 1] if k > 0 else null
@@ -187,6 +199,10 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		var placed := false
 		var slope := tan(deg_to_rad(float(ramp.get("slope_deg", 28.0))))
 		var landing := float(ramp.get("landing", 3.0))
+		# A version with `ways_to` has ramps and jump stairs to its first ways_to
+		# shelves only: above that it is a jetpack climb (a tall spire's upper half).
+		if k >= ways_to:
+			continue
 		for tries in 48:
 			var ra := _widest(t, below, a + float(tries) * 0.5, 0.6, need) if tries < 12 \
 				else _widest(t, below, a + TAU * float(tries - 12) / 36.0, 0.15, need)
@@ -249,6 +265,10 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 
 	# Rock columns against every wall: some stand proud of the shelf edge (the
 	# skyline's teeth), some stop short (buttresses and footholds).
+	# `column_r` [least, most radius] and `column_up` [least, most m its top stands
+	# over its shelf]: a big version's own (buttresses to its scale).
+	var col_r: Array = v.get("column_r", [1.8, 4.2])
+	var col_up: Array = v.get("column_up", [-5.0, 3.5])
 	for k in tiers.size():
 		var t: Dictionary = tiers[k]
 		var h0c := float(tiers[k - 1].top) if k > 0 else 0.0
@@ -256,8 +276,8 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 			var ca := rng.randf() * TAU
 			if _in_arcs(ways, ca, 0.25):
 				continue
-			var cr := rng.randf_range(1.8, 4.2)
-			var h := float(t.top) + rng.randf_range(-5.0, 3.5)
+			var cr := rng.randf_range(float(col_r[0]), float(col_r[1]))
+			var h := float(t.top) + rng.randf_range(float(col_up[0]), float(col_up[1]))
 			var at: Vector2 = (t.centre as Vector2) + Vector2.from_angle(ca) * (wall(t, ca, h) + cr * 0.25)
 			var poly := _jagged(at, cr, 6, cr * 0.25, rng)
 			if not _blocks_way(zones, poly):
@@ -284,15 +304,81 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 				pieces.append({ "poly": poly, "y0": -bury, "tops": [h], "rug": { "c": at, "vis": float(below.top) - 0.5, "size": br } })
 
 	# Pinnacles on the top shelf.
+	# `crag_h` [least, most m over the top shelf] and `crag_r`: a tall version's own.
+	var crag_h: Array = v.get("crag_h", [6.0, 16.0])
+	var crag_r: Array = v.get("crag_r", [2.5, 4.5])
 	var top: Dictionary = tiers[-1]
 	for i in int(v.get("crags", 3)):
 		var ca := rng.randf() * TAU
 		var at: Vector2 = (top.centre as Vector2) + Vector2.from_angle(ca) * float(top.radius) * rng.randf_range(0.1, 0.5)
-		var h := float(top.top) + rng.randf_range(6.0, 16.0)
-		var gr := rng.randf_range(2.5, 4.5)
+		var h := float(top.top) + rng.randf_range(float(crag_h[0]), float(crag_h[1]))
+		var gr := rng.randf_range(float(crag_r[0]), float(crag_r[1]))
 		var poly := _jagged(at, gr, 7, 0.8, rng)
 		if not _blocks_way(zones, poly):
 			pieces.append({ "poly": poly, "y0": -bury, "tops": [h], "rug": { "c": at, "vis": float(top.top) - 1.0, "size": gr } })
+
+	# Rock arches (a version with `arches`): a pier out on a shelf and a lintel
+	# from it to the wall above, a gateway over the shelf you walk, hop or fly
+	# under; on the top shelf, two piers and the lintel between them. Never on a
+	# way up. { span [least, most m], clear [least, most m under the lintel],
+	# thick [least, most] } in `arch`.
+	var arch: Dictionary = v.get("arch", {})
+	var a_span: Array = arch.get("span", [9.0, 16.0])
+	var a_clear: Array = arch.get("clear", [7.0, 12.0])
+	var a_thick: Array = arch.get("thick", [2.5, 4.5])
+	var arches := 0
+	var arch_tries := 0
+	var arch_at: Array = []
+	var arch_spots: Array = []
+	while arches < int(v.get("arches", 0)) and arch_tries < 240:
+		arch_tries += 1
+		var aa := rng.randf() * TAU
+		var k := rng.randi_range(0, tiers.size() - 1)
+		var clear_h := rng.randf_range(float(a_clear[0]), float(a_clear[1]))
+		var thick := rng.randf_range(float(a_thick[0]), float(a_thick[1]))
+		var pr := rng.randf_range(2.2, 3.4)
+		var t: Dictionary = tiers[k]
+		var floor_y := float(t.top)
+		var p0: Vector2
+		var p1: Vector2
+		if k == tiers.size() - 1:
+			# The top shelf: across its middle, as wide as the shelf lets it be.
+			var span := minf(rng.randf_range(float(a_span[0]), float(a_span[1])), wall(t, aa, floor_y) * 1.3)
+			if span < 7.0:
+				continue
+			var mid: Vector2 = (t.centre as Vector2) + Vector2.from_angle(rng.randf() * TAU) * float(t.radius) * 0.15
+			p0 = mid + Vector2.from_angle(aa) * span * 0.5
+			p1 = mid - Vector2.from_angle(aa) * span * 0.5
+		else:
+			# A side shelf: from the wall above out to a pier near the shelf's edge.
+			if _in_arcs(ways, aa, 0.3) or arch_at.any(func(e): return int(e[0]) == k and absf(angle_difference(float(e[1]), aa)) < 0.5):
+				continue
+			var above: Dictionary = tiers[k + 1]
+			var r_in := wall(above, aa, floor_y + clear_h)
+			var r_out := wall(t, aa, floor_y) - pr - 1.0
+			if r_out - r_in < 7.0:
+				continue
+			p0 = (t.centre as Vector2) + Vector2.from_angle(aa) * r_out
+			p1 = (t.centre as Vector2) + Vector2.from_angle(aa) * (r_in - 1.5)      # into the wall
+		var piers: Array = [_jagged(p0, pr, 6, pr * 0.2, rng)]
+		if k == tiers.size() - 1:
+			piers.append(_jagged(p1, pr, 6, pr * 0.2, rng))
+		if piers.any(func(q): return _blocks_way(zones, q)):
+			continue
+		var top_y := floor_y + clear_h + thick
+		for i in piers.size():
+			pieces.append({ "poly": piers[i], "y0": -bury, "tops": [top_y + rng.randf_range(0.5, 2.5)],
+				"rug": { "c": p0 if i == 0 else p1, "vis": floor_y - 1.0, "size": pr } })
+		# The lintel: a slab a little wider than the piers, its top uneven.
+		var along := (p1 - p0).normalized()
+		var side := along.orthogonal() * (pr * 0.85)
+		var lp := PackedVector2Array([p0 - along * pr * 0.6 + side, p1 + along * pr * 0.6 + side * 0.8,
+			p1 + along * pr * 0.6 - side * 0.8, p0 - along * pr * 0.6 - side])
+		pieces.append({ "poly": lp, "y0": floor_y + clear_h,
+			"tops": [top_y, top_y + rng.randf_range(-0.8, 0.8), top_y + rng.randf_range(-0.8, 0.8), top_y] })
+		arch_at.append([k, aa])
+		arch_spots.append({ "at": (p0 + p1) * 0.5, "y": floor_y, "clear": clear_h, "along": along.angle() })
+		arches += 1
 
 	# The tiers themselves, with the caves cut in.
 	var cave_h := float(cave.get("height", 6.0))
@@ -332,6 +418,10 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 
 	var out := { "pieces": pieces, "tiers": tiers, "radius": Array(tiers[0].table).max(),
 		"height": float(top.top), "caves": caves, "rugged": _rugged_cfg(v, cfg) }
+	if not arch_spots.is_empty():
+		# Where each arch stands (the middle of its span, the shelf under it, the
+		# room under its lintel, the way it runs): for whatever hangs in a gateway.
+		out["arches"] = arch_spots
 	if not t_slot.is_empty() and not roofed.is_empty():
 		var roofs: Array = roofed.map(func(t): return t.poly)
 		out["tunnel"] = { "a": t_a, "half": t_half, "spring": spring, "crown": crown,
