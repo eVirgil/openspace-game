@@ -28,6 +28,7 @@ extends RefCounted
 ## desert_exit, cantina_door, bar_front, cantina_owner; the pad's box is "ship".
 
 const KIT_PATH := "res://content/core/planets/town_kit.json"
+const BreakerYard := preload("res://src/systems/planets/breaker_yard_layout.gd")
 
 var kit: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -58,6 +59,11 @@ func _init(kit_data: Dictionary = {}) -> void:
 ##                                   ({ style, bpm, dim } becomes the town's "club");
 ##                                   droid_merchant: the droid stall (#392), vip_room:
 ##                                   the VIP back room with its dancers (#905)
+##   guards_side                 -- issue #1016: the cantina as the prison guards'
+##                                   (AZ-406): its dim, the stage dancer, tables and
+##                                   groups of off-duty guards and patrons, dancers
+##                                   working the room, the homes beside it as guard
+##                                   bunks (see _guards_side)
 ##   domes                       -- a round station with a pit only: more domes, each
 ##                                   at the end of its own tunnel out of the pit:
 ##                                   [{ id, side ("+x", "+z", "-z"), fill ("barracks",
@@ -157,8 +163,11 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 		size >= int(ccfg.get("patrons_from_size", 10)), full, Rect2(rc.x - rw, rc.y - rw, rw * 2.0, rw * 2.0) if not dome.is_empty() else Rect2())
 	if dome.is_empty():
 		_front_stalls(cantina.end, square, front, sh)
+	var gs: Dictionary = opts.get("guards_side", {})
 	if round and dome.is_empty():
-		_cantina_homes(cantina, sh)
+		_cantina_homes(cantina, sh, gs.get("homes", {}))
+	if not gs.is_empty():
+		_guards_side(cantina, gs)
 	x = cantina.end + square
 	if pit and round:
 		var pk: Dictionary = kit.get("pit", {})
@@ -253,6 +262,7 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 		"counts": { "guards": guards, "residents": residents, "roamers": roamers, "stalls": stalls, "merchants": front,
 			"bays": 1 if pit else (0 if no_bay else (_boxes.filter(func(b): return str(b.kind) == "ship").size() if pits else bays)) },
 		"club": dome.duplicate(),
+		"cantina": { "dim": float(gs.dim) } if gs.has("dim") else {},    # issue #1016: its own house lights down
 	}
 
 
@@ -385,13 +395,14 @@ func _cantina(x0: float, l: float, w: float, h: float, door: float, opts: Dictio
 	var sx := x0 + l * float(st.get("at", 0.68))
 	_layout_box("cantina_stage", "cantina", "cover", [snappedf(sx - sd * 0.5, 0.1), 0, snappedf(sz1 - sd, 0.1)],
 		[snappedf(sx + sd * 0.5, 0.1), float(st.get("height", 0.6)), snappedf(sz1, 0.1)], { "shape": "round", "look": "stage", "standable": true })
-	if bool(opts.get("stage_dancer", false)):
+	var gs: Dictionary = opts.get("guards_side", {})
+	if bool(opts.get("stage_dancer", false)) or gs.has("stage_dancer"):
 		var stage_y := float(st.get("height", 0.6))
 		var dancer_x := snappedf(sx, 0.1)
 		_markers.append({
 			"id": "cantina_dancer",
 			"pos": [dancer_x, stage_y, snappedf(sz1 - sd * 0.5, 0.1)],
-			"role": "ambient", "soldier": "cantina_dancer",
+			"role": "ambient", "soldier": str(gs.get("stage_dancer", "cantina_dancer")),     # issue #1016: AZ-406's
 			"face": [dancer_x, 0.0, 0.0],
 		})
 	_marker("cantina_door", [x1 + 1.0, 0, 0], "waypoint")
@@ -853,7 +864,9 @@ func _front_stalls(x0: float, length: float, n: int, sh: float) -> void:
 
 ## Issue #114: on the station, four short gray homes beside the cantina, two
 ## each side of the street past the square's stalls, their doors facing in.
-func _cantina_homes(cantina: Dictionary, sh: float) -> void:
+## Issue #1016: `hk` ({ look, style, number }) gives all four another look (AZ-406's
+## guard bunks), numbered "<number><1..4>".
+func _cantina_homes(cantina: Dictionary, sh: float, hk: Dictionary = {}) -> void:
 	var z0 := maxf(sh + 5.5, float(cantina.z1)) + 1.0
 	var looks := [["hut_block", "hut_round"], ["hut_stepped", "hut_block"]]
 	for side in 2:
@@ -863,13 +876,100 @@ func _cantina_homes(cantina: Dictionary, sh: float) -> void:
 			var x0 := float(cantina.end) - 2.0 + k * 10.0
 			var h := 3.5 if k == 0 else 4.0
 			var extra := { "look": looks[side][k], "face": "-z" if north else "+z", "style": "gray" }
-			if looks[side][k] == "hut_round":
+			if hk.has("look"):
+				extra["look"] = str(hk.look)
+				extra["style"] = str(hk.get("style", "gray"))
+				extra["number"] = "%s%d" % [str(hk.get("number", "")), side * 2 + k + 1]
+			if str(extra.look) == "hut_round":
 				extra["shape"] = "round"
 			_layout_box("cantina_home_%s_%02d" % ["n" if north else "s", k + 1], "cantina_homes", "solid",
 				[x0, 0, minf(sg * z0, sg * (z0 + 6.0))], [x0 + 6.0, h, maxf(sg * z0, sg * (z0 + 6.0))], extra)
 	var x := float(cantina.end) - 2.0
 	_core.append(Rect2(x, -(z0 + 6.0), 16.0, 2.0 * (z0 + 6.0)))
 	_zones.append({ "id": "cantina_homes", "min": [x, -(z0 + 6.0)], "max": [x + 16.0, z0 + 6.0] })
+
+
+## Issue #1016: the cantina as the prison guards' (AZ-406's "guards_side"): round
+## tables with off-duty guards and squid-cyborg patrons standing round them,
+## groups standing together outside, and dancers working the room. Places are
+## metres from the cantina's door wall (dx, negative toward the bar) and across (z).
+func _guards_side(cantina: Dictionary, gs: Dictionary) -> void:
+	var door_x := float(cantina.end)
+	var tk: Dictionary = gs.get("table", {})
+	var r := float(tk.get("r", 0.55))
+	var seated: Array = []          # where everyone stands, for the dancers' stops
+	var count := {}
+	var n := 1
+	for tb in gs.get("tables", []):
+		var t := Vector2(door_x + float(tb.at[0]), float(tb.at[1]))
+		_layout_box("cantina_table_%d" % n, "cantina", "cover", [snappedf(t.x - r, 0.01), 0, snappedf(t.y - r, 0.01)],
+			[snappedf(t.x + r, 0.01), float(tk.get("h", 0.8)), snappedf(t.y + r, 0.01)], { "shape": "round" })
+		_gather(tb, t, float(tb.get("stand", gs.get("stand", 1.3))), gs, count, seated)
+		n += 1
+	for gp in gs.get("groups", []):
+		_gather(gp, Vector2(door_x + float(gp.at[0]), float(gp.at[1])), float(gp.get("stand", gs.get("stand", 1.3))), gs, count, seated)
+	_room_dancers(door_x, gs.get("room_dancers", {}), seated)
+
+
+## The people round one table or group, evenly round it facing its middle: an
+## off-duty guard ("guard") on a Territory post, or a patron ("patron") dealt the
+## next of the patrons' looks.
+func _gather(spot: Dictionary, t: Vector2, stand: float, gs: Dictionary, count: Dictionary, seated: Array) -> void:
+	var who: Array = spot.get("people", [])
+	var turn := deg_to_rad(float(spot.get("turn", 0.0)))
+	for i in who.size():
+		var q := t + Vector2.from_angle(turn + TAU * i / who.size()) * stand
+		var kind := str(who[i])
+		count[kind] = int(count.get(kind, 0)) + 1
+		var mk := { "pos": [snappedf(q.x, 0.01), 0, snappedf(q.y, 0.01)], "face": [snappedf(t.x, 0.01), 0, snappedf(t.y, 0.01)] }
+		if kind == "guard":
+			var od: Dictionary = gs.get("off_duty", {})
+			mk["id"] = "%s_%d" % [str(od.get("prefix", "offduty")), count[kind]]
+			mk["role"] = "trooper_post"
+			mk["soldier"] = str(od.get("soldier", "yard_trooper"))
+		else:
+			var pk: Dictionary = gs.get("patrons", {})
+			mk["id"] = "%s_%d" % [str(pk.get("prefix", "patron")), count[kind]]
+			mk["role"] = "ambient"
+			mk["soldier"] = str(pk.get("soldier", "local_patron"))
+			var looks: Array = pk.get("looks", [])
+			if not looks.is_empty():
+				mk["profile"] = { "archetype": str(looks[(int(count[kind]) - 1) % looks.size()]) }   # TownDemo lays it over the profile
+		_markers.append(mk)
+		seated.append(q)
+
+
+## Dancers working the room: one loop of stops between the tables, each dancer
+## starting at another stop (spread evenly round it), the route's "faces" turning
+## her at each stop to the nearest person within reach (GuardBrain.patrol_faces).
+func _room_dancers(door_x: float, rd: Dictionary, seated: Array) -> void:
+	var pts: Array = []
+	var faces: Array = []
+	var reach := float(rd.get("reach", 2.0))
+	for p in rd.get("stops", []):
+		var q := Vector2(door_x + float(p[0]), float(p[1]))
+		pts.append([snappedf(q.x, 0.01), snappedf(q.y, 0.01)])
+		var best := Vector2.INF
+		for o in seated:
+			if q.distance_to(o) <= reach and (best == Vector2.INF or q.distance_to(o) < q.distance_to(best)):
+				best = o
+		faces.append([snappedf(best.x, 0.01), snappedf(best.y, 0.01)] if best != Vector2.INF else [])
+	var who: Array = rd.get("soldiers", [])
+	var looks: Array = rd.get("looks", [])
+	if pts.size() < 2:
+		return
+	for i in who.size():
+		var k := (pts.size() * i) / who.size()
+		var id := "cantina_dancer_room_%d" % (i + 1)
+		var rp: Array = pts.slice(k) + pts.slice(0, k)
+		var rf: Array = faces.slice(k) + faces.slice(0, k)
+		_routes.append({ "id": id, "points": rp, "faces": rf })
+		var look_at: Array = rf[0] if not (rf[0] as Array).is_empty() else rp[1]
+		var mk := { "id": id, "pos": [rp[0][0], 0, rp[0][1]], "role": "ambient", "soldier": str(who[i]), "patrol": id,
+			"face": [look_at[0], 0, look_at[1]] }
+		if i < looks.size() and str(looks[i]) != "":
+			mk["profile"] = { "archetype": str(looks[i]) }
+		_markers.append(mk)
 
 
 ## Issue #607: the droids' street patrol ("street_patrol", read by DroidController):
@@ -1138,6 +1238,10 @@ func _dome_wing(wd: Dictionary, d: Vector2, pit: Vector2, half: float, pring: fl
 		out["dome_height"] = snappedf(float(wd.get("dome_height", k.get("dome_height", 0.85))) * r, 0.01)   # its glass over its wall
 	if back != Vector2.ZERO:
 		out["back"] = [back.x, back.y]      # the back door's way out (AsteroidWorld)
+	if k.has("farm"):
+		out["farm"] = k.farm                # issue #1014: how its crops are drawn (FarmDressing)
+	if k.has("hull"):
+		out["hull"] = k.hull                # issue #1015: the breaker yard's hull and scaffold (BreakerYard)
 	return out
 
 
@@ -1151,10 +1255,32 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 	var zone := "dome_" + id
 	var left := Vector2(-g.y, g.x)
 	var n := 1
+	# Issue #1014: a farm's terraces carry its irrigation header along the edge
+	# toward the gate (FarmDressing: 'face' is that edge).
+	var terrace := { "draw": "terrace", "face": _face_of(g) } if k.has("farm") else {}
+	# Issue #1015: a breaker yard's hull (BreakerYard.layout): its decks, bridges and
+	# scaffold levels are floors you walk, the plating behind the decks, the arch's
+	# foot and its bulkhead are walls; people stand on them like any floor.
+	if k.has("hull"):
+		var yard := BreakerYard.layout(k.hull)
+		var more: Array = []
+		for f in yard.floors:
+			var top := float(f.y)
+			_dome_box("%s_%s_%d" % [id, str(f.draw), n], zone, "floor", c, g, float(f.a0), float(f.a1), float(f.b0), float(f.b1),
+				top - float(BreakerYard.THICK.get(str(f.draw), 0.3)), top, { "draw": str(f.draw) })
+			more.append([float(f.a0), float(f.a1), float(f.b0), float(f.b1), top])
+			n += 1
+		for w in yard.walls:
+			_dome_box("%s_hull_wall_%d" % [id, n], zone, "solid", c, g, float(w.a0), float(w.a1), float(w.b0), float(w.b1),
+				float(w.y0), float(w.y1), { "draw": "hull_wall" })
+			n += 1
+		k = k.duplicate()
+		k["hull_floors"] = more             # for _floor_y, not laid again as plain floors
+		n = 1
 	for f in k.get("floors", []):
 		var top := float(f[4])
 		_dome_box("%s_floor_%d" % [id, n], zone, "floor", c, g, float(f[0]), float(f[1]), float(f[2]), float(f[3]),
-			float(f[5]) if f.size() > 5 else top - 0.5, top)
+			float(f[5]) if f.size() > 5 else top - 0.5, top, terrace)
 		n += 1
 	n = 1
 	for rp in k.get("ramps", []):
@@ -1167,7 +1293,7 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		var at: Array = sd.at
 		var y: Array = sd.get("y", [0.0, 3.0])
 		var extra := {}
-		for key in ["look", "style", "draw"]:
+		for key in ["look", "style", "draw", "crop"]:
 			if sd.has(key):
 				extra[key] = str(sd[key])
 		if sd.has("look"):
@@ -1186,6 +1312,8 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		var s: Array = hm.get("size", [6.0, 6.0])
 		var y0 := float(hm.get("y", 0.0))
 		var extra := { "look": str(hm.get("look", "hut_block")), "face": _face_of(left * (-signf(b))) }
+		if hm.has("style"):
+			extra["style"] = str(hm.style)     # issue #1014: the bunkhouses in the gray homes' metal
 		if str(extra.look) == "hut_round":
 			extra["shape"] = "round"
 		_dome_box("%s_home_%02d" % [id, n], zone, "solid", c, g, a - float(s[0]) * 0.5, a + float(s[0]) * 0.5,
@@ -1197,6 +1325,38 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		_dome_box("%s_crates_%d" % [id, n], zone, "cover", c, g, float(cr[0]) - 0.9, float(cr[0]) + 0.9,
 			float(cr[1]) - 1.1, float(cr[1]) + 1.1, y0, y0 + 1.3, { "look": "crates" })
 		n += 1
+	# Issue #1014: a farm's water tanks (round, solid) and harvest carts and crates
+	# (cover), drawn by FarmDressing.
+	var tank: Dictionary = k.get("farm", {}).get("tank", {})
+	var tr := float(tank.get("radius", 1.3))
+	n = 1
+	for tk in k.get("tanks", []):
+		var y0 := float(tk[2]) if tk.size() > 2 else 0.0
+		_dome_box("%s_tank_%d" % [id, n], zone, "solid", c, g, float(tk[0]) - tr, float(tk[0]) + tr,
+			float(tk[1]) - tr, float(tk[1]) + tr, y0, y0 + float(tank.get("height", 2.8)), { "draw": "tank", "shape": "round" })
+		n += 1
+	n = 1
+	for hv in k.get("harvest", []):
+		var y0 := float(hv[2]) if hv.size() > 2 else 0.0
+		var cart: bool = hv.size() > 3 and str(hv[3]) == "cart"
+		var ha := 1.3 if cart else 0.9
+		var hb := 0.8 if cart else 1.1
+		_dome_box("%s_harvest_%d" % [id, n], zone, "cover", c, g, float(hv[0]) - ha, float(hv[0]) + ha,
+			float(hv[1]) - hb, float(hv[1]) + hb, y0, y0 + (1.1 if cart else 1.3), { "draw": "harvest", "style": "cart" if cart else "crates" })
+		n += 1
+	# Issue #1015: the breaker yard's props ('yard' [a, b, kind]): cut plates on a
+	# pallet, a scrap bin, a cart (cover, drawn by BreakerYard).
+	const YARD := { "plates": [1.2, 0.9, 1.0], "bin": [1.3, 0.9, 1.3], "cart": [1.4, 0.8, 1.2] }
+	n = 1
+	for yd in k.get("yard", []):
+		var kind := str(yd[2]) if yd.size() > 2 else "bin"
+		var sz: Array = YARD.get(kind, YARD.bin)
+		_dome_box("%s_scrap_%d" % [id, n], zone, "cover", c, g, float(yd[0]) - float(sz[0]), float(yd[0]) + float(sz[0]),
+			float(yd[1]) - float(sz[1]), float(yd[1]) + float(sz[1]), 0.0, float(sz[2]), { "draw": "scrap", "style": kind })
+		n += 1
+	# Issue #1014: who walks and stands in the bulb ('people': a profile or a list
+	# of them, dealt out in turn; the station's locals when it names none).
+	var people: Array = k.people if k.get("people") is Array else [str(k.get("people", "local_resident"))]
 	n = 1
 	for loop in k.get("walks", []):
 		var pts: Array = []
@@ -1205,26 +1365,58 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 			pts.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1)])
 		var rid := "%s_walk_%d" % [id, n]
 		_routes.append({ "id": rid, "points": pts })
-		_markers.append({ "id": "%s_resident_%d" % [id, n], "pos": [pts[0][0], 0, pts[0][1]], "role": "ambient",
-			"soldier": "local_resident", "patrol": rid })
+		_markers.append({ "id": "%s_resident_%d" % [id, n], "pos": [pts[0][0], _floor_y(k, float(loop[0][0]), float(loop[0][1])), pts[0][1]],
+			"role": "ambient", "soldier": _person(people, n - 1), "patrol": rid })
 		n += 1
+	var walkers := n - 1
 	n = 1
 	for p in k.get("standing", []):
 		var q := _dl(c, g, float(p[0]), float(p[1]))
 		var f := _dl(c, g, float(p[2]) if p.size() > 2 else 0.0, float(p[3]) if p.size() > 3 else 0.0)
-		_markers.append({ "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), 0, snappedf(q.y, 0.1)], "role": "ambient",
-			"soldier": "local_resident", "face": [snappedf(f.x, 0.1), 0, snappedf(f.y, 0.1)] })
+		# Issue #1015: a fifth number stands them at that height (a deck, a scaffold),
+		# and "cut" hands them a plasma welder, sparking at the work (NpcBody "welds").
+		var y := float(p[4]) if p.size() > 4 else _floor_y(k, float(p[0]), float(p[1]))
+		var mk := { "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), y, snappedf(q.y, 0.1)], "role": "ambient",
+			"soldier": _person(people, walkers + n - 1), "face": [snappedf(f.x, 0.1), y, snappedf(f.y, 0.1)] }
+		if p.size() > 5 and str(p[5]) == "cut":
+			mk["profile"] = { "welds": true }   # TownDemo lays it over the profile
+		_markers.append(mk)
 		n += 1
 	var gate := _dl(c, g, r, 0.0)
 	for p in k.get("posts", []):
 		var at: Array = p.at
 		var q := _dl(c, g, float(at[0]), float(at[1]))
-		_markers.append({ "id": str(p.id), "pos": [snappedf(q.x, 0.1), float(at[2]) if at.size() > 2 else 0.0, snappedf(q.y, 0.1)],
-			"role": "trooper_post", "soldier": str(p.get("soldier", "yard_trooper")), "face": [snappedf(gate.x, 0.1), 0, snappedf(gate.y, 0.1)] })
+		# Issue #1016: a post can face a spot ([a, b]: off-duty guards round each
+		# other), be someone ambient ("role", a patron) and carry a "profile".
+		var f := _dl(c, g, float(p.face[0]), float(p.face[1])) if p.has("face") else gate
+		var mk := { "id": str(p.id), "pos": [snappedf(q.x, 0.1), float(at[2]) if at.size() > 2 else 0.0, snappedf(q.y, 0.1)],
+			"role": str(p.get("role", "trooper_post")), "soldier": str(p.get("soldier", "yard_trooper")), "face": [snappedf(f.x, 0.1), 0, snappedf(f.y, 0.1)] }
+		if p.has("profile"):
+			mk["profile"] = p.profile
+		_markers.append(mk)
 	if k.has("respawn"):
 		var rs: Array = k.respawn
 		var q := _dl(c, g, float(rs[0]), float(rs[1]))
 		_marker(str(k.get("respawn_marker", "remnant_respawn")), [snappedf(q.x, 0.1), float(rs[2]) if rs.size() > 2 else 0.0, snappedf(q.y, 0.1)], "waypoint")
+
+
+## Issue #1014: the floor a person stands on at dome-local (a, b) in a bulb laid
+## out from parts: the top of the highest of its floors there (a terrace, a
+## catwalk), else the bulb's own floor (0). Without it the farm's people on the
+## upper terraces started under the terrace slabs.
+static func _floor_y(k: Dictionary, a: float, b: float) -> float:
+	var y := 0.0
+	var any := false
+	for f in (k.get("floors", []) as Array) + (k.get("hull_floors", []) as Array):
+		if a >= float(f[0]) and a <= float(f[1]) and b >= float(f[2]) and b <= float(f[3]):
+			y = float(f[4]) if not any else maxf(y, float(f[4]))
+			any = true
+	return y
+
+
+## The `i`th person of a bulb's 'people' (issue #1014), round the list.
+static func _person(people: Array, i: int) -> String:
+	return "local_resident" if people.is_empty() else str(people[i % people.size()])
 
 
 ## The Remnant's barracks under a dome (kit domes.barracks): a metal hall at the

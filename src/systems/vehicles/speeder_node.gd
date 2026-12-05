@@ -952,7 +952,7 @@ func _npc_drive(dt: float) -> void:
 	else:
 		_npc_cmd = _external
 	model.set_command(float(_npc_cmd.get("throttle", 0.0)), float(_npc_cmd.get("steer", 0.0)),
-		bool(_npc_cmd.get("boost", false)))
+		bool(_npc_cmd.get("boost", false)), float(_npc_cmd.get("surge", 0.0)))
 	_bot_lift(bool(_npc_cmd.get("lift", false)))
 	for e in model.step(dt):
 		log_events.append(e)
@@ -1699,9 +1699,10 @@ static func _dim_glow(c: Color) -> StandardMaterial3D:
 	return _dim_glows[k]
 
 
-## Boost lights the flames; the roof folds back while someone rides.
+## Boost (or a catch-up surge, issue #1072) lights the flames; the roof folds
+## back while someone rides.
 func _sync_parts() -> void:
-	var lit := model.boosting() and riding
+	var lit := (model.boosting() or model.surging()) and riding
 	for f in _flames:
 		(f as Node3D).visible = lit
 		if lit:

@@ -21,6 +21,7 @@ const RingWall := preload("res://src/systems/world/ring_wall.gd")
 var mats: LookMaterials
 const LAMP_ENERGY := 3.2
 const FILL_ENERGY := 1.1
+const STAGE_ENERGY := 3.0           ## issue #1016: the stage's light in a dimmed cantina
 
 var fills: Array[OmniLight3D] = []   ## issue #55: the room's fill lights
 var served: Array = []               ## bottles on the counter, oldest first
@@ -139,16 +140,21 @@ func dress(town, materials: LookMaterials) -> void:
 	# Warm hanging lamps over the counter and the room, on cords from the ceiling.
 	var roof: Dictionary = town.get_box("cantina_roof")
 	var ceiling := float(roof.min[1]) if not roof.is_empty() else 4.2     # issue #261: the rave's canopy over the bar
-	# Issue #261: a club can turn the house lights down ("club": { "dim" }).
-	var dim := float(town.data.get("club", {}).get("dim", 1.0))
+	# Issue #261: a club can turn the house lights down ("club": { "dim" }); issue
+	# #1016: or the cantina its own ("cantina": { "dim" }), the three over the
+	# counter then only half as far down, so the bar stays a bright spot.
+	var dim := house_dim(town)
+	var own_dim := (town.data.get("cantina", {}) as Dictionary).has("dim")
 	var lamp_glow := mats.glow(Color("#ffb060"))
 	lamp_glow.emission_energy_multiplier = 3.0
 	var lamps := [Vector3(cmin.x + 0.5, 3.3, -4.0), Vector3(cmin.x + 0.5, 3.3, 0.0), Vector3(cmin.x + 0.5, 3.3, 3.5)]
+	var over_bar := lamps.size()
 	for id in ["cantina_table_1", "cantina_table_2", "cantina_table_3"]:
 		var t: Dictionary = town.get_box(id)
 		if not t.is_empty():
 			lamps.append(transform.affine_inverse() * Vector3((float(t.min[0]) + float(t.max[0])) * 0.5, 3.6, (float(t.min[2]) + float(t.max[2])) * 0.5))
-	for p in lamps:
+	for li in lamps.size():
+		var p: Vector3 = lamps[li]
 		LookMeshKit.mi(self, LookMeshKit.cyl(0.008, 0.008, ceiling - p.y, 10), brass, Vector3(p.x, (p.y + ceiling) * 0.5, p.z))
 		LookMeshKit.mi(self, LookMeshKit.cyl(0.22, 0.22, 0.18, 10), mats.flat(Color("#2a2420"), 0.6, 0.5), p)
 		var bulb := MeshInstance3D.new()
@@ -161,13 +167,15 @@ func dress(town, materials: LookMaterials) -> void:
 		add_child(bulb)
 		var l := OmniLight3D.new()
 		l.light_color = Color("#ffb070")
-		l.light_energy = LAMP_ENERGY * dim
+		l.light_energy = LAMP_ENERGY * (lerpf(dim, 1.0, 0.5) if own_dim and li < over_bar else dim)
 		l.omni_range = 10.0
 		l.omni_attenuation = 1.0
 		l.shadow_enabled = false
 		l.position = p + Vector3(0, -0.25, 0)
 		add_child(l)
 	_add_fill(town, back_x, ceiling, dim)
+	if own_dim:
+		_stage_light(town)
 
 
 # ------------------------------------------------------------------ the curved bar
@@ -280,7 +288,7 @@ func _dress_arc(town, counter: Dictionary) -> void:
 		LookMeshKit.mi(self, LookMeshKit.box(Vector3(0.05, 0.1, 0.03)), dark_wood, Vector3(counter_min.x + 0.4, top_y + 0.4, z))
 	# Warm lamps over her side of the counter, hung from the canopy.
 	var ceiling := 4.2
-	var dim := float(town.data.get("club", {}).get("dim", 1.0))
+	var dim := house_dim(town)
 	var lamp_glow := mats.glow(Color("#ffb060"))
 	lamp_glow.emission_energy_multiplier = 3.0
 	for u in [-0.6, 0.0, 0.6]:
@@ -366,6 +374,32 @@ static func band_mesh(front: PackedVector2Array, back: PackedVector2Array, y0: f
 
 ## Soft warm light from under the roof over the four quarters of the room, so the
 ## corners and tables read without lifting the bar's pools of light.
+## How far the house lights are turned down (1 = as built): the cantina's own
+## ("cantina": { "dim" }, issue #1016), else the club's (issue #261).
+static func house_dim(town) -> float:
+	var club: Dictionary = town.data.get("club", {})
+	return float((town.data.get("cantina", {}) as Dictionary).get("dim", club.get("dim", 1.0)))
+
+
+## Issue #1016: in a cantina with its house lights down, one warm-pink light over
+## the stage so its dancer is the brightest thing in the dark room. One light, no
+## fixture: the stage's own spot, in place of the house light it lost.
+func _stage_light(town) -> void:
+	var st: Dictionary = town.get_box("cantina_stage")
+	if st.is_empty():
+		return
+	var c := Vector3((float(st.min[0]) + float(st.max[0])) * 0.5, float(st.max[1]) + 3.4, (float(st.min[2]) + float(st.max[2])) * 0.5)
+	var l := OmniLight3D.new()
+	l.name = "StageLight"
+	l.light_color = Color("#ff7ad0")
+	l.light_energy = STAGE_ENERGY
+	l.omni_range = 6.5
+	l.omni_attenuation = 1.2
+	l.shadow_enabled = false
+	l.position = transform.affine_inverse() * c
+	add_child(l)
+
+
 func _add_fill(town, west_x: float, ceiling: float, dim := 1.0) -> void:
 	var east: Dictionary = town.get_box("cantina_wall_e_s")
 	var north: Dictionary = town.get_box("cantina_wall_n")

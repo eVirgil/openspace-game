@@ -1,7 +1,7 @@
 {
   "id": "crag",
   "label": "the crag crew",
-  "note": "Races 4 and 5: the fourth rung of the race ladder, three locals who race out of Cragfall village on the far side of the planet, on the Crooked Mile: a tunnel through the far mountains, then a long run of switchbacks choked with rock (pillars and boulders moved there from round the planet). They only race you once you have beaten the salt crew (`after`). Top notch: two racers and a box truck, every one fully stacked (tier-two engine, thrusters and cannons), aces at the yoke, every piece of race gear, shooting from lap 1. Same shape as yard.json (read its note); the hangout frame's +x faces their start line.",
+  "note": "Races 4 and 5: the fourth rung of the race ladder, three locals who race out of Cragfall village on the far side of the planet, on the Crooked Mile: a tunnel through the far mountains, then a long run of switchbacks choked with rock (pillars and boulders moved there from round the planet). They only race you once you have beaten the salt crew (`after`). Top notch: a Sand-boxer, a box truck and a racer, every one fully stacked (tier-two engine, thrusters and cannons), aces at the yoke, every piece of race gear, shooting from lap 1. Same shape as yard.json (read its note); the hangout frame's +x faces their start line. Issue #1072: every racer runs Nitro III (as long a boost as yours), the leader carries turbo boosters (the flames show its surge), and rules.catch_up lets the leader surge back when it falls a quarter lap behind you (RaceCrew.catch_up_rules). Issue #1073: the leader rides a crimson Sand-boxer on its own engine III, the cornering speeder, for the Crooked Mile's switchbacks (and the ride you win in pink slips).",
   "rung": 4,
   "difficulty": "Hard",
   "after": "salt",
@@ -38,12 +38,13 @@
         "torso": "local:worn_darker",
         "legs": "local:worn_red"
       },
-      "model": "racer",
-      "paint": "gold",
+      "paint": "crimson",
       "parts": [
-        "engine_2",
+        "engine_3_boxer",
         "thrusters_2",
-        "cannons_2"
+        "cannons_2",
+        "nitro_3",
+        "turbo_boosters"
       ],
       "skill": "pro"
     },
@@ -66,7 +67,8 @@
       "parts": [
         "engine_2",
         "thrusters_2",
-        "cannons_2"
+        "cannons_2",
+        "nitro_3"
       ],
       "skill": "ace"
     },
@@ -89,7 +91,8 @@
       "parts": [
         "engine_2",
         "thrusters_2",
-        "cannons_2"
+        "cannons_2",
+        "nitro_3"
       ],
       "skill": "ace"
     }
@@ -111,7 +114,14 @@
       "mines",
       "deflector",
       "nitro"
-    ]
+    ],
+    "catch_up": {
+      "trigger_lap": 0.25,
+      "surge": 1.5,
+      "brake_use": 0.8,
+      "max_s": 60.0,
+      "cooldown_s": 20.0
+    }
   },
   "lines": {
     "pink_slips": "Pink slips: my {ride} against yours",

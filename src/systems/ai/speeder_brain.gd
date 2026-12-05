@@ -52,6 +52,12 @@ var target_vel := Vector3.ZERO
 ## 0..1: the share of top speed it may use (FLEE eases off with it; any mode may).
 var pace := 1.0
 var may_boost := true
+## Issue #1072: a catch-up surge (RaceCrew, a Hard crew's leader far behind you):
+## m/s it drives at in place of its top speed, its own boost off (command.surge,
+## HoverModel: no tank), planning its turns at surge_brake_use of its brakes in
+## place of track_brake_use. 0 = off.
+var surge_speed := 0.0
+var surge_brake_use := 0.8
 ## PARK: where and which way (HoverModel yaw: 0 faces -Z, PI/2 faces -X).
 var park_at := Vector3.INF
 var park_yaw := 0.0
@@ -225,6 +231,9 @@ func update(dt: float) -> Dictionary:
 		_avoid()
 		_unstick(dt)
 	_tick_boost(dt)
+	if surge_speed > 0.0:
+		command.surge = surge_speed
+		command.boost = false
 	if shoot_at != Vector3.INF and _backoff_t <= 0.0:
 		var to := _flat(shoot_at - model.position)
 		if to.length() <= weapon_range and to.length() > 0.01 \
@@ -393,8 +402,8 @@ func _along(dist: float) -> Vector3:
 func _corner_speed() -> float:
 	var n := points.size()
 	var w := maxi(1, int(s("track_turn_pts", 2.0)))
-	var decel := model.p("brake", 34.0) * s("track_brake_use", 0.5)
-	var v := maxf(maxf(model.speed, 0.0), model.p("boost_speed", _top()))
+	var decel := model.p("brake", 34.0) * (surge_brake_use if surge_speed > 0.0 else s("track_brake_use", 0.5))
+	var v := maxf(maxf(maxf(model.speed, 0.0), model.p("boost_speed", _top())), _top())
 	var horizon := v * v / (2.0 * maxf(decel, 0.1)) + 30.0
 	var best := INF
 	# From w points back (a turn it is still in counts in full) to the horizon.
@@ -452,7 +461,7 @@ func _turn_speed(turn: float, bend_m: float) -> float:
 	var r := _turn_radius(turn, bend_m)
 	if r == INF:
 		return INF
-	var top := maxf(_top(), 1.0)
+	var top := maxf(model.p("max_speed", 36.0), 1.0)    # where HoverModel's turn rate bottoms out (not a surge)
 	var slow := deg_to_rad(model.p("turn_rate_deg", 110.0))
 	var fast := deg_to_rad(model.p("turn_rate_fast_deg", 62.0))
 	var v := r * slow / (1.0 + r * (slow - fast) / top)
@@ -588,11 +597,12 @@ func _drive_to(goal: Vector3, want: float, far: bool) -> void:
 	if model.speed > want + 4.0:
 		command.throttle = -1.0                       # brake (HoverModel's brake rate)
 	else:
-		command.throttle = clampf(want / maxf(model.p("max_speed", 36.0), 1.0), 0.0, 1.0)
+		var full := surge_speed if surge_speed > 0.0 else model.p("max_speed", 36.0)
+		command.throttle = clampf(want / maxf(full, 1.0), 0.0, 1.0)
 		if a > deg_to_rad(100.0) and to.length() < 20.0:
 			command.throttle = minf(command.throttle, 0.35)   # behind and close: turn tight
 	command.boost = far and may_boost and _boost_on and a < deg_to_rad(s("boost_angle_deg", 12.0)) \
-		and want > model.p("max_speed", 36.0) - 0.5 and model.ability() == "boost"
+		and want > model.p("max_speed", 36.0) - 0.5 and model.ability() == "boost" and surge_speed <= 0.0
 
 
 ## Steer round what is ahead: the owner's `avoid` list, then buildings and rocks.
@@ -779,7 +789,7 @@ func _corner_want(via: Vector3, want: float) -> float:
 # ---------------------------------------------------------------- helpers
 
 func _top() -> float:
-	return model.p("max_speed", 36.0)
+	return surge_speed if surge_speed > 0.0 else model.p("max_speed", 36.0)
 
 
 ## `v` with the part along up removed (flat to the ground here).

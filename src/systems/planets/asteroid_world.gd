@@ -29,6 +29,9 @@ extends PlatformWorld
 ## greybox too (the traces walk it); dress() adds the looks.
 
 const TownDecor := preload("res://src/systems/world/town_decor.gd")
+const FarmDressing := preload("res://src/systems/planets/farm_dressing.gd")
+const BreakerYard := preload("res://src/systems/planets/breaker_yard.gd")
+const Ladders := preload("res://src/systems/world/ladders.gd")
 const RING_SEG := 128
 const LINER_SEG := 96
 const DOME_SEG := 64
@@ -716,7 +719,12 @@ func _add_wall_lamps(center: Vector3, radius: float, height: float,
 ## The town under the dome: the grey sky gives little light through the glass and
 ## the sun is low or gone half the day, and the wall lamps only reach the edge.
 ## Flood lamps hang from the dome on cables over a grid across the whole floor
-## (none over a roof), so the streets, the square and the homes stay lit.
+## (none over a roof), so the streets, the square and the homes stay lit. Issue
+## #1016: none within DARK_CLEAR_M of a cantina with its house lights down
+## (AZ-406's): they have no shadows, so they would light it through its roof. One
+## that falls there moves out to the nearest edge of that clearing instead (the
+## square in front of the door stays lit), unless that is over a roof or next to
+## another lamp.
 func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable: Material, node_name: String, fixtures := true) -> void:
 	var root := Node3D.new()
 	root.name = node_name
@@ -726,37 +734,74 @@ func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable:
 		if str(b.get("kind", "")) in ["wall", "solid"] and float(b.max[1]) > 2.5:
 			roofs.append(Rect2(float(b.min[0]), float(b.min[2]), float(b.max[0]) - float(b.min[0]),
 				float(b.max[2]) - float(b.min[2])).grow(1.5))
+	var dark := _dark_cantina()
 	var step := 15.0
 	var r: float = dm.r
 	var c: Vector3 = dm.c
 	# Issue #949: hung 4 m over the bulb's highest floor (a catwalk, a terrace), not into it.
 	var lamp_y := maxf(wall_h + 3.0, _top_floor(dm) + 4.0)
 	var n := int(ceil(r / step))
+	var spots: Array = []
+	var moved: Array = []
 	for i in range(-n, n + 1):
 		for k in range(-n, n + 1):
 			var off := Vector2(i * step, k * step)
 			if off.length() > r - 6.0:
 				continue
-			var at := Vector3(c.x + off.x, lamp_y, c.z + off.y)
-			var over_roof := false
-			for rr in roofs:
-				if (rr as Rect2).has_point(Vector2(at.x, at.z)):
-					over_roof = true
-					break
-			if over_roof:
-				continue
-			var top := dome_top(dm, off.length())
-			if fixtures:
-				LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.06, top - lamp_y, 0.06)), cable, Vector3(at.x, (lamp_y + top) * 0.5, at.z))
-				LookMeshKit.mi(root, LookMeshKit.box(Vector3(1.4, 0.18, 1.4)), status, at)
-			var lamp := OmniLight3D.new()
-			lamp.light_color = _col("flood", "#f2f4f7")
-			lamp.light_energy = 2.2 * dim * _lamp_scale()
-			lamp.omni_range = 21.0
-			lamp.omni_attenuation = 0.7
-			lamp.shadow_enabled = false
-			lamp.position = at - Vector3(0, 0.6, 0)
-			root.add_child(lamp)
+			var q := Vector2(c.x + off.x, c.z + off.y)
+			if dark.has_point(q):
+				moved.append(_out_of(dark, q))
+			else:
+				spots.append(q)
+	for q in moved:
+		if (q - Vector2(c.x, c.z)).length() <= r - 6.0 and spots.all(func(o): return (o as Vector2).distance_to(q) >= step * 0.5):
+			spots.append(q)
+	for q in spots:
+		var off: Vector2 = (q as Vector2) - Vector2(c.x, c.z)
+		var at := Vector3(q.x, lamp_y, q.y)
+		var over_roof := false
+		for rr in roofs:
+			if (rr as Rect2).has_point(q):
+				over_roof = true
+				break
+		if over_roof:
+			continue
+		var top := dome_top(dm, off.length())
+		if fixtures:
+			LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.06, top - lamp_y, 0.06)), cable, Vector3(at.x, (lamp_y + top) * 0.5, at.z))
+			LookMeshKit.mi(root, LookMeshKit.box(Vector3(1.4, 0.18, 1.4)), status, at)
+		var lamp := OmniLight3D.new()
+		lamp.light_color = _col("flood", "#f2f4f7")
+		lamp.light_energy = 2.2 * dim * _lamp_scale()
+		lamp.omni_range = 21.0
+		lamp.omni_attenuation = 0.7
+		lamp.shadow_enabled = false
+		lamp.position = at - Vector3(0, 0.6, 0)
+		root.add_child(lamp)
+
+
+const DARK_CLEAR_M := 12.0
+
+
+## Issue #1016: `q` moved straight out to the nearest edge of `rect`.
+static func _out_of(rect: Rect2, q: Vector2) -> Vector2:
+	var to := [rect.position.x - q.x, rect.end.x - q.x, rect.position.y - q.y, rect.end.y - q.y]
+	var best := 0
+	for i in 4:
+		if absf(to[i]) < absf(to[best]):
+			best = i
+	return q + (Vector2(to[best], 0) if best < 2 else Vector2(0, to[best]))
+
+
+## Issue #1016: the cantina's floor plan grown by DARK_CLEAR_M, when its house
+## lights are down ("cantina": { "dim" } under 1); else an empty rect.
+func _dark_cantina() -> Rect2:
+	if float((demo.town.data.get("cantina", {}) as Dictionary).get("dim", 1.0)) >= 1.0:
+		return Rect2()
+	for z in demo.town.zones():
+		if str(z.get("id", "")) == "cantina":
+			return Rect2(float(z.min[0]), float(z.min[1]), float(z.max[0]) - float(z.min[0]), float(z.max[1]) - float(z.min[1])).grow(DARK_CLEAR_M)
+	return Rect2()
 
 
 ## The highest floor top inside dome `dm` (0 for a flat one).
@@ -1075,28 +1120,55 @@ func _dress_boulders() -> void:
 # ------------------------------------------------------------------ issue #949: the field port's bulbs
 
 ## What a bulb's parts draw that no building look does (town boxes with "draw"):
-## the salvage hall's cut-off wreck section ("wreck": a hull tube of plates round
-## its long axis, its cut ends dark with two decks showing, a hazard strip round
-## each cut) and the hydro garden's beds ("bed": a planter with a grow light hung
-## over it). Each kind is one or two batched meshes; the beds' light is a few lamps.
+## the breaker yard's hull, decks, bridges, scaffold and props (issue #1015,
+## BreakerYard, from the bulb's "hull" block; the boxes it lays are hidden under
+## its own drawing and its ladders are climbable) and the hydro garden's beds
+## ("bed": a planter with a grow light hung over it). Each kind is one or two
+## batched meshes; the beds' light is a few lamps.
 func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
-	var hull := PrimBatch.new()
-	var cut := PrimBatch.new()
-	var hazard := PrimBatch.new()
 	var grow := PrimBatch.new()
 	var beds: Array = []
+	# Issue #1014: a farm bulb's crops, pipes, tanks and harvest (FarmDressing),
+	# from its station block's "farm" numbers; ramps break its pipes.
+	var farm_cfg := {}
+	for w in st.get("domes", []):
+		if w.has("farm"):
+			farm_cfg["dome_" + str(w.id)] = w.farm
+	var farms := {}
+	var ramps := {}
+	# Issue #1015: a breaker yard per bulb with a hull.
+	var yards := {}
+	for w in st.get("domes", []):
+		if w.has("hull"):
+			var cv: Array = w.center
+			var gv: Array = w.gate
+			var y := BreakerYard.new(w.hull, Vector3(float(cv[0]), 0.0, float(cv[2])), Vector2(float(gv[0]), float(gv[1])))
+			y.build()
+			yards["dome_" + str(w.id)] = y
+	if not farm_cfg.is_empty():
+		for b in demo.town.boxes():
+			if str(b.get("kind", "")) == "ramp" and farm_cfg.has(str(b.get("zone", ""))):
+				(ramps.get_or_add(str(b.zone), []) as Array).append(
+					[Vector3(float(b.min[0]), float(b.min[1]), float(b.min[2])), Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))])
 	for b in demo.town.boxes():
 		var draw := str(b.get("draw", ""))
 		if draw == "":
 			continue
 		var mn := Vector3(float(b.min[0]), float(b.min[1]), float(b.min[2]))
 		var mx := Vector3(float(b.max[0]), float(b.max[1]), float(b.max[2]))
+		var zone := str(b.get("zone", ""))
+		var farm: FarmDressing = null
+		if farm_cfg.has(zone):
+			if not farms.has(zone):
+				farms[zone] = FarmDressing.new(farm_cfg[zone])
+			farm = farms[zone]
 		match draw:
-			"wreck":
+			"deck", "bridge", "scaffold", "hull_wall", "scrap":
 				var grey := demo.get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
 				if grey != null:
 					grey.visible = false
-				_wreck_section(mn, mx, hull, cut, hazard)
+				if draw == "scrap" and yards.has(zone):
+					(yards[zone] as BreakerYard).add_scrap(mn, mx, str(b.get("style", "bin")))
 			"bed":
 				beds.append([mn, mx])
 				var top := mx.y
@@ -1104,13 +1176,32 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 				var len := (mx.x - mn.x) if along_x else (mx.z - mn.z)
 				var mid := Vector3((mn.x + mx.x) * 0.5, top + 2.4, (mn.z + mx.z) * 0.5)
 				grow.add_box(Vector3(len - 1.0, 0.18, 0.6) if along_x else Vector3(0.6, 0.18, len - 1.0), Transform3D(Basis.IDENTITY, mid))
-	var metal := mats.hull(-50.0, 3.0)
-	if not hull.is_empty():
-		_batch("WreckSection", hull, metal)
-		_batch("WreckCut", cut, mats.flat(_col("dark", "#252a2d"), 0.9, 0.3))
-		var hz := mats.glow(_col("trim", "#c9a227"))
-		hz.emission_energy_multiplier = 1.2
-		_batch("WreckHazard", hazard, hz)
+				if farm != null:
+					farm.add_bed(mn, mx, str(b.get("crop", "low")), str(b.id))
+			"terrace":
+				if farm != null:
+					farm.add_terrace(mn, mx, str(b.get("face", "")), ramps.get(zone, []))
+			"tank", "harvest":
+				var grey := demo.get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
+				if grey != null:
+					grey.visible = false
+				if farm != null and draw == "tank":
+					farm.add_tank(mn, mx)
+				elif farm != null:
+					farm.add_harvest(mn, mx, str(b.get("style", "crates")), str(b.id))
+	for zone in yards:
+		var root := Node3D.new()
+		root.name = "BreakerYard_" + str(zone)
+		add_child(root)
+		var yard: BreakerYard = yards[zone]
+		yard.commit(root, mats, _lamp_scale())
+		for spec in yard.ladder_specs():
+			Ladders.add(self, spec)      # climbable (PlayerClimber), in this node's frame: the town's
+	for zone in farms:
+		var root := Node3D.new()
+		root.name = "Farm_" + str(zone)
+		add_child(root)
+		(farms[zone] as FarmDressing).commit(root, mats)
 	if beds.is_empty():
 		return
 	var soil := mats.flat(Color("#3a2c1e"), 0.95, 0.0)
@@ -1136,42 +1227,6 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 		lamp.shadow_enabled = false
 		lamp.position = Vector3((mn.x + mx.x) * 0.5, mx.y + 2.1, (mn.z + mx.z) * 0.5)
 		root.add_child(lamp)
-
-
-## A hull section filling box mn..mx: a tube of 8 plates round its long horizontal
-## axis (as wide as the box is deep, standing on the floor), its cut ends dark
-## with two decks across them, and a hazard strip round each cut.
-func _wreck_section(mn: Vector3, mx: Vector3, hull: PrimBatch, cut: PrimBatch, hazard: PrimBatch) -> void:
-	var along_x := mx.x - mn.x >= mx.z - mn.z
-	var length := (mx.x - mn.x) if along_x else (mx.z - mn.z)
-	var r := ((mx.z - mn.z) if along_x else (mx.x - mn.x)) * 0.5
-	var c := (mn + mx) * 0.5
-	c.y = mn.y + r
-	var axis := Vector3.RIGHT if along_x else Vector3.BACK
-	var side := Vector3.BACK if along_x else Vector3.RIGHT
-	var face := r * tan(PI / 8.0) * 2.0
-	for f in 8:
-		var a := TAU * (float(f) + 0.5) / 8.0
-		var out := side * cos(a) + Vector3.UP * sin(a)
-		var tang := axis.cross(out).normalized()
-		var basis := Basis(axis, out, tang) if along_x else Basis(-tang, out, axis)
-		var size := Vector3(length, 0.9, face) if along_x else Vector3(face, 0.9, length)
-		hull.add_box(size, Transform3D(basis, c + out * (r * cos(PI / 8.0) - 0.45)))
-	for e in [-1.0, 1.0]:
-		var at: Vector3 = c + axis * (length * 0.5 - 1.2) * e
-		var cap := Vector3(0.3, r * 1.75, r * 1.75) if along_x else Vector3(r * 1.75, r * 1.75, 0.3)
-		cut.add_box(cap, Transform3D(Basis.IDENTITY, at))
-		for y in [-r * 0.35, r * 0.3]:
-			var deck := Vector3(2.4, 0.3, r * 1.6) if along_x else Vector3(r * 1.6, 0.3, 2.4)
-			cut.add_box(deck, Transform3D(Basis.IDENTITY, at + axis * e * 1.0 + Vector3(0, y, 0)))
-		var edge: Vector3 = c + axis * (length * 0.5 - 0.2) * e
-		for f in 8:
-			var a := TAU * (float(f) + 0.5) / 8.0
-			var out := side * cos(a) + Vector3.UP * sin(a)
-			var tang := axis.cross(out).normalized()
-			var basis := Basis(axis, out, tang) if along_x else Basis(-tang, out, axis)
-			var size := Vector3(0.5, 0.95, face) if along_x else Vector3(face, 0.95, 0.5)
-			hazard.add_box(size, Transform3D(basis, edge + out * (r * cos(PI / 8.0) - 0.4)))
 
 
 func _batch(n: String, pb: PrimBatch, mat: Material) -> void:

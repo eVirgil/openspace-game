@@ -2,40 +2,11 @@
 
 Plain English, newest on top. One entry per milestone.
 
-## The goggle head is solid, with dark lenses (2026-12-03)
-
-- **No more see-through hood.** The brass goggle mask on a hood (the frost
-  folk, the soot and highfold folk, the barge crowd, the garment merchant's
-  stock) came from the generator in shreds: you could see through the sides
-  and the back, and into the head through the lenses. It now has a closed
-  cloth lining just inside the hood, so every tear shows cloth, in all four
-  colours (teal, oxblood, sand, violet).
-- **Dark smoked lenses** in the two brass rings, in place of the clear glass.
-- **Lighter to draw:** 74,634 triangles down to 26,443. No new render, no
-  new material or texture, and no change to any other kit piece.
-
-## The tide town is a villa town (2026-12-03)
-
-- **Houses and towers** are the ranch's Lydian Casa: the casa's stone or
-  cream stucco, stucco quoins up every corner and a cornice, terracotta
-  barrel-tile gable roofs with rafter ends, round windows with an iron cross,
-  wooden doors in stucco frames with iron lanterns, a potted shrub by some
-  doors. The stepped houses keep their roof terrace under a coped parapet.
-- **The town wall and the gate** wear a terracotta tile coping; the barracks
-  keeps its owner's colours and gets quoins and the coping on its parapet.
-- **The cantina** is cream stucco with stone pilasters, quoins, a stone portal
-  with lanterns, round windows and a coped parapet; inside, dark wooden beams,
-  iron lanterns hanging from them, a terracotta tile floor, and warm light
-  day and night.
-- **Out front,** the deck by the gate is paved like the town, the speeder pad
-  is a terracotta tile deck with a stucco kerb, and the speeder seller's house
-  is a casa house with his garage under a tiled roof.
-
 ## New version is 1.7.8 (2026-12-02)
 
-- Share builds are **OpenSpace V1.7.8**, rebuilt on Dec 2 with everything
-  below, down to "New version is 1.7.7". Besides the entries just below, the
-  rebuild adds:
+- Share builds are **OpenSpace V1.7.8**, last rebuilt on Dec 5 with
+  everything below, down to "New version is 1.7.7". Besides the entries just
+  below, the first rebuild (Dec 2) added:
 - **Ledger:** every item has its own icon; Wearable and Equipment, then a
   5-slot backpack for what you haul; grenades go in Equipment; Sell one /
   Sell all on a stack.
@@ -75,6 +46,62 @@ Plain English, newest on top. One entry per milestone.
   town.
 - **Red world:** the mountain-town lifts run while you are near; the towns are
   dressed stone; no NPC wears more than one of the player's pieces.
+- Rebuilt a third time on Dec 5 with (besides the goggle head and the villa
+  tide town just below):
+- **AZ-406:** grey inmates work the farm dome under guard; inmates strip a
+  gutted hull high up in the breaker yard; the guards' side has a dark
+  cantina with dancers, off-duty guards and squid patrons.
+- **Red system:** downed on the cruiser bridge, you wake by your ship and it
+  stays in the bay; leave the cruiser and the bridge fight starts over; the
+  warlord's phases come in turn and he can't be worn down while sealed; the
+  crew's own bolts no longer wear the bay shield down; the red race camps are
+  in; the race ladder gets harder; the ledge hamlets' stalls have their own
+  fence; holo maps show each world's front, the tide world's sea and the red
+  cruiser by name; small career fixes (who set up the drop, the fence's rate,
+  standing given once, no empty "Trusted With More" banner).
+- **Far isle:** a bigger rimless lava pit, three barracks round it, dark
+  watchtowers and a village; natural sand, grass and basalt with blended
+  edges; no more dashes of white along every wave.
+- **Warp and saves:** a save in open space keeps its system, so you load where
+  you quit after a warp; the cockpit stays the cockpit through a jump and the
+  hour holds; another system's chart shows its orbits, stations and its own
+  sun's colour.
+- **Locals and jobs:** locals forget faces fast and hide from the guards'
+  wanted-on-sight fights, and outposts are worth +30; click a job card in the
+  Ledger to make it the waypoint; the field job pointer stays on the field.
+- **Smaller things:** ships, speeders and the barge show as their Map icons on
+  the minimap; the speeder HUD's state tag sits beside the speed; station
+  corridors to the tunnels are clear of furniture; a wrecked ship takes 6 s
+  to weld.
+
+## The goggle head is solid, with dark lenses (2026-12-03)
+
+- **No more see-through hood.** The brass goggle mask on a hood (the frost
+  folk, the soot and highfold folk, the barge crowd, the garment merchant's
+  stock) came from the generator in shreds: you could see through the sides
+  and the back, and into the head through the lenses. It now has a closed
+  cloth lining just inside the hood, so every tear shows cloth, in all four
+  colours (teal, oxblood, sand, violet).
+- **Dark smoked lenses** in the two brass rings, in place of the clear glass.
+- **Lighter to draw:** 74,634 triangles down to 26,443. No new render, no
+  new material or texture, and no change to any other kit piece.
+
+## The tide town is a villa town (2026-12-03)
+
+- **Houses and towers** are the ranch's Lydian Casa: the casa's stone or
+  cream stucco, stucco quoins up every corner and a cornice, terracotta
+  barrel-tile gable roofs with rafter ends, round windows with an iron cross,
+  wooden doors in stucco frames with iron lanterns, a potted shrub by some
+  doors. The stepped houses keep their roof terrace under a coped parapet.
+- **The town wall and the gate** wear a terracotta tile coping; the barracks
+  keeps its owner's colours and gets quoins and the coping on its parapet.
+- **The cantina** is cream stucco with stone pilasters, quoins, a stone portal
+  with lanterns, round windows and a coped parapet; inside, dark wooden beams,
+  iron lanterns hanging from them, a terracotta tile floor, and warm light
+  day and night.
+- **Out front,** the deck by the gate is paved like the town, the speeder pad
+  is a terracotta tile deck with a stucco kerb, and the speeder seller's house
+  is a casa house with his garage under a tiled roof.
 
 ## The moon raves: a curved bar at the back and light pillars (2026-12-02)
 

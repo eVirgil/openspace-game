@@ -1,0 +1,8 @@
+{
+  "id": "field_dancer_stage",
+  "base": "rave_dancer",
+  "label": "Dancer",
+  "note": "Issue #1016: the dancer on the stage of AZ-406's dark guards' cantina (scatter_field.json guards_side.stage_dancer, placed by TownGen._cantina). A Rave Dancer (rave_dancer.json) in a violet variation of her look (characters.json field_dancer_violet: the horn crest on Stage Whites), dancing the five low-gravity dances in turn from a later offset than the VIP podiums. Only what differs from rave_dancer.json is listed.",
+  "archetype": "field_dancer_violet",
+  "dance_offset": 1
+}

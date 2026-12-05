@@ -1,7 +1,7 @@
 {
   "id": "dust",
   "label": "the dust crew",
-  "note": "Issue #882: the red world's race ladder (rung 3 of 3), the dust crew. They race out of their camp outside the start line (the landmark racers_camp_red_dust), on Dust Mile. Same shape as basin.json (read its note), raced like the home ladder's Hard (crag.json: a pro and two aces, all on second-tier parts, the guns out after the first gate); their own rung order on this world: `after` is the red crew you must beat first.",
+  "note": "Issue #882: the red world's race ladder (rung 3 of 3), the dust crew. They race out of their camp outside the start line (the landmark racers_camp_red_dust), on Dust Mile. Same shape as basin.json (read its note), raced like the home ladder's Hard (crag.json: a pro and two aces, all on second-tier parts, the guns out after the first gate); their own rung order on this world: `after` is the red crew you must beat first. Issue #1072: every racer runs Nitro III (as long a boost as yours), the leader carries turbo boosters (the flames show its surge), and rules.catch_up lets the leader surge back when it falls a quarter lap behind you (RaceCrew.catch_up_rules).",
   "rung": 3,
   "difficulty": "Hard",
   "after": "ember",
@@ -34,7 +34,9 @@
       "parts": [
         "engine_2",
         "thrusters_2",
-        "cannons_2"
+        "cannons_2",
+        "nitro_3",
+        "turbo_boosters"
       ],
       "skill": "pro"
     },
@@ -57,7 +59,8 @@
       "parts": [
         "engine_2",
         "thrusters_2",
-        "cannons_2"
+        "cannons_2",
+        "nitro_3"
       ],
       "skill": "ace"
     },
@@ -79,7 +82,8 @@
       "parts": [
         "engine_2",
         "thrusters_2",
-        "cannons_2"
+        "cannons_2",
+        "nitro_3"
       ],
       "skill": "ace"
     }
@@ -101,7 +105,14 @@
       "mines",
       "deflector",
       "nitro"
-    ]
+    ],
+    "catch_up": {
+      "trigger_lap": 0.25,
+      "surge": 1.5,
+      "brake_use": 0.8,
+      "max_s": 60.0,
+      "cooldown_s": 20.0
+    }
   },
   "lines": {
     "pink_slips": "Pink slips: my {ride} against yours",

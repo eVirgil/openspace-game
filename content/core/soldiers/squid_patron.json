@@ -1,0 +1,10 @@
+{
+  "id": "squid_patron",
+  "base": "local_patron",
+  "label": "Patron",
+  "note": "Issue #1016: one of the party barge boss's kind (the squid in a glowing tank on a robot body) out drinking in AZ-406's guards' cantina and quarters (scatter_field.json guards_side.patrons, and the barracks dome's posts). A local_patron (base) in the barge duke's model, dealt one of the station's barge-boss casts in turn by its marker (characters.json suite_boss_gilt, _ruby, _jade); no bottle in those small hands, nodding to the music where they stand. Shares the town's brain like any patron. Only what differs from local_patron.json is listed.",
+  "archetype": "suite_boss_gilt",
+  "drinks": false,
+  "groove": 0.3,
+  "hp": 60
+}

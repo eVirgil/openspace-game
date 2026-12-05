@@ -98,7 +98,7 @@
     "skip_looks": ["street_lamp"],
     "by_kind": { "pad": "#4c4c52", "bowl": "#3a3a40", "ship": "#a8acb2", "wall": "#9a8668", "ramp": "#5a5a60", "counter": "#8a6a44", "roof": "#b8a070", "gate": "#c8b48a" },
     "by_look": {
-      "hut_block": "#8c7654", "hut_round": "#937c58", "hut_long": "#86704f", "hut_stepped": "#8f7955",
+      "hut_block": "#8c7654", "hut_round": "#937c58", "hut_long": "#86704f", "hut_stepped": "#8f7955", "bunkhouse": "#7c8080",
       "tower_block": "#9c8462", "tower_round": "#a28a66", "tower_wide": "#97805e",
       "shop": "#a8844c", "stall": "#d0a24c", "stall_back": "#7a5a38",
       "crates": "#5e4c38", "cistern": "#6c6a62", "stage": "#c8b080",
