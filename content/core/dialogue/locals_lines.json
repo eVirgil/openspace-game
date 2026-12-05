@@ -74,5 +74,21 @@
       "Bar's long enough now you can actually get served.",
       "Best air on the whole rock is in here, and it's all smoke."
     ]
+  },
+  "pass_talk": {
+    "note": "Issue #1014: calm, a person you walk close by mutters one of their group's lines (Townsfolk._pass_chat): the group is their profile's 'pass_talk' (AZ-406's prison farm inmates: 'inmate'). At most one line every every_s for the whole town, within say_m metres, the first after first_s.",
+    "say_m": 3.5, "every_s": 14.0, "first_s": 4.0,
+    "inmate": [
+      "Another shift, same rows.",
+      "Keep walking. They count us at the bell.",
+      "Don't stop by me. The guards notice.",
+      "My back's older than this rock.",
+      "No grey on you. Lucky.",
+      "Water's for the plants. Not for us.",
+      "Mind the hoses.",
+      "Twelve more rows before the lamps dim.",
+      "Three years of beans. Then they said four.",
+      "If you've got a spare ration, drop it near the tank."
+    ]
   }
 }

@@ -933,6 +933,8 @@ func _dome_wing(wd: Dictionary, d: Vector2, pit: Vector2, half: float, pring: fl
 		out["dome_height"] = snappedf(float(wd.get("dome_height", k.get("dome_height", 0.85))) * r, 0.01)   # its glass over its wall
 	if back != Vector2.ZERO:
 		out["back"] = [back.x, back.y]      # the back door's way out (AsteroidWorld)
+	if k.has("farm"):
+		out["farm"] = k.farm                # issue #1014: how its crops are drawn (FarmDressing)
 	return out
 
 
@@ -946,10 +948,13 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 	var zone := "dome_" + id
 	var left := Vector2(-g.y, g.x)
 	var n := 1
+	# Issue #1014: a farm's terraces carry its irrigation header along the edge
+	# toward the gate (FarmDressing: 'face' is that edge).
+	var terrace := { "draw": "terrace", "face": _face_of(g) } if k.has("farm") else {}
 	for f in k.get("floors", []):
 		var top := float(f[4])
 		_dome_box("%s_floor_%d" % [id, n], zone, "floor", c, g, float(f[0]), float(f[1]), float(f[2]), float(f[3]),
-			float(f[5]) if f.size() > 5 else top - 0.5, top)
+			float(f[5]) if f.size() > 5 else top - 0.5, top, terrace)
 		n += 1
 	n = 1
 	for rp in k.get("ramps", []):
@@ -962,7 +967,7 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		var at: Array = sd.at
 		var y: Array = sd.get("y", [0.0, 3.0])
 		var extra := {}
-		for key in ["look", "style", "draw"]:
+		for key in ["look", "style", "draw", "crop"]:
 			if sd.has(key):
 				extra[key] = str(sd[key])
 		if sd.has("look"):
@@ -981,6 +986,8 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		var s: Array = hm.get("size", [6.0, 6.0])
 		var y0 := float(hm.get("y", 0.0))
 		var extra := { "look": str(hm.get("look", "hut_block")), "face": _face_of(left * (-signf(b))) }
+		if hm.has("style"):
+			extra["style"] = str(hm.style)     # issue #1014: the bunkhouses in the gray homes' metal
 		if str(extra.look) == "hut_round":
 			extra["shape"] = "round"
 		_dome_box("%s_home_%02d" % [id, n], zone, "solid", c, g, a - float(s[0]) * 0.5, a + float(s[0]) * 0.5,
@@ -992,6 +999,28 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		_dome_box("%s_crates_%d" % [id, n], zone, "cover", c, g, float(cr[0]) - 0.9, float(cr[0]) + 0.9,
 			float(cr[1]) - 1.1, float(cr[1]) + 1.1, y0, y0 + 1.3, { "look": "crates" })
 		n += 1
+	# Issue #1014: a farm's water tanks (round, solid) and harvest carts and crates
+	# (cover), drawn by FarmDressing.
+	var tank: Dictionary = k.get("farm", {}).get("tank", {})
+	var tr := float(tank.get("radius", 1.3))
+	n = 1
+	for tk in k.get("tanks", []):
+		var y0 := float(tk[2]) if tk.size() > 2 else 0.0
+		_dome_box("%s_tank_%d" % [id, n], zone, "solid", c, g, float(tk[0]) - tr, float(tk[0]) + tr,
+			float(tk[1]) - tr, float(tk[1]) + tr, y0, y0 + float(tank.get("height", 2.8)), { "draw": "tank", "shape": "round" })
+		n += 1
+	n = 1
+	for hv in k.get("harvest", []):
+		var y0 := float(hv[2]) if hv.size() > 2 else 0.0
+		var cart: bool = hv.size() > 3 and str(hv[3]) == "cart"
+		var ha := 1.3 if cart else 0.9
+		var hb := 0.8 if cart else 1.1
+		_dome_box("%s_harvest_%d" % [id, n], zone, "cover", c, g, float(hv[0]) - ha, float(hv[0]) + ha,
+			float(hv[1]) - hb, float(hv[1]) + hb, y0, y0 + (1.1 if cart else 1.3), { "draw": "harvest", "style": "cart" if cart else "crates" })
+		n += 1
+	# Issue #1014: who walks and stands in the bulb ('people': a profile or a list
+	# of them, dealt out in turn; the station's locals when it names none).
+	var people: Array = k.people if k.get("people") is Array else [str(k.get("people", "local_resident"))]
 	n = 1
 	for loop in k.get("walks", []):
 		var pts: Array = []
@@ -1000,15 +1029,17 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 			pts.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1)])
 		var rid := "%s_walk_%d" % [id, n]
 		_routes.append({ "id": rid, "points": pts })
-		_markers.append({ "id": "%s_resident_%d" % [id, n], "pos": [pts[0][0], 0, pts[0][1]], "role": "ambient",
-			"soldier": "local_resident", "patrol": rid })
+		_markers.append({ "id": "%s_resident_%d" % [id, n], "pos": [pts[0][0], _floor_y(k, float(loop[0][0]), float(loop[0][1])), pts[0][1]],
+			"role": "ambient", "soldier": _person(people, n - 1), "patrol": rid })
 		n += 1
+	var walkers := n - 1
 	n = 1
 	for p in k.get("standing", []):
 		var q := _dl(c, g, float(p[0]), float(p[1]))
 		var f := _dl(c, g, float(p[2]) if p.size() > 2 else 0.0, float(p[3]) if p.size() > 3 else 0.0)
-		_markers.append({ "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), 0, snappedf(q.y, 0.1)], "role": "ambient",
-			"soldier": "local_resident", "face": [snappedf(f.x, 0.1), 0, snappedf(f.y, 0.1)] })
+		var y := _floor_y(k, float(p[0]), float(p[1]))
+		_markers.append({ "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), y, snappedf(q.y, 0.1)], "role": "ambient",
+			"soldier": _person(people, walkers + n - 1), "face": [snappedf(f.x, 0.1), y, snappedf(f.y, 0.1)] })
 		n += 1
 	var gate := _dl(c, g, r, 0.0)
 	for p in k.get("posts", []):
@@ -1020,6 +1051,25 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		var rs: Array = k.respawn
 		var q := _dl(c, g, float(rs[0]), float(rs[1]))
 		_marker(str(k.get("respawn_marker", "remnant_respawn")), [snappedf(q.x, 0.1), float(rs[2]) if rs.size() > 2 else 0.0, snappedf(q.y, 0.1)], "waypoint")
+
+
+## Issue #1014: the floor a person stands on at dome-local (a, b) in a bulb laid
+## out from parts: the top of the highest of its floors there (a terrace, a
+## catwalk), else the bulb's own floor (0). Without it the farm's people on the
+## upper terraces started under the terrace slabs.
+static func _floor_y(k: Dictionary, a: float, b: float) -> float:
+	var y := 0.0
+	var any := false
+	for f in k.get("floors", []):
+		if a >= float(f[0]) and a <= float(f[1]) and b >= float(f[2]) and b <= float(f[3]):
+			y = float(f[4]) if not any else maxf(y, float(f[4]))
+			any = true
+	return y
+
+
+## The `i`th person of a bulb's 'people' (issue #1014), round the list.
+static func _person(people: Array, i: int) -> String:
+	return "local_resident" if people.is_empty() else str(people[i % people.size()])
 
 
 ## The Remnant's barracks under a dome (kit domes.barracks): a metal hall at the

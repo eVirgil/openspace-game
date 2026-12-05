@@ -1,0 +1,12 @@
+{
+  "id": "field_inmate",
+  "base": "local_resident",
+  "label": "Inmate",
+  "archetype": "field_inmate",
+  "note": "Issue #1014: an inmate of the Remnant work prison on AZ-406's dock, working the farm dome (town_kit.json domes hydro_terraces 'people'). A local on foot (base: local_resident, run by Townsfolk) who never fights: 'noncombat' crouches where they stand while the alarm is up (Townsfolk), and no pistol ('sidearm' off). Slow and tired. 'pass_talk': whose lines they mutter as you pass (locals_lines.json pass_talk). field_inmate_tall and field_inmate_stocky are the same on other bodies.",
+  "sidearm": false,
+  "noncombat": true,
+  "pass_talk": "inmate",
+  "walk_speed": 1.3,
+  "patrol": { "pause_s": 9.0, "look_around_deg": 25.0 }
+}

@@ -140,7 +140,7 @@
       ],
       "standing": [[-27, 1.2, -27, -1.2], [-27, -1.2, -27, 1.2], [14, 3.5, 14, 10]]
     },
-    "parts_note": "Issue #949: three bulbs of the field's dock station (content/core/planets/scatter_field.json 'domes'), each a shape and a use the moon's two don't have, laid out from these parts (TownGen._dome_parts). radius: the bulb's radius over the station's own dome's; dome_height: its glass's height over its own radius (the moon's bulbs are 1 and 0.85). own_floor: the bulb lays its own floors (no flat floor under the whole bulb). Every point is dome-local as above. floors: [a0, a1, b0, b1, top, bottom (top - 0.5 if left out)], solid from bottom to top. ramps: [a0, a1, b0, b1, low, high, rise]: rise 'in' (away from the gate), 'out' (toward it), 'left' (+b) or 'right' (-b). solids: { id, at [a0, a1, b0, b1], y [y0, y1], look, style } (no look: drawn by the station, AsteroidWorld: 'wreck' the cut-off hull section, 'bed' a hydro bed under its grow light). homes: as 'homes' with y, the terrace they stand on. crates: [a, b, y]. walks and standing: as 'homes'. posts: trooper posts [a, b, y] (Territory, the planet's front's barracks posts), zone: the barracks' place (Territory's barracks_id), respawn: where a dead trooper comes back.",
+    "parts_note": "Issue #949: three bulbs of the field's dock station (content/core/planets/scatter_field.json 'domes'), each a shape and a use the moon's two don't have, laid out from these parts (TownGen._dome_parts). radius: the bulb's radius over the station's own dome's; dome_height: its glass's height over its own radius (the moon's bulbs are 1 and 0.85). own_floor: the bulb lays its own floors (no flat floor under the whole bulb). Every point is dome-local as above. floors: [a0, a1, b0, b1, top, bottom (top - 0.5 if left out)], solid from bottom to top. ramps: [a0, a1, b0, b1, low, high, rise]: rise 'in' (away from the gate), 'out' (toward it), 'left' (+b) or 'right' (-b). solids: { id, at [a0, a1, b0, b1], y [y0, y1], look, style } (no look: drawn by the station, AsteroidWorld: 'wreck' the cut-off hull section, 'bed' a hydro bed under its grow light). homes: as 'homes' with y, the terrace they stand on, and maybe a style ('gray': the gray homes' metal). crates: [a, b, y]. walks and standing: as 'homes'. posts: trooper posts [a, b, y] (Territory, the planet's front's barracks posts), zone: the barracks' place (Territory's barracks_id), respawn: where a dead trooper comes back.",
     "salvage_hall": {
       "note": "A tall bulb stacked round a cut-off section of a wrecked cruiser's hull: a catwalk ring round it 5.5 m up (a ramp up from the floor) and a gantry 11 m up across its front (a ramp up from the right-hand catwalk), salvage piled about the floor, scrappers working it.",
       "radius": 0.82, "dome_height": 1.2,
@@ -152,23 +152,44 @@
       "standing": [[22, 8, -10, 0], [-4, 28, -15, 16], [12, -24, -4, -16]]
     },
     "hydro_terraces": {
-      "note": "A wide, low bulb of terraces rising from the gate to the back wall, 1.5 m a step, a ramp up each (left, right, middle in turn), hydro beds in rows under grow lights and the growers' homes on the upper terraces.",
+      "note": "Issue #1014: the Remnant work prison's farm (AZ-406's dock). A wide, low bulb of terraces rising from the gate to the back wall, 1.5 m a step, a ramp up each (left, right, middle in turn), hydro beds in rows under grow lights with crops on them ('crop': 'low' leafy rows or 'trellis' vines on stakes and wires, drawn by FarmDressing), an irrigation header along each terrace's edge, water tanks at the terraces' ends ('tanks' [a, b, y]), harvest carts and crates ('harvest' [a, b, y, 'cart' or 'crates']), the inmates' numbered bunkhouses on the upper terraces (look 'bunkhouse'), grey inmates ('people', dealt out in turn) walking and working the beds, and yard guards on 'posts' (Territory 'field': Remnant troopers now, the locals' guards after the takeover).",
       "radius": 1.12, "dome_height": 0.5,
+      "people": ["field_inmate", "field_inmate_tall", "field_inmate_stocky"],
+      "farm": {
+        "note": "Issue #1014: how the farm's crops, pipes and tanks are drawn (src/systems/planets/farm_dressing.gd), all simple shapes, one batch per material. row_m: metres between crop rows across a bed; plant_m: between plants along a row; edge_m: the bed's bare rim. low: leafy plants, height and width ranges in metres. trellis: a stake every stake_m along each row, height metres tall with wire_rows wires along it, vines climbing to vine_top of it. fruit_share: the share of plants with fruit on. pipe: the irrigation pipe's radius and height above a terrace's edge; drip: a thin hose along every crop row. tank: a water tank's radius and height. Bump row_m and plant_m up to thin the crops.",
+        "row_m": 1.0, "plant_m": 0.75, "edge_m": 0.6,
+        "low": { "height": [0.28, 0.55], "width": [0.32, 0.5] },
+        "trellis": { "stake_m": 2.2, "height": 1.7, "wire_rows": 3, "vine_top": 0.9, "width": [0.25, 0.4] },
+        "fruit_share": 0.35,
+        "pipe": { "radius": 0.09, "y": 0.22 },
+        "drip": 0.025,
+        "tank": { "radius": 1.3, "height": 2.8 }
+      },
       "floors": [[6, 30, -72, 72, 1.5], [-18, 6, -76, 76, 3.0], [-42, -18, -66, 66, 4.5], [-66, -42, -44, 44, 6.0]],
       "ramps": [[30, 36, -3, 3, 0, 1.5, "in"], [6, 12, 24, 30, 1.5, 3.0, "in"], [-18, -12, -30, -24, 3.0, 4.5, "in"], [-42, -36, -3, 3, 4.5, 6.0, "in"]],
       "solids": [
-        { "id": "bed_1", "at": [14, 26, -40, -28], "y": [1.5, 2.4], "draw": "bed" }, { "id": "bed_2", "at": [14, 26, -20, -8], "y": [1.5, 2.4], "draw": "bed" },
-        { "id": "bed_3", "at": [14, 26, 8, 20], "y": [1.5, 2.4], "draw": "bed" }, { "id": "bed_4", "at": [14, 26, 34, 46], "y": [1.5, 2.4], "draw": "bed" },
-        { "id": "bed_5", "at": [-8, 2, -34, -18], "y": [3.0, 3.9], "draw": "bed" }, { "id": "bed_6", "at": [-8, 2, -10, 10], "y": [3.0, 3.9], "draw": "bed" },
-        { "id": "bed_7", "at": [-8, 2, 16, 34], "y": [3.0, 3.9], "draw": "bed" }, { "id": "bed_8", "at": [-32, -24, -14, 14], "y": [4.5, 5.4], "draw": "bed" }
+        { "id": "bed_1", "at": [14, 26, -40, -28], "y": [1.5, 2.4], "draw": "bed", "crop": "low" }, { "id": "bed_2", "at": [14, 26, -20, -8], "y": [1.5, 2.4], "draw": "bed", "crop": "trellis" },
+        { "id": "bed_3", "at": [14, 26, 8, 20], "y": [1.5, 2.4], "draw": "bed", "crop": "trellis" }, { "id": "bed_4", "at": [14, 26, 34, 46], "y": [1.5, 2.4], "draw": "bed", "crop": "low" },
+        { "id": "bed_5", "at": [-8, 2, -34, -18], "y": [3.0, 3.9], "draw": "bed", "crop": "trellis" }, { "id": "bed_6", "at": [-8, 2, -10, 10], "y": [3.0, 3.9], "draw": "bed", "crop": "low" },
+        { "id": "bed_7", "at": [-8, 2, 16, 34], "y": [3.0, 3.9], "draw": "bed", "crop": "trellis" }, { "id": "bed_8", "at": [-32, -24, -14, 14], "y": [4.5, 5.4], "draw": "bed", "crop": "low" }
       ],
+      "tanks": [[18, -62, 1.5], [18, 62, 1.5], [-6, -64, 3.0], [-6, 64, 3.0], [-30, -56, 4.5], [-30, 56, 4.5], [-54, -36, 6.0], [-54, 36, 6.0]],
+      "harvest": [[38, -10, 0, "cart"], [38, 10, 0, "crates"], [40, 14, 0, "crates"], [10, -24, 1.5, "cart"], [10, 2, 1.5, "crates"], [4, -40, 3.0, "cart"], [-24, 22, 4.5, "crates"]],
       "homes": [
-        { "at": [-6, 45], "y": 3.0, "look": "hut_round", "h": 4.0, "size": [8, 8] }, { "at": [-6, -45], "y": 3.0, "look": "hut_stepped", "h": 3.5, "size": [8, 8] },
-        { "at": [-30, 40], "y": 4.5, "look": "hut_block", "h": 3.5, "size": [8, 8] }, { "at": [-30, -40], "y": 4.5, "look": "hut_round", "h": 4.0, "size": [8, 8] },
-        { "at": [-54, 22], "y": 6.0, "look": "hut_stepped", "h": 3.5, "size": [8, 8] }, { "at": [-54, -22], "y": 6.0, "look": "hut_block", "h": 4.0, "size": [8, 8] }
+        { "at": [-6, 45], "y": 3.0, "look": "bunkhouse", "style": "gray", "h": 3.0, "size": [14, 7] }, { "at": [-6, -45], "y": 3.0, "look": "bunkhouse", "style": "gray", "h": 3.0, "size": [14, 7] },
+        { "at": [-30, 40], "y": 4.5, "look": "bunkhouse", "style": "gray", "h": 3.0, "size": [14, 7] }, { "at": [-30, -40], "y": 4.5, "look": "bunkhouse", "style": "gray", "h": 3.0, "size": [14, 7] },
+        { "at": [-54, 22], "y": 6.0, "look": "bunkhouse", "style": "gray", "h": 3.0, "size": [14, 7] }, { "at": [-54, -22], "y": 6.0, "look": "bunkhouse", "style": "gray", "h": 3.0, "size": [14, 7] }
       ],
-      "walks": [[[44, -2], [44, 2], [20, 2], [20, -2], [44, -2]], [[-14, 20], [-14, -20], [-14, 20]]],
-      "standing": [[20, -24, 20, -34], [-4, 12, -4, 20], [-28, -18, -28, -8]]
+      "walks": [[[44, -2], [44, 2], [20, 2], [20, -2], [44, -2]], [[-14, 20], [-14, -20], [-14, 20]],
+        [[28.6, -46], [28.6, 48], [28.6, -46]], [[-36, 30], [-20, 30], [-20, -30], [-36, -30], [-36, 30]]],
+      "standing": [[20, -24, 20, -34], [-4, 12, -4, 20], [-28, -18, -28, -8],
+        [20, -41.3, 20, -34], [27.3, -14, 20, -14], [20, 6.8, 20, 14], [16, 47.3, 16, 40],
+        [-3, -35.3, -3, -26], [-9.3, 4, -3, 4], [-3, 35.3, -3, 25], [-22.8, 6, -28, 6]],
+      "posts": [
+        { "id": "field_trooper_farm_a", "at": [28, -50, 1.5] },
+        { "id": "field_trooper_farm_b", "at": [2, 52, 3.0] },
+        { "id": "field_trooper_farm_c", "at": [-38, 20, 4.5] }
+      ]
     },
     "dug_barracks": {
       "note": "The field barracks dug into the rock: from the gate a walkway runs out over a sunken yard 6 m down to the shelf at the back, where the garrison's hall stands, its doors toward the gate; ramps down into the yard either side at its back. The hall is the port barracks' look (repainted for whoever holds it); the yard has crates for cover and trooper posts, the walkway two at its gate end. Its trooper posts are Territory's (content/core/story/territory.json 'field'), zone its barracks place.",

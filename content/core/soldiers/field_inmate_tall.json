@@ -1,0 +1,6 @@
+{
+  "id": "field_inmate_tall",
+  "base": "field_inmate",
+  "archetype": "field_inmate_tall",
+  "note": "Issue #1014: a tall, lean inmate. Everything else is field_inmate's."
+}
