@@ -378,9 +378,7 @@ func _place_marks() -> void:
 		var h := HomeRanch.size_of(str(p.get("kind", ""))).y + 0.3
 		var mi := MeshInstance3D.new()
 		mi.name = "Mark_%s" % id
-		var bm := BoxMesh.new()
-		bm.size = Vector3(f.size.x + 0.2, h, f.size.y + 0.2)
-		mi.mesh = bm
+		mi.mesh = LookMeshKit.box(Vector3(f.size.x + 0.2, h, f.size.y + 0.2))
 		mi.material_override = _mark_mat("bad", "#ff4a3a") if bad.has(id) else _mark_mat("pick", "#fff2c0")
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = Vector3(f.get_center().x, h * 0.5, f.get_center().y)
