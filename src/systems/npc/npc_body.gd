@@ -1345,8 +1345,8 @@ func _animate(dt: float, move: Vector3) -> void:
 			ClubMoves.hold(joints, 1.0)
 			if speed < 0.2:     # nodding along to the music while they stand
 				_groove(float(profile.get("groove", 0.0)))
-	elif profile.has("groove") and not drawn and action == "" and perform == "" and dance_style == "" and speed < 0.2:
-		_groove(float(profile.groove))     # issue #392: no bottle (the rave's merchants), still moving to the music
+	elif profile.has("groove") and (not drawn or w == null) and action == "" and perform == "" and dance_style == "" and speed < 0.2:
+		_groove(float(profile.groove))     # issue #392: no bottle (the rave's merchants), still moving to the music; #1016: or nothing in hand (a dancer chatting)
 	# Head follows what the senses have: the target while seen, else straight ahead.
 	if not _staged():
 		var look_at := Vector3.INF

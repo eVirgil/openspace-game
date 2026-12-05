@@ -719,7 +719,12 @@ func _add_wall_lamps(center: Vector3, radius: float, height: float,
 ## The town under the dome: the grey sky gives little light through the glass and
 ## the sun is low or gone half the day, and the wall lamps only reach the edge.
 ## Flood lamps hang from the dome on cables over a grid across the whole floor
-## (none over a roof), so the streets, the square and the homes stay lit.
+## (none over a roof), so the streets, the square and the homes stay lit. Issue
+## #1016: none within DARK_CLEAR_M of a cantina with its house lights down
+## (AZ-406's): they have no shadows, so they would light it through its roof. One
+## that falls there moves out to the nearest edge of that clearing instead (the
+## square in front of the door stays lit), unless that is over a roof or next to
+## another lamp.
 func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable: Material, node_name: String, fixtures := true) -> void:
 	var root := Node3D.new()
 	root.name = node_name
@@ -729,37 +734,74 @@ func _town_floods(dm: Dictionary, dim: float, status: StandardMaterial3D, cable:
 		if str(b.get("kind", "")) in ["wall", "solid"] and float(b.max[1]) > 2.5:
 			roofs.append(Rect2(float(b.min[0]), float(b.min[2]), float(b.max[0]) - float(b.min[0]),
 				float(b.max[2]) - float(b.min[2])).grow(1.5))
+	var dark := _dark_cantina()
 	var step := 15.0
 	var r: float = dm.r
 	var c: Vector3 = dm.c
 	# Issue #949: hung 4 m over the bulb's highest floor (a catwalk, a terrace), not into it.
 	var lamp_y := maxf(wall_h + 3.0, _top_floor(dm) + 4.0)
 	var n := int(ceil(r / step))
+	var spots: Array = []
+	var moved: Array = []
 	for i in range(-n, n + 1):
 		for k in range(-n, n + 1):
 			var off := Vector2(i * step, k * step)
 			if off.length() > r - 6.0:
 				continue
-			var at := Vector3(c.x + off.x, lamp_y, c.z + off.y)
-			var over_roof := false
-			for rr in roofs:
-				if (rr as Rect2).has_point(Vector2(at.x, at.z)):
-					over_roof = true
-					break
-			if over_roof:
-				continue
-			var top := dome_top(dm, off.length())
-			if fixtures:
-				LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.06, top - lamp_y, 0.06)), cable, Vector3(at.x, (lamp_y + top) * 0.5, at.z))
-				LookMeshKit.mi(root, LookMeshKit.box(Vector3(1.4, 0.18, 1.4)), status, at)
-			var lamp := OmniLight3D.new()
-			lamp.light_color = _col("flood", "#f2f4f7")
-			lamp.light_energy = 2.2 * dim * _lamp_scale()
-			lamp.omni_range = 21.0
-			lamp.omni_attenuation = 0.7
-			lamp.shadow_enabled = false
-			lamp.position = at - Vector3(0, 0.6, 0)
-			root.add_child(lamp)
+			var q := Vector2(c.x + off.x, c.z + off.y)
+			if dark.has_point(q):
+				moved.append(_out_of(dark, q))
+			else:
+				spots.append(q)
+	for q in moved:
+		if (q - Vector2(c.x, c.z)).length() <= r - 6.0 and spots.all(func(o): return (o as Vector2).distance_to(q) >= step * 0.5):
+			spots.append(q)
+	for q in spots:
+		var off: Vector2 = (q as Vector2) - Vector2(c.x, c.z)
+		var at := Vector3(q.x, lamp_y, q.y)
+		var over_roof := false
+		for rr in roofs:
+			if (rr as Rect2).has_point(q):
+				over_roof = true
+				break
+		if over_roof:
+			continue
+		var top := dome_top(dm, off.length())
+		if fixtures:
+			LookMeshKit.mi(root, LookMeshKit.box(Vector3(0.06, top - lamp_y, 0.06)), cable, Vector3(at.x, (lamp_y + top) * 0.5, at.z))
+			LookMeshKit.mi(root, LookMeshKit.box(Vector3(1.4, 0.18, 1.4)), status, at)
+		var lamp := OmniLight3D.new()
+		lamp.light_color = _col("flood", "#f2f4f7")
+		lamp.light_energy = 2.2 * dim * _lamp_scale()
+		lamp.omni_range = 21.0
+		lamp.omni_attenuation = 0.7
+		lamp.shadow_enabled = false
+		lamp.position = at - Vector3(0, 0.6, 0)
+		root.add_child(lamp)
+
+
+const DARK_CLEAR_M := 12.0
+
+
+## Issue #1016: `q` moved straight out to the nearest edge of `rect`.
+static func _out_of(rect: Rect2, q: Vector2) -> Vector2:
+	var to := [rect.position.x - q.x, rect.end.x - q.x, rect.position.y - q.y, rect.end.y - q.y]
+	var best := 0
+	for i in 4:
+		if absf(to[i]) < absf(to[best]):
+			best = i
+	return q + (Vector2(to[best], 0) if best < 2 else Vector2(0, to[best]))
+
+
+## Issue #1016: the cantina's floor plan grown by DARK_CLEAR_M, when its house
+## lights are down ("cantina": { "dim" } under 1); else an empty rect.
+func _dark_cantina() -> Rect2:
+	if float((demo.town.data.get("cantina", {}) as Dictionary).get("dim", 1.0)) >= 1.0:
+		return Rect2()
+	for z in demo.town.zones():
+		if str(z.get("id", "")) == "cantina":
+			return Rect2(float(z.min[0]), float(z.min[1]), float(z.max[0]) - float(z.min[0]), float(z.max[1]) - float(z.min[1])).grow(DARK_CLEAR_M)
+	return Rect2()
 
 
 ## The highest floor top inside dome `dm` (0 for a flat one).

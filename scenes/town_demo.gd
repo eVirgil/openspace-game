@@ -2057,6 +2057,8 @@ func _physics_process(dt: float) -> void:
 	if slow:
 		_slow_left = 1.0 / SLOW_HZ
 		_tick_day()
+		if _player != null and is_instance_valid(_player) and _player is Node3D:
+			_tick_dark_room((_player as Node3D).global_position)
 	if open_space():
 		return                 # issue #573: no town to run out here
 	if slow and _lan_decided and NetSession.is_guest():
@@ -2109,8 +2111,31 @@ func day_trigger(trigger: String) -> void:
 		set_preset(p)
 
 
+## Issue #1016: in a cantina with its house lights down ("cantina": { "dim" }, AZ-406's
+## guards' cantina), the ambient fill goes down too while you stand under its roof
+## (not below ROOM_DIM_MIN, as the moon rave's dome), so the room is dark and its
+## lamps and stage are what light it.
+const ROOM_DIM_MIN := 0.3
+
+
+func _tick_dark_room(p: Vector3) -> void:
+	if look == null or town == null:
+		return
+	var dim := float((town.data.get("cantina", {}) as Dictionary).get("dim", 1.0))
+	look.set_room_dim(maxf(dim, ROOM_DIM_MIN) if dim < 1.0 and under_cantina_roof(p) else 1.0)
+
+
 ## Under a roof over this town's cantina, aboard the Remnant cruiser or a space station.
 func indoors(p: Vector3) -> bool:
+	if under_cantina_roof(p):
+		return true
+	if station_at(p) != null:
+		return true
+	return cruiser != null and is_instance_valid(cruiser) and cruiser.aboard(p)
+
+
+## Under a roof over this town's cantina (looked up once).
+func under_cantina_roof(p: Vector3) -> bool:
 	if _day_roofs.is_empty() and town != null:
 		_day_roofs = [[]]                  # looked once: a town with no roofed cantina stays [[]]
 		for z in town.zones():
@@ -2127,9 +2152,7 @@ func indoors(p: Vector3) -> bool:
 		if r is Array and r.size() == 2 and (r[0] as Rect2).has_point(Vector2(p.x, p.z)) \
 				and p.y < float(r[1]) and p.y > float(r[1]) - 12.0:
 			return true
-	if station_at(p) != null:
-		return true
-	return cruiser != null and is_instance_valid(cruiser) and cruiser.aboard(p)
+	return false
 
 
 ## No barracks post on screen and you at least barracks_unseen_dist from each,

@@ -89,6 +89,15 @@ func route_points_3d(route_id: String) -> Array:
 	return out
 
 
+## Issue #1016: the spot to turn to at each of a route's points (its "faces": [x, z]
+## or [] for none), Vector3.INF where there is none; empty for a route without.
+func route_faces_3d(route_id: String) -> Array:
+	var out: Array = []
+	for f in get_route(route_id).get("faces", []):
+		out.append(Vector3(float(f[0]), 0.0, float(f[1])) if f is Array and (f as Array).size() >= 2 else Vector3.INF)
+	return out
+
+
 func route_length(route_id: String) -> float:
 	var pts := route_points_3d(route_id)
 	var total := 0.0

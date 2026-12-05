@@ -1,0 +1,9 @@
+{
+  "id": "field_off_duty",
+  "base": "yard_trooper",
+  "label": "Off-duty trooper",
+  "note": "Issue #1016: a Remnant trooper off duty on AZ-406's guards' side: round the cantina's tables, outside the guard bunks and in the barracks dome (scatter_field.json guards_side, town_kit.json domes dug_barracks posts). A barracks trooper (yard_trooper) slower to notice you and to react, like the ring station's off-duty troopers (station_off_duty.json). Their posts change hands with the field's barracks (territory.json field: the locals' guards after the takeover). Only the blocks below differ from yard_trooper.json.",
+  "hp": 60,
+  "perception": {"sight_range": 30.0, "fov_deg": 110.0, "reaction_s": 1.1},
+  "combat": {"hold_ground": false}
+}
