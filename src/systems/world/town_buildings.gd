@@ -55,6 +55,11 @@ var _solids: Array = []        ## [Transform3D, Vector3 size] per solid box part
 var _cyls: Array = []          ## [Transform3D, CylinderShape3D] per solid dome cap
 var _meshes := {}
 var _xf := Transform3D.IDENTITY   ## the building being drawn: local +X is its door side
+## A check's eyes (tests/same_level.gd, RENDER_RULES 7b): while this is an
+## Array, every flush adds { at (the parent's name), boxes: [[Transform3D,
+## Vector3 size, "finish size", the material's id]] } of the boxes it drew. null
+## in the game.
+static var audit = null
 var _rng := RandomNumberGenerator.new()
 
 
@@ -178,6 +183,8 @@ func flush_merged(parent: Node3D, frame: Transform3D) -> int:
 		for w: Transform3D in g[2]:
 			b.add(g[0], inv * w)
 		n += (g[2] as Array).size()
+	if audit != null:
+		_audit(parent)
 	_groups.clear()
 	for id in batches:
 		var mi := MeshInstance3D.new()
@@ -190,6 +197,18 @@ func flush_merged(parent: Node3D, frame: Transform3D) -> int:
 		parent.add_child(mi)
 	_flush_solids(parent)
 	return n
+
+
+func _audit(parent: Node3D) -> void:
+	var boxes: Array = []
+	for key in _groups:
+		var g: Array = _groups[key]
+		if g[0] is BoxMesh:
+			var m: Material = g[1]
+			var nm := m.resource_name if m.resource_name != "" else (str((m as ShaderMaterial).shader.resource_path.get_file().get_basename()) if m is ShaderMaterial and (m as ShaderMaterial).shader != null else m.get_class())
+			for w: Transform3D in g[2]:
+				boxes.append([w, (g[0] as BoxMesh).size, "%s %s" % [nm, (g[0] as BoxMesh).size.snappedf(0.01)], m.get_instance_id()])
+	(audit as Array).append({ "at": str(parent.name), "boxes": boxes })
 
 
 ## The colliders queued with solid parts, as one Props body under `parent`.

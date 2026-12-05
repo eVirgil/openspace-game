@@ -414,14 +414,26 @@ static func plan(v: Dictionary, cfg: Dictionary, opts: Dictionary = {}, cache :=
 		# the rugged look; `tier` gives its round wall and its ways up.
 		var rug := { "c": t.centre, "vis": float(tiers[ti - 1].top) - 1.5 if ti > 0 else -bury, "tier": t }
 		for p in parts:
-			pieces.append({ "poly": p, "y0": -bury, "tops": [float(t.top)], "lean": tl, "rug": rug })
+			var piece := { "poly": p, "y0": -bury, "tops": [float(t.top)], "lean": tl, "rug": rug }
+			# A seat with an open top (the Crown: the port's pits go down into
+			# it): the top tier's top is a rim only, open inside open_top_m.
+			if ti == tiers.size() - 1 and float(v.get("seat", {}).get("open_top_m", 0.0)) > 0.0:
+				piece["open"] = { "c": t.centre, "r": float(v.seat.open_top_m) }
+			pieces.append(piece)
 
 	var out := { "pieces": pieces, "tiers": tiers, "radius": Array(tiers[0].table).max(),
 		"height": float(top.top), "caves": caves, "rugged": _rugged_cfg(v, cfg) }
+	if float(v.get("seat", {}).get("open_top_m", 0.0)) > 0.0:
+		# { tier, c, r }: the top tier is a rim; inside r of c the rock's top is the tier below's.
+		out["open"] = { "tier": tiers.size() - 1, "c": top.centre, "r": float(v.seat.open_top_m) }
 	if not arch_spots.is_empty():
 		# Where each arch stands (the middle of its span, the shelf under it, the
 		# room under its lintel, the way it runs): for whatever hangs in a gateway.
 		out["arches"] = arch_spots
+	if v.has("face"):
+		out["face"] = v.face              # placement: its +X side toward this [lat, lon]
+	if v.has("seat"):
+		out["seat"] = v.seat              # placement: the port's own rock (the Crown)
 	if not t_slot.is_empty() and not roofed.is_empty():
 		var roofs: Array = roofed.map(func(t): return t.poly)
 		out["tunnel"] = { "a": t_a, "half": t_half, "spring": spring, "crown": crown,
@@ -523,6 +535,21 @@ static func _shifted(piece: Dictionary, at: Vector2) -> Dictionary:
 			outer.append(q + lift)
 		out["strip"] = { "inner": inner, "outer": outer }
 	return out
+
+## How high the rock stands at `p` (its own frame, m from its middle): the top
+## of the highest tier `p` is inside, 0 past its foot.
+static func height_at(plan: Dictionary, p: Vector2) -> float:
+	var tiers: Array = plan.tiers
+	var open: Dictionary = plan.get("open", {})
+	for k in range(tiers.size() - 1, -1, -1):
+		var t: Dictionary = tiers[k]
+		var rel: Vector2 = p - (t.centre as Vector2)
+		if not open.is_empty() and k == int(open.tier) and p.distance_to(open.c) < float(open.r):
+			continue                   # an open top: the tier below is the rock here
+		if rel.length() <= wall(t, rel.angle(), float(t.top)):
+			return float(t.top)
+	return 0.0
+
 
 
 ## A tier's wall: its distance from the tier's centre at angle a and height h
@@ -717,11 +744,19 @@ static func _tunnel_gates(path: PackedVector2Array, roofs: Array) -> Dictionary:
 		"s_entry": float(first), "s_exit": float(last) }
 
 
-## Where one goes on the ball: turned so its first cave faces downhill, and sunk to
+## Where one goes on the ball: turned so its first cave faces downhill (or, with
+## `face` in its version, so its +X side faces that [lat, lon]), and sunk to
 ## the lowest sand round its foot (at most `max_sink` m), so the cave is not full of
 ## sand and the foot never floats. { yaw (radians), sink (m) }. Pure maths on the
 ## sphere, so the ship's columns and the drawn rock agree.
 static func placement(sp: PlanetSphere, map: Vector2, p: Dictionary, max_sink: float = 14.0) -> Dictionary:
+	if p.has("seat"):
+		# The port's own rock (the Red Heights' Crown): the town stands on its top,
+		# so it is level in the port's frame with its top `top_y` under the town's
+		# floor, whatever the ground round it does. `yaw_deg` turns its +X side.
+		var seat: Dictionary = p.seat
+		return { "yaw": deg_to_rad(float(seat.get("yaw_deg", 0.0))), "sink": 0.0,
+			"frame": Transform3D(Basis.IDENTITY, Vector3(map.x, float(seat.get("top_y", 0.0)) - float(p.height), map.y)) }
 	var base := sp.surface_at(map.x, map.y)
 	var g := Transform3D(PlanetSphere.tilt_to(sp.up_at(base)), base)
 	if p.has("range"):
@@ -740,6 +775,12 @@ static func placement(sp: PlanetSphere, map: Vector2, p: Dictionary, max_sink: f
 	# Basis(UP, yaw) turns angle atan2(z, x) down by yaw.
 	var caves: Array = p.caves
 	var yaw := (float(caves[0]) - low_a) if not caves.is_empty() else 0.0
+	if p.has("face"):
+		# A place's rock: its +X side (the gate, the lift) toward the road in.
+		var f: Array = p.face
+		var fm := sp.map_from_lat_lon(float(f[0]), float(f[1]))
+		var rel := g.affine_inverse() * sp.surface_at(fm.x, fm.y)
+		yaw = -atan2(rel.z, rel.x)
 	return { "yaw": yaw, "sink": clampf(-low, 0.0, max_sink), "frame": g }
 
 
@@ -759,6 +800,8 @@ static func columns(sp: PlanetSphere, map: Vector2, p: Dictionary, id: String) -
 	var job := top_job(p)
 	for k in range(tiers.size() - 1, -1, -1):
 		var t: Dictionary = tiers[k]
+		if p.has("open") and k == int(p.open.tier):
+			continue                   # an open top is no table: a pit goes down into it
 		var c2: Vector2 = t.centre
 		var at := g * (turn * Vector3(c2.x, -float(pl.sink), c2.y))
 		var h := float(t.top)
@@ -881,21 +924,43 @@ static func _build_prism(piece: Dictionary, tri: Callable) -> void:
 		var b1 := Vector3(bt.x, top_at.call(j), bt.y)
 		tri.call(a0, b0, b1, out)
 		tri.call(a0, b1, a1, out)
-	var idx := Geometry2D.triangulate_polygon(poly)
+	var cap := _cap(piece, poly)
+	var cp: PackedVector2Array = cap.pts
+	var idx: PackedInt32Array = cap.idx
 	for k in range(0, idx.size(), 3):
 		var t3: Array = []
 		for m in 3:
-			var yy: float = top_at.call(idx[k + m])
-			var q: Vector2 = at_y.call(poly[idx[k + m]], yy)
+			var yy: float = top_at.call(idx[k + m] % n)
+			var q: Vector2 = at_y.call(cp[idx[k + m]], yy)
 			t3.append(Vector3(q.x, yy, q.y))
 		tri.call(t3[0], t3[1], t3[2], Vector3.UP)
 		if y0 > -0.5:      # a roof over a cave or a tunnel: its underside is the ceiling
 			var b3: Array = []
 			for m in 3:
-				var yb: float = bot_at.call(idx[k + m])
-				var q: Vector2 = at_y.call(poly[idx[k + m]], yb)
+				var yb: float = bot_at.call(idx[k + m] % n)
+				var q: Vector2 = at_y.call(cp[idx[k + m]], yb)
 				b3.append(Vector3(q.x, yb, q.y))
 			tri.call(b3[0], b3[1], b3[2], Vector3.DOWN)
+
+
+## A piece's top over its outline `ring`: { pts, idx } (triangles, three
+## indices each, into pts). `pts` is the ring; on an open top (piece.open: a
+## rim round a hole of radius r about c) the hole's points follow it, one under
+## each of the ring's, and the top is the band between the two.
+static func _cap(piece: Dictionary, ring: PackedVector2Array) -> Dictionary:
+	if not piece.has("open"):
+		return { "pts": ring, "idx": Geometry2D.triangulate_polygon(ring) }
+	var c: Vector2 = piece.open.c
+	var r := float(piece.open.r)
+	var n := ring.size()
+	var pts := PackedVector2Array(ring)
+	for q in ring:
+		pts.append(c + (q - c).limit_length(r))
+	var idx := PackedInt32Array()
+	for i in n:
+		var j := (i + 1) % n
+		idx.append_array([i, j, n + j, i, n + j, n + i])
+	return { "pts": pts, "idx": idx }
 
 
 ## The outward normal (flat, in 3D) of poly's edge a -> b.
@@ -1056,10 +1121,15 @@ static func _rugged_prism(piece: Dictionary, tri: Callable, noise: FastNoiseLite
 		rim[i] = at.call(i, top - drop, d_rim)
 		inner[i] = at.call(i, top, d_rim + w[i] * pull)
 		inner2.append(Vector2(inner[i].x, inner[i].z))
-	var idx := Geometry2D.triangulate_polygon(inner2)
+	var top_d := _cap(piece, inner2)
+	var idx: PackedInt32Array = top_d.idx
 	if idx.is_empty():
 		_build_prism(piece, tri)
 		return
+	var top_p: PackedVector2Array = top_d.pts
+	var cap3 := PackedVector3Array(inner)
+	for k in range(rn, top_p.size()):
+		cap3.append(Vector3(top_p[k].x, top, top_p[k].y))
 	grid.append(rim)
 	grid.append(inner)
 	for L in grid.size() - 1:
@@ -1074,7 +1144,7 @@ static func _rugged_prism(piece: Dictionary, tri: Callable, noise: FastNoiseLite
 			tri.call(lo[i], lo[j], hi[j], out)
 			tri.call(lo[i], hi[j], hi[i], out)
 	for k in range(0, idx.size(), 3):
-		tri.call(inner[idx[k]], inner[idx[k + 1]], inner[idx[k + 2]], Vector3.UP)
+		tri.call(cap3[idx[k]], cap3[idx[k + 1]], cap3[idx[k + 2]], Vector3.UP)
 
 
 ## How much of the rugged pull a point of a piece's outline takes (0..1). On a
@@ -1272,12 +1342,14 @@ static func _top_tris(p: Dictionary) -> Dictionary:
 			lc = ln.c
 			lk = float(ln.k)
 			lb = float(ln.bury)
-		var idx := Geometry2D.triangulate_polygon(poly)
+		var cap := _cap(piece, poly)
+		var cp: PackedVector2Array = cap.pts
+		var idx: PackedInt32Array = cap.idx
 		for i in idx:
-			var yy := float(tops[i] if tops.size() == n else tops[0])
-			var q := lc + (poly[i] - lc) * (1.0 - lk * (yy + lb))
+			var yy := float(tops[i % n] if tops.size() == n else tops[0])
+			var q := lc + (cp[i] - lc) * (1.0 - lk * (yy + lb))
 			out.append(Vector3(q.x, yy, q.y))
-			bots.append(float(pb[i]) if pb.size() == n else y0)
+			bots.append(float(pb[i % n]) if pb.size() == n else y0)
 		for k in idx.size() / 3:
 			lean.append_array([lc.x, lc.y, lk, lb])
 	return { "verts": out, "bots": bots, "lean": lean }

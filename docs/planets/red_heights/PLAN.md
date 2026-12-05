@@ -66,7 +66,7 @@ level, the lowest ring widest. Towers stand on the rings.
 
 | Centre | Where | Levels | Look | Towers | What it is |
 |---|---|---|---|---|---|
-| **the Crown** | the port (0, 0), 330 m | L0 to L5 | stone above, noir L0 to L2 | 14, 120 to 260 m | The port city. The pit and bays are on L4 and keep a clear sky over them. The Underways are underneath. |
+| **the Crown** | the port (0, 0), 368 m | L0 to L4 | stone above, noir L0 to L2 | 16, 110 to 190 m | The port city. The pit and bays are on L4 and keep a clear sky over them. The Underways are underneath. |
 | **Sootwell Foundry** | 640 m NW | L0 to L4 | noir | 8, 70 to 140 m | The old mining town, grown into the city's works: metal-clad blocks, pipe bridges, stacks. The dancer's bar. |
 | **Lantern Market** | 640 m NE | L0 to L4 | noir | 9, 80 to 160 m | The market: stalls stacked on every level, neon along the terrace edges, the busiest footbridges. |
 | **the Pilgrims' Rest** | 880 m N | L1 to L5 | stone | 4, 40 to 70 m | The old town, the highest centre: stone stairs and shrines, no neon. The storyteller. |
@@ -75,6 +75,9 @@ The centres are 300 to 400 m apart from edge to edge, close enough that they
 read as one big city.
 
 ### The skyway and merge ramps
+
+This is the first plan. The game's skyway (phase 5) is a shorter loop with
+three ramps: see "The skyway" under "In the game" for what was built and why.
 
 - **The skyway** is one closed loop, 3.7 km long. Its deck is 16 m wide and
   stays **level at L3 (60 m) the whole way round**. It runs on pillars over the
@@ -149,25 +152,53 @@ Each phase is one PR, and the game works after each one.
    **The city pieces.** Done as a kit, not yet in the game: blocks, towers,
    footbridges, edge streets, the skyway deck and merge ramps, stone and noir.
    See "The city pieces" below. Phases 4, 5 and 7 place them.
-3. **The Heights on the ground.** The tool writes the peaks into
-   `port_red.json` as `planet_mountains` (each peak with its size version). The
-   old pockets go, the villages move onto their peaks (their tops instead of
-   generated buttes) and the two outposts move in. Roads stay the old kind for
-   now.
-4. **The Crown and the levels.** The port stays at y = 0 and the valley floor
-   drops 80 m round it. The ball's ground falls away past the Crown, so no town
-   coordinate moves. Terrace rings become town floors (the dome kit already lays
-   floors and ramps at heights and homes on terraces). Blocks get a door on two
-   levels, plus footbridges, stairs and lifts (`lift.gd`). Add tall tower pieces
-   (setbacks, crowns, antennas, lit windows).
-5. **The skyway and merge ramps.** A new road kind in `road_network.gd`: a deck
-   at a level, pillars, edge glow strips, lane dashes, spirals, and cuts and
-   portals where it passes through rock (as the course tunnels do). Speeders
-   ride it the way they ride the lit ramps now.
-6. **Valley roads and front ramps.** Valley roads use the current road kind.
-   Front ramps become a new way up (switchbacks to a gate that faces the road),
-   replacing the curl for villages.
-7. **Noir.** The look on the districts named above.
+3. **The Heights on the ground.** Done: see "In the game" below. The tool
+   writes the peaks, the places, the two outposts and the valley roads into
+   `content/core/heights/port_red.json` and `port_red.json`. The old pockets
+   near the port go, the towns move onto named peaks, and three of the four
+   centres stand in the game with the city on them (the Crown is phase 4).
+4. **The Crown.** Done: see "The Crown" under "In the game". The port stays at
+   y = 0 on an 80 m rock of its own and the valley floor drops round it, so no
+   town coordinate moves. The city, 16 towers and a shanty stand on its shelves
+   and at its foot, a lit road runs down from outside the port's gate to the
+   valley floor, and the valley's roads leave from a road round its foot (the
+   Underway). Still to come from the first plan for this phase: shelves as town
+   floors with doors on two levels, and stairs and lifts between shelves.
+5. **The skyway and merge ramps.** Done: see "The skyway" under "In the game".
+   One level loop of deck 2.9 km long, 60 m over the valley floor, round the
+   Crown and north between the Foundry and Lantern, on piers; three merge ramps
+   that spiral down to the valley roads; and a slip from the port's road down
+   onto the deck. A speeder rides all of it. Still to come from the first plan:
+   the deck through the middle of a centre between its towers, ramps up to the
+   shelf streets, and the loop out to the old town's far side.
+6. **Valley roads and front ramps.** Done: see "Front ramps" under "In the
+   game". The valley roads are the road kind the game has. Five places have a
+   front ramp: switchbacks up the gate side of the rock, 10 m wide, to a bridge
+   square into the gate, with the valley road running straight onto the bottom
+   of it. Highfold's is its only way up (the curl is gone from the red world);
+   the four hamlets keep their lift and get the ramp beside it. A speeder rides
+   all five. Also in this PR: a sweep for surfaces that share a level and
+   flash, and the rule against them (docs/RENDER_RULES.md, 7b). Still to come
+   from the first plan: the slip roads to the ramps as their own pieces, and a
+   front ramp on the two towns (they stand on the centres' rocks and keep the
+   lift).
+7. **Noir.** Done: see "Districts" under "In the game". The noir look was on
+   the Foundry, Lantern Market and the Crown's lower shelves already, but the
+   two districts looked the same. Each is now a **district**: noir with its
+   own colours and its own pieces. Sootwell Foundry is the works (amber and
+   furnace red, stacks, furnace mouths, pipe runs, pipe bridges). Lantern
+   Market is the market (four neon colours, awnings, stalls, lantern strings
+   and lines over the street, billboards, more footbridges). The Crown's
+   lower shelves stay plain noir, and every noir block can have a wall vent.
+   **The Crown's top.** Done: see "The Crown's top" under "In the game". The
+   port keeps its wall, with eight more ways through it. Inside the wall stand
+   only the fine houses (the ranch's casa and the tall blocks). The small
+   homes moved outside: a quarter of 1,200 of them in tight rows round the
+   wall, out to the rim, on one paving.
+   **The Crown's bay.** Done: see "The Crown's bay" under "In the game". Two
+   of the home port's Pit inside the wall, one each side of the main street,
+   lined in metal, and T-88, who sells ships there. Still to come for the
+   Crown: the people and the band (their own PR).
 8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
    piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
    and top-to-top speeder bridges.
@@ -210,6 +241,416 @@ Today's four mountains are 43 to 57 m tall with feet of 129 to 176 m.
   the ground the far swap and the build-by-sight rules bring that down. Phase 3
   measures it.
 
+## In the game
+
+![the foundry and its shanty](game_foundry_shanty.jpg)
+
+| | |
+|---|---|
+| ![the foundry at dusk](game_foundry_shanty_dusk.jpg) | ![the Heights from above](game_heights_aerial.jpg) |
+| ![the foundry](game_foundry.jpg) | ![the old town](game_old_town.jpg) |
+| ![a shanty lane](game_shanty_lane.jpg) | ![the Pilgrim road](game_valley_road.jpg) |
+| ![a street on the old town's second shelf](game_old_town_street.jpg) | |
+
+Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
+
+### The Crown
+
+![the port's road down at dusk](game_crown_way_dusk.jpg)
+
+| | |
+|---|---|
+| ![the Crown from the north](game_crown_aerial.jpg) | ![the road over Lantern's shanty](game_crown_viaduct.jpg) |
+| ![the Underway](game_crown_underway.jpg) | ![the Underway at dusk](game_crown_underway_dusk.jpg) |
+| ![the road down](game_crown_way.jpg) | ![the bridge from the port's gate](game_crown_bridge.jpg) |
+
+- **The ground.** The port's floor is a plateau 218 m across at y = 0. Past
+  its rim the ground falls 80.8 m in 6 m (inside the rock, so it is never
+  seen) to a level valley floor that reaches 422 m out and eases into the
+  ground round the neighbouring rocks over the next 110 m. The open ground of
+  the whole district sits 66 m lower than before, so every rock near the Crown
+  meets that floor (`PlanetSphere.set_crown`, numbers in the heights file's
+  `crown` block). No town coordinate moved.
+- **The rock** is `terrace_crown` with a `seat`: its top is held 0.8 m under
+  the port's floor and its foot on the valley floor, so the port stands on it
+  and the rock shows only from the rim down: three shelves at 20, 40 and 60 m,
+  each at least 20 m wide.
+- **The city on it.** Blocks on the three shelves and a row at the foot, stone
+  above 41 m and noir under it, 16 towers on the shelves with tops 30 to 110 m
+  over the port, and a shanty belt at the foot. The side toward the port's
+  gate stays open.
+- **The port's road down.** The lit road a mountain town has (`HillRamp`,
+  Settlements' pieces), 12 m wide: a level bridge from outside the port's east
+  gate out over the shelves, then a curl 650 m long down round the north-east
+  of the rock at 1 in 8 to the valley floor due north. It stands on piers 27 m
+  apart (none on a valley road), is a speeder's ground and solid from arrival,
+  and its lamps are glows. Nothing of the city stands in it: blocks, towers
+  and shacks keep out from under it where it is lower than their roofs, on
+  the Crown and on Lantern, whose foot it passes 16 m from.
+- **The Underway.** The Foundry's and Lantern's rocks stand 16 m from the
+  Crown's foot, so the road round the Crown's north foot hugs the rock, inside
+  the road down's piers. The valley's roads leave from junctions on it
+  (`roads.junctions`, a new kind of road end), and the "port" end of a road is
+  now the foot of the road down. Sootwell's lift turned to face its valley
+  road. Three peaks that stood in the way are gone (177 left).
+- **From the port's streets** the plateau hides the Crown's lower shelves and
+  its shanty, so a wedge keeps what stands low as nodes of their own and they
+  are not drawn while the eye is on the plateau (`hide_low`). The city's share
+  of the port street's frame fell from 0.92 to 0.45 million triangles.
+- **Cost, measured in the scene** with every wedge of all four centres built:
+  2.1 to 7.6 million triangles and 2,000 to 7,000 draws a frame; the city's
+  share is 0.34 to 2.2 million and 560 to 1,410 draws, shadows included. The
+  port street itself is the heaviest view (7.6 million, of which the city is
+  0.45).
+
+### The Crown's top
+
+![the Crown's top from the south](game_top_aerial.jpg)
+
+| | |
+|---|---|
+| ![before: a bare plateau round the wall](game_top_before.jpg) | ![after: the quarter round the wall](game_top_after.jpg) |
+| ![the street along the wall](game_top_wall_street.jpg) | ![an avenue to a new gate](game_top_avenue.jpg) |
+| ![a doorway in the north wall](game_top_door.jpg) | ![the fine houses inside](game_top_inside.jpg) |
+
+The top of the Crown was the walled port in the middle of a bare plateau. It
+is now built over from the wall to the rim.
+
+- **Inside the wall: the fine houses.** The red world's `town_kit` overrides
+  the shared kit's huts: every hut look carries `"villa": "casa"`, so it is
+  dressed as the ranch's casa (tile roof, plaster, `TownVilla`), on lots of
+  12 m. With the tall blocks the port has, that is 78 casas and 51 blocks
+  inside the wall. A look's `villa` is a new key of the town kit: one villa
+  roof in a town of another style.
+- **The wall keeps standing, with more ways through.** The kit's `wall` block
+  takes a `gates` list: `{ side, at (0 to 1 along the side), width, kind }`,
+  kind `gate` (a wide opening under a lintel), `door` (a doorway, lintel at
+  `door_height`) or `gap` (open to the sky). The port has eight: three in the
+  north wall, three in the south, two in the west, and the main gate in the
+  east as before. Each cuts the side's wall box into pieces, adds a lintel
+  box of kind `overhead` and a `gate_<side>_<n>` way point, and keeps the
+  town's lots off a strip inside it, so a street runs in from each. A town
+  with no `gates` builds the three plain walls it always did.
+- **Outside the wall: the quarter.** The port's small homes, 1,200 of them
+  (`HeightsCity.quarter`, numbers in `content/look/heights_city.json`
+  `quarter`). Rows run round the wall, each a set distance from it: straight
+  along a side, an arc round a corner. Rows stand back to back in pairs with
+  a lane of 3 to 4 m between pairs and the doors on the lanes. A street 7 m
+  wide runs along the wall, an avenue 7 m wide runs from every opening in the
+  wall straight out to the rim, a walk runs along the rim, and the main gate's
+  apron and the speeder seller's post stay clear. A home is the town's hut in
+  a few boxes (flat roof behind a parapet, an upper storey at the back, a
+  barrel roof, a round drum under a dome), four heights, the town's plaster
+  and band colours, the town's door on a third of them. No towers on the top.
+- **One paving, and it is the floor.** The quarter stands on one paved piece
+  from the wall and the apron out to 2.2 m inside the rock's rim, level with
+  the town's floor. The sand lies 12 cm under it, as it does under the town's
+  own paving (`PlanetSphere.crown_under`, the crown block's `under_m`); before,
+  the sand outside the wall rolled up to half a metre. What walks on the
+  paving stands on the mesh itself (one shape); the ship's ground has it as
+  162 boxes. The road down leaves from the paving.
+- **Built like the rest of the city.** A wedge at a time, by sight; the far
+  version is one box a home in the wedge's far meshes. Near, all six wedges
+  are 333,000 triangles in 108 meshes (a mesh a material a wedge) and 1,900
+  box colliders in bodies of 48; far, 14,500 triangles in 12 meshes. Only a
+  home's body throws a shadow. Planning all 1,200 homes takes about 50 ms,
+  spread over the wedges' steps.
+- **Cost, measured in the scene.** Port views draw 1.5 to 2 million more
+  triangles a frame with the quarter than without (the heaviest, looking at
+  the south wall from inside: 9.7 to 11.6 million, shadows included). Timed
+  with the quarter shown and then hidden in six views, a frame costs the same
+  to within the noise (under 1 ms of 28).
+
+### The Crown's bay
+
+![the two pits from over the north wall](game_bay_aerial.jpg)
+
+| | |
+|---|---|
+| ![in the north pit: your ship, T-88, the metal wall](game_bay_pit.jpg) | ![across the pit floor](game_bay_floor.jpg) |
+| ![the ramp down from the main street](game_bay_ramp.jpg) | ![the tread plate round a rim](game_bay_rim.jpg) |
+
+The port had seven ships parked on the paving beside the main street. Its
+landing bay is now two of the home port's Pit.
+
+- **Two pits, each the Pit's size.** 76 m across and 6 m deep, one north of
+  the main street and one south of it, 14 m of street between their rims. The
+  boxes are the home Pit's own (`content/core/towns/port_round.json`, its
+  spaceport: floor, bowl, two ramps, four bays, crates), copied into the red
+  world's `town_kit.pit`, plus one more ramp in each, up to the main street.
+  `"landing_bay": "pits"` on the planet asks for them (`TownGen._pits`): the
+  kit's pit north of the street, and its mirror south of it with ids ending
+  `_b`. The north pit is the port's own: your ship's pad, the spare pad and
+  where you wake. The other bays hold parked ships (six in all).
+- **Lined in metal.** The kit's `pit.lining: "metal"`. A lined pit's wall is
+  panelled metal with no sand drifted up it, and its floor, its ramps and the
+  6 m of floor round its rim are the landing pads' tread plate, laid in 2 m
+  plates (`TownDecor.material_for`, `_pit_plate_mat`). A pit with no lining
+  is the plaster and paving it always was. The curb, the wall lights, the bay
+  rings, the fuel pods and the loose clutter are the Pit's, dressed once a
+  pit, with one light over each.
+- **The ground is cut round them.** The town's one ground box becomes seven
+  pieces that butt (`TownGen._cut_ground`), so nothing lies over a pit and no
+  two floors share a plane. The lots keep off the pits, which take a fifth of
+  the ground inside the wall: 47 casas and 32 tall blocks stand there now.
+- **The rock is open under them.** The Crown's rock had a solid top 0.8 m
+  under the port's floor. Its seat takes `open_top_m` (205 m): the top tier's
+  top is a rim, open inside that radius, in the mesh, the collider and the
+  ship's ground (`RockMountain._cap`, `height_at`, and no stand-in table for
+  that tier). The sand hides the rim's inner edge and is dug out under each
+  pit as under the home Pit's.
+- **T-88.** The Crown's ship salesman, in the north pit where T-89 stands in
+  the home Pit (`"salesman": { "npc": "t88" }` on the planet; his spot is the
+  kit's `pit.markers`). `content/core/npcs/t88.json` is T-89's shop to the
+  last number: the same ships and prices, buying back, the upgrades, the
+  rebuild and the patch-up, the welder, the tutorial and the talk about the
+  Remnant, run by the same code. His own: his name, his colours, his hello
+  (`met_t88`), every word he says and his card (`t88_card.json`). His story
+  is this planet's: he carried ore up this rock when it was one mining claim
+  and a pad scraped flat on top, before there was a city, and before the
+  families who owned the claims built the ring station over the port and
+  moved up to it. The red world has no planet card to take lore from; his is
+  written from this plan and the planet's own files.
+
+### The Heights
+
+- **The data.** `content/core/heights/port_red.json` is written by
+  `tools/planets/red_heights_layout.py` (never by hand): 168 peaks by name,
+  the four centres with their towers, where the seven places and two outposts
+  stand, the roads and their junctions, and the skyway. The planet names it in a `heights` block.
+  `DesertLandforms.load_for` adds the peaks to the planet's mountains, so they
+  are drawn, solid and on the map the way every mountain is.
+- **Sizes are real.** `tools/planets/heights_variants.gd` writes each mountain's
+  true foot, height and top to `variants.json`; the layout packs by those.
+- **Places.** The Pilgrims' Rest and Sootwell stand on the old town's and the
+  foundry's rocks (100 m up, a lift each; the city is on the shelves below
+  them). Highfold and Scree Hold are on 99 m mesas, the three other hamlets on
+  69 m tables. Highfold and the four hamlets have a front ramp (see "Front
+  ramps"). A place's rock turns its gate to its road (`face`).
+- **Roads.** Twelve roads (four stretches of the Underway and eight valley
+  roads off it), none through a tunnel. The three race courses
+  and their tunnel ranges further out are untouched. The three road tunnels
+  near the port are gone; the Tunnel road takes that over later.
+- **The valley floor.** A peak flattens a pad of ground under itself. With
+  feet a few metres apart the pads overlapped and the first one won, which
+  left cliffs up to 15 m where two met. Packed peaks now stand on round, level
+  pads that mix by weight where they meet (`PlanetSphere`: `soft`, `round`),
+  so the floor between them is a slope. A rock that carries a town or a centre
+  keeps a firm pad, flat in its own frame, wide enough for its lift, its road
+  and the shanty. The home world's pads are unchanged.
+- **The city** is `src/systems/world/heights.gd`. From arrival: every block,
+  tower section and shack as a box in the ship's ground (6,300 of them), and
+  each wedge's plain version. By sight (within 590 m of a wedge): its full
+  version, then its shacks, then its colliders in bodies of 48, each a step of
+  12 ms or less.
+- **The shanty belt.** Round each centre's foot, 13 to 50 m out: about 1,100
+  small shacks a centre in six rows, stacked up to five floors against the rock
+  and one or two at the edge, each floor shoved off the one under it and often
+  its own colour (painted plaster, scrap metal), sheet roofs, tanks, lit
+  windows, a few neon signs in the noir centres. It keeps off the roads, the
+  lift's side and the neighbouring rocks.
+- **Towers.** 28 on the three outer centres, tops 70 to 260 m over the valley
+  (the old town's stay low, the foundry's and Lantern's go high), and 16 on the
+  Crown.
+- **Cost, measured in the scene.** The whole red world draws 2.1 to 5.4 million
+  triangles a frame in these pictures. The city's share is 0.23 to 1.4 million
+  and 350 to 870 draws, shadows included; from the port it is 0.33 million.
+- **Not yet:** stairs and lifts between shelves, people in the city streets
+  and the shanty, the six new villages, homesteads.
+
+### Districts
+
+Phase 7. A centre's look is stone or noir; a noir centre can name a
+**district**, and then it is noir with that district's numbers laid over it.
+
+- **The data.** A centre in `content/core/heights/port_red.json` has
+  `"district": "works"` or `"market"` (written by the layout tool). What a
+  district is lives in the `districts` block of
+  `content/look/heights_city.json`: its wall finishes, its neon list and the
+  share and size of each of its pieces. `HeightsCity.look_of(style)` is noir
+  with the district's keys over it, so a new district is a block of numbers.
+- **The works (Sootwell Foundry).** Walls of plate and hull metal in soot
+  browns; signs in amber, orange and furnace red, and fewer of them. On a
+  block: a square stack on the roof with a lit band (three in ten blocks,
+  12 to 30 m), a furnace mouth glowing at street level under a hood (a
+  third), a duct along the roof (half), a wall vent (seven in ten), pipes
+  and tanks on almost every roof. Along every shelf edge: two pipes on the
+  rail. Between blocks where no footbridge crosses: a pipe bridge, three
+  pipes in two hoops (66 a centre).
+- **The market (Lantern Market).** Five wall finishes; signs in pink, cyan,
+  yellow and green on nearly every block. On a block: a striped awning over
+  the door side (three in four), a stall counter and crates under it, a
+  string of lanterns along the front (seven in ten), a lit billboard on the
+  taller ones. Over the street: lines of lanterns from the block to a pole
+  at the rail, sagging in the middle (up to 24 m). Along the shelf edge: a
+  stall every 7 m or so, a counter, a crate, a canopy and a lantern. Seven
+  in ten more footbridges than plain noir (362 against 213 a centre).
+- **Plain noir (the Crown under 41 m).** Unchanged but for the wall vents.
+- **The shanty** follows its district: tanks and furnace-colour signs at the
+  works, more signs in the market's colours at the market.
+- **Built the way the city is.** Every piece is a box through the building
+  kit, in the finishes and glows the city already uses: no new shader,
+  texture, model or light, and a glow is a cached material from the
+  district's list. From far a wedge keeps the pieces that read (stacks,
+  furnace glows, billboards, pipe bridges as one box) and drops the rest.
+  Stalls, awnings and lanterns are not solid.
+- **Cost, a centre** (unit test, all six wedges near): plain noir 314,000
+  triangles, the works 341,000 (+9%), the market 417,000 (+33%). Far: 34,700,
+  37,300 and 38,300. The test holds the works under +25%, the market under
+  +35% and both far versions under +15%.
+- **Cost, in the scene** (13 views, the same views shot with both districts
+  as plain noir): the city's share of a frame goes up 4 to 8% in the works
+  (55,000 to 141,000 triangles, 9 to 31 draws) and 11 to 19% in the market
+  (157,000 to 367,000 triangles, 91 to 159 draws). The whole frame is 2.9 to
+  6.5 million triangles in these views with every wedge near.
+- **No two faces on one plane.** The district test checks all three looks,
+  near and far; the whole-world sweep stays at 0 pairs that show.
+
+| | |
+|---|---|
+| ![the works at dusk](game_noir_works.jpg) | ![a works street](game_noir_works_street.jpg) |
+| ![the market at dusk](game_noir_market.jpg) | ![a market street](game_noir_market_street.jpg) |
+| ![lantern lines over a market lane](game_noir_market_lane.jpg) | ![a market shelf by day](game_noir_market_day.jpg) |
+
+### The skyway
+
+![on the skyway at dusk](game_skyway_deck_dusk.jpg)
+
+| | |
+|---|---|
+| ![the loop from the north](game_skyway_aerial.jpg) | ![between the two teeth](game_skyway_teeth.jpg) |
+| ![the West ramp at dusk](game_skyway_west_ramp_dusk.jpg) | ![a ramp's foot on the Wren road](game_skyway_ramp_foot.jpg) |
+| ![the Market ramp at dusk](game_skyway_market_ramp_dusk.jpg) | ![where the port's road down slips on](game_skyway_slip.jpg) |
+| ![the leg north](game_skyway_canyon.jpg) | ![the loop from the south](game_skyway_south.jpg) |
+
+- **The route.** One closed loop, 2.93 km, in 244 pieces of 12 m: a ring 410 m
+  from the port round the Crown's west, south and east (outside the port's
+  road down, through the gap between the Crown and the Foundry and the one
+  between the Crown and Lantern), an 80 m bend each side into a leg north
+  between the Foundry and Lantern, and a turn in front of the old town. The
+  tightest bend is 76 m. The first plan's loop ran through the middle of every
+  centre; the rocks the game has stand 16 m apart with towers on every shelf,
+  so the game's loop runs between them and round the Crown instead.
+- **Level.** The deck is level as a speeder feels it: square to the ground's
+  up the whole way round (the red world's up leans with the ball past 350 m
+  from the port), so no piece climbs. It is 59 to 68 m over the ground under
+  it and about 21 m under the port's floor.
+- **The deck** is the road down's kind of pieces (`Settlements.way_up`,
+  `way_parts`, `way_solids`): a 16 m slab with a kerb each side, a cyan glow
+  strip on each kerb and a dash down the middle, on a pier about every 40 m
+  (81 of them, 22 to 68 m tall, none on a valley road, none in a ramp, one on
+  a centre's shelf where the deck passes over it). It is the ship's ground and
+  solid from arrival; its meshes are one a material (5) and it has no lights.
+- **Merge ramps** (three: the West ramp to the Wren road, the East ramp to the
+  Kiln road, the Market ramp to the Highfold road). A 9 m lane runs beside the
+  deck for 42 m with no kerb between them, then turns away into a spiral 38 m
+  in radius, a little over two turns, down 64 to 67 m at about 1 in 9. The
+  spiral stands on a square core with an arm under its lane every 33 m. From
+  the point it reaches the ground a ramp lies on the ground with no kerbs and
+  runs out 30 m along its valley road, so the road and the ramp are one
+  surface there. Amber strips mark a ramp.
+- **The slip.** The port's road down passes the deck's height beside it,
+  north-east of the Crown. There the road's outer kerb and the deck's inner
+  kerb are left out for 18 m and sloped pieces fill the 6 m between them, so
+  traffic leaving the port turns onto the skyway halfway down.
+- **Keeping clear.** Blocks, towers and shacks stay out from under the deck
+  and the ramps where they would reach them, and off every pier and spiral.
+  Three peaks that stood in the way are gone (174 left; 168 since the front
+  ramps).
+- **Checked by riding it.** `scenes/mountain_towns_trace.gd` drives a speeder
+  up the West ramp from the Wren road, onto the deck, once round the whole
+  loop and down the East ramp: 5.25 km in 253 s, never more than 1.0 m from
+  the middle of its lane, no damage.
+- **Build steps.** The city's steps tested every block and shack against every
+  keep-out circle (450 on the Crown before the skyway, 656 with it), which
+  made a few steps 80 to 180 ms. The circles are now looked up by cell
+  (`City.keep_bins`); the steps are 10 to 25 ms headless (the very first still
+  loads the building kit, about 90 ms, as it did), and the skyway's own are 2
+  and 16 ms.
+- **Cost, measured in the scene:** with every wedge of all four
+  centres built, these views draw 2.2 to 5.3 million triangles and 1,800 to
+  4,200 draws a frame; the skyway's share is 63,000 to 388,000 triangles,
+  shadows included, in 5 meshes.
+- **Not yet:** traffic on it, signs naming the exits, the deck through a
+  centre's towers, ramps up to the shelf streets.
+
+### Front ramps
+
+![Highfold's front ramp](game_front_highfold.jpg)
+
+| | |
+|---|---|
+| ![Highfold's from the side](game_front_highfold_side.jpg) | ![where the valley road runs on](game_front_foot.jpg) |
+| ![a landing, turning onto the next leg](game_front_landing.jpg) | ![down the stack from the top](game_front_turn.jpg) |
+| ![the bridge into Highfold's gate](game_front_bridge.jpg) | ![Scree Ledge's, 12 legs](game_front_scree.jpg) |
+| ![Tarn Ledge's, 8 legs beside its lift](game_front_tarn.jpg) | ![Tarn Ledge's bridge, the lift on the left](game_front_tarn_bridge.jpg) |
+
+- **What it is.** Switchbacks up the gate side of a village's rock
+  (`HillRamp.front`, numbers in the planet's `settlements.front`): a road 10 m
+  wide between kerbs, legs of about 55 m climbing at 0.15, and at each end a
+  level landing 30 m by 15 m where a speeder turns round onto the next leg.
+  The top is a level run and a bridge square into the gate. The valley road
+  runs straight onto a level landing at the bottom, with no kerb across it.
+- **Where.** Highfold (99 m): 12 legs, to the left of its gate, and its only
+  way up; the curl is gone from the red world. Scree Ledge (99 m): 12 legs.
+  Tarn, Kiln and Wren Ledge (69 m): 8 legs each. The four hamlets keep the
+  lift at the gate's line and the ramp stands to the right of it, its bridge
+  landing 8.5 m off the lift's; nothing of the ramp reaches over the lift.
+  The Pilgrims' Rest and Sootwell stand on the centres' rocks and keep the
+  lift alone.
+- **One slab a landing.** A hairpin is one level slab with a kerb round three
+  sides and a short kerb in the gap between the two legs, not a fan of lapping
+  pieces. The legs butt end to end. This came out of the flashing sweep below.
+- **What holds it up.** A column in the gap between the lanes every 20 m with
+  a beam under each leg, two arms under every landing, posts under the bridge.
+  Six peaks that stood in the five stacks are gone (168 left).
+- **In the game** it is the road down's kind of pieces (`Settlements.way_up`,
+  `way_boxes`, `way_parts`, `way_solids`): the ship's ground from arrival,
+  solid by sight in bodies of 48 shapes, drawn as one mesh a material, lamps
+  that glow and cast no light.
+- **Checked by riding it.** `scenes/mountain_towns_trace.gd` drives a speeder
+  from the valley road up each of the five to its gate: 82 s up the 8 legs and 115 to 119 s up the 12, never more than
+  1.5 m from the middle on a leg (4.7 m in a landing, where it cuts the turn),
+  14 m/s at most, no damage, never stuck.
+- **Cost, measured in the scene:** in these views the red world draws 1.0 to
+  3.6 million triangles and 125 to 2,900 draws a frame; the way up's share is
+  15,000 to 58,000 triangles in 13 to 40 draws, shadows included.
+- **Not yet:** a front ramp on the two towns, traffic, signs at the foot.
+
+### Surfaces on one level (RENDER_RULES 7b)
+
+Two faces that lie on exactly one plane and overlap flash as the camera moves.
+`tests/same_level.gd` finds every such pair among a thing's boxes, and
+`TRACE_SAME_LEVEL=1` on `scenes/mountain_towns_trace.gd` runs it over
+everything the red world builds from the building kit.
+
+- **The roads.** The front ramps had 760 to 1,144 such pairs each (hairpin
+  pieces fanned over each other, legs lapping at their ends) and the skyway
+  1,151 (deck pieces lapping at every bend). Now none on the five ramps, the
+  port's road down and the skyway: landings are one slab, pieces butt, and
+  where the skyway's deck must lap round a bend every other piece lies 4 cm
+  lower and 4 cm narrower. `tests/test_same_level.gut.gd` holds it there.
+- **On a rock.** A deck lying on a rock's top (a ramp's bridge, a lift's deck)
+  was level with the rock. It now stands 4 cm over it (`Settlements.PROUD`).
+- **The city.** A shack's door lay in the plane of the window pane behind it,
+  and a footbridge's ends in the plane of the roofs it lands on. The door is
+  now deeper and prouder than a pane and a footbridge lies 3 cm over its roofs.
+- **What shows.** The kit's finishes are painted by where a point is, so two
+  faces of one finish on one plane look the same and do not flash; two
+  different finishes do, unless something lies over them (a shack storey's
+  top is under its own roof sheet, so two shacks' tops never show). Over the
+  whole red world the sweep counted 1,429 pairs that could show. It now counts
+  none (of 14,388 pairs on one plane, the rest being one finish, covered or
+  undersides).
+- **The last of them.** A far shack has no roof sheet, so each of the four far
+  colours stands 4 cm taller than the last and two colours that lap never
+  share a top. A town's paving stops 2 cm inside its floor's edge, where the
+  outer wall's face stands. A footbridge's end posts stand 0.6 m in from its
+  ends, clear of the walls the ends run into.
+- **Solid is not drawn.** Pieces that butt leave a seam a ray or a ground
+  lookup can fall through, so a road's solid shapes and its boxes in the
+  ship's ground lap 3 cm over each joint (`Settlements.SEAM`).
+
 ## The city pieces
 
 ![lantern at dusk](city_lantern_dusk.jpg)
@@ -238,18 +679,21 @@ or texture.
   mast and a beacon. 30 to 150 m.
 - **The skyway** is a 16 m deck at 60 m on piers, a glow strip on each kerb and
   lane dashes. **Merge ramps** leave level beside it, then spiral down to their
-  street. Where the deck is inside rock it is left out (a tunnel, phase 5).
+  street. Where the deck is inside rock it is left out (the game's skyway
+  never is: it runs between the rocks).
 - **Two looks.** Stone: the town's plaster and warm lamps. Noir: the cruiser's
   metal panel finishes, neon blade signs and strips in three colours, pipes and
   roof tanks. A centre can be stone above a level and noir below it (the Crown).
+  A noir centre can be a district, the works or the market, with its own
+  colours and pieces (see "Districts").
 - **Cost.** A centre is built as six wedges, each with a full version and a
   plain one that stands in past 400 m (the same shapes, a lit strip a storey).
   Full: 283,000 to 498,000 triangles a centre. Plain: 31,000 to 80,000. In the
   pictures the city adds 0.4 to 1.8 million triangles and 300 to 750 draws a
   frame, shadows included. All four centres build in 0.7 s; in the game that is
   staged by sight (phase 4).
-- **Not yet:** in the game, colliders, lifts and stairs between levels, doors
-  that open, signs with words, people.
+- **Not yet:** lifts and stairs between levels, doors that open, signs with
+  words, people. (In the game and solid since phase 3.)
 
 ## Render budget (docs/RENDER_RULES.md)
 

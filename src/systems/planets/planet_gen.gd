@@ -162,6 +162,8 @@ static func make(cfg: Dictionary, cc = null) -> Dictionary:
 			opts["cantina_planet"] = id          # issue #75: her own Oda (PlanetOwner)
 		if str(tcfg.get("landing_bay", "")) == "pit":
 			opts["bay"] = "pit"
+		if str(cfg.get("landing_bay", "")) == "pits":
+			opts["bay"] = "pits"                 # two pits inside the walls (TownGen._pits)
 		if bool(tcfg.get("enclosed", false)):
 			opts["ring"] = tcfg.get("station", {})      # issue #99: a sealed, round station
 		if bool(cfg.get("stage_dancer", false)):
@@ -178,6 +180,10 @@ static func make(cfg: Dictionary, cc = null) -> Dictionary:
 			add_speeder_pad(town, cfg.speeder_pad)    # issue #879: the tide world's pad out front
 		if cfg.has("fixer"):
 			add_talker(town, cfg.fixer)               # issue #901: the red port's fixer in its cantina
+		if cfg.has("salesman"):
+			# This town's own ship salesman (ShipSalesman.cfg_path: content/core/npcs/<npc>.json);
+			# his marker is the town kit's (`pit.markers`).
+			town["salesman"] = str((cfg.salesman as Dictionary).get("npc", ""))
 	var world: Dictionary = {}
 	if cfg.has("world"):
 		world = CoreContent.resolve_layout(cc.get_world(str(cfg.world)), layout)    # issue #295: landmarks per layout

@@ -47,7 +47,9 @@ func _init(kit_data: Dictionary = {}) -> void:
 ##   cantina_card / cantina_look  -- who runs its cantina (on the cantina_owner marker)
 ##   cantina_planet               -- issue #75: the planet whose own Oda runs it
 ##                                   (a generated card: see PlanetOwner)
-##   bay                          -- "pit": the port's landing pit outside the gate;
+##   bay                          -- "pits": two landing pits inside the walls, one each
+##                                   side of the main street (_pits: the red port's Crown);
+##                                   "pit": the port's landing pit outside the gate;
 ##                                   "none" (issue #877: a town on a peak): no bays and
 ##                                   no pit, nothing lands inside its walls
 ##   pit_clear                    -- how far past the walls (x their half-width) the
@@ -109,6 +111,7 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	var cw := float(cdim.get("width", 14.0))
 	var roamers := count("roamers", size)
 	var pit := str(opts.get("bay", "")) == "pit"
+	var pits := str(opts.get("bay", "")) == "pits"      # two pits inside the walls (_pits)
 	var no_bay := str(opts.get("bay", "")) == "none"
 	# Issue #75: every merchant works a stall in the square in front of the cantina;
 	# the stalls nobody keeps fill the market (if there are two or more).
@@ -117,17 +120,20 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	var market := rest >= 2
 	var barracks := size >= int(kit.get("barracks_from_size", 25)) and guards >= 3
 	var tower := size >= int(kit.get("tower_from_size", 35)) and guards >= 4
-	var cols := 0 if pit or no_bay else int(ceil(bays / 2.0))
+	var cols := 0 if pit or pits or no_bay else int(ceil(bays / 2.0))
+	var pits_w := 2.0 * (float(kit.get("pit", {}).get("half", 28.0)) + float(kit.get("pit", {}).get("ring", 6.0))) if pits else 0.0
 	var market_w := ceili(rest / 2.0) * 8.0 if market else 0.0
 	var district_need := maxf(market_w, 32.0 if barracks else 0.0) + 16.0      # + gate clearance
 	var square := maxf(float(kit.get("square", 8.0)), ceili(front / 2.0) * 8.0 + 4.0)
 	# Inside the walls: big enough for the area factor and for what must fit.
 	var area := float(kit.get("area_at_50", 30000.0)) * area_factor(size)
 	var aspect := float(kit.get("aspect", 1.333))
-	var w_need := margin + cl + square + cols * bay + district_need + margin
+	var w_need := margin + cl + square + cols * bay + pits_w + district_need + margin
 	var d_need := maxf(cw + 2.0 * (lane + margin), 2.0 * (sh + 6.0 + lane) + 2.0 * margin)
 	if cols > 0:
 		d_need = maxf(d_need, 2.0 * (sh + 1.0 + bay) + 2.0 * margin)
+	if pits:
+		d_need = maxf(d_need, 2.0 * (sh + 1.0 + pits_w) + 2.0 * margin)
 	if market:
 		d_need = maxf(d_need, 2.0 * (sh + 21.0) + 2.0 * margin)
 	if barracks:
@@ -146,10 +152,11 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	var rw := ceilf(Vector2((xi1 - xi0) * 0.5, (zi1 - zi0) * 0.5).length() + 3.0)
 	var rc := Vector2((xi0 + xi1) * 0.5, (zi0 + zi1) * 0.5)
 	var station := {}
+	var more_gates: Array = wall.get("gates", []) if not round else []
 	if round:
 		_ground_round(rc, rw)
 	else:
-		_ground(town_id, xi0 - wt, xi1 + wt, zi0 - wt, zi1 + wt, wt, wall)
+		_ground(town_id, xi0 - wt, xi1 + wt, zi0 - wt, zi1 + wt, wt, wall, not more_gates.is_empty())
 	var x := xi0 + margin
 	var dome: Dictionary = opts.get("club_dome", {}) if round else {}
 	var cantina := _cantina(x, cl, cw, float(cdim.get("height", 5.5)), float(ccfg.get("door_half", 2.0)), opts,
@@ -208,9 +215,11 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 		var half := float(kit.get("pit", {}).get("half", 28.0))
 		var start := maxf(xi1 + wt + float(kit.get("apron", 30.0)), (xi0 + xi1) * 0.5 + (xi1 - xi0 + 2.0 * wt) * 0.5 * spread + 6.0)
 		_pit(ceilf(start + ring + half))     # whole metres: the zone check is exact
+	elif pits:
+		_pits(x, sh)
 	elif not no_bay:
 		_spaceport(x, cols, bays, sh, bay)
-	x += cols * bay
+	x += cols * bay + pits_w
 	var district_x0 := x + lane
 	if market:
 		_market(district_x0, rest, 0, sh, opts)
@@ -223,6 +232,8 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	_guards(guards, cantina, xi1, sh, district_x0, tower)
 	_roamers(roamers, float(cantina.end), xi1 - wt, sh)
 	_street_patrol(float(cantina.end), xi1 - wt)
+	if not more_gates.is_empty():
+		_gated_walls(xi0 - wt, xi1 + wt, zi0 - wt, zi1 + wt, wt, wall, more_gates, lane)
 	_lots(xi0, xi1, zi0, zi1, sh, residents)
 	var zones := _zone_list(xi0, xi1, zi0, zi1, sh)
 	var klaxon := ""
@@ -249,7 +260,7 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 		"garrison": { "alarm": alarms.get("garrison", {}), "klaxon_marker": klaxon },
 		"locals": { "alarm": alarms.get("locals", {}) },
 		"counts": { "guards": guards, "residents": residents, "roamers": roamers, "stalls": stalls, "merchants": front,
-			"bays": 1 if pit else (0 if no_bay else bays) },
+			"bays": 1 if pit else (0 if no_bay else (_boxes.filter(func(b): return str(b.kind) == "ship").size() if pits else bays)) },
 		"club": dome.duplicate(),
 		"cantina": { "dim": float(gs.dim) } if gs.has("dim") else {},    # issue #1016: its own house lights down
 	}
@@ -264,7 +275,10 @@ func _ground_round(c: Vector2, r: float) -> void:
 	_marker("gate", [c.x + r - 1.0, 0, c.y], "waypoint")
 
 
-func _ground(_town_id: String, x0: float, x1: float, z0: float, z1: float, wt: float, wall: Dictionary) -> void:
+## `gated`: the west, north and south walls have openings of their own (the
+## kit's `wall.gates`) and are built by _gated_walls, once the town's blocks are
+## known.
+func _ground(_town_id: String, x0: float, x1: float, z0: float, z1: float, wt: float, wall: Dictionary, gated := false) -> void:
 	var h := float(wall.get("height", 6.0))
 	var gh := float(wall.get("gate_width", 12.0)) * 0.5
 	var apron := float(kit.get("apron", 30.0))
@@ -273,11 +287,82 @@ func _ground(_town_id: String, x0: float, x1: float, z0: float, z1: float, wt: f
 	_layout_box("wall_east_s", "perimeter", "wall", [x1 - wt, 0, z0], [x1, h, -gh])
 	_layout_box("wall_east_n", "perimeter", "wall", [x1 - wt, 0, gh], [x1, h, z1])
 	_layout_box("gate_lintel", "perimeter", "overhead", [x1 - wt, h - 1.0, -gh], [x1, h, gh])
-	_layout_box("wall_west", "perimeter", "wall", [x0, 0, z0], [x0 + wt, h, z1])
-	_layout_box("wall_north", "perimeter", "wall", [x0 + wt, 0, z1 - wt], [x1 - wt, h, z1])
-	_layout_box("wall_south", "perimeter", "wall", [x0 + wt, 0, z0], [x1 - wt, h, z0 + wt])
+	if not gated:
+		_layout_box("wall_west", "perimeter", "wall", [x0, 0, z0], [x0 + wt, h, z1])
+		_layout_box("wall_north", "perimeter", "wall", [x0 + wt, 0, z1 - wt], [x1 - wt, h, z1])
+		_layout_box("wall_south", "perimeter", "wall", [x0 + wt, 0, z0], [x1 - wt, h, z0 + wt])
 	_marker("gate", [x1 - wt * 0.5, 0, 0], "waypoint")
 	_marker("desert_exit", [x1 + 6.0, 0, 0], "waypoint")
+
+
+## The west, north and south walls with more ways through them (the kit's
+## `wall.gates`: [{ side "west" / "north" / "south", at (0 to 1 along the side,
+## from its south or west end), width, kind }]). kind "gate": a wide opening
+## under a lintel, as the east gate; "door": a doorway, the wall carried over it
+## from door_height up; "gap": the wall just stops and starts again. Each has a
+## marker "gate_<side>_<n>" in its middle and keeps `reach` metres clear inside
+## it (no house stands in its way: a core rect), so a lane leads in from it.
+## The pieces of a side are wall_<side>_1, _2... and the same boxes the plain
+## wall is: kind wall, zone perimeter.
+func _gated_walls(x0: float, x1: float, z0: float, z1: float, wt: float, wall: Dictionary, gates: Array, lane: float) -> void:
+	var h := float(wall.get("height", 6.0))
+	var reach := float(wall.get("gate_reach", 24.0))
+	var door_h := float(wall.get("door_height", 3.4))
+	for side in ["west", "north", "south"]:
+		# Along the side: `a0` to `a1` (z for the west wall, x for the others).
+		var a0 := z0 if side == "west" else x0 + wt
+		var a1 := z1 if side == "west" else x1 - wt
+		var cuts: Array = []
+		for g in gates:
+			if str(g.get("side", "")) != side:
+				continue
+			var w := float(g.get("width", 8.0))
+			var mid := snappedf(lerpf(a0, a1, clampf(float(g.get("at", 0.5)), 0.0, 1.0)), 1.0)
+			mid = clampf(mid, a0 + wt + w * 0.5 + 2.0, a1 - wt - w * 0.5 - 2.0)
+			cuts.append([mid - w * 0.5, mid + w * 0.5, str(g.get("kind", "gate"))])
+		cuts.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
+		var at := a0
+		var n := 0
+		var gn := 0
+		for c in cuts:
+			if float(c[0]) < at + 1.0:
+				continue                 # two openings in one place: the first stands
+			n += 1
+			_wall_piece("wall_%s_%d" % [side, n], side, at, float(c[0]), 0.0, h, x0, x1, z0, z1, wt, "wall")
+			gn += 1
+			var top0 := h - 1.0 if str(c[2]) == "gate" else door_h
+			if str(c[2]) != "gap":
+				_wall_piece("gate_%s_%d_lintel" % [side, gn], side, float(c[0]), float(c[1]), top0, h, x0, x1, z0, z1, wt, "overhead")
+			var mid := (float(c[0]) + float(c[1])) * 0.5
+			var half := (float(c[1]) - float(c[0])) * 0.5
+			# What stays clear inside it: a strip a lane narrower than the street it
+			# makes (a lot keeps a lane off every core rect).
+			var keep := maxf(half - lane, 0.25)
+			match side:
+				"west":
+					_marker("gate_west_%d" % gn, [x0 + wt * 0.5, 0, mid], "waypoint")
+					_core.append(Rect2(x0 + wt, mid - keep, reach, keep * 2.0))
+				"north":
+					_marker("gate_north_%d" % gn, [mid, 0, z1 - wt * 0.5], "waypoint")
+					_core.append(Rect2(mid - keep, z1 - wt - reach, keep * 2.0, reach))
+				_:
+					_marker("gate_south_%d" % gn, [mid, 0, z0 + wt * 0.5], "waypoint")
+					_core.append(Rect2(mid - keep, z0 + wt, keep * 2.0, reach))
+			at = float(c[1])
+		n += 1
+		_wall_piece("wall_%s_%d" % [side, n] if n > 1 else "wall_" + side, side, at, a1, 0.0, h, x0, x1, z0, z1, wt, "wall")
+
+
+## One piece of a side's wall from `a` to `b` along it, `y0` to `y1` high.
+func _wall_piece(id: String, side: String, a: float, b: float, y0: float, y1: float,
+		x0: float, x1: float, z0: float, z1: float, wt: float, kind: String) -> void:
+	match side:
+		"west":
+			_layout_box(id, "perimeter", kind, [x0, y0, a], [x0 + wt, y1, b])
+		"north":
+			_layout_box(id, "perimeter", kind, [a, y0, z1 - wt], [b, y1, z1])
+		_:
+			_layout_box(id, "perimeter", kind, [a, y0, z0], [b, y1, z0 + wt])
 
 
 ## `dome` (issue #261): the dome's floor when the whole dome is the club: no
@@ -942,6 +1027,126 @@ func _pit(cx: float, drop: Array = [], ramps: Array = [], lanes: Array = []) -> 
 	_zones.append({ "id": "landing_bay", "min": [cx - o, -o], "max": [cx + o, o] })
 
 
+## Two landing pits inside the walls (opts.bay "pits": the red port's Crown): the
+## kit's `pit` built twice from x0 east, one north of the main street and its
+## mirror south of it, each ringed in `ring` metres of floor. The north pit is
+## the port's own: the player's `ship`, the `spare_pad`, the spawn and the kit's
+## `pit.markers` (the salesman), every id as the kit has it. The south pit's ids
+## end "_b" and its bay 1 holds a parked ship (the kit's second bay ship). Zone
+## "spaceport", as the home port's Pit. `pit.lining` (say "metal") is stamped on
+## the bowls, the floors and the ramps for the decor (TownDecor.material_for). The
+## town's ground is cut round both (a ramp runs up through the ground's level).
+func _pits(x0: float, sh: float) -> void:
+	var pk: Dictionary = kit.get("pit", {})
+	var half := float(pk.get("half", 28.0))
+	var ring := float(pk.get("ring", 6.0))
+	var o := half + ring
+	var cx := x0 + o
+	var cz := sh + 1.0 + o
+	var lining := str(pk.get("lining", ""))
+	var holes: Array = []
+	for sd in [1.0, -1.0]:
+		var side := float(sd)
+		var tag := "" if side > 0.0 else "_b"
+		var c := Vector2(cx, cz * side)
+		for b in pk.get("boxes", []):
+			var nb: Dictionary = (b as Dictionary).duplicate(true)
+			nb.erase("note")
+			nb["id"] = str(b.id) + tag
+			nb["zone"] = "spaceport"
+			var za := float(b.min[2]) * side
+			var zb := float(b.max[2]) * side
+			var mn := [snappedf(float(b.min[0]) + c.x, 0.01), b.min[1], snappedf(minf(za, zb) + c.y, 0.01)]
+			var mx := [snappedf(float(b.max[0]) + c.x, 0.01), b.max[1], snappedf(maxf(za, zb) + c.y, 0.01)]
+			if nb.has("gaps"):
+				nb["gaps"] = (nb.gaps as Array).map(func(g): return str(g) + tag)
+			if side < 0.0 and str(nb.get("rise_toward", "")).ends_with("z"):
+				nb["rise_toward"] = "+z" if str(nb.rise_toward) == "-z" else "-z"
+			if side < 0.0 and str(b.id) == "ship":
+				# The mirror of the player's bay: a parked ship stands on it.
+				var ships: Array = kit.get("bay_ships", ["freighter"])
+				var sid := str(ships[1 % ships.size()])
+				var dims: Array = kit.get("ship_boxes", {}).get(sid, [9.0, 2.5, 8.0])
+				var mid := Vector2((float(mn[0]) + float(mx[0])) * 0.5, (float(mn[2]) + float(mx[2])) * 0.5)
+				mn = [snappedf(mid.x - float(dims[0]) * 0.5, 0.01), b.min[1], snappedf(mid.y - float(dims[2]) * 0.5, 0.01)]
+				mx = [snappedf(mid.x + float(dims[0]) * 0.5, 0.01), float(b.min[1]) + float(dims[1]), snappedf(mid.y + float(dims[2]) * 0.5, 0.01)]
+				nb["ship"] = sid
+				nb["parked_yaw_deg"] = 90
+			if lining != "" and str(b.kind) in ["bowl", "floor", "ramp"]:
+				nb["lining"] = lining
+			nb["min"] = mn
+			nb["max"] = mx
+			_boxes.append(nb)
+		var extra := { "lining": lining } if lining != "" else {}
+		_layout_box("bay_ring_n" + tag, "spaceport", "floor", [c.x - o, -0.5, c.y + half], [c.x + o, 0, c.y + o], extra)
+		_layout_box("bay_ring_s" + tag, "spaceport", "floor", [c.x - o, -0.5, c.y - o], [c.x + o, 0, c.y - half], extra)
+		_layout_box("bay_ring_w" + tag, "spaceport", "floor", [c.x - o, -0.5, c.y - half], [c.x - half, 0, c.y + half], extra)
+		_layout_box("bay_ring_e" + tag, "spaceport", "floor", [c.x + half, -0.5, c.y - half], [c.x + o, 0, c.y + half], extra)
+		var r := Rect2(c.x - o, c.y - o, 2.0 * o, 2.0 * o)
+		_core.append(r)
+		holes.append(r)
+	var sp: Array = pk.get("spawn", [6, -6, 13])
+	_marker("player_spawn", [float(sp[0]) + cx, float(sp[1]), float(sp[2]) + cz], "spawn")
+	for m in pk.get("markers", []):
+		var nm: Dictionary = (m as Dictionary).duplicate(true)
+		nm.erase("note")
+		nm["pos"] = [float(m.pos[0]) + cx, m.pos[1], float(m.pos[2]) + cz]
+		if nm.has("face"):
+			nm["face"] = [float(m.face[0]) + cx, m.face[1], float(m.face[2]) + cz]
+		_markers.append(nm)
+	_zones.append({ "id": "spaceport", "min": [cx - o, -cz - o], "max": [cx + o, cz + o] })
+	_cut_ground(holes)
+
+
+## The town's one ground box cut round `holes` (Rect2s in x, z): strips across
+## the town, south to north, each strip's runs between the holes; strips with
+## the same runs are one box. The first piece keeps the id "ground", the rest
+## are "ground_2" and on. Pieces butt, so no two share a plane.
+func _cut_ground(holes: Array) -> void:
+	var g := {}
+	for b in _boxes:
+		if str(b.id) == "ground":
+			g = b
+	if g.is_empty() or holes.is_empty():
+		return
+	_boxes.erase(g)
+	var x0 := float(g.min[0])
+	var x1 := float(g.max[0])
+	var zs: Array = [float(g.min[2]), float(g.max[2])]
+	for h in holes:
+		for z in [(h as Rect2).position.y, (h as Rect2).end.y]:
+			if z > float(g.min[2]) and z < float(g.max[2]) and not zs.has(z):
+				zs.append(z)
+	zs.sort()
+	var strips: Array = []          ## [z0, z1, [[xa, xb], ...]]
+	for i in zs.size() - 1:
+		var zm := (float(zs[i]) + float(zs[i + 1])) * 0.5
+		var cuts: Array = []
+		for h in holes:
+			var hr := h as Rect2
+			if zm > hr.position.y and zm < hr.end.y:
+				cuts.append([maxf(hr.position.x, x0), minf(hr.end.x, x1)])
+		cuts.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		var runs: Array = []
+		var x := x0
+		for c in cuts:
+			if float(c[0]) > x:
+				runs.append([x, float(c[0])])
+			x = maxf(x, float(c[1]))
+		if x < x1:
+			runs.append([x, x1])
+		if not strips.is_empty() and strips.back()[2] == runs:
+			strips.back()[1] = float(zs[i + 1])
+		else:
+			strips.append([float(zs[i]), float(zs[i + 1]), runs])
+	var n := 0
+	for s in strips:
+		for run in s[2]:
+			n += 1
+			_layout_box("ground" if n == 1 else "ground_%d" % n, "ground", "floor",
+				[run[0], g.min[1], s[0]], [run[1], g.max[1], s[1]])
+
+
 # ------------------------------------------------------------------ the station's other domes
 
 ## A dome's side of the pit: "+x" (east, past the pit's east ramp), "+z" or "-z".
@@ -1549,6 +1754,8 @@ func _building(id: String, lot: Rect2, look: Dictionary, north: bool) -> void:
 	var extra := { "look": str(look.look), "face": "-z" if north else "+z" }
 	if round:
 		extra["shape"] = "round"
+	if look.has("villa"):
+		extra["villa"] = str(look.villa)     # one villa in a town of another style (TownVilla.cfg_for)
 	_layout_box(id, "residential_e" if north else "residential_w", "solid",
 		[c.x - bw * 0.5, 0, c.y - bd * 0.5], [c.x + bw * 0.5, h, c.y + bd * 0.5], extra)
 

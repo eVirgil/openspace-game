@@ -32,6 +32,9 @@ const KEEPER_BACK := 1.3
 const DECK_W := 4.0                ## the lift's bridge
 const RAIL_H := 1.1
 const SLAB := 0.5                  ## a road piece's and a bridge's thickness
+const PROUD := 0.04                ## a deck lying on a top stands this far over the rock (the town's paving is 0.02 over it): no two share a plane (RENDER_RULES 7b)
+const SEAM := 0.03                    ## what is solid laps this far over a joint between pieces that butt
+const WAY_SHAPES := 48             ## a way up's colliders: this many shapes a body
 
 ## The town's building kit in a place's own paint: its shader's band and dirt go
 ## by world height, which means nothing on a peak half round the ball.
@@ -216,14 +219,44 @@ static func site(place: Dictionary, st: Dictionary, sp: PlanetSphere, m: Diction
 	if place.has("lift") and bool(place.lift):
 		var lc: Dictionary = st.get("lift", {})
 		var rr := float(lc.get("car_radius", 2.6))
-		var x := RockMountain._lobed(tiers[0], 0.0) + float(lc.get("out_m", 6.0)) + rr
+		# Past the foot's widest reach near the gate's side (a wide rock bulges).
+		var reach := 0.0
+		for i in 9:
+			reach = maxf(reach, RockMountain._lobed(tiers[0], deg_to_rad(-8.0 + 2.0 * float(i))))
+		var x := reach + float(lc.get("out_m", 6.0)) + rr
 		s["lift"] = { "x": x, "bottom": float(sand.call(0.0, x)), "top": h,
 			"deck": [minf(apron, top_edge) - 0.5, x - rr - 0.35] }
-	if place.has("ramp") and bool(place.ramp):
+	if place.has("front") and (place.front is String or bool(place.front)):
+		# The front ramp: switchbacks up the gate's side ("front": true, centred on
+		# the gate's line; "left" or "right" of it as you come up to the gate).
+		var fc: Dictionary = st.get("front", {})
+		var side := 1 if str(place.front) == "left" else (-1 if str(place.front) == "right" else 0)
+		var fw := float(fc.get("width_m", 10.0))
+		var ft := float(fc.get("turn_m", 10.0))
+		var far := float(fc.get("leg_max_m", 75.0)) + 2.0 * ft + fw + float(fc.get("clear_m", 6.0))
+		var z0 := -far * 0.5 if side == 0 else (-fw if side > 0 else -far)
+		var z1 := far * 0.5 if side == 0 else (far if side > 0 else fw)
+		var reach := 0.0
+		for i in 81:
+			var a := deg_to_rad(-80.0 + 2.0 * float(i))
+			var q := Vector2(cos(a), sin(a)) * RockMountain._lobed(tiers[0], a)
+			if q.y >= z0 and q.y <= z1:
+				reach = maxf(reach, q.x)
+		var bz := float(side) * float(fc.get("side_m", 10.0)) if s.has("lift") else 0.0
+		var ba := atan2(bz, maxf(apron, 1.0))
+		var edge := minf(apron, RockMountain.wall(tiers[-1], ba, h) * cos(ba))
+		var under := func(x: float, z: float) -> float:
+			var wp := rock * Vector3(x, 0.0, z)
+			var mm := sp.world_to_map(wp)
+			return maxf((inv * sp.surface_at(mm.x, mm.y)).y, RockMountain.height_at(p, Vector2(x, z)))
+		s["kerb_h"] = float(fc.get("kerb_h", 0.8))
+		s["ramp"] = HillRamp.front(fc, reach, h + PROUD, edge, under, side, s.has("lift"))
+		s["piers"] = s.ramp.piers
+	elif place.has("ramp") and bool(place.ramp):
 		var rc: Dictionary = st.get("ramp", {})
 		var r := float(p.radius) + float(rc.get("out_m", 16.0)) + float(rc.get("width_m", 10.0)) * 0.5
 		s["kerb_h"] = float(rc.get("kerb_h", 0.8))
-		s["ramp"] = HillRamp.plan(rc, float(p.radius), h, minf(apron, top_edge),
+		s["ramp"] = HillRamp.plan(rc, float(p.radius), h + PROUD, minf(apron, top_edge),
 			func(a: float) -> float: return float(sand.call(a, r)))
 	return s
 
@@ -246,15 +279,26 @@ func _ground_boxes(s: Dictionary) -> void:
 		ground.add_box(id, str(b.kind), WorldGround._v3(b.min), WorldGround._v3(b.max), str(b.get("rise_toward", "")), false, xf)
 	var rock: Transform3D = s.rock
 	for p in way_up(s):
-		ground.add_box("%s/%s" % [s.id, p.id], str(p.kind), p.min, p.max, str(p.get("rise", "")), false, rock * p.xf)
+		var span := ground_span(p)
+		ground.add_box("%s/%s" % [s.id, p.id], str(p.kind), span[0], span[1], str(p.get("rise", "")), false, rock * p.xf)
+	var k := 0
+	for b in s.get("piers", []):
+		var hh: Vector3 = (b[1] as Vector3) * 0.5
+		ground.add_box("%s/pier_%d" % [s.id, k], "building", -hh, hh, "", false, rock * (b[0] as Transform3D))
+		k += 1
 	ground.invalidate_index()
 
 
 ## The way up as boxes in the peak's frame: { id, kind, min, max, rise?, xf }. A
-## lift's bridge and rails; a road's pieces, kerbs and its bridge in.
+## lift's bridge and rails; a road's pieces, kerbs and its bridge in. A road
+## that is not a curl round a peak (the Heights' skyway) brings its own boxes in
+## this shape (`s.pieces`), and the ground, the look and the colliders are the
+## same from there.
 static func way_up(s: Dictionary) -> Array:
+	if s.has("pieces"):
+		return s.pieces
 	var out: Array = []
-	var h := float(s.height)
+	var h := float(s.height) + PROUD
 	if s.has("lift"):
 		var l: Dictionary = s.lift
 		var x0 := float(l.deck[0])
@@ -275,26 +319,37 @@ static func way_up(s: Dictionary) -> Array:
 		for i in segs.size():
 			var sg: Dictionary = segs[i]
 			var hl := float(sg.len) * 0.5
-			out.append({ "id": "road_%02d" % i, "kind": "floor", "rise": "+x", "min": Vector3(-hl, float(sg.y0), -w * 0.5),
-				"max": Vector3(hl, float(sg.y1), w * 0.5), "xf": sg.xf })
-			# Kerbs: the outer side the whole way, the inner side except where the
-			# bridge turns in at the top.
-			out.append({ "id": "road_%02d_kerb_o" % i, "kind": "wall", "min": Vector3(-hl, float(sg.y0), -w * 0.5),
-				"max": Vector3(hl, float(sg.y1) + kerb, -w * 0.5 + 0.4), "xf": sg.xf })
+			# (A piece may be wider to one side: a front ramp's hairpin, `z0`, `z1`.)
+			var z0 := float(sg.get("z0", -w * 0.5))
+			var z1 := float(sg.get("z1", w * 0.5))
+			out.append({ "id": "road_%02d" % i, "kind": "floor", "rise": "+x", "min": Vector3(-hl, float(sg.y0), z0),
+				"max": Vector3(hl, float(sg.y1), z1), "xf": sg.xf, "seg": i })
+			# Kerbs: the outer side (but where another road joins it: `open`), the
+			# inner side except where the bridge turns in at the top.
+			if not bool(sg.get("open", false)):
+				out.append({ "id": "road_%02d_kerb_o" % i, "kind": "wall", "min": Vector3(-hl, float(sg.y0), z0),
+					"max": Vector3(hl, float(sg.y1) + kerb, z0 + 0.4), "xf": sg.xf })
 			if not bool(sg.get("mouth", false)):
-				out.append({ "id": "road_%02d_kerb_i" % i, "kind": "wall", "min": Vector3(-hl, float(sg.y0), w * 0.5 - 0.4),
-					"max": Vector3(hl, float(sg.y1) + kerb, w * 0.5), "xf": sg.xf })
+				out.append({ "id": "road_%02d_kerb_i" % i, "kind": "wall", "min": Vector3(-hl, float(sg.y0), z1 - 0.4),
+					"max": Vector3(hl, float(sg.y1) + kerb, z1), "xf": sg.xf })
+		# The bridge in (a front ramp's is off the gate's line beside a lift, `z`):
+		# a whole kerb on the side away from the road, and one that stops where
+		# the road comes on (`from`: +1 from -z, the curl's way; -1 from +z).
 		var bx: Dictionary = rp.bridge
 		var x0 := float(bx.x0)
 		var x1 := float(bx.x1)
-		var mid := Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, 0, 0))
+		var mid := Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, 0, float(bx.get("z", 0.0))))
 		var hl := (x1 - x0) * 0.5
 		out.append({ "id": "road_bridge", "kind": "floor", "min": Vector3(-hl, h - SLAB, -w * 0.5), "max": Vector3(hl, h, w * 0.5), "xf": mid })
 		var r := float(rp.radius)
-		out.append({ "id": "road_bridge_kerb_n", "kind": "wall", "min": Vector3(-hl, h, w * 0.5 - 0.4), "max": Vector3(hl, h + kerb, w * 0.5), "xf": mid })
 		var sx := r - w * 0.5 - (x0 + x1) * 0.5
-		out.append({ "id": "road_bridge_kerb_s", "kind": "wall", "min": Vector3(-hl, h, -w * 0.5), "max": Vector3(sx, h + kerb, -w * 0.5 + 0.4), "xf": mid })
-		out.append({ "id": "road_bridge_end", "kind": "wall", "min": Vector3(hl - 0.4, h, -w * 0.5), "max": Vector3(hl, h + kerb, w * 0.5), "xf": mid })
+		var from_s := float(bx.get("from", 1.0)) > 0.0
+		out.append({ "id": "road_bridge_kerb_n", "kind": "wall", "min": Vector3(-hl, h, w * 0.5 - 0.4), "max": Vector3(hl if from_s else sx, h + kerb, w * 0.5), "xf": mid })
+		out.append({ "id": "road_bridge_kerb_s", "kind": "wall", "min": Vector3(-hl, h, -w * 0.5), "max": Vector3(sx if from_s else hl, h + kerb, -w * 0.5 + 0.4), "xf": mid })
+		if not bool(bx.get("open_end", false)):
+			# (Between the side kerbs, not through them: RENDER_RULES 7b.)
+			out.append({ "id": "road_bridge_end", "kind": "wall", "min": Vector3(hl - 0.4, h, -w * 0.5 + (0.0 if from_s else 0.4)),
+				"max": Vector3(hl, h + kerb, w * 0.5 - (0.4 if from_s else 0.0)), "xf": mid })
 	return out
 
 
@@ -322,6 +377,11 @@ func _place(s: Dictionary) -> void:
 	s["root"] = root
 	s["rock_node"] = rock
 	var parts: Array = [_colliders.bind(s)]
+	# The way up's colliders in bodies of WAY_SHAPES, a body a step (render rules).
+	for k in range(0, way_up(s).size(), WAY_SHAPES):
+		parts.append(_way_body.bind(s, k, false))
+	for k in range(0, (s.get("piers", []) as Array).size(), WAY_SHAPES):
+		parts.append(_way_body.bind(s, k, true))
 	if s.has("lift"):
 		parts.append(_lift.bind(s))
 	if demo != null and bool(demo.get("use_look")):
@@ -335,7 +395,8 @@ func _place(s: Dictionary) -> void:
 	_queue = parts + _queue
 
 
-## One body for the town (its boxes, a round wall's pieces) and one for its way up.
+## One body for the town (its boxes, a round wall's pieces); its way up's are
+## _way_body's.
 func _colliders(s: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Solid"
@@ -349,32 +410,80 @@ func _colliders(s: Dictionary) -> void:
 		_shape(body, Transform3D(tb.get("basis", Basis.IDENTITY), cs[0]), tb.get("size", cs[1]),
 			str(b.get("shape", "")) == "round")
 	(s.root as Node3D).add_child(body)
+
+
+## A body of the way up, in the peak's frame: WAY_SHAPES of its pieces from
+## `from` (or of its piers).
+func _way_body(s: Dictionary, from: int, piers: bool) -> void:
 	var way := StaticBody3D.new()
-	way.name = "WayUp"
-	for p in way_up(s):
-		var xf: Transform3D = p.xf
-		var mn: Vector3 = p.min
-		var mx: Vector3 = p.max
-		if str(p.get("rise", "")) == "+x":
-			var len := mx.x - mn.x
-			var sl := HillRamp.slab(len, mn.y, mx.y, SLAB)
-			_shape(way, xf * Transform3D(sl.basis, sl.origin + Vector3(0, 0, (mn.z + mx.z) * 0.5)),
-				Vector3(sqrt(len * len + pow(mx.y - mn.y, 2.0)), SLAB, mx.z - mn.z))
-		elif str(p.id).contains("_kerb_") and str(p.id).begins_with("road_") and not str(p.id).begins_with("road_bridge"):
-			# A kerb on a sloped piece: the slab's slope, standing on it.
-			var len := mx.x - mn.x
-			var y0 := mn.y
-			var y1 := mx.y - float(s.get("kerb_h", 0.8))
-			var kerb := mx.y - y1
-			var sl := HillRamp.slab(len, y0, y1, -kerb)
-			_shape(way, xf * Transform3D(sl.basis, sl.origin + Vector3(0, 0, (mn.z + mx.z) * 0.5)),
-				Vector3(sqrt(len * len + pow(y1 - y0, 2.0)), kerb, mx.z - mn.z))
-		else:
-			_shape(way, xf * Transform3D(Basis.IDENTITY, (mn + mx) * 0.5), mx - mn)
+	way.name = "WayPiers" if piers else "WayUp"
+	if piers:
+		for b in (s.piers as Array).slice(from, from + WAY_SHAPES):
+			_shape(way, b[0], b[1])
+	else:
+		way_solids(way, s, from, WAY_SHAPES)
 	if way.get_child_count() > 0:
-		(s.rock_node as Node3D).add_child(way)
+		(s.rock_node as Node3D).add_child(way, true)
 	else:
 		way.free()
+
+
+## The way up's solid shapes on `way`, a body in the peak's frame: a slab under
+## each sloped piece, a kerb standing on it, boxes for the rest. Static: the
+## Crown's road down (heights.gd) is the same pieces.
+## `from`, `count`: only that run of the pieces (the Crown's long road goes in
+## bodies of a few dozen shapes, a body a step).
+static func way_solids(way: StaticBody3D, s: Dictionary, from := 0, count := -1) -> void:
+	for b in way_boxes(s, from, count):
+		# Drawn pieces butt (RENDER_RULES 7b), which leaves a seam a ray can fall
+		# through; what is solid laps SEAM over each joint instead. Nothing
+		# drawn, so nothing to flash.
+		_shape(way, b[0], (b[1] as Vector3) + Vector3(SEAM * 2.0, 0, 0))
+
+
+## A piece's min and max for the ship's ground: a floor laps SEAM over its
+## joints, on its own slope (see way_solids).
+static func ground_span(p: Dictionary) -> Array:
+	var mn: Vector3 = p.min
+	var mx: Vector3 = p.max
+	if str(p.kind) != "floor":
+		return [mn, mx]
+	var dy := 0.0
+	if str(p.get("rise", "")) == "+x":
+		dy = (mx.y - mn.y) / maxf(mx.x - mn.x, 0.001) * SEAM
+	return [mn - Vector3(SEAM, dy, SEAM), mx + Vector3(SEAM, dy, SEAM)]
+
+
+## The way up's pieces as boxes in the peak's frame: [[Transform3D middle,
+## Vector3 size, id]]. What is solid and what is drawn are these same boxes
+## (way_parts), so a check on them is a check on both (tests/same_level.gd).
+static func way_boxes(s: Dictionary, from := 0, count := -1) -> Array:
+	var out: Array = []
+	var all := way_up(s)
+	for p in (all if count < 0 else all.slice(from, from + count)):
+		out.append(piece_box(s, p))
+	return out
+
+
+## One of way_up's pieces as its box: [Transform3D middle, Vector3 size, id]. A
+## sloped piece (`rise`) is a slab under its line, a kerb on one a box of the
+## same slope standing on it; the rest are their own min and max.
+static func piece_box(s: Dictionary, p: Dictionary) -> Array:
+	var xf: Transform3D = p.xf
+	var mn: Vector3 = p.min
+	var mx: Vector3 = p.max
+	var mid := Vector3((mn.x + mx.x) * 0.5, 0, (mn.z + mx.z) * 0.5)
+	var len := mx.x - mn.x
+	if str(p.get("rise", "")) == "+x":
+		var sl := HillRamp.slab(len, mn.y, mx.y, SLAB)
+		return [xf * Transform3D(sl.basis, sl.origin + mid), Vector3(sqrt(len * len + pow(mx.y - mn.y, 2.0)), SLAB, mx.z - mn.z), p.id]
+	if str(p.id).contains("_kerb_") and str(p.id).begins_with("road_") and not str(p.id).begins_with("road_bridge"):
+		# A kerb on a sloped piece: the slab's slope, standing on it.
+		var y1 := mx.y - float(s.get("kerb_h", 0.8))
+		var kerb := mx.y - y1
+		var sl := HillRamp.slab(len, mn.y, y1, -kerb)
+		return [xf * Transform3D(sl.basis, sl.origin + mid), Vector3(sqrt(len * len + pow(y1 - mn.y, 2.0)), kerb, mx.z - mn.z), p.id]
+	return [xf * Transform3D(Basis.IDENTITY, (mn + mx) * 0.5), mx - mn, p.id]
 
 
 static func _shape(body: StaticBody3D, at: Transform3D, size: Vector3, round := false) -> void:
@@ -661,7 +770,9 @@ func _dress(s: Dictionary) -> void:
 		kit._xf = Transform3D.IDENTITY
 		match str(b.kind):
 			"floor":
-				kit.part(kit.box(size.x, 0.12, size.z), paving, Vector3(c.x, float(b.max[1]) - 0.04, c.z))
+				# (2 cm in from the floor's edge: an outer wall's face stands on that
+				# edge, and the paving's side is never in its plane. RENDER_RULES 7b.)
+				kit.part(kit.box(size.x - 0.04, 0.12, size.z - 0.04), paving, Vector3(c.x, float(b.max[1]) - 0.04, c.z))
 				continue
 			"ring":
 				for p in RingWall.pieces(b):
@@ -826,30 +937,10 @@ func _dress_way(s: Dictionary) -> void:
 	var head := _glow(mats, Color(str(lamp.get("glow", "#ffc46a"))), float(lamp.get("energy", 3.0)))
 	var rock: Node3D = s.rock_node
 	kit._xf = Transform3D.IDENTITY
-	for p in way_up(s):
-		var xf: Transform3D = p.xf
-		var mn: Vector3 = p.min
-		var mx: Vector3 = p.max
-		var mat: Material = deck if str(p.kind) == "floor" else trim
-		if str(p.get("rise", "")) == "+x":
-			var len := mx.x - mn.x
-			var sl := HillRamp.slab(len, mn.y, mx.y, SLAB)
-			kit.part(kit.box(sqrt(len * len + pow(mx.y - mn.y, 2.0)), SLAB, mx.z - mn.z), deck, (xf * sl).origin, xf.basis * sl.basis)
-			# A pier under its middle, down to the sand (or the shelf below).
-			var under := (mn.y + mx.y) * 0.5 - SLAB
-			var foot := _sand_y(s, xf.origin) - 1.0
-			if under - foot > 0.5:
-				kit.part(kit.box(1.4, under - foot, 2.2), trim, xf * Vector3(0, (under + foot) * 0.5, 0), xf.basis)
-			continue
-		if str(p.id).begins_with("road_") and str(p.id).contains("_kerb_") and not str(p.id).begins_with("road_bridge"):
-			var len := mx.x - mn.x
-			var y1 := mx.y - float(s.get("kerb_h", 0.8))
-			var kh := mx.y - y1
-			var sl := HillRamp.slab(len, mn.y, y1, -kh)
-			kit.part(kit.box(sqrt(len * len + pow(y1 - mn.y, 2.0)), kh, mx.z - mn.z), trim,
-				(xf * Transform3D(sl.basis, sl.origin + Vector3(0, 0, (mn.z + mx.z) * 0.5))).origin, xf.basis * sl.basis)
-			continue
-		kit.part(kit.box(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z), mat, xf * ((mn + mx) * 0.5), xf.basis)
+	way_parts(kit, s, deck, trim, func(q: Vector3) -> float: return _sand_y(s, q))
+	for b in s.get("piers", []):
+		var sz: Vector3 = b[1]
+		kit.part(kit.box(sz.x, sz.y, sz.z), frame if str(b[2]) == "column" else trim, (b[0] as Transform3D).origin, (b[0] as Transform3D).basis)
 	var lamps: Array = (s.ramp.lamps as Array).duplicate() if s.has("ramp") else []
 	if s.has("lift"):
 		var l: Dictionary = s.lift
@@ -861,13 +952,40 @@ func _dress_way(s: Dictionary) -> void:
 		lamps.append(Vector3(float(l.x) + 4.0, float(l.bottom), 3.0))
 		lamps.append(Vector3(float(l.x) + 4.0, float(l.bottom), -3.0))
 		_tube(s, kit, mats, lk, frame)
-	var lh := float(lamp.get("height_m", 4.5))
+	lamp_parts(kit, lamps, post, head, float(lamp.get("height_m", 4.5)))
+	kit.flush_merged(rock, Transform3D.IDENTITY)
+	_draw_range(rock)
+
+
+## The way up as kit parts, in the peak's frame: each road piece's slab and the
+## pier under it, the kerbs, the bridge. `sand`: Callable(Vector3 in the peak's
+## frame) -> the ground's height there (a pier stands on it). Static: the Crown's
+## road down (heights.gd) is the same pieces, with piers of its own (`s.piers`:
+## none from here).
+static func way_parts(kit, s: Dictionary, deck: Material, trim: Material, sand: Callable) -> void:
+	for p in way_up(s):
+		var xf: Transform3D = p.xf
+		var mn: Vector3 = p.min
+		var mx: Vector3 = p.max
+		var sloped := str(p.get("rise", "")) == "+x"
+		# (The same box that is solid: piece_box.)
+		var b := piece_box(s, p)
+		var size: Vector3 = b[1]
+		kit.part(kit.box(size.x, size.y, size.z), deck if sloped or str(p.kind) == "floor" else trim, (b[0] as Transform3D).origin, (b[0] as Transform3D).basis)
+		if sloped:
+			# A pier under its middle, down to the sand (or the shelf below).
+			var under := (mn.y + mx.y) * 0.5 - SLAB
+			var foot := float(sand.call(xf.origin)) - 1.0
+			if under - foot > 0.5 and not s.has("piers"):
+				kit.part(kit.box(1.4, under - foot, 2.2), trim, xf * Vector3(0, (under + foot) * 0.5, 0), xf.basis)
+
+
+## A lamp at each spot: a post and a glowing head.
+static func lamp_parts(kit, lamps: Array, post: Material, head: Material, lh: float) -> void:
 	for q in lamps:
 		var at: Vector3 = q
 		kit.part(kit.box(0.18, lh, 0.18), post, at + Vector3(0, lh * 0.5, 0))
 		kit.part(kit.box(0.5, 0.25, 0.5), head, at + Vector3(0, lh + 0.1, 0))
-	kit.flush_merged(rock, Transform3D.IDENTITY)
-	_draw_range(rock)
 
 
 ## The glass tube: a glass cylinder, posts at its panels' seams, a ring every few

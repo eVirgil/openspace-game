@@ -96,6 +96,42 @@ func test_remote_pads_are_flat_on_the_curved_home_world() -> void:
 				"the outpost's flat ground follows the sphere")
 
 
+## The Red Heights: pads of close-packed peaks are round, level and soft. Where
+## two at different levels meet the ground slopes from one to the other (the
+## first pad to hold a point used to win, leaving a cliff), a firm pad still
+## wins its own circle, and the binned path answers as the plain one does.
+func test_soft_pads_meet_in_a_slope_never_a_step() -> void:
+	var s := _sphere()
+	var a := Vector2(1400, -900)
+	var b := a + Vector2(110, 0)
+	var base := s.elevation(s.map_dir(a.x, a.y))
+	var pads := [
+		{ "rect": Rect2(a - Vector2(60, 60), Vector2(120, 120)), "round": Vector3(a.x, a.y, 60.0), "y": base + 4.0, "soft": true, "blend": 50.0 },
+		{ "rect": Rect2(b - Vector2(70, 70), Vector2(140, 140)), "round": Vector3(b.x, b.y, 70.0), "y": base + 16.0, "soft": true, "blend": 50.0 }]
+	s.configure_flat_sites(pads)
+	assert_almost_eq(s.elevation(s.map_dir(a.x - 40.0, a.y)), base + 4.0, 0.2, "its own level on its far side")
+	assert_almost_eq(s.elevation(s.map_dir(a.x + 50.0, a.y)), base + 10.0, 0.01, "half way between where both hold the ground")
+	var worst := 0.0
+	var prev := INF
+	var x := a.x - 150.0
+	while x < b.x + 150.0:
+		for z in [a.y - 30.0, a.y, a.y + 45.0]:
+			var d := s.map_dir(x, z)
+			assert_almost_eq(s._apply_flat_sites(x, z, 1.0), s._apply_flat_sites_all(x, z, 1.0), 0.0001, "binned as plain")
+		var h := s.elevation(s.map_dir(x, a.y))
+		if prev != INF:
+			worst = maxf(worst, absf(h - prev))
+		prev = h
+		x += 1.0
+	assert_lt(worst, 0.8, "no step from pad to pad (%.2f m in a metre)" % worst)
+	# A firm round pad (a town's rock) wins its circle outright.
+	var firm := { "rect": Rect2(a - Vector2(60, 60), Vector2(120, 120)), "round": Vector3(a.x, a.y, 60.0), "y": base + 4.0, "blend": 50.0 }
+	s.configure_flat_sites([pads[1], firm])
+	assert_almost_eq(s.elevation(s.map_dir(a.x + 55.0, a.y)), base + 4.0, 0.001, "the firm pad's level to its edge")
+	assert_gt(s.elevation(s.map_dir(a.x + 59.0, a.y + 59.0)), -INF)
+	assert_ne(snappedf(s.elevation(s.map_dir(a.x + 58.0, a.y + 58.0)), 0.001), snappedf(base + 4.0, 0.001), "round: its square's corner is not its pad")
+
+
 func test_home_planet_mountains_are_globally_distributed_and_climbable() -> void:
 	var data := Landforms.load_data()
 	var spots: Array = data.get("planet_mountains", [])

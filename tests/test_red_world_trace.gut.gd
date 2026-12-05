@@ -53,8 +53,8 @@ func test_a_skirmish_on_the_way_up() -> void:
 
 
 func test_mountain_country_without_the_frame_cost() -> void:
-	assert_between(_n("MOUNTAINS"), 40.0, 80.0)
-	assert_eq(_n("TUNNEL_RANGES"), 6.0)
+	assert_between(_n("MOUNTAINS"), 180.0, 260.0, "the Red Heights: 185 packed peaks and the pockets")
+	assert_eq(_n("TUNNEL_RANGES"), 3.0, "the race country's; the roads thread the valleys")
 	assert_gte(_n("POCKET_PEAKS"), 4.0, "the trace stood in a real pocket")
 	assert_lt(_n("FRAME_STREET_MS"), 50.0, "the frame budget in the street")
 	assert_lt(_n("FRAME_POCKET_MS"), 50.0, "and among the peaks")

@@ -1,8 +1,9 @@
 extends GutTest
 ## Issue #882: the red world's roads and races, checked without a scene. Every
-## town is on a road and the roads join them to the port; the roads that meet a
-## mountain range run its tunnel; no peak stands on a road (the clusters keep off,
-## the towns' and tunnels' own peaks are clear of every leg that is not theirs);
+## town is on a road and the roads join them to the port; the roads thread the
+## Heights' valleys (no tunnel range needed, the race country keeps its three);
+## no peak stands on a road (the layout keeps every peak's foot off them, the
+## towns' own peaks are clear of every leg that is not theirs);
 ## the lamps are spaced by the data and none stands inside a tunnel; a road's
 ## clear circles keep only the small rocks off; three red courses, each placed by
 ## latitude and longitude, run one tunnel each with no peak on their lines, and
@@ -43,13 +44,15 @@ func test_every_town_is_on_a_road_joined_to_the_port() -> void:
 		assert_true(seen.has(str(p.id)), "%s is on the roads from the port" % p.id)
 
 
-func test_the_ranges_in_the_way_are_tunnelled() -> void:
-	var used := {}
+## The Red Heights (docs/planets/red_heights/PLAN.md): the towns are within
+## 1.5 km of the port and their roads thread the valleys between the packed
+## peaks, so no road needs a tunnel range. The race country's ranges stay.
+func test_the_roads_thread_the_heights_valleys() -> void:
 	for r in roads:
-		for t in r.tunnels:
-			used[t] = true
-	for t in ["red_tunnel_port", "red_tunnel_west", "red_tunnel_east"]:
-		assert_true(used.has(t), t + " carries a road")
+		assert_eq((r.tunnels as Array).size(), 0, "%s runs in the open" % r.id)
+		assert_lt(float(r.length), 2600.0, "%s is a short ride (%.0f m)" % [r.id, float(r.length)])
+	var ranges: Array = DesertLandforms.load_for(planet).course_mountains
+	assert_eq(ranges.map(func(e): return str(e.id)), ["red_tunnel_mid_west", "red_tunnel_mid_east", "red_tunnel_south"])
 
 
 func test_no_peak_stands_on_a_road() -> void:
@@ -69,8 +72,27 @@ func test_no_peak_stands_on_a_road() -> void:
 		assert_gt(worst, 0.0, "%s keeps clear of every peak (%.1f m from %s)" % [r.id, worst, who])
 
 
+## A road never doubles back on itself: a corner inside a place's approach is
+## taken straight in (the Scree and Tarn roads at Scree Ledge, where the valley
+## road passes 20 m from the lift's door).
+func test_no_road_doubles_back() -> void:
+	for r in roads:
+		var pts: PackedVector2Array = r.pts
+		var worst := 0.0
+		for i in range(1, pts.size() - 1):
+			var a := pts[i] - pts[i - 1]
+			var b := pts[i + 1] - pts[i]
+			if a.length() > 0.5 and b.length() > 0.5:
+				worst = maxf(worst, absf(rad_to_deg(a.angle_to(b))))
+		assert_lt(worst, 120.0, "%s: its sharpest corner is %.0f degrees" % [r.id, worst])
+
+
+## A road that names a tunnel range runs it portal to portal. The Heights' roads
+## name none today (test_the_roads_thread_the_heights_valleys); this holds the
+## rule for the Tunnel road when it comes.
 func test_a_road_runs_its_tunnel_end_to_end() -> void:
 	var data := DesertLandforms.load_for(planet)
+	var checked := 0
 	for r in roads:
 		for t in r.tunnels:
 			for e in data.course_mountains:
@@ -82,6 +104,9 @@ func test_a_road_runs_its_tunnel_end_to_end() -> void:
 					for p in (r.pts as PackedVector2Array):
 						best = minf(best, sp.ground_dist(p, at))
 					assert_lt(best, 6.0, "%s passes %s's portal" % [r.id, t])
+					checked += 1
+	if checked == 0:
+		pass_test("no road runs a tunnel on this world yet")
 
 
 func test_lamps_are_spaced_and_none_in_a_tunnel() -> void:
@@ -94,7 +119,7 @@ func test_lamps_are_spaced_and_none_in_a_tunnel() -> void:
 		assert_lt(float(r.length) / lamps.size(), every * 2.0, r.id + ": a lamp every lamp_m, tunnels aside")
 		for i in range(1, lamps.size()):
 			assert_ne(float(lamps[i].side), float(lamps[i - 1].side), "sides take turns")
-	assert_gt(total, 300)
+	assert_gt(total, 120)
 
 
 func test_road_circles_keep_only_the_small_rocks_off() -> void:

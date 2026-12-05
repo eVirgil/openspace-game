@@ -25,15 +25,15 @@ func test_trace_exists() -> void:
 
 func test_every_town_is_on_a_road_to_the_port() -> void:
 	assert_eq(t.get("PLACE"), "port_red")
-	assert_eq(_n("ROADS"), 7.0)
+	assert_eq(_n("ROADS"), 12.0, "the Underway round the Crown's foot (four) and the valley roads off it")
 	assert_eq(_n("ROADS_TOWNS"), 7.0, "all seven places have a road")
 	assert_eq(_n("ROADS_JOINED"), 7.0, "and every one leads back to the port")
-	assert_eq(_n("ROADS_TUNNELS"), 3.0, "the three ranges in the way are tunnelled")
-	assert_gt(_n("ROADS_KM"), 10.0)
+	assert_eq(_n("ROADS_TUNNELS"), 0.0, "the Heights' roads thread the valleys; the race country keeps its tunnels")
+	assert_gt(_n("ROADS_KM"), 5.0, "short rides: every town is within 1.5 km of the port")
 
 
 func test_the_lamps_are_batched_glow() -> void:
-	assert_gt(_n("LAMPS"), 300.0)
+	assert_gt(_n("LAMPS"), 120.0)
 	assert_eq(_n("LAMP_HEADS"), _n("LAMPS"), "a head on every lamp")
 	assert_eq(_n("LAMP_POSTS"), _n("LAMPS"), "and a post")
 	assert_eq(_n("LAMP_DRAWS_PER_ROAD"), 2.0, "posts and heads: two MultiMeshes a road")
@@ -42,7 +42,7 @@ func test_the_lamps_are_batched_glow() -> void:
 
 
 func test_the_roads_are_open_ground() -> void:
-	assert_gt(_n("GROUND_POINTS"), 1000.0)
+	assert_gt(_n("GROUND_POINTS"), 500.0)
 	assert_eq(_n("GROUND_BAD"), 0.0, "a speeder hovers its height along every road")
 	assert_eq(_n("GROUND_BLOCKED"), 0.0, "nothing solid on any road")
 

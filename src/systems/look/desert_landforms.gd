@@ -90,6 +90,57 @@ static func version_index(x, d: Dictionary) -> int:
 	return 0
 
 
+## A named version's numbers ({} when no set has it), from `d` or the shared file.
+static func named_variant(id: String, d: Dictionary = {}) -> Dictionary:
+	var sets: Dictionary = d.get("mountain_sets", {})
+	if sets.is_empty():
+		sets = load_data().get("mountain_sets", {})
+	for s in sets.values():
+		if not s is Dictionary:
+			continue
+		for v in s.get("variants", []):
+			if str(v.get("id", "")) == id:
+				return v
+	return {}
+
+
+## A planet's packed mountain district, if it has one: its `heights` block names
+## a file (content/core/heights/<planet>.json, written by a layout tool) with
+## `peaks` ([lat, lon, version name, id], added to the planet's mountains) and
+## `centres` (the Heights node's city centres). {} without one.
+static var _heights_cache := {}
+## The planet's Crown, if its `heights` file has one: the port's plateau stands
+## on a rock over a valley floor that drops round it. { rim, fall, base_y, pad,
+## pad_blend, drop } for PlanetSphere.set_crown: the plateau's radius, the width
+## of the fall inside the rock's rim, the level of the rock's foot in the port's
+## frame (its `seat` and its height), how far that level holds and blends out,
+## how far the open ground is lowered so it meets it, and how far the sand lies
+## under the top's paving outside the town (0 = that top is sand). {} = none.
+static func crown_of(cfg: Dictionary) -> Dictionary:
+	var c: Dictionary = heights_of(cfg).get("crown", {})
+	if c.is_empty():
+		return {}
+	var d := load_data()
+	var v := named_variant(str(c.get("version", "")), d)
+	if v.is_empty() or not v.has("seat"):
+		return {}
+	var p := RockMountain.plan(v, d.get("mountain", {}))
+	return { "rim": float(c.get("rim_m", 200.0)), "fall": float(c.get("fall_m", 6.0)),
+		"base_y": float((v.seat as Dictionary).get("top_y", 0.0)) - float(p.height),
+		"pad": float(p.radius) + float(c.get("pad_margin_m", 50.0)), "pad_blend": float(c.get("pad_blend_m", 110.0)),
+		"drop": float(c.get("drop_m", 0.0)), "foot": float(p.radius), "under": float(c.get("under_m", 0.0)) }
+
+
+static func heights_of(cfg: Dictionary) -> Dictionary:
+	var hb = cfg.get("heights", null)
+	if not hb is Dictionary or str(hb.get("file", "")) == "":
+		return {}
+	var path := str(hb.file)
+	if not _heights_cache.has(path):
+		_heights_cache[path] = load_data(path)
+	return _heights_cache[path]
+
+
 ## Every named version in `d` (see version_index) made a number, on copies.
 static func _name_versions(d: Dictionary) -> void:
 	var pm: Array = d.get("planet_mountains", [])
@@ -147,6 +198,10 @@ static func load_for(planet: Dictionary) -> Dictionary:
 	for k in lf:
 		if k != "note":
 			d[k] = lf[k]
+	# The planet's packed district (its `heights` file): every peak there by name.
+	var hp: Array = heights_of(cfg).get("peaks", [])
+	if not hp.is_empty():
+		d["planet_mountains"] = (d.get("planet_mountains", []) as Array) + hp
 	_name_versions(d)                   # the planet's own named versions (version_index)
 	var avoid: Array = []               # the tunnel ranges' lines and the towns' peaks: no cluster peak on them
 	var towns := settlement_buttes(cfg, d)
@@ -204,7 +259,7 @@ const SETTLEMENT_LOOK := "res://content/look/settlements.json"
 ## seed, tiers...) laid over the look file's `butte` (or `ledge_butte` for a
 ## ledge hamlet): a flat top wide enough for the town, no columns, crags or caves.
 ## [{ id ("butte_<place>"), place, lat, lon, variant, reach (its foot plus the room
-## its lift or ramp takes) }].
+## its lift, its road round or its front ramp's two lanes take) }].
 static func settlement_buttes(cfg: Dictionary, d: Dictionary = {}) -> Array:
 	var st: Dictionary = cfg.get("settlements", {})
 	var out: Array = []
@@ -214,15 +269,24 @@ static func settlement_buttes(cfg: Dictionary, d: Dictionary = {}) -> Array:
 	var mcfg: Dictionary = d.get("mountain", load_data().get("mountain", {}))
 	var ramp_out := float(st.get("ramp", {}).get("out_m", 16.0)) + float(st.get("ramp", {}).get("width_m", 10.0))
 	var lift_out := float(st.get("lift", {}).get("out_m", 6.0)) + 4.0
+	var fc: Dictionary = st.get("front", {})
+	var front_out := float(fc.get("out_m", 6.0)) + 2.0 * float(fc.get("width_m", 10.0)) + 2.0 * float(fc.get("turn_m", 10.0)) + 4.0
 	for pl in st.get("places", []):
 		var key := "ledge_butte" if str(pl.get("kind", "")) == "ledge" else "butte"
 		var v: Dictionary = (look.get(key, {}) as Dictionary).duplicate(true)
 		v.erase("note")
+		# `version`: the place stands on a named mountain (version_index) and not
+		# on a generated flat top; the rest of its butte block is laid over that.
 		var over: Dictionary = pl.get("butte", {})
+		if over.has("version"):
+			var named := named_variant(str(over.version), d)
+			if not named.is_empty():
+				v = named.duplicate(true)
 		for k in over:
-			v[k] = over[k]
+			if k != "version":
+				v[k] = over[k]
 		var foot := float(RockMountain.plan(v, mcfg).get("radius", float(v.get("radius", 60.0))))
-		var extra := ramp_out if pl.has("ramp") else (lift_out if pl.has("lift") else 0.0)
+		var extra := front_out if pl.has("front") else (ramp_out if pl.has("ramp") else (lift_out if pl.has("lift") else 0.0))
 		out.append({ "id": "butte_" + str(pl.id), "place": str(pl.id), "lat": float(pl.lat), "lon": float(pl.lon),
 			"variant": v, "reach": foot + extra })
 	return out
@@ -624,7 +688,8 @@ func _build_planet_mountains(terrain: PlanetTerrain, mats: LookMaterials, clear:
 		var p: Dictionary = m.plan
 		var radius := float(p.radius)
 		# A range on a race course stands over its line on purpose (its tunnel).
-		if _hits(clear, map.x, map.y, radius) or (not m.has("course") and _in_circles(map.x, map.y, radius, true)):
+		# (The port's own rock stands under the town on purpose: `seat`.)
+		if not p.has("seat") and (_hits(clear, map.x, map.y, radius) or (not m.has("course") and _in_circles(map.x, map.y, radius, true))):
 			continue
 		var made := _mountain(p, int(m.variant))
 		var pl := RockMountain.placement(sp, map, p)
@@ -835,7 +900,19 @@ static func mountain_flat_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
 	var pad: Dictionary = data.get("mountain", {}).get("pad", {})
 	var margin := float(pad.get("margin_m", 30.0))
 	var blend := float(pad.get("blend_m", 50.0))
+	# A packed district (the planet's `heights` file, its `pads` block): a round
+	# pad a peak, the loose peaks' level and soft (PlanetSphere mixes them), so
+	# feet a few metres apart share one smooth valley floor. A rock that carries
+	# a town or a centre keeps a firm pad, flat in its own frame (its lift and
+	# road start on it), with a longer run down to the valley.
+	var hd := heights_of(planet.get("cfg", planet))
+	var packed: Dictionary = hd.get("pads", {})
+	var centre_rocks := {}              # a centre's rock: room on its pad for the shanty belt
+	for c in hd.get("centres", []):
+		centre_rocks[str(c.rock)] = true
 	for m in mountain_spots(data, sp):
+		if m.plan.has("seat"):
+			continue                    # the port's rock: its level foot is the sphere's own (PlanetSphere.crown_*)
 		var map: Vector2 = m.map
 		var base := sp.surface_at(map.x, map.y)
 		var g := Transform3D(PlanetSphere.tilt_to(sp.up_at(base)), base)
@@ -873,6 +950,23 @@ static func mountain_flat_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
 			var centre := g * Vector3((llo.x + lhi.x) * 0.5, 0.0, (llo.y + lhi.y) * 0.5)
 			sites.append(sp.framed_site(centre, g.basis.x, (lhi - llo) * 0.5, blend,
 				{ "y": mean, "plane_c": mid, "plane_u": sp.up_at(mid) }))
+			continue
+		# (Round the port only: far round the ball the map is stretched, and a
+		# circle of map metres is no circle on the ground.)
+		if bool(packed.get("level", false)) and stretch < 1.08 and not m.has("course") and not m.plan.has("peaks"):
+			var id := str(m.id)
+			var firm := id.begins_with("butte_") or id.begins_with("centre_")
+			var reach := float(m.plan.radius) + float(packed.get("centre_margin_m" if centre_rocks.has(id) else "margin_m", margin))
+			var site := { "rect": Rect2(map - Vector2(reach, reach), Vector2(reach, reach) * 2.0),
+				"round": Vector3(map.x, map.y, reach), "y": mean, "soft": not firm,
+				"blend": float(packed.get("blend_m", blend)) * stretch }
+			if firm:
+				# Level in the rock's own frame (near the port "up" leans to the port's,
+				# and a rock 500 m across would stand 12 m out of true on level sand).
+				site["plane_c"] = mid
+				site["plane_u"] = sp.up_at(mid)
+				site["blend"] = float(packed.get("firm_blend_m", blend)) * stretch
+			sites.append(site)
 			continue
 		sites.append({ "rect": Rect2(lo, hi - lo), "y": mean, "plane_c": mid,
 			"plane_u": sp.up_at(mid), "blend": blend * stretch })

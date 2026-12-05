@@ -45,6 +45,50 @@ a frame, with headroom left for the local LLM.
 7. **One shadow caster, the sun.** Lamps are glowing materials, or lights with
    `shadow_enabled = false` and a fade distance.
 
+7b. **No two faces on one plane.** Two surfaces at exactly the same level that
+    overlap flash as the camera moves: the renderer can not tell which is in
+    front. It happens wherever pieces lap or lie on each other: a deck lying
+    on a rock top, a footbridge's end on a roof, a window pane in a door's
+    plane, road pieces round a bend, a kerb run through another kerb. Three
+    ways out, in this order:
+    - **Butt, do not lap.** Pieces in a straight line end where the next one
+      starts.
+    - **One piece, not many.** A level landing is one slab, not a fan of slabs.
+    - **Step it 2 cm or more.** What must lap or lie on something sits at
+      least 2 cm over or under it, 4 cm where the two lean against each other.
+      The town's paving is 2 cm over its rock; a deck lying on a top is 4 cm
+      over it (`Settlements.PROUD`); the skyway's pieces take turns 4 cm down
+      and 4 cm narrower (`lane_piece`'s `drop` in `heights.gd`); a shack's door
+      is 2 cm prouder than a window pane; a footbridge is 3 cm over the roofs
+      it lands on; a far shack (no roof sheet) is 4 cm taller a colour; a
+      town's paving stops 2 cm inside the outer wall's face.
+
+    What flashes is two **different finishes** on one plane (paving on rock,
+    a glowing pane on a metal door). The kit's finishes are painted by
+    position, so two faces of the same finish on one plane look the same and
+    do not flash; that is tolerated in a crowd of boxes (shack roofs side by
+    side), but do not build on it: a road, a deck or anything a player walks
+    or rides on has none at all. Faces that meet back to back (a kerb standing
+    on its slab), share only an edge, or point down onto what they stand on are
+    fine.
+
+    **Only what is drawn.** Colliders and the ship's ground are not drawn, so
+    they may lap, and where drawn pieces butt they should: a ray or a ground
+    lookup exactly on a joint between two butted boxes can fall through it.
+    A road's solid shapes and ground boxes lap 3 cm over each joint
+    (`Settlements.SEAM`, `way_solids`, `ground_span`).
+
+    **Check it.** `tests/same_level.gd` finds every pair of box faces on one
+    plane (`find`), and which of them show (`seen`: two finishes, not an
+    underside, and nothing lying on them back to back, as a shack's roof
+    sheet lies on its top). Give it a road's boxes (`Settlements.way_boxes`) or everything
+    a place drew (`TownBuildings.audit` records every box the kit flushes, with
+    its finish). `TRACE_SAME_LEVEL=1` on `scenes/mountain_towns_trace.gd` runs
+    it over the whole dressed red world (about 5 minutes) and prints what
+    shows. A test for a new thing built of boxes asserts it finds none
+    (`tests/test_same_level.gut.gd`). A mesh that is not a box (a rock's top,
+    the ground) is not seen by the check: keep 2 cm off it by rule.
+
 ## Building and ticking
 
 8. **Build over ticks** under a ms budget: `StagedBuild`

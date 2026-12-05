@@ -44,14 +44,22 @@ static func cfg(kit) -> Dictionary:
 	return TownStyle.data().get("roofs", {}).get(st.roof, {})
 
 
+## The roof's numbers for box `b`: its own `villa` (a roof's name: one villa in a
+## town of another style, the red port's fine houses), or the town style's.
+static func cfg_for(kit, b: Dictionary) -> Dictionary:
+	if b.has("villa"):
+		return TownStyle.data().get("roofs", {}).get(str(b.villa), {})
+	return cfg(kit)
+
+
 ## Draws box `b` (look `kind`, `lx` deep, `lz` wide, `h` high, in the kit's current
-## frame) as a villa when the town's style asks for one and the look is a house or
+## frame) as a villa when the town's style (or the box's own `villa`) asks for one and the look is a house or
 ## tower of the town's own (not a garrison's, not a caller's own walls). False: the
 ## kit draws its plain look.
 static func build(kit, b: Dictionary, kind: String, lx: float, lz: float, h: float) -> bool:
 	if not LOOKS.has(kind) or str(b.get("style", "")) != "" or b.get("wall_mat") is Material:
 		return false
-	var c := cfg(kit)
+	var c := cfg_for(kit, b)
 	if c.is_empty():
 		return false
 	var v := V.new(kit, c, b)
