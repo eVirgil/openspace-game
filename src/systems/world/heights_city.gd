@@ -111,18 +111,58 @@ static func rock_height(plan: Dictionary, p: Vector2) -> float:
 	return 0.0
 
 
+## `keep`'s circles binned by where they are (a centre under a road in the air
+## has hundreds, and every block and shack asks): { cell, bins: { Vector2i: [circle] },
+## wide: [the big ones, asked every time], all }. in_keep and the shanty take
+## this in place of the plain list.
+static func keep_bins(keep: Array, cell := 24.0) -> Dictionary:
+	var bins := {}
+	var wide: Array = []
+	for kc in keep:
+		var r := float(kc[1])
+		if r > cell * 2.0:
+			wide.append(kc)
+			continue
+		var c: Vector2 = kc[0]
+		for ix in range(floori((c.x - r) / cell), floori((c.x + r) / cell) + 1):
+			for iz in range(floori((c.y - r) / cell), floori((c.y + r) / cell) + 1):
+				var key := Vector2i(ix, iz)
+				if not bins.has(key):
+					bins[key] = []
+				(bins[key] as Array).append(kc)
+	return { "cell": cell, "bins": bins, "wide": wide, "all": keep }
+
+
+## The lists of `keep`'s circles (a plain list, or keep_bins's) that can reach a
+## thing within `reach` of `p`.
+static func keep_lists(keep, p: Vector2, reach: float) -> Array:
+	if keep is Array:
+		return [keep]
+	var cell := float(keep.cell)
+	var bins: Dictionary = keep.bins
+	var out: Array = [keep.wide]
+	for ix in range(floori((p.x - reach) / cell), floori((p.x + reach) / cell) + 1):
+		for iz in range(floori((p.y - reach) / cell), floori((p.y + reach) / cell) + 1):
+			var list = bins.get(Vector2i(ix, iz))
+			if list != null:
+				out.append(list)
+	return out
+
+
 ## Is a box (middle `p` in the rock's frame, turned `a` round, `half` its half
 ## sizes along and across that turn, its top at `top`) in one of `keep`'s
-## circles? A circle is [Vector2, radius] (nothing stands there) or [Vector2,
-## radius, y] (only what stays under y does). `ceiled`: only the second kind.
-static func in_keep(keep: Array, p: Vector2, a: float, half: Vector2, top: float, ceiled := false) -> bool:
-	for kc in keep:
-		var has_y := (kc as Array).size() > 2
-		if (ceiled and not has_y) or (has_y and top < float(kc[2])):
-			continue
-		var d := ((kc[0] as Vector2) - p).rotated(-a)
-		if Vector2(maxf(absf(d.x) - half.x, 0.0), maxf(absf(d.y) - half.y, 0.0)).length_squared() < float(kc[1]) * float(kc[1]):
-			return true
+## circles (a plain list, or keep_bins's)? A circle is [Vector2, radius]
+## (nothing stands there) or [Vector2, radius, y] (only what stays under y
+## does). `ceiled`: only the second kind.
+static func in_keep(keep, p: Vector2, a: float, half: Vector2, top: float, ceiled := false) -> bool:
+	for list: Array in keep_lists(keep, p, half.length()):
+		for kc in list:
+			var has_y := (kc as Array).size() > 2
+			if (ceiled and not has_y) or (has_y and top < float(kc[2])):
+				continue
+			var d := ((kc[0] as Vector2) - p).rotated(-a)
+			if Vector2(maxf(absf(d.x) - half.x, 0.0), maxf(absf(d.y) - half.y, 0.0)).length_squared() < float(kc[1]) * float(kc[1]):
+				return true
 	return false
 
 
@@ -309,12 +349,13 @@ static func _shaft(kit, mats: LookMaterials, at: Transform3D, off: Transform3D, 
 
 ## The shanty belt round a centre's foot (`plan` standing in `frame`): see
 ## heights_city.json `shanty`. `keep`: circles [Vector2 in the rock's frame,
-## radius] no shack stands in (neighbouring rocks, roads); `gate`: the rock's +X
-## side stays open for a lift and its road. `style` "noir" hangs a neon sign on
-## a few. Near, a shack is solid (one box, its whole stack). `far`: one plain box
-## a shack. { shacks, boxes: [[Transform3D in the rock's frame, size]] }.
+## radius] no shack stands in (neighbouring rocks, roads), a plain list or
+## keep_bins's; `gate`: the rock's +X side stays open for a lift and its road.
+## `style` "noir" hangs a neon sign on a few. Near, a shack is solid (one box,
+## its whole stack). `far`: one plain box a shack. `only`: one wedge of it.
+## { shacks, boxes: [[Transform3D in the rock's frame, size]] } of what it built.
 static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Transform3D, style: String, seed: int,
-		far := false, only := -1, gate := false, keep: Array = []) -> Dictionary:
+		far := false, only := -1, gate := false, keep = []) -> Dictionary:
 	var d := data()
 	var sh: Dictionary = d.shanty
 	var ns := kits.size() if only < 0 else int(d.far.sectors)
@@ -346,20 +387,23 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 			var p: Vector2 = c0 + Vector2.from_angle(ac) * r
 			if gate and p.x > 0.0 and absf(p.y) < float(sh.gate_half_m) + w * 0.5:
 				continue
+			var sec := sector_of(p, ns)
+			if only >= 0 and sec != only:
+				continue                              # another wedge's (its own step asks the circles)
 			var blocked := false
-			for kc in keep:
-				# (under a road in the air a shack may stand, if the deck clears its roof)
-				if (kc as Array).size() > 2 and float(kc[2]) > roof_max:
-					continue
-				if p.distance_squared_to(kc[0]) < (float(kc[1]) + w * 0.6) * (float(kc[1]) + w * 0.6):
-					blocked = true
+			for list: Array in keep_lists(keep, p, w * 0.6):
+				for kc in list:
+					# (under a road in the air a shack may stand, if the deck clears its roof)
+					if (kc as Array).size() > 2 and float(kc[2]) > roof_max:
+						continue
+					if p.distance_squared_to(kc[0]) < (float(kc[1]) + w * 0.6) * (float(kc[1]) + w * 0.6):
+						blocked = true
+						break
+				if blocked:
 					break
 			if blocked:
 				continue
 			out.shacks += 1
-			var sec := sector_of(p, ns)
-			if only >= 0 and sec != only:
-				continue
 			var kit = kits[sec if only < 0 else 0]
 			var st := 1 + int(_h(n, 4, 32) * _h(n, 5, 32) * tall * 1.6)
 			var bx := Transform3D(Basis(Vector3.UP, -ac + deg_to_rad((_h(n, 6, 32) - 0.5) * float(sh.yaw_jitter_deg))), Vector3(p.x, 0.0, p.y))
@@ -457,7 +501,7 @@ static func set_range(root: Node3D, box: AABB, far: bool) -> int:
 ## instead (the Crown: its plateau hides those from the port's streets, so they
 ## are a node of their own that is not drawn from up there). { blocks, walks, rails }.
 static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Transform3D, style: String,
-		noir_below_y: float, seed: int, far := false, only := -1, gate_keep := 0.0, keep: Array = [],
+		noir_below_y: float, seed: int, far := false, only := -1, gate_keep := 0.0, keep = [],
 		low_kit = null, low_y := -INF) -> Dictionary:
 	var d := data()
 	var bk: Dictionary = d.block

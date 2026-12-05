@@ -170,11 +170,18 @@ func test_the_shanty_crowds_the_foot_and_keeps_off_the_gate_and_the_roads() -> v
 			solids += body.get_child_count()
 	assert_eq(solids, int(st.shacks), "one collider a shack")
 	assert_lt(_tris(far_roots) * 3, _tris(near_roots), "the far belt is a box a shack")
-	# One wedge on its own is that wedge of the whole.
+	# One wedge on its own is that wedge of the whole: the wedges add up to it.
 	var one := _kits(mats, 1)
 	var st1: Dictionary = City.shanty(one, mats, plan, Transform3D.IDENTITY, "noir", 2, false, 2, true, keep)
-	assert_eq(int(st1.shacks), int(st.shacks))
-	assert_between((st1.boxes as Array).size(), 60, int(st.shacks) / 3)
+	assert_between(int(st1.shacks), 60, int(st.shacks) / 3)
+	assert_eq((st1.boxes as Array).size(), int(st1.shacks), "a box a shack")
+	var sum := 0
+	for j in int(City.data().far.sectors):
+		sum += int(City.shanty(_kits(mats, 1), mats, plan, Transform3D.IDENTITY, "noir", 2, false, j, true, keep).shacks)
+	assert_eq(sum, int(st.shacks), "every shack is in one wedge")
+	# The circles looked up by cell keep the same shacks out.
+	var st2: Dictionary = City.shanty(_kits(mats, n), mats, plan, Transform3D.IDENTITY, "noir", 2, false, -1, true, City.keep_bins(keep))
+	assert_eq(int(st2.shacks), int(st.shacks))
 
 
 func test_towers_differ_by_profile_and_have_a_far_version() -> void:

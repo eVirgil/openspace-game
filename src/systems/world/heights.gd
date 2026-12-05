@@ -125,6 +125,7 @@ func _start() -> void:
 		centres.append(e)
 	for e in centres:
 		e["keep"] = keep_out(e, sp, spots.values(), roads, ways)
+		e["bins"] = City.keep_bins(e.keep)
 		# No tower through a road in the air.
 		e.towers = (e.towers as Array).filter(func(t): return not City.in_keep(e.keep, Vector2(t.xf.origin.x, t.xf.origin.z),
 			0.0, Vector2.ONE * float(t.w) * 0.7, float(t.xf.origin.y) + float(t.h), true))
@@ -368,12 +369,12 @@ func _far(e: Dictionary) -> void:
 		kits.append(Kit.new(mats, _look()))
 	var rock: Transform3D = e.rock
 	var st: Dictionary = City.dress_centre(kits, mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, true, -1,
-		GATE_KEEP_M if e.gate else 0.0, e.get("keep", []))
+		GATE_KEEP_M if e.gate else 0.0, e.get("bins", []))
 	var all: Array = st.boxes
 	for t in e.towers:
 		for b in City.tower(kits[int(t.sector)], mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i), true):
 			all.append([(t.xf as Transform3D) * (b[0] as Transform3D), b[1]])
-	var sh: Dictionary = City.shanty(kits, mats, e.plan, rock, e.look, e.seed, true, -1, e.gate, e.get("keep", []))
+	var sh: Dictionary = City.shanty(kits, mats, e.plan, rock, e.look, e.seed, true, -1, e.gate, e.get("bins", []))
 	all.append_array(sh.boxes)
 	e["shacks"] = int(sh.shacks)
 	shacks += int(sh.shacks)
@@ -513,7 +514,7 @@ func _near(e: Dictionary, j: int) -> void:
 	var rock: Transform3D = e.rock
 	var low = Kit.new(mats, _look()) if e.has("hide") else null
 	City.dress_centre([kit], mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, false, j, GATE_KEEP_M if e.gate else 0.0,
-		e.get("keep", []), low, float(e.hide.low_y) if e.has("hide") else -INF)
+		e.get("bins", []), low, float(e.hide.low_y) if e.has("hide") else -INF)
 	for t in e.towers:
 		if int(t.sector) == j:
 			City.tower(kit, mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i))
@@ -527,7 +528,7 @@ func _near(e: Dictionary, j: int) -> void:
 func _shanty(e: Dictionary, j: int) -> void:
 	var mats := _mats()
 	var kit = Kit.new(mats, _look())
-	City.shanty([kit], mats, e.plan, e.rock, e.look, e.seed, false, j, e.gate, e.get("keep", []))
+	City.shanty([kit], mats, e.plan, e.rock, e.look, e.seed, false, j, e.gate, e.get("bins", []))
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Shanty"))
 
 
