@@ -61,7 +61,7 @@
     "lamp_energy": 2.6
   },
   "noir": {
-    "note": "Metal panel walls (finishes of the cruiser metal shader we already compile: [finish, colour]), neon signs and strips, pipes and roof tanks. No new shader.",
+    "note": "Metal panel walls (finishes of the cruiser metal shader we already compile: [finish, colour]), neon signs and strips, pipes, roof tanks and wall vents. No new shader. A district (districts) is this with its own numbers over it.",
     "walls": [
       [
         "plate",
@@ -92,7 +92,129 @@
     "neon_energy": 3.2,
     "sign_share": 0.7,
     "pipe_share": 0.6,
-    "tank_share": 0.4
+    "tank_share": 0.4,
+    "vent_share": 0.45
+  },
+  "districts": {
+    "note": "A noir centre's own character (content/core/heights: a centre's `district`). Each is `noir` with these over it, so a district changes numbers and adds pieces, never a shader. works: the city's works (stacks on the roofs with a hot band, a furnace mouth at the street, ducts, a pipe run round every shelf, pipe bridges between blocks; stack: [m, m] wide and tall). market: stalls under an awning at a block's door and along every shelf's rail (one every stall_m, stall_share of them), a string of lanterns along the front and lines of them across the street to the rail (line_share of the blocks, none over line_max_m), lit billboards, more footbridges. awnings: [finish, colour]. Everything is boxes on the building kit; glows, never lights.",
+    "works": {
+      "walls": [
+        [
+          "plate",
+          "#4a3a30"
+        ],
+        [
+          "wall",
+          "#3a3532"
+        ],
+        [
+          "hull",
+          "#5a3a28"
+        ],
+        [
+          "plate",
+          "#2f3033"
+        ]
+      ],
+      "trim": [
+        "trim",
+        "#26221f"
+      ],
+      "neons": [
+        "#ffb347",
+        "#ff7a2a",
+        "#ff4a1f"
+      ],
+      "sign_share": 0.4,
+      "pipe_share": 0.9,
+      "tank_share": 0.6,
+      "vent_share": 0.7,
+      "stack_share": 0.3,
+      "stack_w": [
+        2.0,
+        3.2
+      ],
+      "stack_h": [
+        12.0,
+        30.0
+      ],
+      "furnace_share": 0.34,
+      "furnace": "#ff5a1a",
+      "furnace_energy": 3.6,
+      "duct_share": 0.5,
+      "rail_pipes": true,
+      "pipe_bridge_share": 0.7,
+      "shanty_tank_share": 0.3
+    },
+    "market": {
+      "walls": [
+        [
+          "plate",
+          "#3d4248"
+        ],
+        [
+          "wall",
+          "#5a4034"
+        ],
+        [
+          "hull",
+          "#2f4450"
+        ],
+        [
+          "plate",
+          "#55483a"
+        ],
+        [
+          "wall",
+          "#4a3550"
+        ]
+      ],
+      "neons": [
+        "#ff3fa4",
+        "#2bd9ff",
+        "#ffe14a",
+        "#6dff8a"
+      ],
+      "sign_share": 0.95,
+      "vent_share": 0.3,
+      "awning_share": 0.75,
+      "awnings": [
+        [
+          "plaster",
+          "#b8322a"
+        ],
+        [
+          "plaster",
+          "#2f7a78"
+        ],
+        [
+          "plaster",
+          "#d9a441"
+        ]
+      ],
+      "lantern_share": 0.7,
+      "lantern_m": 2.4,
+      "lanterns": [
+        "#ffb86b",
+        "#ff6f91"
+      ],
+      "lantern_energy": 2.8,
+      "billboard_share": 0.3,
+      "billboard_min_h": 20.0,
+      "walk_share": 0.9,
+      "walk_low_share": 0.45,
+      "shanty_sign_share": 0.16,
+      "line_share": 0.8,
+      "line_max_m": 24.0,
+      "line_h": 4.4,
+      "stall_m": 7.0,
+      "stall_share": 0.6,
+      "lantern_size": [
+        0.4,
+        0.48
+      ],
+      "line_lantern_m": 2.1
+    }
   },
   "tower": {
     "note": "A tall tower: one of `profiles` by turn, each a stack of sections ([share of the height, share of the width]); a wider section over a narrower one is a crown that overhangs. `twin`: a second, lower shaft beside it (that share of the height), a bridge between. A ledge band every band_floors storeys with lit window bays between (one bay every bay_m of wall, bay_w wide), a mast on top. A noir tower has a neon ring at each step. `widen`: its foot against the layout's width.",

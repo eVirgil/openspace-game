@@ -146,6 +146,12 @@ func _start() -> void:
 	set_process(not _watched.is_empty() and demo != null and demo.has_method("sight_eye"))
 
 
+## A centre's or a tower's style for the city kit: its look, or its centre's
+## district where that look is noir (heights_city.json `districts`).
+static func _style(look: String, c: Dictionary) -> String:
+	return str(c.get("district", look)) if look == "noir" else look
+
+
 ## A centre on its rock: { id, look, plan, rock (the mesh's frame), gate (it
 ## stands on a place's rock), seed, towers: [{ xf (in the rock's frame), h, w,
 ## look, i, sector }] }.
@@ -171,9 +177,9 @@ static func site(c: Dictionary, sp: PlanetSphere, m: Dictionary, seed: int) -> D
 		if gate and (base > float(p.height) - 0.5 or (at.x > 0.0 and absf(at.y) < GATE_KEEP_M + float(t[3]))):
 			continue                  # the place's own top, and its lift's side
 		towers.append({ "xf": Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, base, at.y)),
-			"h": maxf(min_h, float(t[2]) - base), "w": float(t[3]), "look": str(t[4]), "i": seed * 100 + i,
+			"h": maxf(min_h, float(t[2]) - base), "w": float(t[3]), "look": _style(str(t[4]), c), "i": seed * 100 + i,
 			"sector": City.sector_of(at, n) })
-	var e := { "id": str(c.id), "look": str(c.get("look", "stone")), "plan": p, "rock": rock, "gate": gate,
+	var e := { "id": str(c.id), "look": _style(str(c.get("look", "stone")), c), "plan": p, "rock": rock, "gate": gate,
 		"noir_below": float(c.get("noir_below_m", 0.0)),
 		"seed": seed, "towers": towers, "map": m.map, "wedges": [] }
 	if c.has("hide_low"):

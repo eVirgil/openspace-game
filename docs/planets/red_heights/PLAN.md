@@ -182,7 +182,14 @@ Each phase is one PR, and the game works after each one.
    from the first plan: the slip roads to the ramps as their own pieces, and a
    front ramp on the two towns (they stand on the centres' rocks and keep the
    lift).
-7. **Noir.** The look on the districts named above.
+7. **Noir.** Done: see "Districts" under "In the game". The noir look was on
+   the Foundry, Lantern Market and the Crown's lower shelves already, but the
+   two districts looked the same. Each is now a **district**: noir with its
+   own colours and its own pieces. Sootwell Foundry is the works (amber and
+   furnace red, stacks, furnace mouths, pipe runs, pipe bridges). Lantern
+   Market is the market (four neon colours, awnings, stalls, lantern strings
+   and lines over the street, billboards, more footbridges). The Crown's
+   lower shelves stay plain noir, and every noir block can have a wall vent.
 8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
    piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
    and top-to-top speeder bridges.
@@ -332,6 +339,60 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
   and 350 to 870 draws, shadows included; from the port it is 0.33 million.
 - **Not yet:** stairs and lifts between shelves, people in the city streets
   and the shanty, the six new villages, homesteads.
+
+### Districts
+
+Phase 7. A centre's look is stone or noir; a noir centre can name a
+**district**, and then it is noir with that district's numbers laid over it.
+
+- **The data.** A centre in `content/core/heights/port_red.json` has
+  `"district": "works"` or `"market"` (written by the layout tool). What a
+  district is lives in the `districts` block of
+  `content/look/heights_city.json`: its wall finishes, its neon list and the
+  share and size of each of its pieces. `HeightsCity.look_of(style)` is noir
+  with the district's keys over it, so a new district is a block of numbers.
+- **The works (Sootwell Foundry).** Walls of plate and hull metal in soot
+  browns; signs in amber, orange and furnace red, and fewer of them. On a
+  block: a square stack on the roof with a lit band (three in ten blocks,
+  12 to 30 m), a furnace mouth glowing at street level under a hood (a
+  third), a duct along the roof (half), a wall vent (seven in ten), pipes
+  and tanks on almost every roof. Along every shelf edge: two pipes on the
+  rail. Between blocks where no footbridge crosses: a pipe bridge, three
+  pipes in two hoops (66 a centre).
+- **The market (Lantern Market).** Five wall finishes; signs in pink, cyan,
+  yellow and green on nearly every block. On a block: a striped awning over
+  the door side (three in four), a stall counter and crates under it, a
+  string of lanterns along the front (seven in ten), a lit billboard on the
+  taller ones. Over the street: lines of lanterns from the block to a pole
+  at the rail, sagging in the middle (up to 24 m). Along the shelf edge: a
+  stall every 7 m or so, a counter, a crate, a canopy and a lantern. Seven
+  in ten more footbridges than plain noir (362 against 213 a centre).
+- **Plain noir (the Crown under 41 m).** Unchanged but for the wall vents.
+- **The shanty** follows its district: tanks and furnace-colour signs at the
+  works, more signs in the market's colours at the market.
+- **Built the way the city is.** Every piece is a box through the building
+  kit, in the finishes and glows the city already uses: no new shader,
+  texture, model or light, and a glow is a cached material from the
+  district's list. From far a wedge keeps the pieces that read (stacks,
+  furnace glows, billboards, pipe bridges as one box) and drops the rest.
+  Stalls, awnings and lanterns are not solid.
+- **Cost, a centre** (unit test, all six wedges near): plain noir 314,000
+  triangles, the works 341,000 (+9%), the market 417,000 (+33%). Far: 34,700,
+  37,300 and 38,300. The test holds the works under +25%, the market under
+  +35% and both far versions under +15%.
+- **Cost, in the scene** (13 views, the same views shot with both districts
+  as plain noir): the city's share of a frame goes up 4 to 8% in the works
+  (55,000 to 141,000 triangles, 9 to 31 draws) and 11 to 19% in the market
+  (157,000 to 367,000 triangles, 91 to 159 draws). The whole frame is 2.9 to
+  6.5 million triangles in these views with every wedge near.
+- **No two faces on one plane.** The district test checks all three looks,
+  near and far; the whole-world sweep stays at 0 pairs that show.
+
+| | |
+|---|---|
+| ![the works at dusk](game_noir_works.jpg) | ![a works street](game_noir_works_street.jpg) |
+| ![the market at dusk](game_noir_market.jpg) | ![a market street](game_noir_market_street.jpg) |
+| ![lantern lines over a market lane](game_noir_market_lane.jpg) | ![a market shelf by day](game_noir_market_day.jpg) |
 
 ### The skyway
 
@@ -505,6 +566,8 @@ or texture.
 - **Two looks.** Stone: the town's plaster and warm lamps. Noir: the cruiser's
   metal panel finishes, neon blade signs and strips in three colours, pipes and
   roof tanks. A centre can be stone above a level and noir below it (the Crown).
+  A noir centre can be a district, the works or the market, with its own
+  colours and pieces (see "Districts").
 - **Cost.** A centre is built as six wedges, each with a full version and a
   plain one that stands in past 400 m (the same shapes, a lit strip a storey).
   Full: 283,000 to 498,000 triangles a centre. Plain: 31,000 to 80,000. In the

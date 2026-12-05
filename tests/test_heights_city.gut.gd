@@ -130,6 +130,65 @@ func test_shelves_under_the_noir_line_are_noir_and_the_rest_stone() -> void:
 	assert_eq(plaster, 1, "the town's plaster above it")
 
 
+## A noir centre's district (heights_city.json `districts`) is noir with its
+## own numbers and pieces: the works has stacks, furnace mouths and pipe
+## bridges, the market lanterns, stalls and more footbridges. A district moves
+## no block, costs a bounded share more, and none of its pieces lies in
+## another's plane (docs/RENDER_RULES.md 7b), near or far.
+func test_a_district_is_noir_with_its_own_pieces() -> void:
+	var SameLevel = load("res://tests/same_level.gd")
+	var mats := _mats()
+	var plan := _plan("terrace_city")
+	var d := City.data()
+	var n := int(d.far.sectors)
+	assert_true(City.is_noir("works") and City.is_noir("market") and City.is_noir("noir"))
+	assert_false(City.is_noir("stone"))
+	assert_eq(City.look_of("noir").neons, d.noir.neons)
+	assert_eq(City.look_of("works").neons, d.districts.works.neons, "a district's own colours")
+	assert_eq(float(City.look_of("works").neon_energy), float(d.noir.neon_energy), "what a district does not say is noir's")
+	var wk := City.look_of("works")
+	var mk := City.look_of("market")
+	var furnace := City.glow(mats, Color(str(wk.furnace)), float(wk.furnace_energy)).get_instance_id()
+	var lantern := City.glow(mats, Color(str(mk.lanterns[0])), float(mk.lantern_energy)).get_instance_id()
+	var made := {}
+	for far in [false, true]:
+		for style in ["noir", "works", "market"]:
+			Kit.audit = []
+			var kits := _kits(mats, n)
+			var st: Dictionary = City.dress_centre(kits, mats, plan, Transform3D.IDENTITY, style, 0.0, 3, far)
+			var roots := _flush(kits)
+			var audit: Array = Kit.audit
+			Kit.audit = null
+			var shown := 0
+			var by := { furnace: 0, lantern: 0 }
+			for e in audit:
+				shown += SameLevel.seen(SameLevel.find(e.boxes)).size()
+				for b in e.boxes:
+					if by.has(b[3]):
+						by[b[3]] += 1
+			assert_eq(shown, 0, "%s%s: no two finishes on one plane" % [style, " far" if far else ""])
+			made["%s%s" % [style, "_far" if far else ""]] = { "st": st, "tris": _tris(roots), "furnaces": by[furnace], "lanterns": by[lantern] }
+	var no: Dictionary = made.noir
+	var wo: Dictionary = made.works
+	var ma: Dictionary = made.market
+	assert_eq(int(wo.st.blocks), int(no.st.blocks), "a district moves no block")
+	assert_eq(int(ma.st.blocks), int(no.st.blocks))
+	assert_eq(int(no.st.pipes), 0)
+	assert_gt(int(wo.st.pipes), 20, "the works: pipe bridges where there is no footbridge (%d)" % int(wo.st.pipes))
+	assert_eq(int(wo.st.walks), int(no.st.walks), "and the same footbridges")
+	assert_gt(int(ma.st.walks), int(no.st.walks) * 13 / 10, "the market: the busiest footbridges (%d over %d)" % [int(ma.st.walks), int(no.st.walks)])
+	assert_gt(int(wo.furnaces), 20, "furnace mouths (%d)" % int(wo.furnaces))
+	assert_eq(int(no.furnaces) + int(ma.furnaces), 0)
+	assert_gt(int(ma.lanterns), 300, "lanterns (%d)" % int(ma.lanterns))
+	assert_eq(int(no.lanterns) + int(wo.lanterns), 0)
+	# What it costs: boxes only, a bounded share over plain noir, little from far.
+	assert_lt(int(wo.tris), int(no.tris) * 125 / 100, "the works near (%d over %d)" % [int(wo.tris), int(no.tris)])
+	assert_lt(int(ma.tris), int(no.tris) * 135 / 100, "the market near (%d over %d)" % [int(ma.tris), int(no.tris)])
+	assert_lt(int(made.works_far.tris), int(made.noir_far.tris) * 115 / 100, "the works far (%d over %d)" % [int(made.works_far.tris), int(made.noir_far.tris)])
+	assert_lt(int(made.market_far.tris), int(made.noir_far.tris) * 115 / 100, "the market far (%d over %d)" % [int(made.market_far.tris), int(made.noir_far.tris)])
+	assert_gt(int(made.works_far.tris), int(made.noir_far.tris), "a stack and a furnace's glow still read from far off")
+
+
 ## No two faces on one plane that show (docs/RENDER_RULES.md 7b), near or far:
 ## shacks lap each other, so a door is off its window pane's plane, a storey's
 ## top is under its own roof sheet, and a far shack (no roof sheet) is a few cm

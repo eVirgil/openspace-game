@@ -58,13 +58,13 @@ CENTRES = [
      "levels": [0, 5], "look": "stone", "noir_below_m": 41.0,
      "towers_m": [120, 260], "towers": 14, "noir_below": 2, "shelf_towers": 16, "shelf_towers_m": [110, 190],
      "note": "The port city: the landing pit and the bays on the level-4 crown streets, the tallest towers on the planet round them, and the Underways (levels 0 to 2) beneath it in noir."},
-    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 256, "place": "sootwell", "version": "terrace_city", "gate_on": "north_west_road", "levels": [0, 4], "look": "noir",
+    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 256, "place": "sootwell", "version": "terrace_city", "gate_on": "north_west_road", "levels": [0, 4], "look": "noir", "district": "works",
      "towers_m": [130, 240], "towers": 8, "more_towers": 6,
      "note": "The old mining town grown into the city's works: metal-clad blocks, pipe bridges, stacks and neon over the bars. The dancer's bar is here."},
     {"id": "old_town", "name": "the Pilgrims' Rest", "at": (0, 880), "r": 256, "place": "pilgrims_rest", "version": "terrace_city", "levels": [1, 5], "look": "stone",
      "towers_m": [70, 130], "towers": 4, "more_towers": 3,
      "note": "The old town, highest of the centres: stone terraces, stairs and shrines, no neon. The storyteller's cantina."},
-    {"id": "lantern", "name": "Lantern Market", "at": (58, 640), "r": 256, "version": "terrace_city", "levels": [0, 4], "look": "noir",
+    {"id": "lantern", "name": "Lantern Market", "at": (58, 640), "r": 256, "version": "terrace_city", "levels": [0, 4], "look": "noir", "district": "market",
      "towers_m": [140, 260], "towers": 9, "more_towers": 6,
      "note": "The market: stacked stalls on every level, signs and lanterns, neon strips along the terrace edges, the busiest footbridges."},
 ]
@@ -752,7 +752,7 @@ GAME_NOTE = ("The Red Heights as the game reads them (docs/planets/red_heights/P
              "peaks: [latitude, longitude, a mountain of content/look/desert_landforms.json mountain_sets.heights, id], "
              "added to the planet's mountains (DesertLandforms.load_for). centres: the city centres the Heights node "
              "dresses with the city pieces (content/look/heights_city.json): rock (the mountain it stands on: a place's "
-             "butte or a peak here), look, towers ([m east, m south of its middle, its top's height, width, look]). "
+             "butte or a peak here), look, district (a noir centre's own character: heights_city.json districts), towers ([m east, m south of its middle, its top's height, width, look]). "
              "places, outposts and roads: what content/core/planets/port_red.json must say (a place's [lat, lon] and its "
              "butte's version, a landmark's map spot, a road's corners).")
 
@@ -795,7 +795,7 @@ def write_game(L, byid):
         cx, cz = polar(*c["at"])
         ll = latlon(cx, cz)
         rock = "butte_" + c["place"] if c.get("place") else "centre_" + c["id"]
-        extra = {k: c[k] for k in ("gate", "noir_below_m") if k in c}
+        extra = {k: c[k] for k in ("gate", "noir_below_m", "district") if k in c}
         if c["id"] == "crown":
             extra["road"] = CROWN_ROAD
             # From the port's streets the plateau hides what stands low round it.
