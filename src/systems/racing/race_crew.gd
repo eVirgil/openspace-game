@@ -82,7 +82,8 @@ var found := false
 ## speeder has been built this load: a wrecked one is not built again), fit (what
 ## it was built with), brain: SpeederBrain, slot, set_off (grid seconds when it
 ## heads for its speeder), seated, left_t (grid seconds it drove off), home
-## (parked and off it), finished, out }
+## (parked and off it), finished, out, surge_t (issue #1072: seconds into its
+## catch-up surge, -1 = none), surge_cool (seconds till it may surge again) }
 var racers: Array = []
 var crowd: Array = []
 var folk                              ## the crew's own Townsfolk
@@ -137,6 +138,7 @@ var rematch_on := false               ## the race is over and [Z] races them aga
 var _comms_due := -1.0                ## grid seconds when the leader says they'll be on your comms (-1 = not due)
 var _no_show_t := 0.0                 ## seconds on the grid you have not lined up since the last no-show line
 var _no_show_n := 0                   ## no-show lines said this race
+var surges := 0                       ## issue #1072: catch-up surges started this race (tests, traces)
 
 
 # ------------------------------------------------------------------ data
@@ -234,7 +236,8 @@ func build(st: StagedBuild = null) -> void:
 		b.set_meta("race_crew", id)
 		_pad(at)
 		racers.append({ "key": key, "cfg": rc, "body": b, "speeder": null, "built": false, "fit": {}, "brain": null,
-			"slot": 0, "set_off": 0.0, "seated": false, "left_t": 0.0, "home": true, "finished": false, "out": false })
+			"slot": 0, "set_off": 0.0, "seated": false, "left_t": 0.0, "home": true, "finished": false, "out": false,
+			"surge_t": -1.0, "surge_cool": 0.0 })
 		bodies.append(b)
 		i += 1
 		await StagedBuild.slice_of(st)
@@ -348,7 +351,14 @@ func _fit_of(rc: Dictionary) -> Dictionary:
 	var fit := _own_fit(rc.cfg)
 	if bool(rc.cfg.get("leader", false)):
 		fit = _own_fit(leader_ride())
-	fit.parts = (fit.parts as Array) + gear_parts()
+	# Race gear in a slot the speeder already fills (issue #1072: a Hard racer's
+	# own Nitro III) is left off: parts in one slot would stack their numbers.
+	var slots := {}
+	for p in fit.parts:
+		slots[str(SpeederUpgrades.part(str(p)).get("slot", p))] = true
+	for g in gear_parts():
+		if not slots.has(str(SpeederUpgrades.part(str(g)).get("slot", g))):
+			(fit.parts as Array).append(g)
 	return fit
 
 
@@ -1289,6 +1299,7 @@ func go() -> void:
 	race_t = 0.0
 	_lap_t0 = -1.0
 	clean_gates = 0
+	surges = 0
 	provoked = false
 	_fire_at_go = _your_fire()
 	if _player_speeder != null and is_instance_valid(_player_speeder):
@@ -1305,6 +1316,9 @@ func go() -> void:
 			continue
 		rc.brain.pace = 1.0                       # race pace now
 		rc.brain.may_boost = true
+		rc.brain.surge_speed = 0.0
+		rc.surge_t = -1.0
+		rc.surge_cool = 0.0
 		rc.speeder.crash_repair_s = rule("npc_crash_repair_s", 7.0)
 		if tracks.is_empty():
 			rc.brain.follow(route, true)
@@ -1353,6 +1367,7 @@ func _tick_racing(dt: float) -> void:
 				rc.finished = true
 				rc.brain.pace = 0.5
 		_last[rc.key] = at
+		_tick_catch_up(rc, dt, you_pos)
 		# Lap `shoot_lap` on (and through `hold_gates` checkpoints), or since you
 		# fired first: you in their nose, in range: lasers.
 		var lap_now := laps.lap(rc.key) + 1
@@ -1683,6 +1698,7 @@ func _end_race() -> void:
 	for rc in racers:
 		if rc.brain != null and _speeder_ok(rc) and rc.speeder.npc_driven():
 			rc.brain.shoot_at = Vector3.INF
+			rc.brain.surge_speed = 0.0
 			rc.brain.pace = rule("cruise_pace", 0.4)   # a slow cruise home, no racing
 			rc.brain.may_boost = false
 			rc.brain.park(_park_pos(rc), _park_yaw(rc))
@@ -1818,6 +1834,68 @@ func _settle_home(rc: Dictionary) -> void:
 	if alive and not bool(rc.home):
 		_stand_at(rc.body, _ground(_v2(rc.cfg.get("stand", [0, 0]))))
 	rc.home = true
+
+
+# ------------------------------------------------------------------ catch-up (issue #1072)
+
+## The crew's catch-up rules (rules.catch_up in its file; Hard crews only), {} = off:
+## trigger_lap (the share of a lap the leader must be behind you), surge (its
+## speed as a multiple of your speeder's best: boost speed, or top speed on a
+## box truck), brake_use (the share of its brakes it plans its turns with while
+## surging), max_s (the longest a surge runs), cooldown_s (before it may surge again).
+func catch_up_rules() -> Dictionary:
+	var c = crew.get("rules", {}).get("catch_up", {})
+	return c if c is Dictionary else {}
+
+
+## How far behind you `key` is, as a share of a lap (negative: ahead of you).
+func gap_laps(key: String) -> float:
+	var lap_m := laps.lap_length()
+	var you: Vector3 = _last.get(YOU, Vector3.INF)
+	var them: Vector3 = _last.get(key, Vector3.INF)
+	if lap_m <= 0.0 or you == Vector3.INF or them == Vector3.INF:
+		return 0.0
+	return (laps.along(YOU, you) - laps.along(key, them)) / lap_m
+
+
+## The fastest a speeder goes on its own: its boost speed, or its top speed if it
+## can not boost (the box truck drifts) or its boost is slower.
+static func best_speed(m: HoverModel) -> float:
+	var top := m.p("max_speed", 36.0)
+	return maxf(top, m.p("boost_speed", top)) if m.ability() == "boost" else top
+
+
+## The leader `trigger_lap` of a lap behind you surges at `surge` times your
+## speeder's best speed (never slower than its own), boost flames lit and one line
+## on the comms, until it draws level with you or max_s runs out; then it races as
+## before, and may not surge again for cooldown_s. Only the leader, and only in a
+## crew with rules.catch_up.
+func _tick_catch_up(rc: Dictionary, dt: float, you_pos: Vector3) -> void:
+	var c := catch_up_rules()
+	if c.is_empty() or not bool(rc.cfg.get("leader", false)) or rc.brain == null:
+		return
+	var sp: SpeederNode = rc.speeder
+	var t := float(rc.get("surge_t", -1.0))
+	var can := player_out == "" and you_pos != Vector3.INF and not bool(rc.finished) \
+		and sp.repair_left <= 0.0 and _player_speeder != null and is_instance_valid(_player_speeder)
+	var gap := gap_laps(rc.key) if can else 0.0
+	if t < 0.0:
+		rc.surge_cool = maxf(0.0, float(rc.get("surge_cool", 0.0)) - dt)
+		if not can or float(rc.surge_cool) > 0.0 or gap < float(c.get("trigger_lap", 0.25)):
+			return
+		rc.surge_t = 0.0
+		surges += 1
+		rc.brain.surge_brake_use = float(c.get("brake_use", 0.8))
+		_say(rc.body, line("catch_up"))
+	else:
+		rc.surge_t = t + dt
+		if not can or gap <= 0.0 or float(rc.surge_t) >= float(c.get("max_s", 45.0)):
+			rc.surge_t = -1.0
+			rc.surge_cool = float(c.get("cooldown_s", 20.0))
+			rc.brain.surge_speed = 0.0
+			return
+	# Set each frame: your speed is whatever you ride now.
+	rc.brain.surge_speed = maxf(best_speed(_player_speeder.model) * float(c.get("surge", 1.25)), best_speed(sp.model))
 
 
 ## Placings now: { key -> place (1 = first) } by finish order, then progress.
