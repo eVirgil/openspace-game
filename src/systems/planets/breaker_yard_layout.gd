@@ -9,8 +9,6 @@ const THICK := { "deck": 0.4, "bridge": 0.25, "scaffold": 0.2 }
 ## How far a deck stops short of the plating: the wall behind it stands where the
 ## arch is at head height (so you never walk into the plates as they curve in).
 const HEAD := 1.8
-## How close you have to be for the cutters' sparks to run (m), unless the fill says.
-const SPARK_M := 40.0
 
 
 ## The arch's numbers: a0 a1 (a1 the open side, toward the gate), b0 b1 along it,

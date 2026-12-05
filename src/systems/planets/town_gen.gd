@@ -37,7 +37,6 @@ var _markers: Array = []
 var _routes: Array = []
 var _zones: Array = []
 var _core: Array = []           ## Rect2s (x, z) nothing else may use (plus a lane)
-var _dome_sparks: Array = []    ## issue #1015: the bulb being laid out's cutters' spark spots
 
 
 func _init(kit_data: Dictionary = {}) -> void:
@@ -927,7 +926,6 @@ func _dome_wing(wd: Dictionary, d: Vector2, pit: Vector2, half: float, pring: fl
 		"homes":
 			_homes_dome(id, c, g)
 		_:
-			_dome_sparks = []
 			_dome_parts(id, c, g, r, k)
 	var out := { "id": id, "fill": fill, "center": [c.x, 0.0, c.y], "radius": r,
 		"gate": [g.x, g.y], "hall": { "dir": [d.x, d.y], "end": 10.0, "rim": half, "far": far, "half": hw,
@@ -940,9 +938,6 @@ func _dome_wing(wd: Dictionary, d: Vector2, pit: Vector2, half: float, pring: fl
 		out["farm"] = k.farm                # issue #1014: how its crops are drawn (FarmDressing)
 	if k.has("hull"):
 		out["hull"] = k.hull                # issue #1015: the breaker yard's hull and scaffold (BreakerYard)
-	if not _dome_sparks.is_empty():
-		out["sparks"] = _dome_sparks.duplicate()   # issue #1015: where its cutters' sparks fly
-		out["spark_m"] = float(k.get("hull", {}).get("spark_m", BreakerYard.SPARK_M))
 	return out
 
 
@@ -1075,14 +1070,13 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		var q := _dl(c, g, float(p[0]), float(p[1]))
 		var f := _dl(c, g, float(p[2]) if p.size() > 2 else 0.0, float(p[3]) if p.size() > 3 else 0.0)
 		# Issue #1015: a fifth number stands them at that height (a deck, a scaffold),
-		# and "cut" puts a cutter's sparks a metre in front of them at the work.
+		# and "cut" hands them a plasma welder, sparking at the work (NpcBody "welds").
 		var y := float(p[4]) if p.size() > 4 else _floor_y(k, float(p[0]), float(p[1]))
+		var mk := { "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), y, snappedf(q.y, 0.1)], "role": "ambient",
+			"soldier": _person(people, walkers + n - 1), "face": [snappedf(f.x, 0.1), y, snappedf(f.y, 0.1)] }
 		if p.size() > 5 and str(p[5]) == "cut":
-			var to := Vector2(float(p[2]) - float(p[0]), float(p[3]) - float(p[1])).normalized()
-			var s := _dl(c, g, float(p[0]) + to.x, float(p[1]) + to.y)
-			_dome_sparks.append([snappedf(s.x, 0.01), y + 1.2, snappedf(s.y, 0.01)])
-		_markers.append({ "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), y, snappedf(q.y, 0.1)], "role": "ambient",
-			"soldier": _person(people, walkers + n - 1), "face": [snappedf(f.x, 0.1), y, snappedf(f.y, 0.1)] })
+			mk["profile"] = { "welds": true }   # TownDemo lays it over the profile
+		_markers.append(mk)
 		n += 1
 	var gate := _dl(c, g, r, 0.0)
 	for p in k.get("posts", []):

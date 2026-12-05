@@ -1155,9 +1155,6 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 		yard.commit(root, mats, _lamp_scale())
 		for spec in yard.ladder_specs():
 			Ladders.add(self, spec)      # climbable (PlayerClimber), in this node's frame: the town's
-	for w in st.get("domes", []):
-		if w.has("sparks"):
-			BreakerYard.add_sparks(self, w.sparks, float(w.get("spark_m", 40.0)))
 	for zone in farms:
 		var root := Node3D.new()
 		root.name = "Farm_" + str(zone)

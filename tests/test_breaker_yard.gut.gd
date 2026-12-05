@@ -9,6 +9,7 @@ const BreakerYard := preload("res://src/systems/planets/breaker_yard.gd")
 const Layout := preload("res://src/systems/planets/breaker_yard_layout.gd")
 const Ladders := preload("res://src/systems/world/ladders.gd")
 const TownLayoutScript := preload("res://src/systems/world/town_layout.gd")
+const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const PID := "scatter_field"
 const INMATES := ["field_inmate", "field_inmate_tall", "field_inmate_stocky"]
 
@@ -131,16 +132,31 @@ func test_inmates_work_high_up_some_cutting() -> void:
 			assert_false(_floor_under(p).is_empty(), "%s stands on a deck or the scaffold, %s m up" % [m.id, p.y])
 	assert_gte(high, 3, "inmates more than 20 m up")
 	assert_eq(seen.size(), 3, "all three inmate bodies work the yard")
-	var sparks: Array = _dome.get("sparks", [])
-	assert_gte(sparks.size(), 3, "inmates cutting the hull with sparks")
-	var root := Node3D.new()
-	add_child_autofree(root)
-	var gate := BreakerYard.add_sparks(root, sparks, float(_dome.get("spark_m", 40.0)))
-	gate.check(Vector3(0, 5000, 0))
-	assert_eq(gate.on, 0, "the sparks are off when you're far away")
-	var s0: Array = sparks[0]
-	gate.check(Vector3(float(s0[0]), float(s0[1]), float(s0[2]) + 3.0))
-	assert_gt(gate.on, 0, "and run when you're near")
+	var cutters: Array = (_field.town.markers as Array).filter(func(m): return bool(m.get("profile", {}).get("welds", false)))
+	assert_gte(cutters.size(), 3, "inmates cutting the hull")
+	var up := cutters.filter(func(m): return float(m.pos[1]) > 5.0)
+	assert_gte(up.size(), 3, "cutting up on the decks")
+	# A cutter as TownDemo makes one: the profile with the marker's laid over it.
+	var m: Dictionary = cutters[0]
+	var soldier: Dictionary = CoreContent.shared().get_soldier(str(m.soldier)).duplicate(true)
+	soldier.merge(m.profile, true)
+	var n := NpcBody.new()
+	n.setup(soldier, Vector3.ZERO, 0.0, LookMaterials.new())
+	add_child_autofree(n)
+	assert_not_null(n.welder, "%s holds a plasma welder" % m.id)
+	assert_not_null(n.weld_fx, "with sparks on its nozzle")
+	assert_eq(str(n.weld_fx.get_parent().name), "Nozzle", "the sparks come off the torch's tip")
+	n._tick_weld(0.0, Vector3(0, 0, 500))
+	assert_false(n.weld_fx.on, "the sparks are off when you're far away")
+	n._tick_weld(0.0, Vector3(0, 1.5, 3))
+	assert_true(n.weld_fx.on, "and fly when you're near")
+	n.command.crouch = true
+	n._tick_weld(0.0, Vector3(0, 1.5, 3))
+	assert_false(n.weld_fx.on, "and stop when they crouch at an alarm")
+	var plain := NpcBody.new()
+	plain.setup(CoreContent.shared().get_soldier("field_inmate"), Vector3.ZERO, 0.0, LookMaterials.new())
+	add_child_autofree(plain)
+	assert_null(plain.welder, "the other inmates have their hands free")
 
 
 func test_the_hull_is_drawn_gnarly_and_stays_a_modest_mesh() -> void:
