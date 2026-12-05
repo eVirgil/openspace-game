@@ -24,6 +24,8 @@ const RingWall := preload("res://src/systems/world/ring_wall.gd")
 const StairTower := preload("res://src/systems/world/stair_tower.gd")
 const TownVilla := preload("res://src/systems/world/town_villa.gd")
 const STAIR_LIGHT := Color("#ffbe78")
+const PIT_PANEL := 3.0                ## metres: a panel of a metal-lined pit's wall
+const PIT_DUST := 0.1                 ## how much sand lies on a metal-lined pit's tread plate (the pads' own is 0.25 to 0.45)
 
 var mats: LookMaterials
 var look: LookEnvironment
@@ -136,8 +138,15 @@ func material_for(town, b: Dictionary) -> Material:
 		var vm := TownVilla.villa_mat(kit, b)
 		if vm != null:
 			return vm
+	# A metal-lined pit (TownGen._pits, the kit's pit.lining): its floor, the floor
+	# round it and its ramps are the landing pads' tread plate, its wall panels.
+	if str(b.get("lining", "")) == "metal":
+		if kind == "floor" or kind == "ramp":
+			return _pit_plate_mat()
+		if kind == "bowl":
+			return _pit_wall_mat(b, min_y)
 	# Ids first: they override their kind's row.
-	if id == "pit_floor":
+	if id == "pit_floor" or id.begins_with("pit_floor_"):      # a town's second pit: "pit_floor_b"
 		return mats.hull(-6.0, 6.0)
 	if id == "dock_booth":
 		return mats.hull(0.0, 1.5)
@@ -173,7 +182,7 @@ func material_for(town, b: Dictionary) -> Material:
 		"pad":                                       # issue #58: the empty pad's plate
 			return mats.pad_metal(minf(float(b.max[0]) - float(b.min[0]), float(b.max[2]) - float(b.min[2])) * 0.5, _pad_dust())
 		"bowl":
-			return mats.plaster(-6.0, -1.0, LookMaterials.CLOTH_SAFFRON)
+			return _pit_wall_mat(b, -6.0)
 		"spiral", "lookout":
 			return mats.plaster(0.0, 3.6, LookMaterials.CLOTH_TEAL)
 		"cover", "counter", "ramp":
@@ -493,39 +502,43 @@ func _stair_light(p: Vector3, energy: float, reach: float) -> void:
 	add_child(l)
 
 
+## A pit's round wall: the port's saffron-banded plaster, or the panelled metal
+## for a bowl whose `lining` is "metal" (the red port's Crown).
+func _pit_wall_mat(bowl: Dictionary, y0: float) -> Material:
+	if str(bowl.get("lining", "")) == "metal":
+		return mats.hull(-50.0, PIT_PANEL)        # no sand drifted up it
+	return mats.plaster(y0, -1.0, LookMaterials.CLOTH_SAFFRON)
+
+
+## A metal-lined pit's floors: the landing pads' welded steel, all square tread
+## plates (a pad of no radius: pad_metal.gdshaderinc lays 2 m plates past its rim).
+func _pit_plate_mat() -> Material:
+	return mats.pad_metal(0.01, PIT_DUST)
+
+
 ## The round pit (art pass 2): its wall and the street round it, a curb and wall
 ## lights, a painted ring and light posts at every bay, and clutter (barrels,
 ## cans, fuel pods, a tool cart) scattered at odd angles. The crate stacks are
-## boxes with collision, drawn by the kit (look "crates").
+## boxes with collision, drawn by the kit (look "crates"). A town with two pits
+## (TownGen._pits) has each dressed the same way; a bay's fuel pod stands by the
+## wall of the pit it is in.
 func _dress_spaceport(town) -> void:
-	var bowl: Dictionary = {}
+	var pits: Array = []            ## PitBowl.info of each bowl
 	for b in town.boxes():
-		if str(b.kind) == "bowl":
-			bowl = b
-	if bowl.is_empty():
-		return
-	var mi := _box_mesh(str(bowl.id))
-	if mi != null:
-		mi.visible = false
-	var t := PitBowl.info(bowl, town)
-	var parts := PitBowl.parts(bowl, town)
-	var c: Vector3 = t.c
-	var r: float = t.r
-	var y0: float = t.y0
-	kit.put(parts.wall, mats.plaster(y0, -1.0, LookMaterials.CLOTH_SAFFRON), Transform3D.IDENTITY)
-	kit.put(parts.fill, mats.paving(2.4), Transform3D.IDENTITY)
-	# Curb and wall lights, broken where the ramps come out.
-	var seg := 48
-	for i in seg:
-		var a := TAU * i / seg
-		var b2 := TAU * (i + 1) / seg
-		if PitBowl.in_gap(t, (a + b2) * 0.5) or PitBowl.in_gap(t, a) or PitBowl.in_gap(t, b2):
+		if str(b.kind) != "bowl":
 			continue
-		var arc := LookMeshKit.ring_segment(r - 0.05, r + 0.45, 0.0, 0.25, a, b2, 2)
-		kit.put(arc, kit.trim, Transform3D(Basis.IDENTITY, c))
-		var la := (a + b2) * 0.5
-		kit.put(kit.box(0.08, 0.16, 0.5), kit.window_glow, Transform3D(Basis(Vector3.UP, -la), c + Vector3(cos(la), 0, sin(la)) * (r - 0.04) + Vector3(0, -1.0, 0)))
-		kit.put(kit.box(0.5, 0.06, 0.18), kit.door_glow, Transform3D(Basis(Vector3.UP, -la), c + Vector3(cos(la), 0, sin(la)) * (r - 0.02) + Vector3(0, y0 + 0.4, 0)))
+		var mi := _box_mesh(str(b.id))
+		if mi != null:
+			mi.visible = false
+		var t := PitBowl.info(b, town)
+		var parts := PitBowl.parts(b, town)
+		var metal := str(b.get("lining", "")) == "metal"
+		kit.put(parts.wall, _pit_wall_mat(b, float(t.y0)), Transform3D.IDENTITY)
+		kit.put(parts.fill, _pit_plate_mat() if metal else mats.paving(2.4), Transform3D.IDENTITY)
+		_pit_curb(t)
+		pits.append(t)
+	if pits.is_empty():
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6061
 	var keep_out: Array = []          ## Rect2s nothing loose may sit on
@@ -561,6 +574,13 @@ func _dress_spaceport(town) -> void:
 		if str(b.get("zone", "")) != "spaceport":
 			continue                  # issue #76: the barracks pad has no pit wall for a fuel pod
 		kit.solid = true
+		var t: Dictionary = pits[0]
+		for q in pits:
+			if Vector2(bc.x - q.c.x, bc.z - q.c.z).length() < Vector2(bc.x - t.c.x, bc.z - t.c.z).length():
+				t = q
+		var c: Vector3 = t.c
+		var r: float = t.r
+		var y0: float = t.y0
 		var out := Vector3(bc.x - c.x, 0, bc.z - c.z).normalized()
 		var fp := c + out * (r - 2.2) + Vector3(0, y0, 0)
 		var yaw := -atan2(out.z, out.x) + PI * 0.5 + rng.randf_range(-0.3, 0.3)
@@ -568,7 +588,33 @@ func _dress_spaceport(town) -> void:
 		for s in [-0.8, 0.8]:
 			kit.put(kit.box(0.3, 0.3, 1.1), kit.trim, Transform3D(Basis(Vector3.UP, yaw), fp + Vector3(0, 0.15, 0) + Vector3(cos(-yaw), 0, sin(-yaw)) * s))
 		kit.solid = false
-	# Loose clutter, never lined up: barrels, cans, a cart, coils of hose.
+	for t in pits:
+		_pit_clutter(t, rng, keep_out)
+
+
+## The curb round a pit's rim and its wall lights, broken where the ramps come out.
+func _pit_curb(t: Dictionary) -> void:
+	var c: Vector3 = t.c
+	var r: float = t.r
+	var y0: float = t.y0
+	var seg := 48
+	for i in seg:
+		var a := TAU * i / seg
+		var b2 := TAU * (i + 1) / seg
+		if PitBowl.in_gap(t, (a + b2) * 0.5) or PitBowl.in_gap(t, a) or PitBowl.in_gap(t, b2):
+			continue
+		var arc := LookMeshKit.ring_segment(r - 0.05, r + 0.45, 0.0, 0.25, a, b2, 2)
+		kit.put(arc, kit.trim, Transform3D(Basis.IDENTITY, c))
+		var la := (a + b2) * 0.5
+		kit.put(kit.box(0.08, 0.16, 0.5), kit.window_glow, Transform3D(Basis(Vector3.UP, -la), c + Vector3(cos(la), 0, sin(la)) * (r - 0.04) + Vector3(0, -1.0, 0)))
+		kit.put(kit.box(0.5, 0.06, 0.18), kit.door_glow, Transform3D(Basis(Vector3.UP, -la), c + Vector3(cos(la), 0, sin(la)) * (r - 0.02) + Vector3(0, y0 + 0.4, 0)))
+
+
+## Loose clutter on a pit's floor, never lined up: barrels, cans, a cart, coils of hose.
+func _pit_clutter(t: Dictionary, rng: RandomNumberGenerator, keep_out: Array) -> void:
+	var c: Vector3 = t.c
+	var r: float = t.r
+	var y0: float = t.y0
 	var placed := 0
 	var tries := 0
 	while placed < 34 and tries < 2000:
@@ -760,11 +806,12 @@ func _add_lamps(town) -> void:
 	if door_lamp_wanted(town):
 		_lamp_at(root, town.marker_pos("cantina_door") + Vector3(1.0, 2.9, 2.5))
 	# Pit: one big light over the pad, set up like the beauty corner's landing bay.
-	var pit: Dictionary = town.get_box("pit_floor")
-	if not pit.is_empty():
+	for pit in town.boxes():
+		if str(pit.id) != "pit_floor" and not str(pit.id).begins_with("pit_floor_"):
+			continue
 		var c := (_v3(pit.min) + _v3(pit.max)) * 0.5
 		var l := OmniLight3D.new()
-		l.name = "PitLight"
+		l.name = "PitLight" if str(pit.id) == "pit_floor" else "PitLight" + str(pit.id).trim_prefix("pit_floor")
 		l.position = Vector3(c.x, float(pit.max[1]) + 4.0, c.z)
 		l.light_color = Color("#ffcf8a")
 		l.omni_range = 28.0

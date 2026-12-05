@@ -1,0 +1,212 @@
+{
+  "id": "t88",
+  "note": "IP-neutral. T-88: the ship salesman in the Crown's north landing pit, on the red world (the planet's `salesman` picks this file: ShipSalesman.cfg_path). T-89's shop, all of it: the same ships and prices, buying back, upgrades, the rebuild and the patch-up, the welder, the tutorial and the talk about the Remnant, read by the same code (src/systems/npc/ship_salesman.gd; t89.json's note says how each part works). What is his own: his name, his colours ('look'), his hello ('met_flag'), his AI card ('card') and every word he says. His story is this planet's: he was here before there was a city, when the mountain was one mining claim and a pad scraped flat on top, and before the families who owned the claims moved up to the ring station over the port. A bought ship lands on the pit's spare pad ('pad'). One hangar between the three droids: the ship you bought from any of them stands where it was left.",
+  "name": "T-88",
+  "marker": "t88",
+  "pad": "spare_pad",
+  "met_flag": "met_t88",
+  "card": "res://content/core/npcs/t88_card.json",
+  "reach": 3.2,
+  "greet_delay": 1.5,
+  "look": {
+    "carry": {
+      "scene": "res://assets/gear/plasma_welder.glb",
+      "bone": "RightHand",
+      "pos": [
+        0.5,
+        1.08,
+        -0.19
+      ],
+      "rot_deg": [
+        0,
+        180,
+        0
+      ],
+      "scale": 1.1,
+      "muzzle": [
+        0.067,
+        0.385,
+        0.193
+      ],
+      "bone_local": {
+        "pos": [
+          0.0801,
+          0.2252,
+          -0.0916
+        ],
+        "rot_deg": [
+          -54.1,
+          -59.6,
+          -18.1
+        ],
+        "scale": 1.1
+      },
+      "bone_local_raised": {
+        "pos": [
+          -0.0377,
+          0.2081,
+          -0.1481
+        ],
+        "rot_deg": [
+          -27.0,
+          -79.6,
+          18.4
+        ],
+        "scale": 1.1
+      },
+      "note": "The plasma welder in his right hand, as T-89's (t89.json: the same grip and raised pose)."
+    },
+    "kind": "assassin",
+    "body": "#8c4a3a",
+    "trim": "#2b2422",
+    "eye": "#ffd27a"
+  },
+  "rebuild": {
+    "price": 500,
+    "comrade_price": 1
+  },
+  "weld_job_s": 4.0,
+  "weld_walk_speed": 2.2,
+  "weld_stand_m": 1.3,
+  "weld_height_m": 1.9,
+  "weld_job_note": "As T-89's (t89.json weld_job_note): he walks to your ship, welds her and walks back.",
+  "welder_gift": "Before you go, pilot: take this plasma welder. It is on your wheel, key [8]. Hold [E] with it beside a speeder in a race, a broken droid, anything that sparks. And if you ever carry %d flasks of refined quantonium, you can weld your own ship back together instead of paying me. I have welded on this rock since before it had a street, mind you. My labour is cheaper!",
+  "welder_gift_note": "As T-89's (t89.json welder_gift_note): the same flag (t89_welder_given), so a pilot is handed one welder, by whichever of the two they talk to first.",
+  "upgrades": {
+    "shields": {
+      "label": "Boosted shields",
+      "short": "Shields+",
+      "price": 1200,
+      "mult": {
+        "shield.max": 1.5,
+        "shield.regen": 1.5
+      }
+    },
+    "hull": {
+      "label": "Reinforced hull",
+      "short": "Hull+",
+      "price": 1200,
+      "mult": {
+        "hull": 1.5
+      }
+    },
+    "boost": {
+      "label": "Booster speed",
+      "short": "Boost+",
+      "price": 1500,
+      "mult": {
+        "atmosphere.boost_speed": 1.25,
+        "flight.boost_speed": 1.25
+      }
+    },
+    "warp": {
+      "label": "Warp drive",
+      "short": "Warp",
+      "price": 10000,
+      "unlock": "warp",
+      "note": "Issue #874: an unlock, not a mult: a flag on the ship (ShipUpgrades.unlocked). With it fitted, hold the warp key in open space to pick another star system (src/systems/flight/warp_drive.gd)."
+    }
+  },
+  "default_price": 1500,
+  "resale_rate": 0.6,
+  "repair_rate": 0.2,
+  "repair_note": "As T-89's (t89.json repair_note).",
+  "prices": {
+    "courier": 900,
+    "interceptor": 1200,
+    "gunship": 1800,
+    "freighter": 2400
+  },
+  "greeting": "Hello, pilot! T-88, at your service. Welcome to the Crown.",
+  "returning": [
+    "Pilot! Ships for sale, fuelled and ready, the same as the day I opened this pit!",
+    "Welcome back to the Crown, pilot! Fast ones, tough ones, ones that haul. Come and look!",
+    "Back on the rock, pilot? Every ship in my two pits is ready to lift!",
+    "Pilot! I have sold ships up here longer than this city has had a wall. Come and see one!"
+  ],
+  "offer_tutorial": "New on the Crown? I can walk you through the basics. It only takes a minute.",
+  "tutorial": [
+    "Walking first. [W] [A] [S] [D] to move, [Shift] to run, [Space] to jump, [C] to crouch. The mouse looks around; [V] swaps between first and third person.",
+    "You are already armed: I checked. [1] is your blaster pistol. Whatever else you pick up goes on its own key: [2] a rifle, [3] a sniper rifle, [4] a seeker launcher, [7] an energy blade. [Tab] steps to the next one, and after the last one your hands go empty. The mouse wheel cycles them too, [Q] goes back to the last one, [H] puts them away.",
+    "[LMB] fires the blasters, or swings the blade. [RMB] aims down a blaster's sights. With the blade out, [RMB] blocks: block a bolt at the right moment and it goes back where it came from. [R] reloads.",
+    "A word of advice: the troopers at the gate do not like drawn weapons. Holster with [H] before you walk past them, unless you want a fight.",
+    "[E] does most things here: talk, pick things up, trade, board a ship. The cantina's owner will talk about anything. Market stalls buy and sell gear. [I] opens your inventory, [G] puts gear like a jetpack on or takes it off. With a jetpack on, hold [Space] in the air.",
+    "The ships in the pits are locked unless they are yours. [E] boards one, [Space] lifts off. [W] and [S] pitch, [A] and [D] turn, [Q] and [E] roll, [R] and [F] set the throttle, [Shift] is the ship's trick, [LMB] the guns. [C] lands on whatever is below.",
+    "Climb high enough and you leave the atmosphere. There is a fight waiting up there most days: win it for a payout, or dive back down to break away. Crash, and your ship is towed home.",
+    "[F1] shows where you are, your credits and who likes you. [F11] holds the settings. The city runs down the mountain from the gate: a speeder is the way to see it.",
+    "And when one ship is not enough, come and see me. That empty pad across the pit is yours: any ship I sell you lands right there. That is all. Good luck out there, pilot!"
+  ],
+  "remnant_story": [
+    "Between us, pilot? I am older than this city. When I was switched on there was no Crown, no wall and no streets: one mining claim down at Sootwell, and a pad scraped flat on top of this rock. I carried the ore up to it.",
+    "The claims paid, and the diggers built up the mountain a ring at a time until the rock was a city. The families who owned the claims took the top and walled it. Fine houses and tall towers up here; everyone else on the rings below.",
+    "Then they built themselves a ring in the sky, straight over this pit, and moved up to it, out of the dust. They have not come down since. The small homes crowded up to their wall the year they left.",
+    "When the Hegemony came for the ore, the families in the ring made their peace with it, and the city under them paid. Now that empire is coming apart, and what is left of its army holds the outposts and the cruiser. I have watched three sets of masters look down on this rock, pilot. I like the ones with guns the least, and I do not say so to just anyone."
+  ],
+  "lines": {
+    "hello_again": "Back again, pilot? Looking for a new ship?",
+    "pad_taken": "Your pad already holds your %s. Sell it back to me first.",
+    "bought": "A fine choice. Your %s is on the pad across the pit.",
+    "sold": "Pleasure doing business. %d credits are yours.",
+    "cant_afford": "The %s is %d credits. You have %d. Come back richer!",
+    "flying_it": "You are flying your %s right now. Land it before you sell it.",
+    "skipped": "Suit yourself. I have stood here a long time; I will be here when you need me.",
+    "tutorial_left": "Off you go, then! Come back and I will start the basics again any time.",
+    "repair_quote": "That wreck you came down in is yours, pilot, and I can rebuild it: %d credits.",
+    "repair_quote_comrade": "Your wreck is still waiting, comrade. %d credit, as promised.",
+    "comrade": "Between us, pilot? I cannot stand them either. For a comrade, I will rebuild your ship for %d credit.",
+    "comrade_won": "Down with them, comrade! For a comrade, I will rebuild your ship for %d credit.",
+    "remnant_question": "So tell me, pilot. What do you make of the Remnant?",
+    "sided_remnant": "I see. I have heard that from every set of masters this rock has had, pilot. Buy a ship or leave me be.",
+    "comrade_again": "We understand each other, comrade. The rebuild is still %d credit.",
+    "rebuilt": "A deal! I will weld your %s back together myself. Give me a moment, pilot.",
+    "welded": "You welded her yourself? Not bad, pilot. Your %s is on the pit pad, and she is all yours.",
+    "patched": "I will patch up your %s now. %d credits, thank you. Give me a moment.",
+    "weld_done": "There! Good as new, and she is all yours. Fly safe, pilot.",
+    "repair_quote_shot": "Your %s came back in pieces, pilot. I can patch her up for %d credits.",
+    "cant_afford_rebuild": "The rebuild is %d credits. You have %d. The cantina keeps a board of work.",
+    "fitted": "%s, fitted to your %s. Fly her gently for the first hour. Or do not!",
+    "fit_card": "Fitted to your %s here on the Crown, by T-88. It stays on that ship.",
+    "cant_afford_fit": "%s is %d credits. You have %d.",
+    "ships_pitch": "Every ship in my pits is fuelled and ready. Which one takes your fancy, pilot?",
+    "upgrades_pitch": "What shall I fit, pilot? Each one goes on for good.",
+    "all_fitted": "Your ships carry everything I fit already. Nothing left to sell you up here!",
+    "sell_pitch": "I will take her back at a fair price. Fuel and all.",
+    "nothing_to_sell": "Nothing on your pad to sell me.",
+    "anything_else": "Anything else, pilot?"
+  },
+  "labels": {
+    "talk": "[E] Talk to %s",
+    "key_ships": "Ships",
+    "key_upgrades": "Upgrades",
+    "key_menu": "Menu",
+    "fit_name": "%s for your %s",
+    "chat": "Talk (ask which ship suits you)",
+    "menu_title": "%s  -  you have %d cr",
+    "yes_tutorial": "Yes, show me the basics",
+    "no_tutorial": "No thanks, I know my way around",
+    "next": "Next",
+    "done": "Thanks, T-88",
+    "skip": "Skip the rest",
+    "buy": "Buy a %s  (%d cr)",
+    "buy_taken": "Buy a %s  (%d cr)  - pad taken",
+    "sell": "Sell back your %s  (+%d cr)",
+    "menu_ships": "Buy or sell a ship",
+    "menu_buy": "Buy a ship",
+    "menu_sell": "Sell back your %s  (+%d cr)",
+    "pad_taken_flag": "Your pad is taken: sell yours back first.",
+    "menu_upgrades": "Upgrade your ships",
+    "back": "Back",
+    "tutorial": "Run me through the basics again",
+    "event_bought": "Someone bought a %s from the old droid in the Crown's pit.",
+    "rebuild": "Rebuild your %s  (%d cr)",
+    "repair": "Patch up your %s  (%d cr)",
+    "comrade": "Tell him what you think of the Remnant",
+    "go_on": "Go on",
+    "to_the_point": "Get to the point",
+    "down_with_them": "Down with the Tyrants!",
+    "side_with_them": "The Remnant keep the peace out here",
+    "event_rebuilt": "The old droid in the Crown's pit rebuilt a wrecked %s.",
+    "fit": "Fit %s to your %s  (%d cr)",
+    "event_fitted": "The old droid in the Crown's pit fitted %s to a %s."
+  }
+}

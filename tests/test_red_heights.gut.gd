@@ -290,11 +290,18 @@ func test_the_crown_holds_the_port_over_the_valley() -> void:
 	var top_out := INF
 	var floor_off := 0.0
 	var foot_off := 0.0
+	var pits: Array = []           ## the landing pits and the sand's slope down into them
+	for b in planet.town.boxes:
+		if str(b.kind) == "bowl":
+			pits.append(Rect2(float(b.min[0]), float(b.min[2]), float(b.max[0]) - float(b.min[0]),
+				float(b.max[2]) - float(b.min[2])).grow(sp.sink_ramp + 1.0))
 	for i in 72:
 		var a := TAU * float(i) / 72.0
 		for r0: float in [0.0, 60.0, 120.0, 180.0, 210.0]:
 			var q := Vector2.from_angle(a) * r0
 			var gy := sp.surface_at(q.x, q.y).y
+			if pits.any(func(pr): return (pr as Rect2).has_point(q)):
+				continue               # a landing pit: the sand is dug out under it (its own test)
 			floor_off = maxf(floor_off, absf(gy))
 			top_out = minf(top_out, gy - (rock.origin.y + City.rock_height(plan, q)))
 		var r := float(crown.rim) + float(crown.fall) + 1.0
@@ -546,7 +553,7 @@ func test_the_port_s_wall_has_more_ways_through_and_fine_houses_inside() -> void
 	assert_eq(int(pieces.get("south", 0)), 4, "three through the south")
 	assert_eq(int(pieces.get("west", 0)), 3, "two through the west")
 	assert_eq(lintels, 7, "the main gate, the new gates and doorways have a lintel; gaps are open")
-	assert_gt(villas, 50, "the houses inside are the ranch's casa (%d)" % villas)
+	assert_gt(villas, 40, "the houses inside are the ranch's casa (%d; the two landing pits take a fifth of the ground)" % villas)
 	assert_eq(plain, 0, "no plain hut inside the wall")
 	assert_gt(towers, 30, "and the tall blocks (%d)" % towers)
 	var ways := 0
@@ -698,3 +705,123 @@ func test_the_crown_s_top_is_a_quarter_of_small_homes_round_the_wall() -> void:
 	for at2: Vector2 in [Vector2(0, 118), Vector2(-200, -68), Vector2(120, -180), Vector2(-175, 150), Vector2(0, 240)]:
 		var at := Vector3(at2.x, 1.5, at2.y)
 		assert_almost_eq(g.height_above(at), 1.5, 0.05, "the floor at %s" % at2)
+
+
+## The Crown's landing bay: two of the home port's Pit inside the wall, one each
+## side of the main street, lined in the panelled metal, with the sand and the
+## rock open under them.
+func test_the_crown_s_bay_is_two_metal_lined_pits_inside_the_wall() -> void:
+	var town: Dictionary = planet.town
+	var home_bowl := {}
+	for b in _json("res://content/core/towns/port_round.json").boxes:
+		if str(b.kind) == "bowl":
+			home_bowl = b
+	var bowls: Array = town.boxes.filter(func(b): return str(b.kind) == "bowl")
+	assert_eq(bowls.size(), 2, "two pits")
+	var by_id := {}
+	for b in town.boxes:
+		by_id[str(b.id)] = b
+	var bd: Dictionary = town.bounds
+	for b in bowls:
+		assert_almost_eq(float(b.max[0]) - float(b.min[0]), float(home_bowl.max[0]) - float(home_bowl.min[0]), 0.01, "as wide as the home Pit")
+		assert_almost_eq(float(b.max[2]) - float(b.min[2]), float(home_bowl.max[2]) - float(home_bowl.min[2]), 0.01)
+		assert_almost_eq(float(b.min[1]), float(home_bowl.min[1]), 0.01, "and as deep")
+		assert_eq(str(b.get("lining", "")), "metal", "lined in metal")
+		assert_true(float(b.min[0]) > float(bd.min[0]) + 8.0 and float(b.max[0]) < float(bd.max[0]) - 8.0
+			and float(b.min[2]) > float(bd.min[1]) + 8.0 and float(b.max[2]) < float(bd.max[1]) - 8.0, "inside the wall")
+		assert_eq((b.gaps as Array).size(), 3, "three ramps up, one of them to the main street")
+		for g in b.gaps:
+			assert_eq(str(by_id.get(str(g), {}).get("kind", "")), "ramp", "%s is a ramp" % g)
+		# No ground-level floor lies over the pit, and the floor round it is metal too.
+		for f in town.boxes:
+			if str(f.kind) != "floor" or float(f.max[1]) < -0.1:
+				continue
+			var over := float(f.min[0]) < float(b.max[0]) and float(b.min[0]) < float(f.max[0]) \
+				and float(f.min[2]) < float(b.max[2]) and float(b.min[2]) < float(f.max[2])
+			assert_false(over, "%s lies over %s" % [f.id, b.id])
+	assert_gt(float(bowls[0].min[2]), 6.0, "one north of the main street")
+	assert_lt(float(bowls[1].max[2]), -6.0, "one south of it")
+	assert_eq(town.boxes.filter(func(b): return str(b.id).begins_with("bay_ring_") and str(b.get("lining", "")) == "metal").size(), 8,
+		"the floor round each pit is the same metal")
+	# The north pit is the port's own: your ship's pad, the spare pad and the spawn.
+	assert_false(by_id.ship.has("ship"), "bay 1 is the player's pad")
+	assert_eq(str(by_id.spare_pad.kind), "pad")
+	assert_true(by_id.ship_b.has("ship"), "the south pit's bay 1 holds a parked ship")
+	var spawn := {}
+	for m in town.markers:
+		if str(m.id) == "player_spawn":
+			spawn = m
+	assert_almost_eq(float(spawn.pos[1]), -6.0, 0.01, "you wake on the pit floor")
+	assert_true(float(spawn.pos[0]) > float(bowls[0].min[0]) and float(spawn.pos[0]) < float(bowls[0].max[0])
+		and float(spawn.pos[2]) > float(bowls[0].min[2]) and float(spawn.pos[2]) < float(bowls[0].max[2]), "in the north pit")
+	# The decor lines them in the hull's panelled metal, where the home Pit is plaster.
+	var decor = load("res://src/systems/world/town_decor.gd").new()
+	decor.mats = LookMaterials.new()
+	var tl = load("res://src/systems/world/town_layout.gd").new()
+	tl.load_from_dict(town)
+	assert_eq((decor.material_for(tl, bowls[0]) as ShaderMaterial).shader, LookMaterials.HULL, "a wall of metal panels")
+	for id in ["bay_ring_n", "pit_floor", "pit_floor_b", "ramp_st", "ramp_ne_b"]:
+		assert_eq((decor.material_for(tl, by_id[id]) as ShaderMaterial).shader, LookMaterials.PAD_METAL, "%s is the pads' tread plate" % id)
+	assert_eq((decor.material_for(tl, home_bowl) as ShaderMaterial).shader, LookMaterials.PLASTER, "the home Pit keeps its plaster")
+	decor.free()
+	# Under each pit the sand is dug out and the rock's top is open: its floor
+	# is the lowest thing there.
+	var m: Dictionary = spots[str(data.crown.rock)]
+	var rock: Transform3D = Heights.rock_frame(sp, m)
+	var surf: Dictionary = RockMountain.top_surface(m.plan)
+	var sand_over := -INF
+	var rock_over := -INF
+	for b in bowls:
+		var c := Vector2((float(b.min[0]) + float(b.max[0])) * 0.5, (float(b.min[2]) + float(b.max[2])) * 0.5)
+		var r := (float(b.max[0]) - float(b.min[0])) * 0.5
+		for i in 24:
+			for k: float in [0.0, 0.5, 0.97]:
+				var q := c + Vector2.from_angle(TAU * float(i) / 24.0) * r * k
+				sand_over = maxf(sand_over, sp.surface_at(q.x, q.y).y)
+				rock_over = maxf(rock_over, rock.origin.y + City.rock_height(m.plan, q))
+				rock_over = maxf(rock_over, rock.origin.y + RockMountain.top_at(surf, q.x, q.y, INF))
+	assert_lt(sand_over, -6.5, "the sand is under the pit's floor (%.2f)" % sand_over)
+	assert_lt(rock_over, -7.0, "and so is the rock (%.2f)" % rock_over)
+
+
+## T-88 keeps the Crown's north pit: T-89's shop to the last number, his own
+## name, look and words, and this planet's story.
+func test_t88_runs_t89_s_shop_in_the_crown_s_pit_with_his_own_story() -> void:
+	var town: Dictionary = planet.town
+	assert_eq(str(town.get("salesman", "")), "t88", "the town's salesman")
+	var marks: Array = town.markers.filter(func(m): return str(m.id) == "t88")
+	assert_eq(marks.size(), 1, "he has a spot")
+	assert_eq(str(marks[0].role), "interact")
+	assert_almost_eq(float(marks[0].pos[1]), -6.0, 0.01, "on the pit floor")
+	var t88: Dictionary = _json("res://content/core/npcs/t88.json")
+	var t89: Dictionary = _json("res://content/core/npcs/t89.json")
+	assert_eq(str(t88.marker), "t88")
+	for k in ["prices", "upgrades", "default_price", "resale_rate", "repair_rate", "rebuild", "pad", "reach",
+			"weld_job_s", "weld_walk_speed"]:
+		assert_eq(t88[k], t89[k], "%s as T-89's" % k)
+	assert_false(town.boxes.filter(func(b): return str(b.id) == str(t88.pad)).is_empty(), "his pad is in the town")
+	assert_eq((t88.tutorial as Array).size(), (t89.tutorial as Array).size(), "the whole tutorial")
+	assert_true(t88.has("welder_gift") and t88.has("offer_tutorial"), "the welder and the offer")
+	for block in ["lines", "labels"]:
+		var mine: Array = (t88[block] as Dictionary).keys()
+		var his: Array = (t89[block] as Dictionary).keys()
+		mine.sort()
+		his.sort()
+		assert_eq(mine, his, "every one of T-89's %s" % block)
+	assert_eq(str(t88.name), "T-88")
+	assert_eq(str(t88.met_flag), "met_t88", "his own hello")
+	assert_ne(str(t88.look.body), str(t89.look.body), "his own colours")
+	assert_ne(t88.remnant_story, t89.remnant_story, "his own story")
+	var story := " ".join(PackedStringArray(t88.remnant_story))
+	assert_true(story.contains("older than this city") and story.contains("ring in the sky"),
+		"here before the city, and before the families moved up to the ring")
+	assert_false(JSON.stringify(t88.get("lines", {})).contains("T-89") or JSON.stringify(t88.get("tutorial", [])).contains("Oda"),
+		"none of T-89's names in his mouth")
+	assert_true(FileAccess.file_exists(str(t88.card)), "his card")
+	var card: Dictionary = _json(str(t88.card))
+	var card89: Dictionary = _json("res://content/core/npcs/t89_card.json")
+	assert_eq(str(card.id), "t88")
+	assert_eq(card.actions, card89.actions, "the same things he can do")
+	assert_eq(card.ship_notes, card89.ship_notes, "the same ships")
+	assert_ne(str(card.backstory), str(card89.backstory))
+	assert_true(str(card.backstory).contains("before there was a city") and str(card.backstory).contains("ring station"))

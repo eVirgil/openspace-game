@@ -194,8 +194,11 @@ Each phase is one PR, and the game works after each one.
    port keeps its wall, with eight more ways through it. Inside the wall stand
    only the fine houses (the ranch's casa and the tall blocks). The small
    homes moved outside: a quarter of 1,200 of them in tight rows round the
-   wall, out to the rim, on one paving. Still to come for the Crown: the big
-   metal landing bay and its ship seller, the people, the band (their own PRs).
+   wall, out to the rim, on one paving.
+   **The Crown's bay.** Done: see "The Crown's bay" under "In the game". Two
+   of the home port's Pit inside the wall, one each side of the main street,
+   lined in metal, and T-88, who sells ships there. Still to come for the
+   Crown: the people and the band (their own PR).
 8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
    piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
    and top-to-top speeder bridges.
@@ -357,6 +360,57 @@ is now built over from the wall to the rim.
   the south wall from inside: 9.7 to 11.6 million, shadows included). Timed
   with the quarter shown and then hidden in six views, a frame costs the same
   to within the noise (under 1 ms of 28).
+
+### The Crown's bay
+
+![the two pits from over the north wall](game_bay_aerial.jpg)
+
+| | |
+|---|---|
+| ![in the north pit: your ship, T-88, the metal wall](game_bay_pit.jpg) | ![across the pit floor](game_bay_floor.jpg) |
+| ![the ramp down from the main street](game_bay_ramp.jpg) | ![the tread plate round a rim](game_bay_rim.jpg) |
+
+The port had seven ships parked on the paving beside the main street. Its
+landing bay is now two of the home port's Pit.
+
+- **Two pits, each the Pit's size.** 76 m across and 6 m deep, one north of
+  the main street and one south of it, 14 m of street between their rims. The
+  boxes are the home Pit's own (`content/core/towns/port_round.json`, its
+  spaceport: floor, bowl, two ramps, four bays, crates), copied into the red
+  world's `town_kit.pit`, plus one more ramp in each, up to the main street.
+  `"landing_bay": "pits"` on the planet asks for them (`TownGen._pits`): the
+  kit's pit north of the street, and its mirror south of it with ids ending
+  `_b`. The north pit is the port's own: your ship's pad, the spare pad and
+  where you wake. The other bays hold parked ships (six in all).
+- **Lined in metal.** The kit's `pit.lining: "metal"`. A lined pit's wall is
+  panelled metal with no sand drifted up it, and its floor, its ramps and the
+  6 m of floor round its rim are the landing pads' tread plate, laid in 2 m
+  plates (`TownDecor.material_for`, `_pit_plate_mat`). A pit with no lining
+  is the plaster and paving it always was. The curb, the wall lights, the bay
+  rings, the fuel pods and the loose clutter are the Pit's, dressed once a
+  pit, with one light over each.
+- **The ground is cut round them.** The town's one ground box becomes seven
+  pieces that butt (`TownGen._cut_ground`), so nothing lies over a pit and no
+  two floors share a plane. The lots keep off the pits, which take a fifth of
+  the ground inside the wall: 47 casas and 32 tall blocks stand there now.
+- **The rock is open under them.** The Crown's rock had a solid top 0.8 m
+  under the port's floor. Its seat takes `open_top_m` (205 m): the top tier's
+  top is a rim, open inside that radius, in the mesh, the collider and the
+  ship's ground (`RockMountain._cap`, `height_at`, and no stand-in table for
+  that tier). The sand hides the rim's inner edge and is dug out under each
+  pit as under the home Pit's.
+- **T-88.** The Crown's ship salesman, in the north pit where T-89 stands in
+  the home Pit (`"salesman": { "npc": "t88" }` on the planet; his spot is the
+  kit's `pit.markers`). `content/core/npcs/t88.json` is T-89's shop to the
+  last number: the same ships and prices, buying back, the upgrades, the
+  rebuild and the patch-up, the welder, the tutorial and the talk about the
+  Remnant, run by the same code. His own: his name, his colours, his hello
+  (`met_t88`), every word he says and his card (`t88_card.json`). His story
+  is this planet's: he carried ore up this rock when it was one mining claim
+  and a pad scraped flat on top, before there was a city, and before the
+  families who owned the claims built the ring station over the port and
+  moved up to it. The red world has no planet card to take lore from; his is
+  written from this plan and the planet's own files.
 
 ### The Heights
 
