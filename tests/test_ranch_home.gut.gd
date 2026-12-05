@@ -197,6 +197,82 @@ func test_the_rules_refuse_a_broken_layout() -> void:
 	assert_false(HomeRanch.set_layout(small), "a broken plan is never kept")
 
 
+# ------------------------------------------------------------------ #993
+
+## T-52's plan with the 3D miniature (the look layer's materials), open on the
+## yard as it is, everything built.
+func _mini_plan() -> RanchPlanView:
+	WorldState.set_flag(HomeRanch.OWNED)
+	var plan := RanchPlanView.new()
+	plan.mini_mats = LookMaterials.new()
+	add_child_autofree(plan)
+	plan.open(HomeRanch.layout(), func(l): return HomeRanch.set_layout(l), func(): pass)
+	plan.mini.build_now()
+	return plan
+
+
+## How far the meshes under `n` reach along z, metres.
+func _span_z(n: Node3D) -> float:
+	var box := AABB()
+	var first := true
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		var b := mi.transform * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box.size.z
+
+
+func test_the_miniature_has_every_piece_and_follows_the_plan() -> void:
+	var plan := _mini_plan()
+	var m := plan.mini
+	assert_not_null(m, "the look layer: a 3D miniature beside the flat plan")
+	for p in plan.work.pieces:
+		assert_true(m.nodes.has(str(p.id)), "a node for %s" % p.id)
+		assert_gt((m.nodes[str(p.id)] as Node3D).get_child_count(), 0, "%s is built" % p.id)
+	assert_eq(m.batches, 1, "settled: the buildings merged into one batch")
+	assert_eq(m.drawn_by("house_a"), m.batch_node, "a house the plan has not touched is drawn by the batch")
+	# Move and turn the garage: its node is at the new spot and turn, nothing rebuilt.
+	var built := m.built
+	plan.picked = "garage"                       # clicked, as on the flat map
+	assert_true(plan.move_piece("garage", -12, 22))
+	plan.turn_piece("garage")
+	plan.sync_mini()
+	var g: Node3D = m.nodes["garage"]
+	assert_eq(g.transform, HomeRanch.piece_xf(HomeRanch.piece(plan.work, "garage")), "the garage's node at its new spot and turn")
+	assert_eq(g.transform.origin, Vector3(-12, 0, 22))
+	assert_eq(m.drawn_by("garage"), g, "moved: drawn by its own node again")
+	assert_eq(m.built, built, "a move rebuilds nothing")
+	# The picked piece is marked; a piece in the way is red.
+	assert_eq(m.picked, "garage")
+	assert_not_null(m.yard.get_node_or_null("Marks/Mark_garage"), "the picked garage is marked")
+	# Delete a house: its node is gone. Grow the walls to 80 m: they are 80 m a side.
+	assert_true(plan.delete_piece("house_a"))
+	plan.sync_mini()
+	assert_false(m.nodes.has("house_a"), "the house's node is gone")
+	assert_true(plan.set_size(80))
+	plan.sync_mini()
+	assert_almost_eq(_span_z(m.walls_node), 80.0 + HomeRanch.wall_t() + 0.25, 0.05, "the walls are 80 m a side (and their caps)")
+	# A new rancher stands as a posed figure; the home's next style is rebuilt alone.
+	var r := plan.add_piece("rancher", 10, 0)
+	plan.style_piece("home")
+	plan.sync_mini()
+	m.build_now(false)
+	assert_true(m.nodes.has(r), "the rancher stands in the miniature")
+	assert_eq(m.built, built + 2, "only the rancher and the restyled home were built")
+	plan.cancel()
+	assert_null(plan.mini, "freed when the plan closes")
+
+
+func test_no_look_layer_no_miniature() -> void:
+	WorldState.set_flag(HomeRanch.OWNED)
+	var plan := RanchPlanView.new()
+	add_child_autofree(plan)
+	plan.open(HomeRanch.layout(), func(l): return HomeRanch.set_layout(l), func(): pass)
+	assert_null(plan.mini, "use_look off: the flat plan alone")
+	assert_true(plan.move_piece("garage", -12, 22), "and it works as before")
+
+
 # ------------------------------------------------------------------ bug: the relay's pit
 
 ## The Ridgeback droid relay stands on the ranch's level ground beside its gate.

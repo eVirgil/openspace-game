@@ -229,6 +229,10 @@ func customize() -> void:
 	if plan == null:
 		plan = RanchPlanView.new()
 		add_child(plan)
+	# Issue #993: the 3D miniature, on the yard's own materials (look layer only).
+	var on: bool = demo != null and demo.use_look and site != null
+	plan.mini_mats = site._mats() if on else null
+	plan.mini_env = demo.look if on else null
 	plan.open(HomeRanch.layout(), save_plan, cancel_plan)
 	var p = demo._player if demo != null else null
 	if p != null:
