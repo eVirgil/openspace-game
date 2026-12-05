@@ -124,6 +124,7 @@ var planet: Dictionary = {}           ## issue #45: the planet this scene is (Pl
 var world: Dictionary = {}            ## its world (terrain, atmosphere, detail): authored or generated
 var style: TownStyle                  ## its town style (metallic, snowy, pastel, words...)
 var field_world: FieldWorld          ## issue #880: the asteroid field's rocks, float, drift and jobs (the field type)
+var ring_rocks: RingRocks            ## issue #1075: a ringed planet's ring rocks (body.ring.rocks), round the camera
 var platform: PlatformWorld           ## the deck, glass, shield and what lies below (platform planets; AsteroidWorld on an asteroid)
 @export var with_speeders := true     ## issue #42: Skrugs's post (needs with_ship: it shares the ship's ground)
 @export var with_droids := true       ## issue #51: companion droids, the droid merchant, desert wrecks, the Remnant's patrol droids (needs use_look + with_gear)
@@ -406,6 +407,8 @@ func build_plan(staged_build: bool) -> Array:
 		add.call("ship", SHELL, func(): _build_ship(); return true)
 	if str(planet.get("type_cfg", {}).get("surface", {}).get("kind", "")) == FieldRocks.KIND:
 		add.call("field", SHELL, func(): _build_field(); return true)     # issue #880: on the ship's ground
+	if not RingRocks.cfg_of(planet).is_empty():
+		add.call("ring_rocks", LATER, func(): _build_ring_rocks(); return true)   # issue #1075: on the ship's ground
 	if staged_build and ball_terrain:
 		# Ground round the town for the people about to stand on it.
 		add.call("terrain_town_ground", LATER, func(_left): return _terrain_town_ground(), true)
@@ -650,6 +653,24 @@ func _build_field() -> void:
 	add_child(field_world)
 	if use_look and decor != null and decor.mats != null:
 		field_world.dress(decor.mats)
+
+
+## Issue #1075: the rocks in a ringed planet's ring (its body.ring.rocks), built
+## round the camera as it moves (RingRocks), solid to ships on the ship's ground.
+func _build_ring_rocks() -> void:
+	if ring_rocks != null or pilot == null or pilot.ground == null:
+		return
+	var rc := RingRocks.cfg_of(planet)
+	var r := float(planet.get("world", {}).get("terrain", {}).get("sphere_radius", 0.0))
+	if rc.is_empty() or r <= 0.0:
+		return
+	var ring: Dictionary = planet.get("cfg", {}).get("body", {}).get("ring", {})
+	var center := Vector3(0, -r, 0)
+	var lanes := RingRocks.lanes_toward(RingRocks.ring_frame(center, ring), RingRocks.lane_points(str(planet.get("id", ""))))
+	ring_rocks = RingRocks.new()
+	var mats: LookMaterials = decor.mats if use_look and decor != null and decor.mats != null else null
+	ring_rocks.setup(center, r, ring, rc, lanes, pilot.ground, mats)
+	add_child(ring_rocks)
 
 
 func _build_platform(ground_kind: String) -> void:
