@@ -101,14 +101,21 @@ static func in_group_for(group: String, model: String) -> Array:
 	return in_group(group).filter(func(p): return fits_model(p, model))
 
 
-## True if `fit` already has this part (or the tier above it in its line).
+## True if `fit` already has this part (or any tier above it in its line: issue
+## #1073, an engine III counts as having engines II and I, so the menu never
+## sells a lower tier back over it).
 static func has_part(fit: Dictionary, id: String) -> bool:
 	var fitted: Array = fit.get("parts", [])
 	if fitted.has(id):
 		return true
 	for other in fitted:
-		if str(part(str(other)).get("requires", "")) == id:
-			return true
+		var req := str(part(str(other)).get("requires", ""))
+		for guard in 8:
+			if req == "":
+				break
+			if req == id:
+				return true
+			req = str(part(req).get("requires", ""))
 	return false
 
 
