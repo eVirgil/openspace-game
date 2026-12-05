@@ -770,7 +770,9 @@ func _dress(s: Dictionary) -> void:
 		kit._xf = Transform3D.IDENTITY
 		match str(b.kind):
 			"floor":
-				kit.part(kit.box(size.x, 0.12, size.z), paving, Vector3(c.x, float(b.max[1]) - 0.04, c.z))
+				# (2 cm in from the floor's edge: an outer wall's face stands on that
+				# edge, and the paving's side is never in its plane. RENDER_RULES 7b.)
+				kit.part(kit.box(size.x - 0.04, 0.12, size.z - 0.04), paving, Vector3(c.x, float(b.max[1]) - 0.04, c.z))
 				continue
 			"ring":
 				for p in RingWall.pieces(b):

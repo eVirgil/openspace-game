@@ -130,6 +130,35 @@ func test_shelves_under_the_noir_line_are_noir_and_the_rest_stone() -> void:
 	assert_eq(plaster, 1, "the town's plaster above it")
 
 
+## No two faces on one plane that show (docs/RENDER_RULES.md 7b), near or far:
+## shacks lap each other, so a door is off its window pane's plane, a storey's
+## top is under its own roof sheet, and a far shack (no roof sheet) is a few cm
+## taller a colour.
+func test_the_shanty_has_no_two_finishes_on_one_plane() -> void:
+	var SameLevel = load("res://tests/same_level.gd")
+	var mats := _mats()
+	var plan := _plan("terrace_city")
+	var n := int(City.data().far.sectors)
+	for far in [false, true]:
+		Kit.audit = []
+		var kits := _kits(mats, n)
+		var st: Dictionary = City.shanty(kits, mats, plan, Transform3D.IDENTITY, "noir", 2, far, -1, true, [])
+		_flush(kits)
+		var audit: Array = Kit.audit
+		Kit.audit = null
+		var boxes := 0
+		var laps := 0
+		var shown := 0
+		for e in audit:
+			var hits: Array = SameLevel.find(e.boxes)
+			boxes += (e.boxes as Array).size()
+			laps += hits.size()
+			shown += SameLevel.seen(hits).size()
+		assert_gt(boxes, int(st.shacks) - 1, "every box of %d shacks was looked at (%d; far, a box a shack)" % [int(st.shacks), boxes])
+		assert_gt(laps, 0, "shacks do lap (%d faces on one plane)" % laps)
+		assert_eq(shown, 0, "none of them shows (%s)" % ("far" if far else "near"))
+
+
 ## The shanty belt: dense small shacks round the rock's foot, stacked higher
 ## against the rock, off the lift's side and whatever it is told to keep off.
 func test_the_shanty_crowds_the_foot_and_keeps_off_the_gate_and_the_roads() -> void:

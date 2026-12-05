@@ -60,7 +60,8 @@ a frame, with headroom left for the local LLM.
       over it (`Settlements.PROUD`); the skyway's pieces take turns 4 cm down
       and 4 cm narrower (`lane_piece`'s `drop` in `heights.gd`); a shack's door
       is 2 cm prouder than a window pane; a footbridge is 3 cm over the roofs
-      it lands on.
+      it lands on; a far shack (no roof sheet) is 4 cm taller a colour; a
+      town's paving stops 2 cm inside the outer wall's face.
 
     What flashes is two **different finishes** on one plane (paving on rock,
     a glowing pane on a metal door). The kit's finishes are painted by
@@ -79,7 +80,8 @@ a frame, with headroom left for the local LLM.
 
     **Check it.** `tests/same_level.gd` finds every pair of box faces on one
     plane (`find`), and which of them show (`seen`: two finishes, not an
-    underside). Give it a road's boxes (`Settlements.way_boxes`) or everything
+    underside, and nothing lying on them back to back, as a shack's roof
+    sheet lies on its top). Give it a road's boxes (`Settlements.way_boxes`) or everything
     a place drew (`TownBuildings.audit` records every box the kit flushes, with
     its finish). `TRACE_SAME_LEVEL=1` on `scenes/mountain_towns_trace.gd` runs
     it over the whole dressed red world (about 5 minutes) and prints what

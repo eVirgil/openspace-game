@@ -406,8 +406,12 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 			var wall := shanty_mat(mats, n)
 			kit._xf = frame * bx
 			if far:
-				# Four of the colours do from far off (a draw a colour a wedge).
-				kit.part(kit.box(dp, total, w), shanty_mat(mats, n % 4), Vector3(0, total * 0.5, 0))
+				# Four of the colours do from far off (a draw a colour a wedge). A
+				# far shack has no roof sheet, so each colour stands 4 cm taller
+				# than the last: two colours that lap never share a top
+				# (RENDER_RULES 7b), and none is level with a block's storey.
+				var th := total + 0.02 + 0.04 * float(n % 4)
+				kit.part(kit.box(dp, th, w), shanty_mat(mats, n % 4), Vector3(0, th * 0.5, 0))
 				continue
 			kit.add_collider(frame * bx * Transform3D(Basis.IDENTITY, Vector3(0, total * 0.5, 0)), Vector3(dp, total, w))
 			var jx := 0.0
@@ -622,7 +626,9 @@ static func walk(kit, mats: LookMaterials, frame: Transform3D, p0: Vector3, p1: 
 		kit.part(kit.box(length, 0.06, 0.06), kit.metal, Vector3(0, 1.0, z))
 		kit.part(kit.box(length, 0.05, 0.05), edge, Vector3(0, 0.03, z + s * 0.04))
 		for e in [-1.0, 0.0, 1.0]:
-			kit.part(kit.box(0.06, 1.0, 0.06), kit.metal, Vector3(e * (length * 0.5 - 0.1), 0.5, z))
+			# (The end posts stand clear of the blocks the ends run into: a post
+			# inside a wall is flush with its face now and then. RENDER_RULES 7b.)
+			kit.part(kit.box(0.06, 1.0, 0.06), kit.metal, Vector3(e * (length * 0.5 - 0.6), 0.5, z))
 
 
 ## The rail round a shelf's edge (tier `t`, standing in `frame`): posts and a

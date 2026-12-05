@@ -458,11 +458,16 @@ everything the red world builds from the building kit.
   now deeper and prouder than a pane and a footbridge lies 3 cm over its roofs.
 - **What shows.** The kit's finishes are painted by where a point is, so two
   faces of one finish on one plane look the same and do not flash; two
-  different finishes do. Over the whole red world the sweep now counts 447
-  pairs of two finishes that could show (1,429 before the door): shacks of two
-  colours that lap with their tops at one height, most of them under a roof
-  sheet, and a strip 2 cm high where a town floor's edge meets its wall. Those
-  are left.
+  different finishes do, unless something lies over them (a shack storey's
+  top is under its own roof sheet, so two shacks' tops never show). Over the
+  whole red world the sweep counted 1,429 pairs that could show. It now counts
+  none (of 14,388 pairs on one plane, the rest being one finish, covered or
+  undersides).
+- **The last of them.** A far shack has no roof sheet, so each of the four far
+  colours stands 4 cm taller than the last and two colours that lap never
+  share a top. A town's paving stops 2 cm inside its floor's edge, where the
+  outer wall's face stands. A footbridge's end posts stand 0.6 m in from its
+  ends, clear of the walls the ends run into.
 - **Solid is not drawn.** Pieces that butt leave a seam a ray or a ground
   lookup can fall through, so a road's solid shapes and its boxes in the
   ship's ground lap 3 cm over each joint (`Settlements.SEAM`).

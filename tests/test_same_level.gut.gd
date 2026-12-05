@@ -50,6 +50,23 @@ func test_the_check_passes_what_the_rule_allows() -> void:
 	assert_eq(SameLevel.find([a, _box(Vector3(30, 0, 0), Vector3(10, 0.5, 4), "far")]).size(), 0, "one plane, nowhere near")
 
 
+func test_the_check_knows_what_shows() -> void:
+	var a := [Transform3D(Basis.IDENTITY, Vector3.ZERO), Vector3(10, 0.5, 4), "a", "red"]
+	var b := [Transform3D(Basis.IDENTITY, Vector3(9, 0, 0)), Vector3(10, 0.5, 4), "b", "blue"]
+	var twin := [Transform3D(Basis.IDENTITY, Vector3(9, 0, 0)), Vector3(10, 0.5, 4), "b", "red"]
+	assert_eq(SameLevel.seen(SameLevel.find([a, b])).size(), 3, "two finishes: the top and both sides (an underside lies on something)")
+	assert_eq(SameLevel.seen(SameLevel.find([a, twin])).size(), 0, "one finish looks the same on one plane")
+	# A sheet lying on the lap, as a shack's roof lies on its top: the tops are
+	# not seen, the sides still are.
+	var sheet := [Transform3D(Basis.IDENTITY, Vector3(4.5, 0.35, 0)), Vector3(4, 0.2, 6), "sheet", "tin"]
+	var hits: Array = SameLevel.find([a, b, sheet])
+	assert_eq(hits.size(), 4, "the sheet adds none: it meets them back to back")
+	assert_eq(SameLevel.seen(hits).size(), 2, "the top is covered")
+	# A sheet over only part of the lap covers nothing.
+	var part := [Transform3D(Basis.IDENTITY, Vector3(4.5, 0.35, 0)), Vector3(0.5, 0.2, 6), "part", "tin"]
+	assert_eq(SameLevel.seen(SameLevel.find([a, b, part])).size(), 3)
+
+
 ## Every village's way up: the lift's bridge, the front ramp's pieces, kerbs,
 ## landings and bridge, and the frame it stands on.
 func test_no_way_up_has_two_faces_on_one_plane() -> void:
