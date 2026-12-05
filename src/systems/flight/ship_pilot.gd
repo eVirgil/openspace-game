@@ -2208,9 +2208,10 @@ func _update_hud(agl_now: float) -> void:
 
 ## Issue #55: in town the garrison treats your ship as hostile from the moment it
 ## lifts off until it is back on the ground (or gone to space). Issue #200: not in
-## a story save, where flying out of port raises no alarm.
+## a story save, where flying out of port raises no alarm. Issue #1033: nor the
+## opening landing, a free roam game's first minute (the autopilot brings you in).
 func hostile_in_town() -> bool:
-	return piloting and not _fight_flying() and not WorldState.story_mode() and atmo.state != AtmoFlight.State.PARKED \
+	return piloting and not opening and not _fight_flying() and not WorldState.story_mode() and atmo.state != AtmoFlight.State.PARKED \
 		and atmo.state != AtmoFlight.State.CRASHED and TownNav.in_town(demo.town, atmo.position())
 
 

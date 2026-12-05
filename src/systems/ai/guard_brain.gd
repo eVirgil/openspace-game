@@ -251,6 +251,10 @@ func update(dt: float) -> int:
 	_bark_cd = maxf(0.0, _bark_cd - dt)
 	var hit := _hit_pending
 	_hit_pending = false
+	# Issue #1033: no target to see (knocked out, or in a ship nobody minds): not in
+	# sight, whatever the eyes said last, so nobody chases a spot at infinity.
+	if not target_pos.is_finite():
+		visible = false
 	match state:
 		State.PATROL:
 			_patrol(dt)
