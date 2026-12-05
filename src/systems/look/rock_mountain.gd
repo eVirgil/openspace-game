@@ -528,6 +528,18 @@ static func _shifted(piece: Dictionary, at: Vector2) -> Dictionary:
 		out["strip"] = { "inner": inner, "outer": outer }
 	return out
 
+## How high the rock stands at `p` (its own frame, m from its middle): the top
+## of the highest tier `p` is inside, 0 past its foot.
+static func height_at(plan: Dictionary, p: Vector2) -> float:
+	var tiers: Array = plan.tiers
+	for k in range(tiers.size() - 1, -1, -1):
+		var t: Dictionary = tiers[k]
+		var rel: Vector2 = p - (t.centre as Vector2)
+		if rel.length() <= wall(t, rel.angle(), float(t.top)):
+			return float(t.top)
+	return 0.0
+
+
 
 ## A tier's wall: its distance from the tier's centre at angle a and height h
 ## (the lobes, less the lean in by h; the outline's jag is left out).

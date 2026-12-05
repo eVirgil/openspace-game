@@ -71,7 +71,8 @@ static func plan(planet: Dictionary, sphere: PlanetSphere) -> Array:
 
 ## Where a road meets the port and each place: { id: { at (map), approach (map) } }.
 ## The port's end is out past its walls; a lift town's at its tube's door, a road
-## town's at the foot of its road up, a ledge's at its foot on the gate side.
+## town's at the foot of its road up (a front ramp's landing, a curl's start), a
+## ledge's at its foot on the gate side.
 ## `approach` is a point straight out from it, so the road comes in square.
 static func road_ends(planet: Dictionary, sphere: PlanetSphere) -> Dictionary:
 	var rc := cfg_of(planet)
@@ -107,6 +108,10 @@ static func road_ends(planet: Dictionary, sphere: PlanetSphere) -> Dictionary:
 		var dir := Vector3.RIGHT
 		if s.has("lift"):
 			at = Vector3(float(s.lift.x) + float(st.get("lift", {}).get("car_radius", 2.6)) + 4.0, 0.0, 0.0)
+		elif s.has("ramp") and s.ramp.has("foot"):
+			# A front ramp: the road runs onto its landing.
+			at = s.ramp.road_end
+			dir = s.ramp.road_dir
 		elif s.has("ramp"):
 			var a0 := float(s.ramp.start_angle)
 			var r := float(s.ramp.radius)

@@ -3,8 +3,10 @@ extends GutTest
 ## layout validates rule for rule, its people are its own folk (no Remnant, no
 ## home port local), each town has its cantina, barkeep and stall, every town
 ## fits on its peak's top, the lift's shaft stands clear of the rock with its
-## bridge reaching the town's apron, the road curls up once round its peak clear
-## of the rock, and every place has its pin on the map.
+## bridge reaching the town's apron, every village has its front ramp of
+## switchbacks (the Red Heights, phase 6: to one side of its gate, clear of its
+## lift, the rock, the peaks and the valley roads, on piers out of its own
+## lanes), and every place has its pin on the map.
 
 const TownLayout := preload("res://src/systems/world/town_layout.gd")
 const Landforms := preload("res://src/systems/look/desert_landforms.gd")
@@ -106,23 +108,215 @@ func test_the_lift_stands_clear_and_its_bridge_reaches_the_town() -> void:
 		assert_gt(float(l.top) - float(l.bottom), 20.0, id + ": a real ride")
 		var apron := float(s.lay.bounds.max[0]) - float(s.centre.x)
 		assert_lte(float(l.deck[0]), apron, id + ": the bridge reaches the apron")
-	assert_eq(lifts, 6, "the two centres and the four ledge hamlets ride up; Highfold has its road")
+	assert_eq(lifts, 6, "the two centres and the four ledge hamlets ride up; Highfold has only its road")
 
 
-func test_the_road_curls_up_once_round_its_peak_clear_of_the_rock() -> void:
+## The five villages with a front ramp (the Red Heights, phase 6): the ring
+## town and the four ledge hamlets.
+func _fronts() -> Array:
+	return sites.values().filter(func(s): return s.has("ramp") and s.ramp.has("foot"))
+
+
+func test_every_village_has_a_front_ramp_of_switchbacks() -> void:
+	var fc: Dictionary = st.front
+	assert_eq(_fronts().size(), 5, "Highfold and the four ledge hamlets")
+	for s in _fronts():
+		var id := str(s.id)
+		var rp: Dictionary = s.ramp
+		assert_eq(int(rp.legs) % 2, 0, id + ": the foot in the outer lane, the top in the inner one")
+		assert_between(float(rp.leg), float(fc.leg_min_m), float(fc.leg_max_m), id + ": its legs are a leg long")
+		assert_almost_eq(float(rp.grade), float(fc.grade), 0.001, id + ": the legs climb at the grade")
+		var segs: Array = rp.segments
+		var turns := 0
+		for i in segs.size():
+			var sg: Dictionary = segs[i]
+			var grade := (float(sg.y1) - float(sg.y0)) / float(sg.len)
+			assert_lt(grade, float(fc.grade) + 0.001, id + ": a speeder's climb")
+			assert_gte(grade, -0.001, id + ": never back down")
+			if i > 0:
+				assert_almost_eq(float(sg.y0), float(segs[i - 1].y1), 0.01, id + ": no step between pieces")
+			if bool(sg.get("landing", false)):
+				# A hairpin is one level slab, as wide as both lanes and the gap, as
+				# deep as the bend is wide: nothing laps on it (RENDER_RULES 7b).
+				turns += 1
+				assert_eq(float(sg.y0), float(sg.y1), id + ": a hairpin's landing is level")
+				assert_almost_eq(float(sg.len), 2.0 * float(fc.turn_m) + float(fc.width_m) + 0.4, 0.01, id + ": across both lanes")
+				assert_almost_eq(float(sg.z1) - float(sg.z0), float(fc.turn_m) + float(fc.width_m) * 0.5, 0.01, id + ": deep enough to turn on")
+				assert_ne(bool(sg.mouth), bool(sg.get("open", false)), id + ": a kerb on its outer edge, none where the lanes come on")
+		assert_eq(turns, int(rp.legs) - 1, id + ": a landing between each two legs")
+		assert_almost_eq(float(segs[-1].y1), float(s.height) + Settlements.PROUD, 0.01, id + ": it ends at the top, proud of the rock")
+		assert_almost_eq(float(segs[0].y0), float(rp.y0), 0.01, id + ": it starts on its landing")
+		assert_almost_eq(float(segs[0].y1), float(rp.y0), 0.01, id + ": which is level")
+		assert_true(bool(segs[0].mouth) and bool(segs[0].get("open", false)), id + ": no kerb on the landing")
+		assert_true(bool(segs[-1].mouth) or bool(segs[-1].get("open", false)), id + ": the bridge turns in where it ends")
+		# The landing is on the ground, out past the rock's foot.
+		var foot: Vector3 = rp.foot
+		var w: Vector3 = (s.rock as Transform3D) * Vector3(foot.x, 0.0, foot.z)
+		var mm := sp.world_to_map(w)
+		var sand := ((s.rock as Transform3D).affine_inverse() * sp.surface_at(mm.x, mm.y)).y
+		assert_almost_eq(float(rp.y0), sand, 0.3, id + ": the landing lies on the sand")
+		var box: Array = rp.box
+		for a in 73:
+			var q := Vector2.from_angle(deg_to_rad(-90.0 + 2.5 * a)) * RockMountain._lobed((s.plan.tiers as Array)[0], deg_to_rad(-90.0 + 2.5 * a))
+			if q.y > float(box[2]) and q.y < float(box[3]):
+				assert_lt(q.x, float(box[0]) - 3.0, id + ": the lanes stand off the rock's foot")
+		# The bridge reaches the town's floor.
+		var apron := float(s.lay.bounds.max[0]) - float(s.centre.x)
+		assert_lte(float(rp.bridge.x0), apron, id + ": the bridge reaches the apron")
+		assert_almost_eq(float(rp.bridge.x1), float(rp.radius) - float(rp.width) * 0.5, 0.01, id + ": from the inner lane's edge (the lane's last piece is the ground from there)")
+		assert_almost_eq(float(segs[-1].len), float(rp.width), 0.01, id + ": that last piece is as long as the bridge is wide")
+
+
+func test_a_front_ramp_stands_to_its_side_clear_of_the_lift() -> void:
+	for s in _fronts():
+		var id := str(s.id)
+		var rp: Dictionary = s.ramp
+		var side := 1.0 if str(s.place.front) == "left" else -1.0
+		assert_true(str(s.place.front) in ["left", "right"], id + ": to one side of its gate")
+		assert_eq(float(rp.bridge.from), -side, id + ": the road comes onto the bridge from its side")
+		if not s.has("lift"):
+			assert_eq(float(rp.bridge.z), 0.0, id + ": no lift: the bridge is on the gate's line")
+			continue
+		# Everything of it is off the lift's bridge and its tube.
+		var keep := Settlements.DECK_W * 0.5 + 1.0
+		assert_almost_eq(float(rp.bridge.z), side * float(st.front.side_m), 0.01, id + ": its bridge lands beside the lift's")
+		assert_gt(absf(float(rp.bridge.z)) - float(rp.bridge.half), keep, id + ": clear of the lift's bridge")
+		for p in Settlements.way_up(s):
+			if not str(p.id).begins_with("road_"):
+				continue
+			var xf: Transform3D = p.xf
+			for cx in [(p.min as Vector3).x, (p.max as Vector3).x]:
+				for cz in [(p.min as Vector3).z, (p.max as Vector3).z]:
+					var q := xf * Vector3(cx, 0.0, cz)
+					assert_gt(q.z * side, keep, "%s: %s keeps to its side" % [id, p.id])
+		for b in s.piers:
+			var q: Vector3 = (b[0] as Transform3D).origin
+			var bs: Basis = (b[0] as Transform3D).basis
+			var reach_z := (absf(bs.x.z) * (b[1] as Vector3).x + absf(bs.z.z) * (b[1] as Vector3).z) * 0.5
+			assert_gt(q.z * side - reach_z, keep, "%s: so do its piers (%s)" % [id, b[2]])
+		# The valley road still ends at the lift's door.
+		var e: Dictionary = RoadNetwork.road_ends(planet, sp)[id]
+		var door := (s.rock as Transform3D) * Vector3(float(s.lift.x) + float(st.lift.car_radius) + 4.0, 0.0, 0.0)
+		assert_lt(sp.ground_dist(e.at, sp.world_to_map(door)), 1.0, id + ": the road ends at the lift's door")
+
+
+func test_the_valley_road_runs_onto_highfold_s_landing() -> void:
 	var s: Dictionary = sites.highfold
 	var rp: Dictionary = s.ramp
+	var e: Dictionary = RoadNetwork.road_ends(planet, sp).highfold
+	var rock: Transform3D = s.rock
+	var at := rock.affine_inverse() * sp.surface_at(e.at.x, e.at.y)
+	var foot: Vector3 = rp.foot
+	assert_almost_eq(at.x, foot.x, 0.5, "in the outer lane's line")
+	assert_lt(absf(at.z - foot.z), float(rp.width) * 0.5 + 1.5, "at the landing's near edge")
+	var from := rock.affine_inverse() * sp.surface_at(e.approach.x, e.approach.y)
+	assert_almost_eq(from.x, foot.x, 3.0, "and it comes straight on")
+	assert_lt(from.z * signf(foot.z), 0.0, "from the other side of the gate's line")
+	# The road the game lays ends there.
+	var road: Dictionary = RoadNetwork.plan(planet, sp).filter(func(r): return str(r.id) == "highfold_road")[0]
+	var last := rock.affine_inverse() * sp.surface_at((road.pts[-1] as Vector2).x, (road.pts[-1] as Vector2).y)
+	var first := rock.affine_inverse() * sp.surface_at((road.pts[0] as Vector2).x, (road.pts[0] as Vector2).y)
+	var end: Vector3 = last if Vector2(last.x, last.z).length() < Vector2(first.x, first.z).length() else first
+	assert_lt(Vector2(end.x - foot.x, end.z - foot.z).length(), float(rp.width), "highfold_road ends on the landing")
+
+
+func test_no_peak_and_no_road_stands_in_a_front_ramp() -> void:
+	var all: Array = Landforms.mountain_spots(Landforms.load_for(planet), sp)
+	var roads: Array = RoadNetwork.plan(planet, sp)
+	for s in _fronts():
+		var id := str(s.id)
+		var inv := (s.rock as Transform3D).affine_inverse()
+		var box: Array = s.ramp.box
+		for m in all:
+			if str(m.id) == "butte_" + id:
+				continue
+			var l := inv * sp.surface_at((m.map as Vector2).x, (m.map as Vector2).y)
+			var d := Vector2(maxf(maxf(float(box[0]) - l.x, l.x - float(box[1])), 0.0), maxf(maxf(float(box[2]) - l.z, l.z - float(box[3])), 0.0)).length()
+			assert_gt(d, float(m.plan.radius), "%s: %s's foot is out of its lanes" % [id, m.id])
+		# No road under a low piece, in a kerb or through a pier.
+		var low: Array = []
+		for p in Settlements.way_up(s):
+			if str(p.id).begins_with("road_") and (p.min as Vector3).y < float(s.ramp.y0) + 4.5 and (p.max as Vector3).y > float(s.ramp.y0) + 0.3:
+				low.append(p)
+		var hits := 0
+		for r in roads:
+			for q: Vector2 in r.pts:
+				var l := inv * sp.surface_at(q.x, q.y)
+				if l.x < float(box[0]) - 6.0 or l.x > float(box[1]) + 6.0 or l.z < float(box[2]) - 6.0 or l.z > float(box[3]) + 6.0:
+					continue
+				for p in low:
+					var pl := (p.xf as Transform3D).affine_inverse() * l
+					if pl.x > (p.min as Vector3).x - 1.0 and pl.x < (p.max as Vector3).x + 1.0 and pl.z > (p.min as Vector3).z - 1.0 and pl.z < (p.max as Vector3).z + 1.0:
+						hits += 1
+				for b in s.piers:
+					var bl := (b[0] as Transform3D).affine_inverse() * l
+					if absf(bl.x) < (b[1] as Vector3).x * 0.5 + 2.0 and absf(bl.z) < (b[1] as Vector3).z * 0.5 + 2.0 and (b[0] as Transform3D).origin.y - (b[1] as Vector3).y * 0.5 < float(s.ramp.y0) + 4.5:
+						hits += 1
+		assert_eq(hits, 0, id + ": every valley road runs clear of its switchbacks")
+
+
+func test_a_front_ramp_s_piers_carry_it_and_stand_out_of_its_lanes() -> void:
+	for s in _fronts():
+		var id := str(s.id)
+		var rp: Dictionary = s.ramp
+		var kinds := {}
+		for b in s.piers:
+			kinds[str(b[2])] = int(kinds.get(str(b[2]), 0)) + 1
+		assert_gt(int(kinds.get("column", 0)), 2, id + ": columns in the gap between the lanes")
+		assert_gt(int(kinds.get("beam", 0)), int(rp.legs), id + ": a beam under every leg")
+		assert_eq(int(kinds.get("arm", 0)), (int(rp.legs) - 1) * 2, id + ": an arm and a cross beam under each landing")
+		assert_eq(int(kinds.get("kerb", 0)), (int(rp.legs) - 1) * 3 + 1, id + ": a kerb each side of a landing and across the gap, and one across the lane's end")
+		assert_gt(int(kinds.get("post", 0)), 0, id + ": posts under the bridge")
+		# Nothing of them in a speeder's way: along the road's middle and 3 m to
+		# each side, from the deck to 3.5 m over it.
+		var path: Array = (rp.path as Array).slice(int(rp.on))
+		var hits := 0
+		for i in range(1, path.size()):
+			var a: Vector3 = path[i - 1]
+			var b: Vector3 = path[i]
+			var across := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
+			for k in maxi(1, int(a.distance_to(b) / 3.0)):
+				var q := a.lerp(b, float(k) / float(maxi(1, int(a.distance_to(b) / 3.0))))
+				for pier in s.piers:
+					var inv := (pier[0] as Transform3D).affine_inverse()
+					var half: Vector3 = (pier[1] as Vector3) * 0.5
+					for off in [-3.0, 0.0, 3.0]:
+						for up in [0.4, 2.0, 3.5]:
+							var l: Vector3 = inv * (q + across * off + Vector3.UP * up)
+							if absf(l.x) < half.x and absf(l.y) < half.y and absf(l.z) < half.z:
+								hits += 1
+		assert_eq(hits, 0, id + ": no pier in its own road")
+
+
+func test_the_curl_is_still_a_road_once_round_a_peak() -> void:
+	# The lit road round a peak (HillRamp.plan): no place on the red planet takes
+	# it now, the Crown's road down and other planets' towns do.
+	var rc: Dictionary = st.ramp
+	var rp := HillRamp.plan(rc, 116.6, 98.8, 30.0, func(_a: float) -> float: return 0.0)
 	assert_lt(-float(rp.start_angle), TAU - 0.3, "once round: it never runs over itself")
-	assert_gt(float(rp.radius) - float(rp.width) * 0.5, float(s.plan.radius) + 5.0, "its inner kerb clear of the foot")
+	assert_gt(float(rp.radius) - float(rp.width) * 0.5, 116.6 + 5.0, "its inner kerb clear of the foot")
 	var segs: Array = rp.segments
 	for i in range(1, segs.size()):
 		assert_almost_eq(float(segs[i].y0), float(segs[i - 1].y1), 0.01, "no step between pieces")
-	assert_almost_eq(float(segs[-1].y1), float(s.height), 0.01, "it ends at the top")
+	assert_almost_eq(float(segs[-1].y1), 98.8, 0.01, "it ends at the top")
 	assert_true(segs[-1].mouth, "the bridge turns in where it ends")
 	assert_false(segs[0].mouth)
 	for sg in segs:
-		var grade := (float(sg.y1) - float(sg.y0)) / float(sg.len)
-		assert_lt(grade, 0.13, "a speeder's climb")
+		assert_lt((float(sg.y1) - float(sg.y0)) / float(sg.len), 0.13, "a speeder's climb")
+
+
+func test_a_centred_front_ramp_meets_its_road_square() -> void:
+	# "front": true: the stack centred on the gate's line, the road onto its
+	# landing in a T (no place takes it yet; the plan is the same builder).
+	var fc: Dictionary = st.front
+	var rp := HillRamp.front(fc, 100.0, 90.0, 30.0, func(_x: float, _z: float) -> float: return 0.0)
+	assert_eq(int(rp.legs) % 2, 0)
+	assert_almost_eq(float(rp.span[0]), -float(rp.span[1]), 0.01, "as far to one side of the gate's line as the other")
+	assert_eq(float(rp.bridge.z), 0.0, "its bridge on the line")
+	assert_eq(rp.road_dir, Vector3.RIGHT, "the road comes straight at the gate")
+	assert_almost_eq((rp.foot as Vector3).z, 0.0, 0.01, "onto a landing on the line")
+	assert_almost_eq(float(rp.segments[-1].y1), 90.0, 0.1, "and it ends at the top")
+	assert_almost_eq(float(rp.grade), float(fc.grade), 0.001)
 
 
 func test_every_place_has_its_pin() -> void:

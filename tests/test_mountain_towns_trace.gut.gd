@@ -4,7 +4,8 @@ extends GutTest
 ## world): all seven places stand on their peaks with their folk and their
 ## stalls, the glass lift carries you from the sand to the top and you can walk
 ## off its bridge into the town, the road up Highfold's peak is ground and a
-## clear way the whole climb, the town costs no more frame than the street, and
+## clear way the whole climb, a speeder rides every village's front ramp from
+## the valley road to its gate, the town costs no more frame than the street, and
 ## the Red Heights' city stands on its centre rocks (docs/planets/red_heights).
 
 const Reader := preload("res://tests/trace_reader.gd")
@@ -54,12 +55,29 @@ func test_off_the_bridge_and_in_at_the_gate() -> void:
 func test_the_road_up_is_ground_and_clear_the_whole_way() -> void:
 	assert_gt(_n("ROAD_POINTS"), 100.0)
 	assert_gt(_n("ROAD_CLIMB_M"), 80.0)
-	assert_gt(_n("ROAD_LEN_M"), 600.0, "a long climb round the peak")
+	assert_gt(_n("ROAD_LEN_M"), 600.0, "a long climb up its switchbacks")
 	assert_eq(_n("ROAD_BAD_GROUND"), 0.0, "a speeder's ground the whole way")
 	assert_eq(_n("ROAD_BLOCKED"), 0.0, "nothing in a speeder's way")
 	assert_eq(_n("ROAD_BAD_COLLIDER"), 0.0, "and something to walk on")
 	assert_lt(_n("ROAD_END_TO_GATE_M"), 6.0, "it runs into the town's gate")
 	assert_lt(absf(_n("ROAD_START_SAND_DY")), 0.3, "it starts on the sand")
+
+
+func test_every_front_ramp_is_ground_and_a_speeder_rides_it_up() -> void:
+	# The Red Heights, phase 6: Highfold's and the four hamlets' switchbacks.
+	assert_eq(_n("FRONTS"), 5.0)
+	assert_gt(_n("FRONT_LEGS"), 20.0)
+	assert_lt(_n("FRONT_STEEPEST"), 0.151, "never steeper than the grade")
+	assert_eq(_n("FRONT_BAD_GROUND"), 0.0, "a speeder's ground from the landing to the top")
+	assert_eq(_n("FRONT_BLOCKED"), 0.0, "no pier, kerb or rock in the way")
+	assert_eq(_n("FRONT_BAD_COLLIDER"), 0.0, "and something to walk on")
+	assert_lt(_n("FRONT_END_TO_GATE_M"), 10.0, "each lands at its town's gate (beside the lift's bridge)")
+	assert_eq(_n("FRONT_RIDES_DONE"), 5.0, "a speeder gets up every one from the valley road")
+	assert_eq(_n("FRONT_RIDE_HP_LOST"), 0.0, "without a scratch")
+	assert_eq(_n("FRONT_RIDE_STUCK"), 0.0, "and never held up against a kerb")
+	assert_lt(_n("FRONT_RIDE_OFF_M"), 3.3, "inside the kerbs up every leg")
+	assert_lt(_n("FRONT_RIDE_BEND_OFF_M"), 9.0, "and on the landing round every hairpin")
+	assert_lt(_n("FRONT_RIDE_LONGEST_S"), 180.0)
 
 
 func test_the_town_costs_no_more_than_the_street() -> void:

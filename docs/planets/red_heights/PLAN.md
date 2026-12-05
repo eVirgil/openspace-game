@@ -171,9 +171,17 @@ Each phase is one PR, and the game works after each one.
    onto the deck. A speeder rides all of it. Still to come from the first plan:
    the deck through the middle of a centre between its towers, ramps up to the
    shelf streets, and the loop out to the old town's far side.
-6. **Valley roads and front ramps.** Valley roads use the current road kind.
-   Front ramps become a new way up (switchbacks to a gate that faces the road),
-   replacing the curl for villages.
+6. **Valley roads and front ramps.** Done: see "Front ramps" under "In the
+   game". The valley roads are the road kind the game has. Five places have a
+   front ramp: switchbacks up the gate side of the rock, 10 m wide, to a bridge
+   square into the gate, with the valley road running straight onto the bottom
+   of it. Highfold's is its only way up (the curl is gone from the red world);
+   the four hamlets keep their lift and get the ramp beside it. A speeder rides
+   all five. Also in this PR: a sweep for surfaces that share a level and
+   flash, and the rule against them (docs/RENDER_RULES.md, 7b). Still to come
+   from the first plan: the slip roads to the ramps as their own pieces, and a
+   front ramp on the two towns (they stand on the centres' rocks and keep the
+   lift).
 7. **Noir.** The look on the districts named above.
 8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
    piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
@@ -282,7 +290,7 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
 ### The Heights
 
 - **The data.** `content/core/heights/port_red.json` is written by
-  `tools/planets/red_heights_layout.py` (never by hand): 174 peaks by name,
+  `tools/planets/red_heights_layout.py` (never by hand): 168 peaks by name,
   the four centres with their towers, where the seven places and two outposts
   stand, the roads and their junctions, and the skyway. The planet names it in a `heights` block.
   `DesertLandforms.load_for` adds the peaks to the planet's mountains, so they
@@ -292,8 +300,8 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
 - **Places.** The Pilgrims' Rest and Sootwell stand on the old town's and the
   foundry's rocks (100 m up, a lift each; the city is on the shelves below
   them). Highfold and Scree Hold are on 99 m mesas, the three other hamlets on
-  69 m tables. Highfold has the lit road up now (a 100 m rock is too wide for
-  Sootwell's old curl). A place's rock turns its gate to its road (`face`).
+  69 m tables. Highfold and the four hamlets have a front ramp (see "Front
+  ramps"). A place's rock turns its gate to its road (`face`).
 - **Roads.** Twelve roads (four stretches of the Underway and eight valley
   roads off it), none through a tunnel. The three race courses
   and their tunnel ranges further out are untouched. The three road tunnels
@@ -368,7 +376,8 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
   traffic leaving the port turns onto the skyway halfway down.
 - **Keeping clear.** Blocks, towers and shacks stay out from under the deck
   and the ramps where they would reach them, and off every pier and spiral.
-  Three peaks that stood in the way are gone (174 left).
+  Three peaks that stood in the way are gone (174 left; 168 since the front
+  ramps).
 - **Checked by riding it.** `scenes/mountain_towns_trace.gd` drives a speeder
   up the West ramp from the Wren road, onto the deck, once round the whole
   loop and down the East ramp: 5.25 km in 253 s, never more than 1.0 m from
@@ -385,6 +394,78 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
   shadows included, in 5 meshes.
 - **Not yet:** traffic on it, signs naming the exits, the deck through a
   centre's towers, ramps up to the shelf streets.
+
+### Front ramps
+
+![Highfold's front ramp](game_front_highfold.jpg)
+
+| | |
+|---|---|
+| ![Highfold's from the side](game_front_highfold_side.jpg) | ![where the valley road runs on](game_front_foot.jpg) |
+| ![a landing, turning onto the next leg](game_front_landing.jpg) | ![down the stack from the top](game_front_turn.jpg) |
+| ![the bridge into Highfold's gate](game_front_bridge.jpg) | ![Scree Ledge's, 12 legs](game_front_scree.jpg) |
+| ![Tarn Ledge's, 8 legs beside its lift](game_front_tarn.jpg) | ![Tarn Ledge's bridge, the lift on the left](game_front_tarn_bridge.jpg) |
+
+- **What it is.** Switchbacks up the gate side of a village's rock
+  (`HillRamp.front`, numbers in the planet's `settlements.front`): a road 10 m
+  wide between kerbs, legs of about 55 m climbing at 0.15, and at each end a
+  level landing 30 m by 15 m where a speeder turns round onto the next leg.
+  The top is a level run and a bridge square into the gate. The valley road
+  runs straight onto a level landing at the bottom, with no kerb across it.
+- **Where.** Highfold (99 m): 12 legs, to the left of its gate, and its only
+  way up; the curl is gone from the red world. Scree Ledge (99 m): 12 legs.
+  Tarn, Kiln and Wren Ledge (69 m): 8 legs each. The four hamlets keep the
+  lift at the gate's line and the ramp stands to the right of it, its bridge
+  landing 8.5 m off the lift's; nothing of the ramp reaches over the lift.
+  The Pilgrims' Rest and Sootwell stand on the centres' rocks and keep the
+  lift alone.
+- **One slab a landing.** A hairpin is one level slab with a kerb round three
+  sides and a short kerb in the gap between the two legs, not a fan of lapping
+  pieces. The legs butt end to end. This came out of the flashing sweep below.
+- **What holds it up.** A column in the gap between the lanes every 20 m with
+  a beam under each leg, two arms under every landing, posts under the bridge.
+  Six peaks that stood in the five stacks are gone (168 left).
+- **In the game** it is the road down's kind of pieces (`Settlements.way_up`,
+  `way_boxes`, `way_parts`, `way_solids`): the ship's ground from arrival,
+  solid by sight in bodies of 48 shapes, drawn as one mesh a material, lamps
+  that glow and cast no light.
+- **Checked by riding it.** `scenes/mountain_towns_trace.gd` drives a speeder
+  from the valley road up each of the five to its gate: 82 s up the 8 legs and 115 to 119 s up the 12, never more than
+  1.5 m from the middle on a leg (4.7 m in a landing, where it cuts the turn),
+  14 m/s at most, no damage, never stuck.
+- **Cost, measured in the scene:** in these views the red world draws 1.0 to
+  3.6 million triangles and 125 to 2,900 draws a frame; the way up's share is
+  15,000 to 58,000 triangles in 13 to 40 draws, shadows included.
+- **Not yet:** a front ramp on the two towns, traffic, signs at the foot.
+
+### Surfaces on one level (RENDER_RULES 7b)
+
+Two faces that lie on exactly one plane and overlap flash as the camera moves.
+`tests/same_level.gd` finds every such pair among a thing's boxes, and
+`TRACE_SAME_LEVEL=1` on `scenes/mountain_towns_trace.gd` runs it over
+everything the red world builds from the building kit.
+
+- **The roads.** The front ramps had 760 to 1,144 such pairs each (hairpin
+  pieces fanned over each other, legs lapping at their ends) and the skyway
+  1,151 (deck pieces lapping at every bend). Now none on the five ramps, the
+  port's road down and the skyway: landings are one slab, pieces butt, and
+  where the skyway's deck must lap round a bend every other piece lies 4 cm
+  lower and 4 cm narrower. `tests/test_same_level.gut.gd` holds it there.
+- **On a rock.** A deck lying on a rock's top (a ramp's bridge, a lift's deck)
+  was level with the rock. It now stands 4 cm over it (`Settlements.PROUD`).
+- **The city.** A shack's door lay in the plane of the window pane behind it,
+  and a footbridge's ends in the plane of the roofs it lands on. The door is
+  now deeper and prouder than a pane and a footbridge lies 3 cm over its roofs.
+- **What shows.** The kit's finishes are painted by where a point is, so two
+  faces of one finish on one plane look the same and do not flash; two
+  different finishes do. Over the whole red world the sweep now counts 447
+  pairs of two finishes that could show (1,429 before the door): shacks of two
+  colours that lap with their tops at one height, most of them under a roof
+  sheet, and a strip 2 cm high where a town floor's edge meets its wall. Those
+  are left.
+- **Solid is not drawn.** Pieces that butt leave a seam a ray or a ground
+  lookup can fall through, so a road's solid shapes and its boxes in the
+  ship's ground lap 3 cm over each joint (`Settlements.SEAM`).
 
 ## The city pieces
 

@@ -642,6 +642,27 @@ def main():
         line = [(q[0], q[1]) for q in r["pts"]]
         in_sky |= {p["id"] for p in peaks if poly_dist((p["x"], p["z"]), line) < p["r"] + RAMP_HALF + 3.0}
     gone |= in_sky
+    # Nor where a village's front ramp stands in the game: its two lanes of
+    # switchbacks out past its foot, to one side of its gate.
+    in_front = set()
+    for fr in fronts:
+        lead = next(p for p in peaks if p["id"] == next(pl for pl in places if pl["id"] == fr["place"])["peaks"][0])
+        box = front_stack(next(v for v in VILLAGES if v["id"] == fr["place"]).get("place", ""), lead, fr["facing"])
+        if box is None:
+            continue
+        fr["stack"] = [[round(q[0], 1), round(q[1], 1)] for q in box["corners"]]
+        fr["legs"], fr["leg_m"] = box["legs"], round(box["leg"], 1)
+        for p in peaks:
+            if p["id"] == lead["id"]:
+                continue
+            lx = (p["x"] - lead["x"]) * box["ux"][0] + (p["z"] - lead["z"]) * box["ux"][1]
+            lz = (p["x"] - lead["x"]) * box["uz"][0] + (p["z"] - lead["z"]) * box["uz"][1]
+            dx = max(box["x"][0] - lx, lx - box["x"][1], 0.0)
+            dz = max(box["z"][0] - lz, lz - box["z"][1], 0.0)
+            if math.hypot(dx, dz) < p["r"] + 2.0:
+                in_front.add(p["id"])
+    gone |= in_front
+    print("front ramps: peaks out of their way: %s" % sorted(in_front))
     print("skyway: %d pieces, %.2f km; peaks out of its way: %s" % (len(gsky["pts"]), length(loop_closed) / 1000, sorted(in_sky)))
     tight = (1e9, None)
     for i in range(len(gsky["pts"])):
@@ -910,6 +931,47 @@ def ring(r, a):
     return (r * math.cos(a), r * math.sin(a))
 
 
+def front_stack(place, lead, facing):
+    """Where a village's front ramp stands in the game (HillRamp.front, from
+    port_red.json's settlements.front and the place's "front": true, "left" or
+    "right"): its box in the peak's own frame (+x toward the gate, +z to the
+    left as you come up to it), the frame's axes on the map, the box's corners
+    there, and its legs. None for a place with no front ramp."""
+    with open(PLANET) as f:
+        st = json.load(f)["settlements"]
+    pl = next((q for q in st["places"] if q["id"] == place), None)
+    if pl is None or not pl.get("front"):
+        return None
+    c = st["front"]
+    side = {"left": 1, "right": -1}.get(pl["front"], 0)
+    lift = bool(pl.get("lift"))
+    w, tr, g = c["width_m"], c["turn_m"], c["grade"]
+    near = c["clear_m"] + tr + w * 0.5
+    off = c["side_m"] if side and lift else 0.0
+    fixed = (2.0 * near - w * 2.0 - off) if side else -w
+    legs, leg, best = 2, c["leg_min_m"], 1e9
+    for k in range(2, 24, 2):
+        l = (lead["h"] / g - fixed) / (k if side else k - 1)
+        if l < c["leg_min_m"]:
+            break
+        if abs(l - c["leg_m"]) < best:
+            best, legs, leg = abs(l - c["leg_m"]), k, l
+    # The rock's foot here is its widest; the lanes start out_m past where it
+    # really reaches on the gate's side, a little nearer: room for both.
+    x0, x1 = lead["r"] - 16.0, lead["r"] + c["out_m"] + 2.0 * w + 2.0 * tr + 12.0
+    if side:
+        z0, z1 = -w * 0.5, near + leg + tr + w * 0.5 + 4.0
+        if side < 0:
+            z0, z1 = -z1, -z0
+    else:
+        z0, z1 = -(leg * 0.5 + tr + w * 0.5 + 4.0), leg * 0.5 + tr + w * 0.5 + 4.0
+    ux = (facing[0], facing[1])
+    uz = (-facing[1], facing[0])
+    corners = [(lead["x"] + ux[0] * a + uz[0] * b, lead["z"] + ux[1] * a + uz[1] * b)
+               for a, b in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+    return {"x": (x0, x1), "z": (z0, z1), "ux": ux, "uz": uz, "corners": corners, "legs": legs, "leg": leg}
+
+
 def crown_road_foot():
     """(the road's middle radius, the angle its foot stands at) as HillRamp plans it."""
     r = VARIANTS["terrace_crown"]["foot"] + CROWN_ROAD["out_m"] + CROWN_ROAD["width_m"] * 0.5
@@ -1027,6 +1089,11 @@ def map_svg(L, byid):
             *P(a["x"], a["z"]), *P(c["x"], c["z"]), "" if b["kind"] == "bridge" else ' stroke-dasharray="3 3"'))
     for s in L["front_ramps"]:
         o.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#ff8a1e" stroke-width="3"/>' % (*P(*s["junction"]), *P(*s["foot"])))
+        if s.get("stack"):
+            # In the game: where its two lanes of switchbacks stand.
+            o.append('<polygon points="%s" fill="#ff8a1e" fill-opacity="0.35" stroke="#ff8a1e" stroke-width="1.5"/>' % " ".join(
+                "%.1f,%.1f" % P(*q) for q in s["stack"]))
+            continue
         if s["legs"]:
             fx, fz = s["foot"]
             gx, gz = s["gate"]

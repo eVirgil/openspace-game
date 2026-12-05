@@ -258,7 +258,7 @@ const SETTLEMENT_LOOK := "res://content/look/settlements.json"
 ## seed, tiers...) laid over the look file's `butte` (or `ledge_butte` for a
 ## ledge hamlet): a flat top wide enough for the town, no columns, crags or caves.
 ## [{ id ("butte_<place>"), place, lat, lon, variant, reach (its foot plus the room
-## its lift or ramp takes) }].
+## its lift, its road round or its front ramp's two lanes take) }].
 static func settlement_buttes(cfg: Dictionary, d: Dictionary = {}) -> Array:
 	var st: Dictionary = cfg.get("settlements", {})
 	var out: Array = []
@@ -268,6 +268,8 @@ static func settlement_buttes(cfg: Dictionary, d: Dictionary = {}) -> Array:
 	var mcfg: Dictionary = d.get("mountain", load_data().get("mountain", {}))
 	var ramp_out := float(st.get("ramp", {}).get("out_m", 16.0)) + float(st.get("ramp", {}).get("width_m", 10.0))
 	var lift_out := float(st.get("lift", {}).get("out_m", 6.0)) + 4.0
+	var fc: Dictionary = st.get("front", {})
+	var front_out := float(fc.get("out_m", 6.0)) + 2.0 * float(fc.get("width_m", 10.0)) + 2.0 * float(fc.get("turn_m", 10.0)) + 4.0
 	for pl in st.get("places", []):
 		var key := "ledge_butte" if str(pl.get("kind", "")) == "ledge" else "butte"
 		var v: Dictionary = (look.get(key, {}) as Dictionary).duplicate(true)
@@ -283,7 +285,7 @@ static func settlement_buttes(cfg: Dictionary, d: Dictionary = {}) -> Array:
 			if k != "version":
 				v[k] = over[k]
 		var foot := float(RockMountain.plan(v, mcfg).get("radius", float(v.get("radius", 60.0))))
-		var extra := ramp_out if pl.has("ramp") else (lift_out if pl.has("lift") else 0.0)
+		var extra := front_out if pl.has("front") else (ramp_out if pl.has("ramp") else (lift_out if pl.has("lift") else 0.0))
 		out.append({ "id": "butte_" + str(pl.id), "place": str(pl.id), "lat": float(pl.lat), "lon": float(pl.lon),
 			"variant": v, "reach": foot + extra })
 	return out

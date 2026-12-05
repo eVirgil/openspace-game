@@ -102,13 +102,7 @@ static func neon(mats: LookMaterials, i: int) -> StandardMaterial3D:
 ## How high a rock stands at `p` (in its own frame): the top of the highest
 ## shelf over that spot, 0 off its foot.
 static func rock_height(plan: Dictionary, p: Vector2) -> float:
-	var tiers: Array = plan.tiers
-	for k in range(tiers.size() - 1, -1, -1):
-		var t: Dictionary = tiers[k]
-		var rel: Vector2 = p - (t.centre as Vector2)
-		if rel.length() <= RockMountain.wall(t, rel.angle(), float(t.top)):
-			return float(t.top)
-	return 0.0
+	return RockMountain.height_at(plan, p)
 
 
 ## `keep`'s circles binned by where they are (a centre under a road in the air
@@ -432,7 +426,9 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 				if _h(n, 70 + s, 33) < float(sh.window_share) * 0.5:
 					kit.part(kit.box(0.8, 0.8, 0.06), kit.window_glow,
 						Vector3(jx + (_h(n, 80 + s, 33) - 0.5) * (dp - 1.4), y + 1.5, jz + w * 0.5 + 0.03))
-			kit.part(kit.box(0.06, 1.9, 0.9), roof, Vector3(dp * 0.5 + 0.03, 0.95, (_h(n, 7, 32) - 0.5) * (w - 1.4)))
+			# The door: 2 cm prouder, deeper and taller than a window's pane, which
+			# may lie behind it (never in its plane: RENDER_RULES 7b).
+			kit.part(kit.box(0.1, 1.96, 0.9), roof, Vector3(dp * 0.5 + 0.03, 0.98, (_h(n, 7, 32) - 0.5) * (w - 1.4)))
 			if _h(n, 8, 32) < float(sh.tank_share):
 				kit.part(kit.box(1.0, 0.9, 1.0), tank, Vector3(jx - dp * 0.2, total + 0.45, jz + (_h(n, 9, 32) - 0.5) * (w - 1.4)))
 			if style == "noir" and _h(n, 10, 32) < float(sh.sign_share):
@@ -613,7 +609,8 @@ static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, fra
 static func walk(kit, mats: LookMaterials, frame: Transform3D, p0: Vector3, p1: Vector3, width: float, style: String, i: int, far := false) -> void:
 	var dlt := p1 - p0
 	var length := snappedf(Vector2(dlt.x, dlt.z).length() + 0.6, 0.2)
-	kit._xf = frame * Transform3D(Basis(Vector3.UP, atan2(-dlt.z, dlt.x)), (p0 + p1) * 0.5)
+	# (3 cm over the roofs its ends lie on: never level with them, RENDER_RULES 7b.)
+	kit._xf = frame * Transform3D(Basis(Vector3.UP, atan2(-dlt.z, dlt.x)), (p0 + p1) * 0.5 + Vector3(0, 0.03, 0))
 	var edge: Material = neon(mats, i) if style == "noir" else kit.door_glow
 	if far:
 		kit.part(kit.box(length, 0.25, width), mats.hull(-50.0, 1.2), Vector3(0, -0.125, 0))

@@ -75,6 +75,9 @@ func _run() -> void:
 	demo = load("res://scenes/town_demo.gd").new()
 	demo.npc_brains = true                       # each town's own folk (their Townsfolk)
 	demo.use_look = false
+	if OS.get_environment("TRACE_SAME_LEVEL") != "":
+		await _same_level()
+		return
 	get_root().add_child(demo)
 	await frames(40)
 	var st = demo.settlements
@@ -136,12 +139,13 @@ func _run() -> void:
 	out("TOP_GATE_HEIGHT", snappedf(demo.pilot.ground.height_above(pl.global_position), 0.01))
 	out("FRAME_TOWN_MS", await worst_over(120))
 
-	# The road up Highfold's peak: ground all the way, nothing in a speeder's way.
+	# The road up Highfold's peak (its front ramp, from the landing): ground all
+	# the way, nothing in a speeder's way.
 	var so: Dictionary = st.place_by_id("highfold")
 	var road: Dictionary = so.get("ramp", {})
 	var srock: Transform3D = so.rock
 	var sup := srock.basis.y.normalized()
-	var path: Array = road.get("path", [])
+	var path: Array = (road.get("path", []) as Array).slice(int(road.get("on", 0)))
 	var rd := _road_check(path, srock)
 	var pts: Array = rd.pts
 	var bad_h: int = rd.bad_h
@@ -150,7 +154,10 @@ func _run() -> void:
 	var worst: float = rd.worst
 	out("ROAD_POINTS", pts.size())
 	out("ROAD_CLIMB_M", snappedf(float(so.height) - float(road.get("y0", 0.0)), 0.1))
-	out("ROAD_LEN_M", snappedf(float(road.get("radius", 0.0)) * -float(road.get("start_angle", 0.0)), 1.0))
+	var road_len := 0.0
+	for i in range(1, path.size()):
+		road_len += (path[i] as Vector3).distance_to(path[i - 1])
+	out("ROAD_LEN_M", snappedf(road_len, 1.0))
 	out("ROAD_BAD_GROUND", bad_h)
 	out("ROAD_WORST_DH", snappedf(worst, 0.01))
 	out("ROAD_BLOCKED", bad_hit)
@@ -159,6 +166,10 @@ func _run() -> void:
 	var sg: Vector3 = srock.affine_inverse() * Settlements.marker_point(so, "gate")
 	out("ROAD_END_TO_GATE_M", snappedf(Vector2(sg.x, sg.z).distance_to(Vector2((path[-1] as Vector3).x, (path[-1] as Vector3).z)), 0.1))
 	out("ROAD_START_SAND_DY", snappedf(float(road.y0) - float(st._sand_y(so, path[0])), 0.01))
+	_fronts(st)
+	if OS.get_environment("TRACE_FRONTS_ONLY") != "":
+		quit()
+		return
 	await _heights(s)
 	_write()
 
@@ -176,7 +187,7 @@ func _road_check(path: Array, rock: Transform3D) -> Dictionary:
 		for k in n:
 			pts.append(a.lerp(b, float(k) / float(n)))
 	pts.append(path[-1])
-	var o := { "pts": pts, "bad_h": 0, "bad_hit": 0, "bad_ray": 0, "worst": 0.0 }
+	var o := { "pts": pts, "bad_h": 0, "bad_hit": 0, "bad_ray": 0, "worst": 0.0, "bad_at": [] }
 	var space: PhysicsDirectSpaceState3D = demo.get_world_3d().direct_space_state
 	for q in pts:
 		var w: Vector3 = rock * q
@@ -191,11 +202,190 @@ func _road_check(path: Array, rock: Transform3D) -> Dictionary:
 		var hit: Dictionary = space.intersect_ray(ray)
 		if hit.is_empty() or absf((hit.position - w).dot(up)) > 0.7:
 			o.bad_ray += 1
+			(o.bad_at as Array).append([q, "ray", "none" if hit.is_empty() else snappedf((hit.position - w).dot(up), 0.01)])
+		if absf(h - 1.5) > 0.6:
+			(o.bad_at as Array).append([q, "ground", snappedf(h - 1.5, 0.01)])
 	return o
+
+
+## The Red Heights' front ramps: each village's switchbacks are a speeder's
+## ground from the landing to the town's floor, and a speeder rides each one up
+## from the valley road.
+func _fronts(st) -> void:
+	var ground: WorldGround = demo.pilot.ground
+	var sp := ground.sphere()
+	var count := 0
+	var legs := 0
+	var bad := [0, 0, 0]
+	var worst_dh := 0.0
+	var done := 0
+	var off_most := 0.0
+	var bend_most := 0.0
+	var hp_lost := 0
+	var stuck := 0
+	var longest := 0.0
+	var gate_far := 0.0
+	var steepest := 0.0
+	for s in st.places:
+		if not s.has("ramp") or not s.ramp.has("foot"):
+			continue
+		count += 1
+		legs += int(s.ramp.legs)
+		var rock: Transform3D = s.rock
+		var path: Array = s.ramp.path
+		var rd := _road_check(path.slice(int(s.ramp.on)), rock)
+		bad[0] += int(rd.bad_h)
+		bad[1] += int(rd.bad_hit)
+		bad[2] += int(rd.bad_ray)
+		worst_dh = maxf(worst_dh, float(rd.worst))
+		for sg in s.ramp.segments:
+			steepest = maxf(steepest, (float(sg.y1) - float(sg.y0)) / float(sg.len))
+		var gate: Vector3 = rock.affine_inverse() * Settlements.marker_point(s, "gate")
+		gate_far = maxf(gate_far, Vector2(gate.x, gate.z).distance_to(Vector2((path[-1] as Vector3).x, (path[-1] as Vector3).z)))
+		# The ride: from the valley road, up every leg and hairpin, onto the bridge.
+		var route: Array = []
+		var line: Array = []
+		var room := PackedFloat32Array()
+		for q: Vector3 in path:
+			var w := rock * q
+			route.append(w)
+			line.append(w + sp.up_at(w) * 1.0)
+			# Open ground where it turns in off the valley road, then inside the kerbs.
+			# (Inside the kerbs: half the road, less a kerb, the speeder's own half and a little.)
+			room.append(6.0 if room.size() < int(s.ramp.enter) else float(s.ramp.width) * 0.5 - 0.4 - 1.3 - 0.5)
+		var m := HoverModel.new(HoverModel.load_config("speeder"), ground)
+		var f: Vector3 = route[1] - route[0]
+		m.place(line[0], atan2(-f.x, -f.z))
+		var brain := SpeederBrain.new(m, "racer", 3)
+		brain.follow_track(line, room)
+		brain.index = 1                            # not a lap: it starts on its first stretch
+		# Which points are in a bend (a hairpin, the turn in, the turn onto the bridge).
+		var bend: Array = []
+		for i in route.size():
+			var bent := false
+			if i > 0 and i < route.size() - 1:
+				var a: Vector3 = path[i] - path[i - 1]
+				var b: Vector3 = path[i + 1] - path[i]
+				bent = Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) != 0.0 and absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))) > 0.15
+			bend.append(bent)
+		var end: Vector3 = route[-1]
+		var t := 0.0
+		var idx := 0
+		var off := 0.0
+		var off_bend := 0.0
+		var off_at := 0
+		var fast := 0.0
+		var arrived := false
+		while not arrived and t < 300.0 and m.alive():
+			if idx >= route.size() - 3 and m.position.distance_to(end) < 8.0:
+				arrived = true
+				break
+			# A driver's pace: easy into and round a bend, quicker up a leg.
+			brain.pace = 0.2 if bend.slice(idx, idx + 3).has(true) else 0.4
+			var c := brain.update(SKY_DT)
+			m.set_command(float(c.throttle), float(c.steer), bool(c.boost))
+			m.step(SKY_DT)
+			t += SKY_DT
+			fast = maxf(fast, m.speed)
+			var best := INF
+			var best_k := idx
+			for k in range(maxi(0, idx - 3), mini(route.size(), idx + 6)):
+				var dd := m.position.distance_squared_to(route[k])
+				if dd < best:
+					best = dd
+					best_k = k
+			idx = best_k
+			var lat := INF
+			for k in range(maxi(0, idx - 1), mini(route.size() - 1, idx + 1)):
+				var a: Vector3 = route[k]
+				var b: Vector3 = route[k + 1]
+				var along := clampf((m.position - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+				var d := m.position - a.lerp(b, along)
+				var up := sp.up_at(a)
+				lat = minf(lat, (d - up * d.dot(up)).length())
+			if idx >= int(s.ramp.enter):
+				if bend.slice(maxi(0, idx - 1), idx + 2).has(true):
+					off_bend = maxf(off_bend, lat)       # on a landing: room to swing wide or cut in
+				elif lat > off:
+					off = lat
+					off_at = idx
+		print("    front ramp %s: %d legs of %.1f m, %d points (%d not ground, %d blocked, %d no collider, worst %.2f m); ride %s in %.0f s, got to point %d of %d, %.1f m off on a leg at worst (point %d), %.1f m in a bend, %.0f m/s at most, hp %d of %d, stuck %d" % [
+			s.id, s.ramp.legs, s.ramp.leg, (rd.pts as Array).size(), rd.bad_h, rd.bad_hit, rd.bad_ray, rd.worst,
+			"done" if arrived else "NOT done", t, idx, route.size(), off, off_at, off_bend, fast, m.hp, m.max_hp, brain.stuck_events])
+		if not (rd.bad_at as Array).is_empty():
+			print("      bad: ", (rd.bad_at as Array).slice(0, 6))
+		if not arrived:
+			var at := rock.affine_inverse() * m.position
+			print("      stopped at ", at.snapped(Vector3(0.01, 0.01, 0.01)), " speed ", snappedf(m.speed, 0.1), " over ground ", snappedf(ground.height_above(m.position), 0.01),
+				" hit here ", ground.hit(m.position, 1.2), " stuck ", brain.stuck_events, " start ", path[0], " ", path[1], " heading ", (rock.basis.inverse() * m.forward()).snapped(Vector3(0.01, 0.01, 0.01)) if m.has_method("forward") else "?")
+		done += 1 if arrived else 0
+		stuck += brain.stuck_events
+		off_most = maxf(off_most, off)
+		bend_most = maxf(bend_most, off_bend)
+		hp_lost += m.max_hp - m.hp
+		longest = maxf(longest, t)
+	out("FRONTS", count)
+	out("FRONT_LEGS", legs)
+	out("FRONT_STEEPEST", snappedf(steepest, 0.001))
+	out("FRONT_BAD_GROUND", bad[0])
+	out("FRONT_BLOCKED", bad[1])
+	out("FRONT_BAD_COLLIDER", bad[2])
+	out("FRONT_WORST_DH", snappedf(worst_dh, 0.01))
+	out("FRONT_END_TO_GATE_M", snappedf(gate_far, 0.1))
+	out("FRONT_RIDES_DONE", done)
+	out("FRONT_RIDE_OFF_M", snappedf(off_most, 0.1))
+	out("FRONT_RIDE_BEND_OFF_M", snappedf(bend_most, 0.1))
+	out("FRONT_RIDE_HP_LOST", hp_lost)
+	out("FRONT_RIDE_STUCK", stuck)
+	out("FRONT_RIDE_LONGEST_S", snappedf(longest, 1.0))
 
 
 ## The Red Heights' city on its centre rocks. `s` is the Pilgrims' Rest (its
 ## rock carries the old town's shelves under it).
+## TRACE_SAME_LEVEL=1: the whole red world dressed, every box the building kit
+## drew checked for faces that share a plane (docs/RENDER_RULES.md rule 7b,
+## tests/same_level.gd). Prints the ones that show (two finishes, not an
+## underside) by place and kind, and the totals; writes nothing. About 5 minutes.
+func _same_level() -> void:
+	var Kit = load("res://src/systems/world/town_buildings.gd")
+	var SameLevel = load("res://tests/same_level.gd")
+	Kit.audit = []
+	demo.use_look = true
+	get_root().add_child(demo)
+	await frames(40)
+	demo.settlements.build()
+	await frames(30)
+	var h = demo.get("heights")
+	if h != null:
+		h.build()
+		await frames(30)
+	var audit: Array = Kit.audit
+	Kit.audit = null
+	var up: Vector3 = PlanetSphere.current.up_at(Vector3.ZERO)
+	var total := 0
+	var shown := 0
+	var kinds := {}
+	for e in audit:
+		var hits: Array = SameLevel.find(e.boxes)
+		var bad: Array = SameLevel.seen(hits, up)
+		total += hits.size()
+		shown += bad.size()
+		if not bad.is_empty():
+			print("same level: %s: %d boxes, %d faces on one plane that show (%d in all)" % [e.at, (e.boxes as Array).size(), bad.size(), hits.size()])
+		for hit in bad:
+			var k := "%s | %s | %s" % [hit.a, hit.b, "top" if (hit.normal as Vector3).dot(up) > 0.7 else "side"]
+			if not kinds.has(k):
+				kinds[k] = [0, 0.0, hit.at, e.at]
+			kinds[k][0] += 1
+			kinds[k][1] += float(hit.area)
+	var keys: Array = kinds.keys()
+	keys.sort_custom(func(a, b): return float(kinds[a][1]) > float(kinds[b][1]))
+	for k in keys.slice(0, 40):
+		print("      x%d  %.1f m2  %s  e.g. in %s at %s" % [kinds[k][0], kinds[k][1], k, kinds[k][3], kinds[k][2]])
+	print("same level: %d flushes, %d faces on one plane, %d of them show (two finishes, not an underside)" % [audit.size(), total, shown])
+	quit()
+
+
 func _heights(s: Dictionary) -> void:
 	var h = demo.get("heights")
 	out("HEIGHTS", h != null)

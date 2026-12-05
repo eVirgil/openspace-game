@@ -403,9 +403,13 @@ static func level_at(sp: PlanetSphere, lv: Dictionary, m: Vector2) -> Vector3:
 ## (x along it and uphill, y the ball's up there): a floor `w` wide (a slab
 ## `thick` deep when it is level, a rise box when it climbs) and a kerb on its
 ## left and on its right, as it runs from a to b, where asked. `over`: how far
-## it runs on past each end (a bend's outside edge needs it).
+## it runs on past a and past b (_over: only a bend's outside edge needs it).
+## `drop`: how far a level piece lies under its line, and how much narrower any
+## piece is (half each side). Pieces that lap at a bend take turns at it, so the
+## two never have a top, an underside or a side in one plane, which would flash
+## (RENDER_RULES 7b); sloped ones that lap already tilt apart on top.
 static func lane_piece(out: Array, sp: PlanetSphere, id: String, a: Vector3, b: Vector3, w: float, thick: float, kerb: float,
-		left: bool, right: bool, over: float) -> void:
+		left: bool, right: bool, over: Vector2, drop := 0.0) -> void:
 	var mid := (a + b) * 0.5
 	var up := sp.up_at(mid)
 	var d := b - a
@@ -418,30 +422,36 @@ static func lane_piece(out: Array, sp: PlanetSphere, id: String, a: Vector3, b: 
 	var x := flat.normalized()
 	var xf := Transform3D(Basis(x, up, x.cross(up)), mid)
 	var half := flat.length() * 0.5
-	var hl := half + over
-	var y0 := 0.0
-	var y1 := 0.0
-	if rise < 0.02:
-		out.append({ "id": id, "kind": "floor", "min": Vector3(-hl, -thick, -w * 0.5), "max": Vector3(hl, 0.0, w * 0.5), "xf": xf })
+	w -= drop
+	var x0 := -half - (over.x if fwd else over.y)
+	var x1 := half + (over.y if fwd else over.x)
+	var level := rise < 0.02
+	var y0 := -drop if level else 0.0
+	var y1 := y0
+	if level:
+		out.append({ "id": id, "kind": "floor", "min": Vector3(x0, -thick - drop, -w * 0.5), "max": Vector3(x1, -drop, w * 0.5), "xf": xf })
 	else:
-		y0 = -rise * 0.5 * hl / half
-		y1 = -y0
-		out.append({ "id": id, "kind": "floor", "rise": "+x", "min": Vector3(-hl, y0, -w * 0.5), "max": Vector3(hl, y1, w * 0.5), "xf": xf })
+		y0 = rise * 0.5 * x0 / half
+		y1 = rise * 0.5 * x1 / half
+		out.append({ "id": id, "kind": "floor", "rise": "+x", "min": Vector3(x0, y0, -w * 0.5), "max": Vector3(x1, y1, w * 0.5), "xf": xf })
 	for side in 2:
 		if not (left if side == 0 else right):
 			continue
 		# +z is the right of +x, and +x runs back along the road where it drops.
 		var zs := (-1.0 if side == 0 else 1.0) * (1.0 if fwd else -1.0)
 		out.append({ "id": "%s_kerb_%s" % [id, "l" if side == 0 else "r"], "kind": "wall",
-			"min": Vector3(-hl, y0, minf(zs * w * 0.5, zs * (w * 0.5 - 0.4))),
-			"max": Vector3(hl, y1 + kerb, maxf(zs * w * 0.5, zs * (w * 0.5 - 0.4))), "xf": xf })
+			"min": Vector3(x0, y0, minf(zs * w * 0.5, zs * (w * 0.5 - 0.4))),
+			"max": Vector3(x1, y1 + kerb, maxf(zs * w * 0.5, zs * (w * 0.5 - 0.4))), "xf": xf })
 
 
-## How far a piece of a line of points runs on past its ends: more on a bend.
-static func _over(pts: PackedVector3Array, i: int, w: float, closed: bool) -> float:
+## How far a piece of a line of points runs on past its first point and past its
+## second (x, y): nothing where the line runs straight on (the pieces butt), and
+## at a bend enough to close its outside corner.
+static func _over(pts: PackedVector3Array, i: int, w: float, closed: bool) -> Vector2:
 	var n := pts.size()
-	var turn := 0.0
-	for j: int in [i, i + 1]:
+	var out := Vector2.ZERO
+	for e in 2:
+		var j := i + e
 		var a := j - 1
 		var c := j + 1
 		if closed:
@@ -449,8 +459,19 @@ static func _over(pts: PackedVector3Array, i: int, w: float, closed: bool) -> fl
 			c = posmod(c, n)
 		elif a < 0 or c >= n:
 			continue
-		turn = maxf(turn, (pts[posmod(j, n)] - pts[a]).angle_to(pts[c] - pts[posmod(j, n)]))
-	return 0.3 + w * 0.5 * turn
+		var turn := (pts[posmod(j, n)] - pts[a]).angle_to(pts[c] - pts[posmod(j, n)])
+		if turn > 0.0005:
+			out[e] = 0.05 + w * 0.5 * turn
+	return out
+
+
+## A piece's turn to lie low (lane_piece's `drop`): every other piece 4 cm down
+## (the deck's up leans a little from piece to piece, which is 3 cm at a kerb),
+## and the last of an odd loop of `n` 8 cm, so no two neighbours match.
+static func _turn_drop(i: int, n: int) -> float:
+	if n > 0 and n % 2 == 1 and i == n - 1:
+		return 0.08
+	return 0.04 * float(i % 2)
 
 
 ## The planet's skyway (the heights file's `skyway`), in the shape Settlements'
@@ -506,7 +527,8 @@ static func skyway_of(data: Dictionary, sp: PlanetSphere, mountains: Array, road
 			# Beside the gap in the road's kerb, measured along the deck.
 			if absf(to.dot(along)) < float(out.slip.half) + (b - a).length() * 0.5 and to.length() < w * 2.5:
 				open[i * 2 + (1 if to.dot(along.cross(sp.up_at(mid))) > 0.0 else 0)] = true
-		lane_piece(pieces, sp, "road_s%03d" % i, a, b, w, thick, kerb, not open.has(i * 2), not open.has(i * 2 + 1), _over(loop, i, w, true))
+		lane_piece(pieces, sp, "road_s%03d" % i, a, b, w, thick, kerb, not open.has(i * 2), not open.has(i * 2 + 1), _over(loop, i, w, true),
+			_turn_drop(i, n))
 	var low: Array = []                # what stands under the deck: [where, half its width]
 	for r in sc.get("ramps", []):
 		_ramp(out, sp, lv, r, low)
@@ -567,7 +589,7 @@ static func _ramp(sky: Dictionary, sp: PlanetSphere, lv: Dictionary, r: Dictiona
 		# ...and none at all where it is nearly down: a valley road runs by its foot.
 		var kerbed := minf(over[i], over[i + 1]) >= kerb_off
 		lane_piece(pieces, sp, "road_%s%03d" % [tag, i], pts[i], pts[i + 1], rw, float(sky.thick) if beside else Settlements.SLAB, kerb,
-			kerbed and (not beside or not core_right), kerbed and (not beside or core_right), _over(pts, i, rw, false))
+			kerbed and (not beside or not core_right), kerbed and (not beside or core_right), _over(pts, i, rw, false), _turn_drop(i, 0))
 		if float(rp[i][2]) > 0.0:
 			low.append([mid, rw * 0.5])
 	# The lane starts with a kerb across it.
@@ -576,7 +598,16 @@ static func _ramp(sky: Dictionary, sp: PlanetSphere, lv: Dictionary, r: Dictiona
 		if str(p.id) == "road_%s000" % tag:
 			first = p
 	var at0 := (first.xf as Transform3D).affine_inverse() * pts[0]
-	pieces.append({ "id": "road_%s_kerb_end" % tag, "kind": "wall", "min": Vector3(-0.2, 0.0, -rw * 0.5), "max": Vector3(0.2, kerb, rw * 0.5),
+	# (Between the lane's edges, short of its side kerb: not through it.)
+	var z_lo := -rw * 0.5
+	var z_hi := rw * 0.5
+	for p in pieces:
+		if str(p.id).begins_with("road_%s000_kerb_" % tag):
+			if float(p.max.z) > 0.0:
+				z_hi = float(p.min.z)
+			else:
+				z_lo = float(p.max.z)
+	pieces.append({ "id": "road_%s_kerb_end" % tag, "kind": "wall", "min": Vector3(-0.2, 0.0, z_lo), "max": Vector3(0.2, kerb, z_hi),
 		"xf": (first.xf as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(at0.x, 0.0, 0.0)) })
 	# The core: from under the ground to the lane's kerb where the spiral starts.
 	var core: Array = City.data().skyway.get("core", [7.0, 7.0])
@@ -843,7 +874,8 @@ func _way_ground(w: Dictionary) -> int:
 	var rock: Transform3D = w.rock
 	var n := 0
 	for p in Settlements.way_up(w):
-		ground.add_box("heights/%s/%s" % [w.id, p.id], str(p.kind), p.min, p.max, str(p.get("rise", "")), false, rock * (p.xf as Transform3D))
+		var span := Settlements.ground_span(p)
+		ground.add_box("heights/%s/%s" % [w.id, p.id], str(p.kind), span[0], span[1], str(p.get("rise", "")), false, rock * (p.xf as Transform3D))
 		n += 1
 	for b in w.piers:
 		var hh: Vector3 = (b[1] as Vector3) * 0.5
@@ -911,11 +943,11 @@ func _sky_look(w: Dictionary) -> void:
 			var y1 := mx.y - kerb
 			var sl := HillRamp.slab(len, mn.y, y1, 0.0)
 			kit.part(kit.box(sqrt(len * len + pow(y1 - mn.y, 2.0)), 0.12, 0.14), strip if on_deck else ramp_strip,
-				xf * (sl.origin + sl.basis.y * (kerb + 0.06) + Vector3(0, 0, (mn.z + mx.z) * 0.5)), xf.basis * sl.basis)
+				xf * (sl.origin + sl.basis.y * (kerb + 0.06) + Vector3((mn.x + mx.x) * 0.5, 0, (mn.z + mx.z) * 0.5)), xf.basis * sl.basis)
 		elif on_deck or not str(p.id).begins_with("road_x"):
 			var sloped := str(p.get("rise", "")) == "+x"
-			var sl := HillRamp.slab(len, mn.y if sloped else 0.0, mx.y if sloped else 0.0, 0.0)
-			kit.part(kit.box(len * 0.45, 0.04, 0.3), dash, xf * (sl.origin + sl.basis.y * 0.02), xf.basis * sl.basis)
+			var sl := HillRamp.slab(len, mn.y if sloped else mx.y, mx.y, 0.0)
+			kit.part(kit.box(len * 0.45, 0.04, 0.3), dash, xf * (sl.origin + sl.basis.y * 0.02 + Vector3((mn.x + mx.x) * 0.5, 0, 0)), xf.basis * sl.basis)
 	for b in w.piers:
 		var sz: Vector3 = b[1]
 		var at: Transform3D = b[0]
