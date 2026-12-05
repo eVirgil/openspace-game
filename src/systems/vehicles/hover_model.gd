@@ -240,8 +240,17 @@ func place(at: Vector3, yaw_rad: float) -> void:
 
 
 ## throttle -1..1 (back..forward), steer -1..1 (left..right).
-func set_command(throttle: float, steer: float, boost: bool = false) -> void:
-	_cmd = { "throttle": clampf(throttle, -1.0, 1.0), "steer": clampf(steer, -1.0, 1.0), "boost": boost }
+## `surge` (issue #1072, a Hard crew leader catching up): m/s it drives toward
+## in place of its top or boost speed while the throttle is open, without the
+## boost tank; 0 is off. Only a brain sets it, one frame at a time.
+func set_command(throttle: float, steer: float, boost: bool = false, surge: float = 0.0) -> void:
+	_cmd = { "throttle": clampf(throttle, -1.0, 1.0), "steer": clampf(steer, -1.0, 1.0), "boost": boost,
+		"surge": maxf(surge, 0.0) }
+
+
+## Issue #1072: surging this step (a catch-up surge, the throttle open).
+func surging() -> bool:
+	return float(_cmd.get("surge", 0.0)) > 0.0 and float(_cmd.throttle) > 0.1
 
 
 ## Issue #95: the Grav Lifter's button. On the ground it hops; in the air it
@@ -374,7 +383,10 @@ func _drive(dt: float) -> void:
 	var drift := lit and ability() == "drift"
 	var boost := lit and ability() == "boost"
 	var target := 0.0
-	if throttle > 0.0:
+	var surge := float(_cmd.get("surge", 0.0))
+	if throttle > 0.0 and surge > 0.0:
+		target = throttle * surge                         # issue #1072: a catch-up surge
+	elif throttle > 0.0:
 		target = throttle * (p("boost_speed", 52.0) if boost else p("max_speed", 36.0)) * (1.0 + tow * p("tow_speed", 0.0))
 	elif throttle < 0.0:
 		target = throttle * p("reverse_speed", 9.0)

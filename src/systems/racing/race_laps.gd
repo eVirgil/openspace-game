@@ -61,6 +61,38 @@ func progress(key) -> int:
 	return int(r.lap) * gates.size() + through
 
 
+## Issue #1072: one lap's length in metres, gate to gate in order (straight legs,
+## back to the line). The measure for how far round a racer is, not the track.
+func lap_length() -> float:
+	var total := 0.0
+	for i in gates.size():
+		total += (gates[i].pos as Vector3).distance_to(gates[(i + 1) % gates.size()].pos)
+	return total
+
+
+## Issue #1072: how far round the race this racer is at `at`, in metres: laps done
+## times lap_length(), the legs up to the last gate it went through, and how far
+## along the leg to its next gate it is (that leg's length less how far it still
+## is from that gate, held within the leg). 0 before it is over the line; a full
+## race once it has finished. Two racers' difference is the gap between them.
+func along(key, at: Vector3) -> float:
+	var r: Dictionary = racers.get(key, {})
+	var n := gates.size()
+	if r.is_empty() or not bool(r.started) or n == 0:
+		return 0.0
+	var lap_m := lap_length()
+	if bool(r.finished):
+		return lap_m * laps_total
+	var nxt := int(r.next)
+	var prev := (nxt - 1 + n) % n
+	var to_prev := 0.0                                   # the line to the gate it last went through
+	for i in prev:
+		to_prev += (gates[i].pos as Vector3).distance_to(gates[i + 1].pos)
+	var leg := (gates[prev].pos as Vector3).distance_to(gates[nxt].pos)
+	var on_leg := clampf(leg - at.distance_to(gates[nxt].pos), 0.0, leg)
+	return int(r.lap) * lap_m + to_prev + on_leg
+
+
 ## The racer moved from `from` to `to` this frame.
 func step(key, from: Vector3, to: Vector3) -> Array:
 	var out: Array = []
