@@ -38,7 +38,7 @@
     "wake": "You wake up at your ranch. They took %d cr.",
     "plan_title": "Ranch plan",
     "plan_hint": "Drag to move  ·  R turn  ·  T home style  ·  Del delete  ·  drag a corner to resize the walls  ·  Enter save  ·  Esc cancel",
-    "plan_hint_3d": "3D view: right-drag to turn it  ·  wheel to zoom",
+    "plan_hint_3d": "3D: click a piece and drag it  ·  drag a corner post to resize  ·  right-drag to turn the view  ·  wheel to zoom  ·  Tab flat map",
     "plan_style": "Style: %s (T)",
     "plan_save": "Save and close",
     "plan_cancel": "Cancel",

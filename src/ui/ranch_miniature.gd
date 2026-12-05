@@ -15,6 +15,13 @@ extends SubViewportContainer
 ##   - right-drag spins the camera round the yard, the wheel zooms (the start
 ##     angle and the limits: content/look/map.json "ranch_plan.miniature").
 ## It draws only while the plan is open and is freed when it closes.
+##
+## Issue #994: you lay the yard out in it too. A click picks the piece under the
+## mouse (a ray against the pieces' boxes), a drag carries it across the yard
+## floor, snapped, see-through green where it fits and red where it does not; a
+## post on each wall corner drags the walls bigger or smaller. Every edit goes
+## through the plan's own calls (RanchPlanView.drag_piece / drop_piece /
+## drag_size / drop_size), so the rules are HomeRanch.check, as on the flat map.
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const STEP_MS := 3.0                   ## a frame's building budget
@@ -55,6 +62,13 @@ var _marks: Node3D
 var _mark_mats: Dictionary = {}
 var _orbit := false
 var _row: Dictionary = {}              ## stall box id -> its place in the row
+var view                               ## RanchPlanView: the 3D edits go through its calls (#994)
+var handles: Node3D                    ## the wall corners' posts
+var _drag := ""                        ## "piece", "corner" or ""
+var _drag_id := ""
+var _drag_from: Array = []
+var _drag_off := Vector2.ZERO
+var _ghost_id := ""
 
 
 func _init() -> void:
@@ -246,6 +260,7 @@ func _build_walls(size: float) -> void:
 	_look.walls(size)
 	_look.flush(walls_node)
 	walls_size = size
+	_place_handles(size)
 
 
 ## Piece `id`'s own node, at the piece's own frame (its "at" and "turn" left out),
@@ -346,18 +361,21 @@ func drawn_by(id: String) -> Node3D:
 
 # ------------------------------------------------------------------ marks
 
-func _mark_mat(key: String, fallback: String) -> Material:
-	if not _mark_mats.has(key):
+func _mark_mat(key: String, fallback: String, alpha := -1.0) -> Material:
+	var mk := "%s/%s" % [key, alpha]
+	if not _mark_mats.has(mk):
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.no_depth_test = false
 		var c := Color(str(colours.get(key, fallback)))
-		c.a = float(cfg.get("mark_alpha", 0.35))
+		c.a = float(cfg.get("mark_alpha", 0.35)) if alpha < 0.0 else alpha
 		m.albedo_color = c
-		_mark_mats[key] = m
-	return _mark_mats[key]
+		if c.a >= 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		_mark_mats[mk] = m
+	return _mark_mats[mk]
 
 
 ## A see-through box over the picked piece's ground and each piece breaking a rule.
@@ -385,6 +403,148 @@ func _place_marks() -> void:
 		_marks.add_child(mi)
 
 
+# ------------------------------------------------------------------ editing in 3D (#994)
+
+## The corners' posts: a bright block on each wall corner you drag.
+func _place_handles(size: float) -> void:
+	if handles == null:
+		handles = Node3D.new()
+		handles.name = "Handles"
+		yard.add_child(handles)
+		for i in 4:
+			var mi := MeshInstance3D.new()
+			mi.name = "Corner%d" % i
+			var hs := float(cfg.get("handle_m", 1.4))
+			mi.mesh = LookMeshKit.box(Vector3(hs, hs, hs))
+			mi.material_override = _mark_mat("handle", "#ffcf6a", 1.0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			handles.add_child(mi)
+	var i := 0
+	for c in corners(size):
+		(handles.get_child(i) as Node3D).position = c
+		i += 1
+
+
+## Where the corners' posts stand for walls `size` a side.
+func corners(size: float) -> Array:
+	var h := HomeRanch.half(size)
+	var y := float(HomeRanch.yard().get("wall_h", 3.2)) + float(cfg.get("handle_m", 1.4))
+	return [Vector3(h, y, h), Vector3(-h, y, h), Vector3(h, y, -h), Vector3(-h, y, -h)]
+
+
+## The viewport's pixel `at` on the yard's floor (y = 0), or INF.
+func ray_floor(at: Vector2) -> Vector3:
+	var o := cam.project_ray_origin(at)
+	var d := cam.project_ray_normal(at)
+	if absf(d.y) < 1.0e-4:
+		return Vector3.INF
+	var t := -o.y / d.y
+	return o + d * t if t > 0.0 else Vector3.INF
+
+
+## Where yard point `p` is on the viewport (tests).
+func screen_of(p: Vector3) -> Vector2:
+	return cam.unproject_position(p)
+
+
+## The piece under pixel `at`: the nearest box the ray meets ("" for none).
+func hit_piece(at: Vector2) -> String:
+	var o := cam.project_ray_origin(at)
+	var d := cam.project_ray_normal(at)
+	var best := ""
+	var best_d := INF
+	for p in lay.get("pieces", []):
+		var f := HomeRanch.foot_of(p)
+		var h := HomeRanch.size_of(str(p.get("kind", ""))).y
+		var box := AABB(Vector3(f.position.x, 0.0, f.position.y), Vector3(f.size.x, h, f.size.y))
+		var hit = box.intersects_ray(o, d)
+		if hit != null and o.distance_to(hit) < best_d:
+			best_d = o.distance_to(hit)
+			best = str(p.get("id", ""))
+	return best
+
+
+## A corner's post under pixel `at` (a little bigger than it looks).
+func hit_corner(at: Vector2) -> bool:
+	var o := cam.project_ray_origin(at)
+	var d := cam.project_ray_normal(at)
+	var r := float(cfg.get("handle_grab_m", 2.6))
+	for c in corners(walls_size):
+		if AABB(c - Vector3.ONE * r * 0.5, Vector3.ONE * r).intersects_ray(o, d) != null:
+			return true
+	return false
+
+
+## Left button down at pixel `at`: a corner's post, else the piece under it is
+## picked and picked up (nothing under it: nothing picked).
+func press(at: Vector2) -> void:
+	if view == null:
+		return
+	if hit_corner(at):
+		_drag = "corner"
+		_drag_from = [float(view.work.size)]
+		return
+	var id := hit_piece(at)
+	view.picked = id
+	if id != "":
+		var p := HomeRanch.piece(view.work, id)
+		var f := ray_floor(at)
+		_drag = "piece"
+		_drag_id = id
+		_drag_from = (p.at as Array).duplicate()
+		_drag_off = Vector2(float(p.at[0]), float(p.at[1])) - (Vector2(f.x, f.z) if f != Vector3.INF else Vector2(float(p.at[0]), float(p.at[1])))
+		ghost(id, true)
+	view.refresh()
+
+
+## The mouse moved to pixel `at` with the button down: the held piece follows the
+## floor, snapped (green where it fits, red where not), or the corner drags the walls.
+func drag(at: Vector2) -> void:
+	if view == null or _drag == "":
+		return
+	var f := ray_floor(at)
+	if f == Vector3.INF:
+		return
+	match _drag:
+		"piece":
+			var y := Vector2(f.x, f.z) + _drag_off
+			ghost(_drag_id, view.drag_piece(_drag_id, y.x, y.y))
+		"corner":
+			view.drag_size(maxf(absf(f.x), absf(f.z)) * 2.0)
+	view.sync_mini()
+
+
+## Let go: the piece stays where it fits, else goes back; the walls keep their
+## new size unless it would leave a piece outside (those shown red).
+func release(_at: Vector2) -> void:
+	if view == null or _drag == "":
+		return
+	match _drag:
+		"piece":
+			view.drop_piece(_drag_id, _drag_from)
+		"corner":
+			view.drop_size(float(_drag_from[0]))
+	_drag = ""
+	ghost("", true)
+	view.sync_mini()
+
+
+## Piece `id` drawn see-through green (`ok`) or red over its look; "" clears it.
+## Only the held piece: one shared material each.
+func ghost(id: String, ok: bool) -> void:
+	if _ghost_id != "" and nodes.has(_ghost_id):
+		_overlay(nodes[_ghost_id], null)
+	_ghost_id = id
+	if id != "" and nodes.has(id):
+		_overlay(nodes[id], _mark_mat("ghost_ok", "#58e67a", float(cfg.get("ghost_alpha", 0.45))) if ok \
+			else _mark_mat("bad", "#ff4a3a", float(cfg.get("ghost_alpha", 0.45))))
+
+
+static func _overlay(n: Node, m: Material) -> void:
+	for c in n.find_children("*", "GeometryInstance3D", true, false):
+		(c as GeometryInstance3D).material_overlay = m
+
+
 # ------------------------------------------------------------------ camera
 
 func _place_camera() -> void:
@@ -401,6 +561,12 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		match mb.button_index:
+			MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					press(mb.position)
+				else:
+					release(mb.position)
+				accept_event()
 			MOUSE_BUTTON_RIGHT:
 				_orbit = mb.pressed
 				accept_event()
@@ -408,9 +574,12 @@ func _gui_input(event: InputEvent) -> void:
 				if mb.pressed:
 					zoom(-1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
 				accept_event()
-	elif event is InputEventMouseMotion and _orbit:
-		var rel := (event as InputEventMouseMotion).relative
-		orbit(rel.x, rel.y)
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _orbit:
+			orbit(mm.relative.x, mm.relative.y)
+		elif _drag != "":
+			drag(mm.position)
 		accept_event()
 
 
