@@ -28,6 +28,7 @@ extends RefCounted
 ## desert_exit, cantina_door, bar_front, cantina_owner; the pad's box is "ship".
 
 const KIT_PATH := "res://content/core/planets/town_kit.json"
+const BreakerYard := preload("res://src/systems/planets/breaker_yard_layout.gd")
 
 var kit: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -935,6 +936,8 @@ func _dome_wing(wd: Dictionary, d: Vector2, pit: Vector2, half: float, pring: fl
 		out["back"] = [back.x, back.y]      # the back door's way out (AsteroidWorld)
 	if k.has("farm"):
 		out["farm"] = k.farm                # issue #1014: how its crops are drawn (FarmDressing)
+	if k.has("hull"):
+		out["hull"] = k.hull                # issue #1015: the breaker yard's hull and scaffold (BreakerYard)
 	return out
 
 
@@ -951,6 +954,25 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 	# Issue #1014: a farm's terraces carry its irrigation header along the edge
 	# toward the gate (FarmDressing: 'face' is that edge).
 	var terrace := { "draw": "terrace", "face": _face_of(g) } if k.has("farm") else {}
+	# Issue #1015: a breaker yard's hull (BreakerYard.layout): its decks, bridges and
+	# scaffold levels are floors you walk, the plating behind the decks, the arch's
+	# foot and its bulkhead are walls; people stand on them like any floor.
+	if k.has("hull"):
+		var yard := BreakerYard.layout(k.hull)
+		var more: Array = []
+		for f in yard.floors:
+			var top := float(f.y)
+			_dome_box("%s_%s_%d" % [id, str(f.draw), n], zone, "floor", c, g, float(f.a0), float(f.a1), float(f.b0), float(f.b1),
+				top - float(BreakerYard.THICK.get(str(f.draw), 0.3)), top, { "draw": str(f.draw) })
+			more.append([float(f.a0), float(f.a1), float(f.b0), float(f.b1), top])
+			n += 1
+		for w in yard.walls:
+			_dome_box("%s_hull_wall_%d" % [id, n], zone, "solid", c, g, float(w.a0), float(w.a1), float(w.b0), float(w.b1),
+				float(w.y0), float(w.y1), { "draw": "hull_wall" })
+			n += 1
+		k = k.duplicate()
+		k["hull_floors"] = more             # for _floor_y, not laid again as plain floors
+		n = 1
 	for f in k.get("floors", []):
 		var top := float(f[4])
 		_dome_box("%s_floor_%d" % [id, n], zone, "floor", c, g, float(f[0]), float(f[1]), float(f[2]), float(f[3]),
@@ -1018,6 +1040,16 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 		_dome_box("%s_harvest_%d" % [id, n], zone, "cover", c, g, float(hv[0]) - ha, float(hv[0]) + ha,
 			float(hv[1]) - hb, float(hv[1]) + hb, y0, y0 + (1.1 if cart else 1.3), { "draw": "harvest", "style": "cart" if cart else "crates" })
 		n += 1
+	# Issue #1015: the breaker yard's props ('yard' [a, b, kind]): cut plates on a
+	# pallet, a scrap bin, a cart (cover, drawn by BreakerYard).
+	const YARD := { "plates": [1.2, 0.9, 1.0], "bin": [1.3, 0.9, 1.3], "cart": [1.4, 0.8, 1.2] }
+	n = 1
+	for yd in k.get("yard", []):
+		var kind := str(yd[2]) if yd.size() > 2 else "bin"
+		var sz: Array = YARD.get(kind, YARD.bin)
+		_dome_box("%s_scrap_%d" % [id, n], zone, "cover", c, g, float(yd[0]) - float(sz[0]), float(yd[0]) + float(sz[0]),
+			float(yd[1]) - float(sz[1]), float(yd[1]) + float(sz[1]), 0.0, float(sz[2]), { "draw": "scrap", "style": kind })
+		n += 1
 	# Issue #1014: who walks and stands in the bulb ('people': a profile or a list
 	# of them, dealt out in turn; the station's locals when it names none).
 	var people: Array = k.people if k.get("people") is Array else [str(k.get("people", "local_resident"))]
@@ -1037,9 +1069,14 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 	for p in k.get("standing", []):
 		var q := _dl(c, g, float(p[0]), float(p[1]))
 		var f := _dl(c, g, float(p[2]) if p.size() > 2 else 0.0, float(p[3]) if p.size() > 3 else 0.0)
-		var y := _floor_y(k, float(p[0]), float(p[1]))
-		_markers.append({ "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), y, snappedf(q.y, 0.1)], "role": "ambient",
-			"soldier": _person(people, walkers + n - 1), "face": [snappedf(f.x, 0.1), y, snappedf(f.y, 0.1)] })
+		# Issue #1015: a fifth number stands them at that height (a deck, a scaffold),
+		# and "cut" hands them a plasma welder, sparking at the work (NpcBody "welds").
+		var y := float(p[4]) if p.size() > 4 else _floor_y(k, float(p[0]), float(p[1]))
+		var mk := { "id": "%s_local_%d" % [id, n], "pos": [snappedf(q.x, 0.1), y, snappedf(q.y, 0.1)], "role": "ambient",
+			"soldier": _person(people, walkers + n - 1), "face": [snappedf(f.x, 0.1), y, snappedf(f.y, 0.1)] }
+		if p.size() > 5 and str(p[5]) == "cut":
+			mk["profile"] = { "welds": true }   # TownDemo lays it over the profile
+		_markers.append(mk)
 		n += 1
 	var gate := _dl(c, g, r, 0.0)
 	for p in k.get("posts", []):
@@ -1060,7 +1097,7 @@ func _dome_parts(id: String, c: Vector2, g: Vector2, r: float, k: Dictionary) ->
 static func _floor_y(k: Dictionary, a: float, b: float) -> float:
 	var y := 0.0
 	var any := false
-	for f in k.get("floors", []):
+	for f in (k.get("floors", []) as Array) + (k.get("hull_floors", []) as Array):
 		if a >= float(f[0]) and a <= float(f[1]) and b >= float(f[2]) and b <= float(f[3]):
 			y = float(f[4]) if not any else maxf(y, float(f[4]))
 			any = true

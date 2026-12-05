@@ -30,6 +30,8 @@ extends PlatformWorld
 
 const TownDecor := preload("res://src/systems/world/town_decor.gd")
 const FarmDressing := preload("res://src/systems/planets/farm_dressing.gd")
+const BreakerYard := preload("res://src/systems/planets/breaker_yard.gd")
+const Ladders := preload("res://src/systems/world/ladders.gd")
 const RING_SEG := 128
 const LINER_SEG := 96
 const DOME_SEG := 64
@@ -1076,14 +1078,12 @@ func _dress_boulders() -> void:
 # ------------------------------------------------------------------ issue #949: the field port's bulbs
 
 ## What a bulb's parts draw that no building look does (town boxes with "draw"):
-## the salvage hall's cut-off wreck section ("wreck": a hull tube of plates round
-## its long axis, its cut ends dark with two decks showing, a hazard strip round
-## each cut) and the hydro garden's beds ("bed": a planter with a grow light hung
-## over it). Each kind is one or two batched meshes; the beds' light is a few lamps.
+## the breaker yard's hull, decks, bridges, scaffold and props (issue #1015,
+## BreakerYard, from the bulb's "hull" block; the boxes it lays are hidden under
+## its own drawing and its ladders are climbable) and the hydro garden's beds
+## ("bed": a planter with a grow light hung over it). Each kind is one or two
+## batched meshes; the beds' light is a few lamps.
 func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
-	var hull := PrimBatch.new()
-	var cut := PrimBatch.new()
-	var hazard := PrimBatch.new()
 	var grow := PrimBatch.new()
 	var beds: Array = []
 	# Issue #1014: a farm bulb's crops, pipes, tanks and harvest (FarmDressing),
@@ -1094,6 +1094,15 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 			farm_cfg["dome_" + str(w.id)] = w.farm
 	var farms := {}
 	var ramps := {}
+	# Issue #1015: a breaker yard per bulb with a hull.
+	var yards := {}
+	for w in st.get("domes", []):
+		if w.has("hull"):
+			var cv: Array = w.center
+			var gv: Array = w.gate
+			var y := BreakerYard.new(w.hull, Vector3(float(cv[0]), 0.0, float(cv[2])), Vector2(float(gv[0]), float(gv[1])))
+			y.build()
+			yards["dome_" + str(w.id)] = y
 	if not farm_cfg.is_empty():
 		for b in demo.town.boxes():
 			if str(b.get("kind", "")) == "ramp" and farm_cfg.has(str(b.get("zone", ""))):
@@ -1112,11 +1121,12 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 				farms[zone] = FarmDressing.new(farm_cfg[zone])
 			farm = farms[zone]
 		match draw:
-			"wreck":
+			"deck", "bridge", "scaffold", "hull_wall", "scrap":
 				var grey := demo.get_node_or_null("Town/%s/Mesh" % str(b.id)) as MeshInstance3D
 				if grey != null:
 					grey.visible = false
-				_wreck_section(mn, mx, hull, cut, hazard)
+				if draw == "scrap" and yards.has(zone):
+					(yards[zone] as BreakerYard).add_scrap(mn, mx, str(b.get("style", "bin")))
 			"bed":
 				beds.append([mn, mx])
 				var top := mx.y
@@ -1137,13 +1147,14 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 					farm.add_tank(mn, mx)
 				elif farm != null:
 					farm.add_harvest(mn, mx, str(b.get("style", "crates")), str(b.id))
-	var metal := mats.hull(-50.0, 3.0)
-	if not hull.is_empty():
-		_batch("WreckSection", hull, metal)
-		_batch("WreckCut", cut, mats.flat(_col("dark", "#252a2d"), 0.9, 0.3))
-		var hz := mats.glow(_col("trim", "#c9a227"))
-		hz.emission_energy_multiplier = 1.2
-		_batch("WreckHazard", hazard, hz)
+	for zone in yards:
+		var root := Node3D.new()
+		root.name = "BreakerYard_" + str(zone)
+		add_child(root)
+		var yard: BreakerYard = yards[zone]
+		yard.commit(root, mats, _lamp_scale())
+		for spec in yard.ladder_specs():
+			Ladders.add(self, spec)      # climbable (PlayerClimber), in this node's frame: the town's
 	for zone in farms:
 		var root := Node3D.new()
 		root.name = "Farm_" + str(zone)
@@ -1174,42 +1185,6 @@ func _dress_bulbs(mats: LookMaterials, env: LookEnvironment) -> void:
 		lamp.shadow_enabled = false
 		lamp.position = Vector3((mn.x + mx.x) * 0.5, mx.y + 2.1, (mn.z + mx.z) * 0.5)
 		root.add_child(lamp)
-
-
-## A hull section filling box mn..mx: a tube of 8 plates round its long horizontal
-## axis (as wide as the box is deep, standing on the floor), its cut ends dark
-## with two decks across them, and a hazard strip round each cut.
-func _wreck_section(mn: Vector3, mx: Vector3, hull: PrimBatch, cut: PrimBatch, hazard: PrimBatch) -> void:
-	var along_x := mx.x - mn.x >= mx.z - mn.z
-	var length := (mx.x - mn.x) if along_x else (mx.z - mn.z)
-	var r := ((mx.z - mn.z) if along_x else (mx.x - mn.x)) * 0.5
-	var c := (mn + mx) * 0.5
-	c.y = mn.y + r
-	var axis := Vector3.RIGHT if along_x else Vector3.BACK
-	var side := Vector3.BACK if along_x else Vector3.RIGHT
-	var face := r * tan(PI / 8.0) * 2.0
-	for f in 8:
-		var a := TAU * (float(f) + 0.5) / 8.0
-		var out := side * cos(a) + Vector3.UP * sin(a)
-		var tang := axis.cross(out).normalized()
-		var basis := Basis(axis, out, tang) if along_x else Basis(-tang, out, axis)
-		var size := Vector3(length, 0.9, face) if along_x else Vector3(face, 0.9, length)
-		hull.add_box(size, Transform3D(basis, c + out * (r * cos(PI / 8.0) - 0.45)))
-	for e in [-1.0, 1.0]:
-		var at: Vector3 = c + axis * (length * 0.5 - 1.2) * e
-		var cap := Vector3(0.3, r * 1.75, r * 1.75) if along_x else Vector3(r * 1.75, r * 1.75, 0.3)
-		cut.add_box(cap, Transform3D(Basis.IDENTITY, at))
-		for y in [-r * 0.35, r * 0.3]:
-			var deck := Vector3(2.4, 0.3, r * 1.6) if along_x else Vector3(r * 1.6, 0.3, 2.4)
-			cut.add_box(deck, Transform3D(Basis.IDENTITY, at + axis * e * 1.0 + Vector3(0, y, 0)))
-		var edge: Vector3 = c + axis * (length * 0.5 - 0.2) * e
-		for f in 8:
-			var a := TAU * (float(f) + 0.5) / 8.0
-			var out := side * cos(a) + Vector3.UP * sin(a)
-			var tang := axis.cross(out).normalized()
-			var basis := Basis(axis, out, tang) if along_x else Basis(-tang, out, axis)
-			var size := Vector3(0.5, 0.95, face) if along_x else Vector3(face, 0.95, 0.5)
-			hazard.add_box(size, Transform3D(basis, edge + out * (r * cos(PI / 8.0) - 0.4)))
 
 
 func _batch(n: String, pb: PrimBatch, mat: Material) -> void:

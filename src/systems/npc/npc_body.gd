@@ -127,6 +127,12 @@ var perform := ""
 ## sip every so often while their pistol is put away.
 var bottle: Node3D
 var blade: Node3D              ## issue #303: an energy sword in the right hand (hold_blade)
+## Issue #1015: a cutter's plasma welder (profile "welds"), held out to the work in
+## front of the chest, the right hand on its grip, the sparks off its nozzle running
+## while they stand working and the camera is within the profile's weld_m.
+var welder: Node3D
+var weld_fx: WelderFx
+var _weld_t := 0.0
 var blade_grip := Transform3D(Basis.from_euler(Vector3(deg_to_rad(90.0), 0.0, 0.0)), Vector3(0.0, -0.08, -0.06))   ## in the hand
 var _blade_bone := -1          ## the rigged model's hand bone the blade follows (-1: the wrist joint holds it)
 ## The blade stays hung on the left hip, dark, until its owner draws it. `blade_drawn`
@@ -151,6 +157,12 @@ var net_hit: Callable
 var sips := 0
 var _sip_wait := 0.0
 const SIP_EVERY := Vector2(6.0, 14.0)
+## Issue #1015: where a cutter holds the welder (chest space: right of the middle,
+## low, out in front; tipped forward so the nozzle points ahead at the work), and
+## how near the camera has to be for the sparks (unless the profile says weld_m).
+const WELD_AT := Vector3(-0.12, -0.12, 0.3)
+const WELD_TILT_DEG := 65.0
+const WELD_M := 45.0
 const HAND_POLES := { "l": Vector3(0.7, -0.6, -0.4), "r": Vector3(-0.7, -0.6, -0.4) }
 var anim = BodyAnimatorT.new()
 var dance_style := ""          ## a FloatDances style from the profile's "dance_style" ("" = none)
@@ -302,6 +314,8 @@ func setup(soldier: Dictionary, at: Vector3, yaw: float, materials: LookMaterial
 			(look_body.get_meta("weapon") as Node3D).visible = drawn
 		if bool(soldier.get("drinks", false)):
 			_hold_bottle()
+		if bool(soldier.get("welds", false)):
+			_hold_welder()
 		if bool(soldier.get("sticks", false)):
 			ClubProps.sticks(joints)      # issue #261: the drummer's sticks
 	else:
@@ -732,6 +746,7 @@ func _physics_process(delta: float) -> void:
 		if action_t >= action_len:
 			action = ""
 	_tick_sip(delta)
+	_tick_weld(delta)
 	_tick_blade(delta)
 	var move := _walk(delta)
 	_turn(delta, move)
@@ -1318,6 +1333,12 @@ func _animate(dt: float, move: Vector3) -> void:
 			if joints.has(jn):
 				var hj := joints[jn] as Node3D
 				hj.rotation_degrees = hj.rotation_degrees.lerp(hold_pose[jn], hw)
+	if welder != null and action == "" and not bool(command.crouch):
+		var wg: Dictionary = welder.get_meta("grips", {})
+		if wg.has("r"):
+			kit.reach(look_body, "r", welder.transform * (wg.r as Vector3), HAND_POLES.r)
+		if wg.has("l"):
+			kit.reach(look_body, "l", welder.transform * (wg.l as Vector3), HAND_POLES.l)
 	if bottle != null:
 		bottle.visible = not drawn
 		if bottle.visible and action == "":
@@ -1700,6 +1721,42 @@ func _hold_bottle() -> void:
 	bottle.position = Vector3(0.0, -0.08, -0.09)
 	bottle.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	_sip_wait = randf_range(1.0, SIP_EVERY.y)
+
+
+## Issue #1015: the plasma welder (hand_weapons.json "plasma_welder", the player's
+## own torch) held out at WELD_AT under the chest, with its sparks on the nozzle.
+func _hold_welder() -> void:
+	var chest := joints.get("chest") as Node3D
+	if chest == null:
+		return
+	var spec: Dictionary = CoreContent.read_json(CharacterKit.HAND_WEAPONS_PATH).get("plasma_welder", {})
+	var tint: Dictionary = spec.get("tint", {})
+	welder = WelderLook.build(tint, spec)
+	welder.name = "HeldWelder"
+	chest.add_child(welder)
+	welder.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(WELD_TILT_DEG)), WELD_AT)
+	weld_fx = WelderFx.make(Color(str(tint.get("arc", "#a8e4ff"))))
+	var nozzle := welder.get_node_or_null("Nozzle") as Node3D
+	(nozzle if nozzle != null else welder).add_child(weld_fx)
+
+
+## Issue #1015: the sparks run while the cutter stands at the work (not moving, not
+## crouched at an alarm, no move playing) and the camera is near; checked a few
+## times a second. `eye` for tests (INF: the viewport's camera).
+func _tick_weld(dt: float, eye := Vector3.INF) -> void:
+	if weld_fx == null:
+		return
+	_weld_t -= dt
+	if _weld_t > 0.0 and eye == Vector3.INF:
+		return
+	_weld_t = 0.4
+	if eye == Vector3.INF:
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		eye = cam.global_position if cam != null else Vector3.INF
+	var near := eye != Vector3.INF and eye.distance_to(global_position) < float(profile.get("weld_m", WELD_M))
+	var working := not dead and action == "" and not bool(command.crouch) and Vector2(velocity.x, velocity.z).length() < 0.2
+	if weld_fx.on != (near and working):
+		weld_fx.set_on(near and working)
 
 
 ## Standing with a drink: a nod on the beat; a raver ("groove" > 0) bounces at the
