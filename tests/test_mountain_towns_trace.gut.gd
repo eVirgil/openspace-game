@@ -95,3 +95,40 @@ func test_the_port_s_road_runs_down_the_crown() -> void:
 	assert_eq(_n("CROWN_WAY_BLOCKED"), 0.0, "nothing of the city in a speeder's way")
 	assert_eq(_n("CROWN_WAY_BAD_COLLIDER"), 0.0, "and something to walk on")
 	assert_lte(_n("CROWN_WAY_WORST_BODY"), 48.0, "its colliders in small bodies (render rules)")
+
+
+## The Red Heights' skyway: a level loop a speeder rides, with merge ramps.
+func test_the_skyway_is_a_speeder_s_ground_with_merge_ramps() -> void:
+	assert_eq(t.get("SKYWAY"), "true", "the red world has its skyway")
+	assert_gt(_n("SKYWAY_KM"), 2.5, "a loop round the Crown and north between the centres")
+	assert_gt(_n("SKYWAY_POINTS"), 1000.0)
+	assert_gt(_n("SKYWAY_OVER_GROUND_M"), 50.0, "high over the valley floor")
+	assert_eq(_n("SKYWAY_BAD_GROUND"), 0.0, "the deck is a speeder's ground the whole way round")
+	assert_lt(_n("SKYWAY_WORST_DH"), 0.1, "and level: no step between its pieces")
+	assert_eq(_n("SKYWAY_BLOCKED"), 0.0, "nothing of the city, no pier and no peak in the deck")
+	assert_eq(_n("SKYWAY_BAD_COLLIDER"), 0.0, "and something to walk on")
+	assert_eq(_n("SKYWAY_RAMPS"), 3.0, "the West, East and Market ramps")
+	assert_gt(_n("SKYWAY_RAMP_POINTS"), 600.0)
+	assert_eq(_n("SKYWAY_RAMP_BAD_GROUND"), 0.0, "a ramp is ground from its lane to its foot")
+	assert_eq(_n("SKYWAY_RAMP_BLOCKED"), 0.0, "with nothing in a speeder's way")
+	assert_eq(_n("SKYWAY_RAMP_BAD_COLLIDER"), 0.0)
+	assert_lte(_n("SKYWAY_WORST_BODY"), 48.0, "its colliders in small bodies (render rules)")
+	assert_lt(_n("SKYWAY_MESHES"), 7.0, "a mesh a material (render rules)")
+	assert_eq(_n("SKYWAY_LIGHTS"), 0.0, "its strips are glows, never lights")
+
+
+func test_the_port_s_road_slips_onto_the_skyway() -> void:
+	assert_eq(t.get("SKYWAY_SLIP"), "true", "the road down joins the deck where it passes its height")
+	assert_lt(_n("SKYWAY_SLIP_WORST_STEP_M"), 0.3, "no step from the road across to the deck")
+	assert_eq(_n("SKYWAY_SLIP_BLOCKED"), 0.0, "and no kerb or lamp in the gap")
+
+
+func test_a_speeder_rides_up_a_ramp_round_the_loop_and_down_another() -> void:
+	assert_ne(t.get("SKYWAY_DRIVE_DOWN", ""), "", "a ramp leaves the way the loop is ridden")
+	assert_gt(_n("SKYWAY_DRIVE_KM"), 4.0, "two ramps and the whole loop")
+	assert_eq(t.get("SKYWAY_DRIVE_DONE"), "true", "it gets to the foot of the second ramp")
+	assert_eq(t.get("SKYWAY_DRIVE_ALIVE"), "true")
+	assert_eq(_n("SKYWAY_DRIVE_HP_LOST"), 0.0, "without a scratch")
+	assert_lt(_n("SKYWAY_DRIVE_DECK_OFF_M"), 4.0, "it holds the deck's middle")
+	assert_lt(_n("SKYWAY_DRIVE_RAMP_OFF_M"), 3.5, "and a ramp's lane")
+	assert_lt(_n("SKYWAY_DRIVE_UNDER_M"), 1.0, "and never drops off the road")

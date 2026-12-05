@@ -255,8 +255,13 @@ func _ground_boxes(s: Dictionary) -> void:
 
 
 ## The way up as boxes in the peak's frame: { id, kind, min, max, rise?, xf }. A
-## lift's bridge and rails; a road's pieces, kerbs and its bridge in.
+## lift's bridge and rails; a road's pieces, kerbs and its bridge in. A road
+## that is not a curl round a peak (the Heights' skyway) brings its own boxes in
+## this shape (`s.pieces`), and the ground, the look and the colliders are the
+## same from there.
 static func way_up(s: Dictionary) -> Array:
+	if s.has("pieces"):
+		return s.pieces
 	var out: Array = []
 	var h := float(s.height)
 	if s.has("lift"):
@@ -281,10 +286,11 @@ static func way_up(s: Dictionary) -> Array:
 			var hl := float(sg.len) * 0.5
 			out.append({ "id": "road_%02d" % i, "kind": "floor", "rise": "+x", "min": Vector3(-hl, float(sg.y0), -w * 0.5),
 				"max": Vector3(hl, float(sg.y1), w * 0.5), "xf": sg.xf, "seg": i })
-			# Kerbs: the outer side the whole way, the inner side except where the
-			# bridge turns in at the top.
-			out.append({ "id": "road_%02d_kerb_o" % i, "kind": "wall", "min": Vector3(-hl, float(sg.y0), -w * 0.5),
-				"max": Vector3(hl, float(sg.y1) + kerb, -w * 0.5 + 0.4), "xf": sg.xf })
+			# Kerbs: the outer side (but where another road joins it: `open`), the
+			# inner side except where the bridge turns in at the top.
+			if not bool(sg.get("open", false)):
+				out.append({ "id": "road_%02d_kerb_o" % i, "kind": "wall", "min": Vector3(-hl, float(sg.y0), -w * 0.5),
+					"max": Vector3(hl, float(sg.y1) + kerb, -w * 0.5 + 0.4), "xf": sg.xf })
 			if not bool(sg.get("mouth", false)):
 				out.append({ "id": "road_%02d_kerb_i" % i, "kind": "wall", "min": Vector3(-hl, float(sg.y0), w * 0.5 - 0.4),
 					"max": Vector3(hl, float(sg.y1) + kerb, w * 0.5), "xf": sg.xf })

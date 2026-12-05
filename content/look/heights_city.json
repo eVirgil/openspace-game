@@ -194,7 +194,7 @@
     "min_h": 30.0
   },
   "skyway": {
-    "note": "The one-level highway and its merge ramps: a deck slab, kerbs with a glow strip, lane dashes, and a pier under it every pillar_every m where it runs over open ground. A stretch more than bury_m inside rock is left out (a tunnel, later).",
+    "note": "The one-level highway and its merge ramps: a deck slab, kerbs with a glow strip, lane dashes, and a pier under it every pillar_every m where it runs over open ground. A stretch more than bury_m inside rock is left out (a tunnel, later). In the game (heights.gd) a merge ramp's spiral stands on a core [m, m], with an arm [deep, wide] under its lane every arm_every pieces; a ramp lies on the ground from the first point it comes within ramp_foot_m of it (its run out is an apron along the valley road), and has no kerb where it is under ramp_kerb_off_m over the ground.",
     "thick": 1.2,
     "kerb": 0.9,
     "glow": "#2bd9ff",
@@ -207,7 +207,18 @@
       4.2
     ],
     "bury_m": 3.0,
-    "ramp_level_m": 140.0
+    "ramp_level_m": 140.0,
+    "core": [
+      7.0,
+      7.0
+    ],
+    "arm": [
+      1.2,
+      1.6
+    ],
+    "arm_every": 5,
+    "ramp_foot_m": 0.8,
+    "ramp_kerb_off_m": 1.5
   },
   "way": {
     "note": "A centre's lit road down to the valley floor (the Crown's, from the port): its kerbs' and piers' colour, a lamp's post and glowing head (a glow, never a light), lamp_h m tall.",

@@ -76,6 +76,9 @@ read as one big city.
 
 ### The skyway and merge ramps
 
+This is the first plan. The game's skyway (phase 5) is a shorter loop with
+three ramps: see "The skyway" under "In the game" for what was built and why.
+
 - **The skyway** is one closed loop, 3.7 km long. Its deck is 16 m wide and
   stays **level at L3 (60 m) the whole way round**. It runs on pillars over the
   valleys, along cuts in the mountains' shoulders and through the middle of every
@@ -161,10 +164,13 @@ Each phase is one PR, and the game works after each one.
    valley floor, and the valley's roads leave from a road round its foot (the
    Underway). Still to come from the first plan for this phase: shelves as town
    floors with doors on two levels, and stairs and lifts between shelves.
-5. **The skyway and merge ramps.** A new road kind in `road_network.gd`: a deck
-   at a level, pillars, edge glow strips, lane dashes, spirals, and cuts and
-   portals where it passes through rock (as the course tunnels do). Speeders
-   ride it the way they ride the lit ramps now.
+5. **The skyway and merge ramps.** Done: see "The skyway" under "In the game".
+   One level loop of deck 2.9 km long, 60 m over the valley floor, round the
+   Crown and north between the Foundry and Lantern, on piers; three merge ramps
+   that spiral down to the valley roads; and a slip from the port's road down
+   onto the deck. A speeder rides all of it. Still to come from the first plan:
+   the deck through the middle of a centre between its towers, ramps up to the
+   shelf streets, and the loop out to the old town's far side.
 6. **Valley roads and front ramps.** Valley roads use the current road kind.
    Front ramps become a new way up (switchbacks to a gate that faces the road),
    replacing the curl for villages.
@@ -276,9 +282,9 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
 ### The Heights
 
 - **The data.** `content/core/heights/port_red.json` is written by
-  `tools/planets/red_heights_layout.py` (never by hand): 177 peaks by name,
+  `tools/planets/red_heights_layout.py` (never by hand): 174 peaks by name,
   the four centres with their towers, where the seven places and two outposts
-  stand, the roads and their junctions. The planet names it in a `heights` block.
+  stand, the roads and their junctions, and the skyway. The planet names it in a `heights` block.
   `DesertLandforms.load_for` adds the peaks to the planet's mountains, so they
   are drawn, solid and on the map the way every mountain is.
 - **Sizes are real.** `tools/planets/heights_variants.gd` writes each mountain's
@@ -316,10 +322,69 @@ Pictures from the real red world scene (`scenes/town_demo.gd` on `port_red`).
 - **Cost, measured in the scene.** The whole red world draws 2.1 to 5.4 million
   triangles a frame in these pictures. The city's share is 0.23 to 1.4 million
   and 350 to 870 draws, shadows included; from the port it is 0.33 million.
-- **Not yet:** the skyway and merge ramps (traffic coming down the port's road
-  heads west at its foot and turns there for the east; the skyway's spirals
-  replace that), stairs and lifts between shelves, people in the city streets
+- **Not yet:** stairs and lifts between shelves, people in the city streets
   and the shanty, the six new villages, homesteads.
+
+### The skyway
+
+![on the skyway at dusk](game_skyway_deck_dusk.jpg)
+
+| | |
+|---|---|
+| ![the loop from the north](game_skyway_aerial.jpg) | ![between the two teeth](game_skyway_teeth.jpg) |
+| ![the West ramp at dusk](game_skyway_west_ramp_dusk.jpg) | ![a ramp's foot on the Wren road](game_skyway_ramp_foot.jpg) |
+| ![the Market ramp at dusk](game_skyway_market_ramp_dusk.jpg) | ![where the port's road down slips on](game_skyway_slip.jpg) |
+| ![the leg north](game_skyway_canyon.jpg) | ![the loop from the south](game_skyway_south.jpg) |
+
+- **The route.** One closed loop, 2.93 km, in 244 pieces of 12 m: a ring 410 m
+  from the port round the Crown's west, south and east (outside the port's
+  road down, through the gap between the Crown and the Foundry and the one
+  between the Crown and Lantern), an 80 m bend each side into a leg north
+  between the Foundry and Lantern, and a turn in front of the old town. The
+  tightest bend is 76 m. The first plan's loop ran through the middle of every
+  centre; the rocks the game has stand 16 m apart with towers on every shelf,
+  so the game's loop runs between them and round the Crown instead.
+- **Level.** The deck is level as a speeder feels it: square to the ground's
+  up the whole way round (the red world's up leans with the ball past 350 m
+  from the port), so no piece climbs. It is 59 to 68 m over the ground under
+  it and about 21 m under the port's floor.
+- **The deck** is the road down's kind of pieces (`Settlements.way_up`,
+  `way_parts`, `way_solids`): a 16 m slab with a kerb each side, a cyan glow
+  strip on each kerb and a dash down the middle, on a pier about every 40 m
+  (81 of them, 22 to 68 m tall, none on a valley road, none in a ramp, one on
+  a centre's shelf where the deck passes over it). It is the ship's ground and
+  solid from arrival; its meshes are one a material (5) and it has no lights.
+- **Merge ramps** (three: the West ramp to the Wren road, the East ramp to the
+  Kiln road, the Market ramp to the Highfold road). A 9 m lane runs beside the
+  deck for 42 m with no kerb between them, then turns away into a spiral 38 m
+  in radius, a little over two turns, down 64 to 67 m at about 1 in 9. The
+  spiral stands on a square core with an arm under its lane every 33 m. From
+  the point it reaches the ground a ramp lies on the ground with no kerbs and
+  runs out 30 m along its valley road, so the road and the ramp are one
+  surface there. Amber strips mark a ramp.
+- **The slip.** The port's road down passes the deck's height beside it,
+  north-east of the Crown. There the road's outer kerb and the deck's inner
+  kerb are left out for 18 m and sloped pieces fill the 6 m between them, so
+  traffic leaving the port turns onto the skyway halfway down.
+- **Keeping clear.** Blocks, towers and shacks stay out from under the deck
+  and the ramps where they would reach them, and off every pier and spiral.
+  Three peaks that stood in the way are gone (174 left).
+- **Checked by riding it.** `scenes/mountain_towns_trace.gd` drives a speeder
+  up the West ramp from the Wren road, onto the deck, once round the whole
+  loop and down the East ramp: 5.25 km in 253 s, never more than 1.0 m from
+  the middle of its lane, no damage.
+- **Build steps.** The city's steps tested every block and shack against every
+  keep-out circle (450 on the Crown before the skyway, 656 with it), which
+  made a few steps 80 to 180 ms. The circles are now looked up by cell
+  (`City.keep_bins`); the steps are 10 to 25 ms headless (the very first still
+  loads the building kit, about 90 ms, as it did), and the skyway's own are 2
+  and 16 ms.
+- **Cost, measured in the scene:** with every wedge of all four
+  centres built, these views draw 2.2 to 5.3 million triangles and 1,800 to
+  4,200 draws a frame; the skyway's share is 63,000 to 388,000 triangles,
+  shadows included, in 5 meshes.
+- **Not yet:** traffic on it, signs naming the exits, the deck through a
+  centre's towers, ramps up to the shelf streets.
 
 ## The city pieces
 
@@ -349,7 +414,8 @@ or texture.
   mast and a beacon. 30 to 150 m.
 - **The skyway** is a 16 m deck at 60 m on piers, a glow strip on each kerb and
   lane dashes. **Merge ramps** leave level beside it, then spiral down to their
-  street. Where the deck is inside rock it is left out (a tunnel, phase 5).
+  street. Where the deck is inside rock it is left out (the game's skyway
+  never is: it runs between the rocks).
 - **Two looks.** Stone: the town's plaster and warm lamps. Noir: the cruiser's
   metal panel finishes, neon blade signs and strips in three colours, pipes and
   roof tanks. A centre can be stone above a level and noir below it (the Crown).

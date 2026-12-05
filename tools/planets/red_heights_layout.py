@@ -255,6 +255,120 @@ def merge_ramp(sky, way_pt, centre_xy, side, to_level):
     return out
 
 
+# ---------------------------------------------------------------- the skyway in the game
+# The loop as the game builds it (the first plan's ran through the middle of
+# every centre, which would be 1.5 km of tunnel): level at the port's own height
+# on the ball, which is 60 m over the valley floor at the Crown's foot. Round
+# the Crown outside its foot (and outside the port's road down), through both
+# pinches where the Foundry's and Lantern's rocks stand 16 m off it, then north
+# between those two up to the old town's foot and back.
+SKY_GAME = {
+    "ring_r": 410.0,                   # round the Crown, from the port's middle
+    "ring_to": 228.4,                  # degrees (0 east, 90 south): the ring runs from 180 - this round by the south to this
+    "bend_r": 80.0,                    # the bend from the ring's end into the leg north (and its mirror)
+    # The west half of the way north, from the bend's end to the turn in front of
+    # the old town (x = 0); the east half is its mirror.
+    "north": [(-243, -430), (-236, -490), (-185, -560), (-95, -598), (0, -586)],
+    "piece_m": 12.0,
+    "alt_m": 0.0,
+    # Merge ramps: a lane beside the deck for lane_m, then a spiral down to the
+    # valley floor and a straight run out. `at`: where on the loop the spiral
+    # leaves; `dir` 1 with the loop's own direction or -1 against it; `side` 1
+    # left of the loop's direction or -1 right; `turns` of the spiral.
+    "ramps": [
+        {"id": "west", "label": "the West ramp", "at": ("ring", 170.0), "dir": 1, "side": 1, "turns": 2.32},
+        {"id": "east", "label": "the East ramp", "at": ("ring", 10.0), "dir": -1, "side": 1, "turns": 2.32},
+        {"id": "north", "label": "the Market ramp", "at": (243.0, -432.0), "dir": -1, "side": -1, "turns": 2.05},
+    ],
+    "lane_m": 42.0, "run_m": 30.0, "helix_r": 38.0, "helix_step_deg": 10.0,
+}
+
+
+def resample(pts, step, closed):
+    """The line again in pieces of about `step` m (even ones, so a closed line closes)."""
+    total = length(pts)
+    n = max(3, round(total / step))
+    d = total / n
+    out, acc, want = [pts[0]], 0.0, d
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        seg = math.hypot(b[0] - a[0], b[1] - a[1])
+        while want <= acc + seg + 1e-9 and len(out) < n:
+            t = (want - acc) / seg
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            want += d
+        acc += seg
+    if not closed:
+        out.append(pts[-1])
+    return out
+
+
+def game_skyway():
+    """{ pts (the loop, closed: the last piece runs back to the first point),
+    ramps: [{ id, label, side, lane: [first piece, last piece], pts: [x, z, t] (t
+    0 at the deck's height to 1 on the ground), helix: { x, z, r, turns } }] }."""
+    g = SKY_GAME
+    a1 = g["ring_to"]
+    k = round((2 * a1 - 180.0) / 10.0)
+    way = [ring(g["ring_r"], 180.0 - a1 + (2 * a1 - 180.0) * i / k) for i in range(k + 1)]
+    # the bend: left off the ring's end until it heads north
+    ar = math.radians(a1)
+    th0 = math.atan2(math.cos(ar), -math.sin(ar))
+    turn = th0 + math.pi / 2
+    cx = way[-1][0] + math.sin(th0) * g["bend_r"]
+    cz = way[-1][1] - math.cos(th0) * g["bend_r"]
+    west = []
+    for i in range(1, 5):
+        th = th0 - turn * i / 4
+        west.append((cx - math.sin(th) * g["bend_r"], cz + math.cos(th) * g["bend_r"]))
+    west += list(g["north"])
+    way += west + [(-x, z) for x, z in reversed(west[:-1])]
+    loop = resample(catmull(way, True, 10), g["piece_m"], True)
+    n = len(loop)
+    ramps = []
+    for rc in g["ramps"]:
+        at = ring(g["ring_r"], rc["at"][1]) if rc["at"][0] == "ring" else rc["at"]
+        i1 = nearest_index(loop, at)
+        d = rc["dir"]
+        off = SKY_HALF + RAMP_HALF
+        # the lane: beside the deck, back from where the spiral leaves
+        k = max(2, round(g["lane_m"] / g["piece_m"]))
+        idx = [(i1 - d * j) % n for j in range(k, -1, -1)]
+        pts = []
+        tx = tz = nx = nz = 0.0
+        for j in idx:
+            a, b = loop[(j - 1) % n], loop[(j + 1) % n]
+            seg = math.hypot(b[0] - a[0], b[1] - a[1])
+            tx, tz = (b[0] - a[0]) / seg * d, (b[1] - a[1]) / seg * d      # the way this lane's traffic leaves
+            nx, nz = tz * d * rc["side"], -tx * d * rc["side"]              # left of the loop's direction, times side
+            pts.append([loop[j][0] + nx * off, loop[j][1] + nz * off, 0.0])
+        # the spiral: tangent to the lane where it ends, turning away from the deck
+        ex, ez = pts[-1][0], pts[-1][1]
+        R = g["helix_r"]
+        cx, cz = ex + nx * R, ez + nz * R
+        ang0 = math.atan2(ez - cz, ex - cx)
+        spin = 1.0 if (ex - cx) * tz - (ez - cz) * tx > 0 else -1.0
+        steps = max(8, round(rc["turns"] * 360.0 / g["helix_step_deg"]))
+        run = g["run_m"]
+        total = math.tau * R * rc["turns"] + run
+        for q in range(1, steps + 1):
+            ang = ang0 + spin * math.tau * rc["turns"] * q / steps
+            pts.append([cx + R * math.cos(ang), cz + R * math.sin(ang), (math.tau * R * rc["turns"] * q / steps) / total])
+        ang = ang0 + spin * math.tau * rc["turns"]
+        hx, hz = -math.sin(ang) * spin, math.cos(ang) * spin
+        m = max(2, round(run / 7.5))
+        for q in range(1, m + 1):
+            pts.append([pts[steps + k][0] + hx * run * q / m, pts[steps + k][1] + hz * run * q / m,
+                        (math.tau * R * rc["turns"] + run * q / m) / total])
+        # the deck's pieces beside the lane (piece i runs from point i to i + 1)
+        first = idx[0] if d > 0 else idx[-1]
+        ramps.append({"id": rc["id"], "label": rc["label"], "side": rc["side"], "lane": [first, (first + k - 1) % n],
+                      "pts": [[round(x, 1), round(z, 1), round(t, 4)] for x, z, t in pts],
+                      "helix": {"x": round(cx, 1), "z": round(cz, 1), "r": R, "turns": rc["turns"]},
+                      "heading": [round(hx, 3), round(hz, 3)]})
+    return {"pts": loop, "ramps": ramps}
+
+
 def main():
     rng = random.Random(SEED)
 
@@ -519,6 +633,35 @@ def main():
             turn = on[nearest_index(on, at)]
             gone |= {p["id"] for p in peaks if math.hypot(p["x"] - at[0], p["z"] - at[1]) > 5.0
                      and seg_dist((p["x"], p["z"]), turn, at) < p["r"] + VALLEY_HALF + 6.0}
+    # Nor in the skyway: a peak tall enough to reach the deck where the deck
+    # passes over its foot, and any peak in a merge ramp's spiral or its run out.
+    gsky = game_skyway()
+    loop_closed = gsky["pts"] + [gsky["pts"][0]]
+    in_sky = {p["id"] for p in peaks if p["h"] >= 40.0 and poly_dist((p["x"], p["z"]), loop_closed) < p["r"] + SKY_HALF + 2.0}
+    for r in gsky["ramps"]:
+        line = [(q[0], q[1]) for q in r["pts"]]
+        in_sky |= {p["id"] for p in peaks if poly_dist((p["x"], p["z"]), line) < p["r"] + RAMP_HALF + 3.0}
+    gone |= in_sky
+    print("skyway: %d pieces, %.2f km; peaks out of its way: %s" % (len(gsky["pts"]), length(loop_closed) / 1000, sorted(in_sky)))
+    tight = (1e9, None)
+    for i in range(len(gsky["pts"])):
+        a, b, c = gsky["pts"][i - 1], gsky["pts"][i], gsky["pts"][(i + 1) % len(gsky["pts"])]
+        h1, h2 = math.atan2(b[1] - a[1], b[0] - a[0]), math.atan2(c[1] - b[1], c[0] - b[0])
+        turn = abs((h2 - h1 + math.pi) % math.tau - math.pi)
+        if turn > 1e-6:
+            tight = min(tight, (math.hypot(c[0] - b[0], c[1] - b[1]) / turn, (round(b[0]), round(b[1]))))
+    print("  its tightest bend: %.0f m radius at %s" % tight)
+    for c in CENTRES:
+        at = polar(*c["at"])
+        print("  %.0f m from %s's middle (its foot %d m)" % (poly_dist(at, loop_closed), c["id"], c["r"]))
+    for r in gsky["ramps"]:
+        line = [(q[0], q[1]) for q in r["pts"]]
+        low = [(q[0], q[1]) for q in r["pts"] if q[2] > 0.9]
+        near = min((poly_dist((p["x"], p["z"]), line) - p["r"], p["id"]) for p in peaks if p["id"] not in gone)
+        road = min((min(poly_dist(q, v["pts"]) for q in low), v["id"]) for v in valley)
+        cen = min((math.hypot(r["helix"]["x"] - polar(*c["at"])[0], r["helix"]["z"] - polar(*c["at"])[1]) - c["r"] - r["helix"]["r"] - RAMP_HALF, c["id"]) for c in CENTRES)
+        print("  ramp %s: foot (%.0f, %.0f) heading %s, %.0f m long; nearest peak %s %.0f m, centre %s %.0f m, its foot is %.0f m from %s" % (
+            r["id"], line[-1][0], line[-1][1], r["heading"], length(line), near[1], near[0], cen[1], cen[0], road[0], road[1]))
     assert not any(q in gone for pl in places for q in pl["peaks"]), gone
     peaks[:] = [p for p in peaks if p["id"] not in gone]
     homesteads[:] = [h for h in homesteads if h["peak"] not in gone]
@@ -530,8 +673,8 @@ def main():
         counts[p["cls"]] = counts.get(p["cls"], 0) + 1
     stats = {"centres": len(CENTRES), "towers": len(towers), "tallest_tower_m": max(t["h"] for t in towers),
              "peaks": len(peaks), "by_class": counts, "villages_and_outposts": len(places),
-             "homesteads": len(homesteads), "bridges": len(bridges), "skyway_km": round(length(sky) / 1000, 2),
-             "merge_ramps": len(ramps), "valley_road_km": round(sum(length(v["pts"]) for v in valley) / 1000, 2),
+             "homesteads": len(homesteads), "bridges": len(bridges), "skyway_km": round(length(loop_closed) / 1000, 2),
+             "merge_ramps": len(gsky["ramps"]), "valley_road_km": round(sum(length(v["pts"]) for v in valley) / 1000, 2),
              "farthest_village_m": round(max(math.hypot(*polar(*v["at"])) for v in VILLAGES))}
 
     def pts_out(pts):
@@ -540,10 +683,9 @@ def main():
     layout = {
         "note": "The Red Heights layout (docs/planets/red_heights/PLAN.md), written by tools/planets/red_heights_layout.py. Map metres round the port (x east, z south); ll is [lat, lon] for port_red.json; levels are level_m apart over the valley floor.",
         "seed": SEED, "sphere_radius": R, "level_m": LEVEL_M, "levels": LEVELS,
-        "skyway": {"level": SKYWAY_LEVEL, "y_m": SKYWAY_LEVEL * LEVEL_M, "width_m": SKY_HALF * 2, "pts": pts_out(sky),
-                   "ll": [latlon(x, z) for x, z in sky]},
-        "merge_ramps": [{"centre": r["centre"], "kind": r["kind"], "to_level": r["to_level"], "width_m": RAMP_HALF * 2,
-                         "pts": pts_out(r["pts"]), "levels": [round(l, 2) for l in r["levels"]], "helix": r["helix"]} for r in ramps],
+        "skyway": {"level": SKYWAY_LEVEL, "y_m": SKYWAY_LEVEL * LEVEL_M, "width_m": SKY_HALF * 2, "pts": pts_out(loop_closed)},
+        "merge_ramps": [{"id": r["id"], "label": r["label"], "to_level": 0, "width_m": RAMP_HALF * 2, "side": r["side"],
+                         "lane": r["lane"], "pts": r["pts"], "helix": r["helix"]} for r in gsky["ramps"]],
         "valley_roads": [{"id": v["id"], "label": v["label"], "width_m": VALLEY_HALF * 2, "pts": pts_out(v["pts"]), "note": v["note"]} for v in valley],
         "centres": CENTRES, "terraces": terraces, "towers": towers,
         "places": places, "front_ramps": fronts, "bridges": bridges, "homesteads": homesteads,
@@ -592,6 +734,16 @@ GAME_NOTE = ("The Red Heights as the game reads them (docs/planets/red_heights/P
              "butte or a peak here), look, towers ([m east, m south of its middle, its top's height, width, look]). "
              "places, outposts and roads: what content/core/planets/port_red.json must say (a place's [lat, lon] and its "
              "butte's version, a landmark's map spot, a road's corners).")
+
+
+SKY_NOTE = ("The skyway (heights.gd): one closed loop of deck, width_m wide, level as a speeder feels it all the way: "
+            "alt_m over the ball where it is alt_at_m from the port (60 m over the valley floor at the Crown's foot). pts: [m east, m south] of the port, a "
+            "piece from each to the next and from the last back to the first. ramps: a merge ramp each, ramp_width_m "
+            "wide: a lane beside the deck's pieces lane[0] to lane[1] on `side` (1 left of the loop's direction, -1 "
+            "right), then a spiral (helix: its middle, radius and turns) down to the ground and a run out; its pts "
+            "are [m east, m south, how far down: 0 the deck, 1 the ground]. slip: where the port's road down passes "
+            "the deck's height beside it the two are joined for len_m.")
+SKY_SLIP = {"centre": "crown", "len_m": 18.0}
 
 
 def write_game(L, byid):
@@ -708,7 +860,12 @@ def write_game(L, byid):
     out += ["    " + row(p) + ("," if i < len(peaks) - 1 else "") for i, p in enumerate(peaks)]
     out += ["  ],", '  "centres": [']
     out += ["    " + row(c) + ("," if i < len(centres) - 1 else "") for i, c in enumerate(centres)]
+    sk = L["skyway"]
+    skyway = {"note": SKY_NOTE, "alt_m": SKY_GAME["alt_m"], "alt_at_m": SKY_GAME["ring_r"], "width_m": sk["width_m"], "ramp_width_m": RAMP_HALF * 2,
+              "slip": SKY_SLIP, "pts": sk["pts"][:-1],
+              "ramps": [{k: r[k] for k in ("id", "label", "side", "lane", "helix", "pts")} for r in L["merge_ramps"]]}
     out += ["  ],", '  "places": ' + row(places) + ",", '  "outposts": ' + row(outposts) + ",",
+            '  "skyway": ' + row(skyway) + ",",
             '  "junctions": ' + row(junctions) + ",", '  "roads": [']
     out += ["    " + row(r) + ("," if i < len(roads) - 1 else "") for i, r in enumerate(roads)]
     out += ["  ]", "}", ""]
@@ -909,8 +1066,9 @@ def map_svg(L, byid):
     o.append('<text x="%.1f" y="%.1f" font-size="9" text-anchor="middle" fill="#2a1008">PIT</text>' % (ox, oz + 3))
     for r in L["merge_ramps"]:
         up = r["to_level"] > SKYWAY_LEVEL
-        o.append('<polyline points="%s" fill="none" stroke="#2a1d18" stroke-width="%.1f" stroke-linecap="round"/>' % (poly(r["pts"]), 9 * S + 2))
-        o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="1.3"/>' % (poly(r["pts"]), "#7fe0a0" if up else "#ffb04a"))
+        line = [(q[0], q[1]) for q in r["pts"]]
+        o.append('<polyline points="%s" fill="none" stroke="#2a1d18" stroke-width="%.1f" stroke-linecap="round"/>' % (poly(line), 9 * S + 2))
+        o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="1.3"/>' % (poly(line), "#7fe0a0" if up else "#ffb04a"))
     sk = L["skyway"]["pts"]
     o.append('<polyline points="%s" fill="none" stroke="#141014" stroke-width="%.1f" stroke-linejoin="round"/>' % (poly(sk), 16 * S + 4))
     o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="1.2" stroke-dasharray="2 4" filter="url(#glow)"/>' % (poly(sk), NEON_CYAN))
@@ -946,9 +1104,8 @@ def map_svg(L, byid):
     o.append('<text x="%d" y="%d" font-size="12" fill="#1e0d08">skyway %.1f km, level all the way · %d merge ramps · %.1f km of valley road</text>' % (
         lx, ly + 36, st["skyway_km"], st["merge_ramps"], st["valley_road_km"]))
     rows = [
-        ('<rect x="%d" y="%d" width="18" height="7" fill="#141014"/><line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="%s" stroke-dasharray="2 3"/>', "skyway: 16 m deck on pillars at level 3 (60 m)", lambda y: (lx, y - 7, lx, y - 3.5, lx + 18, y - 3.5, NEON_CYAN)),
-        ('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#ffb04a" stroke-width="3"/>', "merge ramp down: peels off beside the deck, spirals down a level a turn", lambda y: (lx, y - 4, lx + 18, y - 4)),
-        ('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#7fe0a0" stroke-width="3"/>', "merge ramp up: spirals up to the crown streets / high terraces", lambda y: (lx, y - 4, lx + 18, y - 4)),
+        ('<rect x="%d" y="%d" width="18" height="7" fill="#141014"/><line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="%s" stroke-dasharray="2 3"/>', "skyway: one loop, a 16 m deck on piers 60 m over the valley floor", lambda y: (lx, y - 7, lx, y - 3.5, lx + 18, y - 3.5, NEON_CYAN)),
+        ('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#ffb04a" stroke-width="3"/>', "merge ramp: a lane beside the deck, a spiral down to a valley road", lambda y: (lx, y - 4, lx + 18, y - 4)),
         ('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#6b4a36" stroke-width="6"/>', "valley road on the ground (level 0)", lambda y: (lx, y - 4, lx + 18, y - 4)),
         ('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#ff8a1e" stroke-width="3"/>', "front ramp: slip road + switchbacks to a village's gate", lambda y: (lx, y - 4, lx + 18, y - 4)),
         ('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#2a6fdb" stroke-width="3"/>', "bridge top to top (dashed: ramp down)", lambda y: (lx, y - 4, lx + 18, y - 4)),
