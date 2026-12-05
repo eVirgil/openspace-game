@@ -202,6 +202,21 @@
       "cloth": "#c9a77c", "visor": "#7fe0a0",
       "model": { "parts": { "head": ["guard:locals"], "torso": ["guard:locals"], "legs": ["guard:locals"] } }
     },
+    "field_dancer_violet": {
+      "note": "Issue #1016: a dancer in AZ-406's dark guards' cantina (the stage dancer, soldiers/field_dancer_stage.json). A variation of the lava moon's Rave Dancer (rave_dancer), written out on the player like hers (a look's base is only one level deep: on rave_dancer it would lose her model): the horn crest on Stage Whites, and a violet cast over her ('albedo' multiplies every colour of the blue skin and the outfit). No new render.",
+      "base": "player_smuggler", "height": 1.84, "no_local_props": true,
+      "model": { "parts": { "head": ["rave_horn"], "body": ["rave_whites"], "torso": [], "legs": [] }, "tint": { "albedo": "#ff9cff" } }
+    },
+    "field_dancer_jade": {
+      "note": "Issue #1016: a dancer working the room in AZ-406's guards' cantina (soldiers/field_dancer_room.json). The Rave Dancer (see field_dancer_violet) with the frond crest on Neon Leather and a jade cast.",
+      "base": "player_smuggler", "height": 1.84, "no_local_props": true,
+      "model": { "parts": { "head": ["rave_frond"], "body": ["rave_leather"], "torso": [], "legs": [] }, "tint": { "albedo": "#8cffd0" } }
+    },
+    "field_dancer_rose": {
+      "note": "Issue #1016: the other dancer working the room in AZ-406's guards' cantina (the room dancer with this archetype laid over it). The Rave Dancer (see field_dancer_violet) with the fin crest on the Circuit Harness and a dusky rose cast.",
+      "base": "player_smuggler", "height": 1.84, "no_local_props": true,
+      "model": { "parts": { "head": ["rave_fin"], "body": ["rave_harness"], "torso": [], "legs": [] }, "tint": { "albedo": "#ffa0b4" } }
+    },
     "barge_duke": {
       "note": "The party barge's boss (party_barge.json boss.look): a fat squid-cyborg, a little squid wired up in a glass tank of glowing yellow liquid on a potbelly-stove robot body in dark metal, very small hands. One rigged model (character_models.json barge_duke), the player's height. Its hips sit far lower than a person's (stubby legs), so it is fitted by height, not by the kit's pelvis.",
       "height": 1.94, "bulk": 1.0,

@@ -168,6 +168,8 @@ static func make(cfg: Dictionary, cc = null) -> Dictionary:
 			opts["stage_dancer"] = true
 		if cfg.has("club_dome"):
 			opts["club_dome"] = cfg.club_dome      # issue #261: the whole dome is the club
+		if cfg.has("guards_side"):
+			opts["guards_side"] = cfg.guards_side  # issue #1016: AZ-406's dark guards' cantina
 		if cfg.has("domes"):
 			opts["domes"] = cfg.domes              # a sealed station's other domes, off its landing pit
 		town = TownGen.generate(town_id, size, int(cfg.get("seed", NameEngine.fnv(id) % 100000)), opts, _town_kit(cfg))

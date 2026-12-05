@@ -148,6 +148,7 @@ var sky_mat: ShaderMaterial
 var sun_dir := Vector3(0, 0.15, -1)
 var lamp_level := 0.0
 var ambient_energy_scale := 1.0
+var room_dim := 1.0                ## issue #1016: a dark room you stand in (AZ-406's cantina) turns the ambient down
 var painted_planet := 1.0            ## 0: the sky's painted ringed giant is off (the real one is drawn, PlanetGen.sky_painting)
 var planet_visibility := 0.75        ## how vivid the giant is now (daylight 0..1, space 1), before painted_planet
 var suppressed := {}                 ## issue #46: feature -> true, held off (set_suppressed)
@@ -382,6 +383,16 @@ func set_ambient_energy_scale(scale: float) -> void:
 		env.ambient_light_energy = ambient_now()
 
 
+## Issue #1016: standing in a dark room (a cantina with its house lights down),
+## the ambient fill is turned down with it; 1 when you walk back out.
+func set_room_dim(v: float) -> void:
+	if absf(v - room_dim) < 0.001:
+		return
+	room_dim = clampf(v, 0.0, 1.0)
+	if env != null:
+		env.ambient_light_energy = ambient_now()
+
+
 ## How far up into space the viewer is (AltitudeSky.level, 0..1).
 func set_space_level(level: float) -> void:
 	if absf(level - space_level) < 0.001:
@@ -394,7 +405,7 @@ func set_space_level(level: float) -> void:
 func ambient_now() -> float:
 	var low := float(low_cfg().get("ambient", 1.0)) if cut("fill") else 1.0
 	var dim := lerpf(1.0, float(storm_look.get("ambient_energy", 1.0)), storm)
-	return lerpf(_ambient_energy_base * ambient_energy_scale, _ambient_space, space_level) * indirect_level() * low * dim
+	return lerpf(_ambient_energy_base * ambient_energy_scale, _ambient_space, space_level) * indirect_level() * low * dim * room_dim
 
 
 ## Issue #175: how hard a sandstorm is blowing here (0..1) and what it looks like at

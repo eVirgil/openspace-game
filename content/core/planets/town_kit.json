@@ -209,6 +209,7 @@
       ]
     },
     "dug_barracks": {
+      "posts_note": "Issue #1016: a post may 'face' a spot [a, b] (off-duty guards standing round each other), be someone ambient ('role', a squid-cyborg patron) and carry a 'profile' laid over its soldier. The field_offduty posts are the guards' side's off-duty troopers in the yard and outside the hall (soldiers/field_off_duty.json; territory.json field).",
       "note": "The field barracks dug into the rock: from the gate a walkway runs out over a sunken yard 6 m down to the shelf at the back, where the garrison's hall stands, its doors toward the gate; ramps down into the yard either side at its back. The hall is the port barracks' look (repainted for whoever holds it); the yard has crates for cover and trooper posts, the walkway two at its gate end. Its trooper posts are Territory's (content/core/story/territory.json 'field'), zone its barracks place.",
       "radius": 0.9, "dome_height": 0.62, "own_floor": true, "zone": "field_barracks",
       "floors": [[40, 66, -66, 66, 0, -6.5], [-66, -10, -66, 66, 0, -6.5], [-10, 40, 34, 66, 0, -6.5], [-10, 40, -66, -34, 0, -6.5],
@@ -219,7 +220,13 @@
       "posts": [
         { "id": "field_trooper_walk_a", "at": [44, 5, 0] }, { "id": "field_trooper_walk_b", "at": [44, -5, 0] },
         { "id": "field_trooper_yard_a", "at": [18, 22, -6] }, { "id": "field_trooper_yard_b", "at": [18, -22, -6] },
-        { "id": "field_trooper_door", "at": [-17, 0, 0] }
+        { "id": "field_trooper_door", "at": [-17, 0, 0] },
+        { "id": "field_offduty_yard_1", "at": [14, 6, -6], "soldier": "field_off_duty", "face": [14, 8.5] },
+        { "id": "field_offduty_yard_2", "at": [14, 11, -6], "soldier": "field_off_duty", "face": [14, 8.5] },
+        { "id": "field_offduty_hall_1", "at": [-14, 7, 0], "soldier": "field_off_duty", "face": [-14, 8.5] },
+        { "id": "field_offduty_hall_2", "at": [-14, 10, 0], "soldier": "field_off_duty", "face": [-14, 8.5] },
+        { "id": "field_offduty_hall_3", "at": [-14, -10, 0], "soldier": "field_off_duty", "face": [-14, -8.5] },
+        { "id": "squid_patron_barracks", "at": [-14, -7, 0], "role": "ambient", "soldier": "squid_patron", "profile": { "archetype": "suite_boss_ruby" }, "face": [-14, -8.5] }
       ],
       "respawn": [-48, 0, 0]
     }

@@ -143,6 +143,8 @@ func _adopt(g: NpcBody) -> void:
 	var m: Dictionary = town.get_marker(g.post_id)
 	var pts: Array = town.route_points_3d(str(m.get("patrol", ""))) if m.has("patrol") else []
 	b.patrol_points = pts if pts.size() >= 2 else [g.post_pos]
+	if pts.size() >= 2:
+		b.patrol_faces = town.route_faces_3d(str(m.patrol))    # issue #1016: a dancer turned to who she chats to
 	b.set_post_facing(g.post_facing)
 	brains[g] = b
 	g.watches_guests = true

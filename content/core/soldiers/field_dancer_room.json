@@ -1,0 +1,26 @@
+{
+  "id": "field_dancer_room",
+  "base": "rave_dancer",
+  "label": "Dancer",
+  "note": "Issue #1016: a dancer working the room in AZ-406's guards' cantina (scatter_field.json guards_side.room_dancers). A Rave Dancer (rave_dancer.json) who walks instead of dancing on the spot: a loop of stops between the tables (TownGen._room_dancers), at each one turned to the guard or patron beside it (the route's 'faces'), swaying to the music ('groove') while she chats, then on to the next. A jade variation of her look (characters.json field_dancer_jade); a marker's profile can lay another archetype over it (field_dancer_rose). Not 'ambient' (a stage performer, run by no one): one of the town's locals, so the Townsfolk walk her loop. Only what differs from rave_dancer.json is listed.",
+  "archetype": "field_dancer_jade",
+  "ambient": false,
+  "dance_style": "",
+  "groove": 0.7,
+  "walk_speed": 1.0,
+  "nav": {
+    "waypoint_reach": 0.5,
+    "arrive_radius": 0.6,
+    "slow_radius": 2.0,
+    "repath_s": 1.5,
+    "repath_move": 1.5,
+    "stuck_s": 2.0,
+    "stuck_move": 0.3,
+    "side_step_s": 1.0
+  },
+  "patrol": {
+    "pause_s": 14.0,
+    "look_around_deg": 12.0,
+    "look_every_s": 3.5
+  }
+}

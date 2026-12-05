@@ -238,7 +238,9 @@ func _adopt(g: NpcBody) -> void:
 	var m: Dictionary = town.get_marker(g.post_id)
 	var pts: Array = town.route_points_3d(str(m.get("patrol", ""))) if m.has("patrol") else []
 	b.patrol_points = pts if pts.size() >= 2 else [g.post_pos]
-	b.post_facing = g.post_facing
+	if pts.size() >= 2:
+		b.patrol_faces = town.route_faces_3d(str(m.patrol))    # issue #1016
+	b.set_post_facing(g.post_facing)     # issue #1016: and glance round the way the post faces (not world +z)
 	brains[g] = b
 	for z in _zones_for(g):
 		if not z.guards.has(g):

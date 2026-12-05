@@ -70,6 +70,9 @@ var bark := ""                    ## a line to say this frame ("" = nothing)
 
 ## The loop: points to walk, the first is the post.
 var patrol_points: Array = []
+## Issue #1016: for each point, a spot to turn to while paused there (a dancer to
+## the patron she chats to), or Vector3.INF for the way it came (the default).
+var patrol_faces: Array = []
 var _patrol_i := 0
 var _pause_left := 0.0
 var _look_left := 0.0
@@ -315,6 +318,9 @@ func _patrol(dt: float) -> void:
 		_pause_left = pt("pause_s", 4.0) * (1.0 if _patrol_i == 0 else 0.5)
 		_look_left = 0.0
 		_look_base = post_facing if _patrol_i == 0 else facing
+		var turn_to: Vector3 = patrol_faces[_patrol_i] if _patrol_i < patrol_faces.size() else Vector3.INF
+		if turn_to != Vector3.INF:
+			_look_base = atan2(turn_to.x - pos.x, turn_to.z - pos.z)
 
 
 func _patrol_point(i: int) -> Vector3:
