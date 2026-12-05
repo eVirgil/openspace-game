@@ -6,11 +6,16 @@ extends GutTest
 ##     -gtest=res://tools/racing/race_pace.gut.gd -gexit=true
 ##
 ## On two made-up courses on flat sand (no rocks, so it measures driving, not
-## luck): "open", a big loop of long legs and easy bends like Basin Run, and
-## "hairpins", short legs doubling back like the Crooked Mile's switchbacks. Pro
+## luck): "open", a big loop of long legs and easy bends like Basin Run;
+## "hairpins", 270 m legs doubling back; "switchbacks", 150 m legs doubling back
+## with no long leg anywhere, like the Crooked Mile's rock-choked switchbacks. Pro
 ## drivers on the middle track. Tables:
-##   1. one lap per speeder, stock and fully upgraded (engine II, thrusters II,
-##      Nitro III), with the share of the lap spent boosting;
+##   1. one lap per speeder, stock and fully upgraded (its best engine, thrusters
+##      II, Nitro III), with the share of the lap spent boosting, and its "player
+##      lap": the same driver held at the speeder's best speed all lap (a boost
+##      that never runs out, what Nitro III and clean gates give a player; the box
+##      truck can not boost, so its top speed). Class balance (issue #1073) reads
+##      the player laps;
 ##   2. "you": a maxed racer that never runs out of boost (what Nitro III and clean
 ##      gates give a player), driven round by the same pro driver held at its boost
 ##      speed: its lap and average speed;
@@ -19,7 +24,7 @@ extends GutTest
 ##      your boost speed): seconds to draw level, if it does.
 
 const DT := 1.0 / 60.0
-const MAXED := ["engine_2", "thrusters_2", "nitro_3"]
+const MAXED := ["engine_2", "thrusters_2", "nitro_3"]   ## the racer's full fit; others take their own top engine (maxed())
 const SWEEP := [1.25, 1.4, 1.75]   ## other surge strengths to try (table 3)
 
 var ground: WorldGround
@@ -46,7 +51,31 @@ func _courses() -> Dictionary:
 		"open": _course("open", [Vector2(0, 0), Vector2(0, -700), Vector2(500, -1000), Vector2(1000, -700), Vector2(1000, 0), Vector2(500, 300)]),
 		"hairpins": _course("hairpins", [Vector2(0, 0), Vector2(0, -320), Vector2(140, -60), Vector2(280, -320), Vector2(420, -60),
 			Vector2(560, -320), Vector2(700, -60), Vector2(700, 200), Vector2(350, 260)]),
+		"switchbacks": _course("switchbacks", _zigzag()),
 	}
+
+
+## Short legs (about 150 m) doubling back at about 120 degrees, out and back:
+## the Crooked Mile's rock-choked switchbacks, with no long leg anywhere.
+static func _zigzag() -> Array:
+	var pts: Array = []
+	for i in 9:
+		pts.append(Vector2(i * 70.0, -130.0 if i % 2 == 1 else 0.0))
+	for i in range(8, -1, -1):
+		pts.append(Vector2(i * 70.0 + 35.0, 190.0 if i % 2 == 0 else 60.0))
+	return pts
+
+
+## Fully upgraded: MAXED with the engine swapped for the best engine this model
+## fits (issue #1073: the Sand-boxer's and box truck's own engine III).
+static func maxed(model: String) -> Array:
+	var engine := "engine_2"
+	for p in SpeederUpgrades.in_group_for("performance", model):
+		if str(p.get("slot", "")) == "engine" and str(p.get("requires", "")) == engine:
+			engine = str(p.id)
+	var out: Array = MAXED.duplicate()
+	out[0] = engine
+	return out
 
 
 func _model(model: String, parts: Array) -> HoverModel:
@@ -96,7 +125,7 @@ func _lap(rc: RaceCourse, m: HoverModel, hold := 0.0) -> Dictionary:
 ## track (you, whose best speed is `you_best`): seconds to draw level (INF: not in
 ## `limit` s), stuck events.
 func _chase(rc: RaceCourse, ghost_v: float, you_best: float, surge: Dictionary, limit: float) -> Dictionary:
-	var m := _model("racer", MAXED)
+	var m := _model("racer", maxed("racer"))
 	var slot := rc.grid_slot(1)
 	m.place(slot.pos, float(slot.yaw))
 	var b := SpeederBrain.new(m, "pro", 11)
@@ -141,12 +170,15 @@ func test_print_the_race_pace_tables() -> void:
 		var track_m := _track_len(rc.race_tracks()[1])
 		lines.append("")
 		lines.append("%s: track %.0f m a lap (gate to gate %.0f m)" % [cid, track_m, rc.new_laps().lap_length()])
-		lines.append("  %-8s %-7s %8s %8s %8s %6s" % ["speeder", "fit", "lap s", "avg m/s", "boost %", "stuck"])
+		lines.append("  %-8s %-7s %8s %8s %8s %6s %12s" % ["speeder", "fit", "lap s", "avg m/s", "boost %", "stuck", "player lap s"])
 		for model: String in ["speeder", "racer", "hauler"]:
 			for fit: String in ["stock", "maxed"]:
-				var r := _lap(rc, _model(model, [] if fit == "stock" else MAXED))
-				lines.append("  %-8s %-7s %8.1f %8.1f %8.0f %6d" % [model, fit, r.s, track_m / r.s if r.s < INF else 0.0, 100.0 * r.boost_share, r.stuck])
-		var you := _model("racer", MAXED)
+				var parts: Array = [] if fit == "stock" else maxed(model)
+				var r := _lap(rc, _model(model, parts))
+				var pm := _model(model, parts)
+				var pl := _lap(rc, pm, RaceCrew.best_speed(pm))
+				lines.append("  %-8s %-7s %8.1f %8.1f %8.0f %6d %12.1f" % [model, fit, r.s, track_m / r.s if r.s < INF else 0.0, 100.0 * r.boost_share, r.stuck, pl.s])
+		var you := _model("racer", maxed("racer"))
 		var best := RaceCrew.best_speed(you)
 		var yl := _lap(rc, you, best)
 		var ghost_v: float = track_m / yl.s
