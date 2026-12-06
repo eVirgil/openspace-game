@@ -335,25 +335,83 @@ func _banner(xf: Transform3D, s: Vector3) -> void:
 
 # ------------------------------------------------------------------ the refinery
 
-## The tank (QuantoniumRefinery) for piece `p`, where it stands. Not yet in the
-## tree or built: the caller adds it, then build_refinery().
+## The refinery for piece `p`: its first tank (QuantoniumRefinery), where it
+## stands on the piece's floor (HomeRanch.tank_spots). Not yet in the tree or
+## built: the caller adds it, then build_refinery() adds the other tanks and the
+## floor under them as its children.
 static func refinery(p: Dictionary, label: String, host = null) -> QuantoniumRefinery:
 	var q := QuantoniumRefinery.new()
 	q.name = "RanchRefinery"
 	q.host = host
 	q.label = label
 	q.invulnerable = true
-	q.transform = HomeRanch.piece_xf(p)
+	var tanks := HomeRanch.refinery_tanks()
+	q.transform = HomeRanch.piece_xf(p) * Transform3D(Basis.IDENTITY, _tank_at(tanks[0]))
+	q.set_meta("piece", p.duplicate(true))
 	return q
 
 
-## Build refinery `q` (in the tree) in the ranch's style.
+## Build refinery `q` (in the tree) in the ranch's style: its own tank, then each
+## other tank (a QuantoniumRefinery of its own style beside it, invulnerable,
+## the cold ruin with it), then the steel floor they stand on (with mats).
 static func build_refinery(q: QuantoniumRefinery, p_mats: LookMaterials, p_lived: bool) -> void:
 	var w: Material = p_mats.plaster(-1.0e7, -1.0e7, LookMaterials.CLOTH_SAND, Color("#cbb594")) if p_mats != null else null
 	var mark: Material = p_mats.flat(LookMaterials.CLOTH_TEAL, 0.6, 0.2) if p_mats != null else null
-	q.build(str(HomeRanch.refinery_cfg().get("style", "core")), p_mats, w, mark, 0.6, "ranch_home")
+	var tanks := HomeRanch.refinery_tanks()
+	var at0 := _tank_at(tanks[0])
+	q.build(str(tanks[0].get("style", "core")), p_mats, w, mark, 0.6, "ranch_home")
+	for i in range(1, tanks.size()):
+		var t := QuantoniumRefinery.new()
+		t.name = "Tank%d" % i
+		t.host = q.host
+		t.label = q.label
+		t.invulnerable = true
+		t.position = _tank_at(tanks[i]) - at0
+		q.add_child(t)
+		t.build(str(tanks[i].get("style", "globe")), p_mats, w, mark, 0.6, "ranch_home_%d" % i)
+		if not p_lived:
+			t.cold_ruin()
+	if p_mats != null:
+		var s := HomeRanch.size_of("refinery")
+		var fh := HomeRanch.refinery_floor_h()
+		var floor := MeshInstance3D.new()
+		floor.name = "RefineryFloor"
+		floor.mesh = LookMeshKit.box(Vector3(s.x, fh + 0.3, s.z))
+		floor.material_override = p_mats.pad_metal(s.x * 0.5, 0.45 if p_lived else 0.9)
+		floor.position = Vector3(-at0.x, (fh - 0.3) * 0.5 - at0.y, -at0.z)
+		q.add_child(floor)
 	if not p_lived:
 		q.cold_ruin()
+
+
+## Where tank entry `t` stands in its piece's frame: on the floor.
+static func _tank_at(t: Dictionary) -> Vector3:
+	var a: Array = t.get("at", [0.0, 0.0])
+	return Vector3(float(a[0]), HomeRanch.refinery_floor_h(), float(a[1]))
+
+
+## Every tank of refinery `q`: itself and the ones build_refinery() added.
+static func tanks_of(q: QuantoniumRefinery) -> Array:
+	var out: Array = [q]
+	for c in q.get_children():
+		if c is QuantoniumRefinery:
+			out.append(c)
+	return out
+
+
+## The refinery's glow (QuantoniumRefinery.own_glow, { mat, light }) on all its
+## tanks: the first tank's own material, shared by the others, so the fill shows
+## on both; their lamps follow the first's.
+static func own_glow(q: QuantoniumRefinery) -> Dictionary:
+	var g := q.own_glow()
+	var lights: Array = [g.get("light")] if g.get("light") != null else []
+	for t in tanks_of(q).slice(1):
+		(t as QuantoniumRefinery).share_glow(g.get("mat"))
+		var l = (t as QuantoniumRefinery).own_glow().get("light")
+		if l != null:
+			lights.append(l)
+	g["lights"] = lights
+	return g
 
 
 # ------------------------------------------------------------------ people
