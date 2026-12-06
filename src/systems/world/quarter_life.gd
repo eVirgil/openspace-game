@@ -59,7 +59,7 @@ func setup(town_demo, world_ground: WorldGround, heights_node, centre: Dictionar
 	cfg = e.quarter.get("life", {})
 	place = "%s_quarter" % str(e.id)
 	name = "%sLife" % str(e.id).to_pascal_case()
-	plan = Streets.plan(e.quarter, int(e.seed), cfg, e.get("bins", e.get("keep", [])))
+	plan = e.streets if e.has("streets") else Streets.plan(e.quarter, int(e.seed), cfg, e.get("bins", e.get("keep", [])))
 
 
 ## The speeder mechanics' stalls built so far.

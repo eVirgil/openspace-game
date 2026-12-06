@@ -921,6 +921,10 @@ func _far(e: Dictionary) -> void:
 		all.append_array(qr.boxes)
 		e["homes"] = int(qr.homes)
 		homes += int(qr.homes)
+		# Its streets, planned once here at load (the plan takes a fifth of a
+		# second): the paint on them (_quarter) and the life on them (QuarterLife)
+		# both read this one.
+		e["streets"] = Streets.plan(e.quarter, int(e.seed), (e.quarter as Dictionary).get("life", {}), e.get("bins", e.get("keep", [])))
 		_queue.push_front(_terrace.bind(e))
 	if ground != null:
 		var i := 0
@@ -1208,7 +1212,7 @@ func _quarter(e: Dictionary, j: int) -> void:
 	City.quarter([kit], mats, e.rock, e.quarter, e.seed, false, j, e.get("bins", []))
 	# Its streets painted on the paving, each in its own surface.
 	if not e.has("streets"):
-		e["streets"] = Streets.plan(e.quarter, int(e.seed), {}, e.get("bins", e.get("keep", [])))
+		e["streets"] = Streets.plan(e.quarter, int(e.seed), (e.quarter as Dictionary).get("life", {}), e.get("bins", e.get("keep", [])))
 	e["street_slabs"] = int(e.get("street_slabs", 0)) + City.street_paint(kit, mats, e.rock, e.quarter, e.streets, j)
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Quarter"))
 
