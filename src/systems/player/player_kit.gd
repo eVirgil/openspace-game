@@ -92,6 +92,14 @@ func _on_hurt(_amount: float) -> void:
 		rig_node.shake(0.4)
 
 
+## Boarding a ship or speeder disables the player, and this with it, so the flash
+## would stop fading and stay on screen for the whole ride. Clear it instead.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DISABLED and _hurt_flash != null:
+		_hurt_left = 0.0
+		_hurt_flash.color.a = 0.0
+
+
 func _physics_process(dt: float) -> void:
 	if player == null:
 		return
