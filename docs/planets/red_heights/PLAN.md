@@ -202,8 +202,12 @@ Each phase is one PR, and the game works after each one.
    you walk through stands there (a hall two floors high, a gallery, stairs,
    two roof terraces, balconies, a holo map of the city), squid cyborgs walk
    it, and the cantina stands beside it in the casa's stone with the home
-   port's band. Still to come for the Crown and the city: people on the
-   streets, speeders, neighbourhood markets (their own PR).
+   port's band. **City life.** Done for the Crown's top: see "City life on
+   the Crown's top" under "In the game". People walk the streets of the
+   quarter outside the wall, speeders of every model and paint are parked
+   along them, and its squares hold seven little markets, two speeder
+   sellers' lots and three tuners' benches. Still to come: the same on the
+   other three centres, and speeders that drive the streets.
 8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
    piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
    and top-to-top speeder bridges.
@@ -482,6 +486,73 @@ stands there now, and the cantina is the next building north of it.
 - **What moved.** The two pits stand 18 m further east to make room, with
   everything in them. Inside the wall there are now 42 casas and 26 tall
   blocks.
+
+### City life on the Crown's top
+
+![a market on the wall street](game_life_market.jpg)
+
+| | |
+|---|---|
+| ![the wall street](game_life_wall_street.jpg) | ![an avenue out from a gate](game_life_avenue.jpg) |
+| ![a speeder seller's lot](game_life_lot.jpg) | ![a tuner's bench](game_life_bench.jpg) |
+| ![a lane](game_life_lane.jpg) | ![the south wall street, a seller's lot ahead](game_life_south.jpg) |
+
+The quarter outside the port's wall was 1,200 homes and nobody. It is lived
+in now. All of it is data: the planet's `city_life` block, one entry a centre
+(`content/core/planets/port_red.json`).
+
+- **The streets are known, not drawn.** The quarter is rows of homes at set
+  distances from the wall, so the same numbers say where its streets are
+  (`src/systems/world/quarter_streets.gd`): the wall street, a lane after
+  every pair of rows, an avenue out from every gate. 40 straight stretches,
+  7.8 km of street. A test walks every metre of every stretch and finds no
+  home on it.
+- **People walking.** 259 slots along those streets, one every 18 m of the
+  wall street and the avenues and every 36 m of a lane. A slot is one red
+  local who strolls 35 to 80 m and back; a third of them turn up or down an
+  avenue on the way. They are the planet's own people (`red_local_resident`,
+  `_patron`, `_merchant`), on the one skeleton, run by one Townsfolk of their
+  own, so hurt one and the street fights back. There is no navmesh up there:
+  they walk straight between their points (NpcBody's free walk), a little off
+  the street's middle line so two do not meet nose to nose.
+- **Speeders on the streets.** 57 slots along the wall street (by the homes'
+  doors, never across a gate or a square's front) and up the avenues (by a
+  pair of rows' end walls, never across a lane's mouth). Each is a Sand-boxer,
+  a hauler or a racer in one of its three paints, stock: nine looks in all.
+  They are scenery: not rideable, not ticked.
+- **Squares.** Twelve small squares stand where a pair of rows would, on
+  every side of the wall, two of them three lanes out. Heights keeps the
+  homes off them (1,136 homes now).
+  - Seven **markets**: three or four of the town's stalls down the two sides
+    of the square, a keeper behind each, two or three patrons with a bottle.
+    Ten of the stalls trade (food, gear, clothes) through the port's own
+    trade menu, like a mountain town's.
+  - Two **speeder sellers' lots** (Sana Brask's by the main gate, Rhett
+    Kolvane's under the south wall): the race crews' mechanic's stall with
+    its lift pad, selling every model and fitting parts, three speeders out
+    for show.
+  - Three **tuners' benches** (Tibb Orlo, Merrow Dane, Yuna Vell): the same
+    stall, parts only.
+  Each has its own shop in `speeder_upgrades.json`, with its own words.
+- **Built by distance, a thing a tick** (`quarter_life.gd`). A walker is
+  built when you come within 85 m of its slot and let go past 125 m, at most
+  18 at once; a speeder within 120 m, let go past 170 m, at most 12. Those
+  distances are halved for a slot on another street than the one you stand
+  in, where the homes hide it, so the people are spent where you can see
+  them. Nobody is built within 25 m of you while the camera looks that way.
+  A square is built once, when you first come within 170 m, a piece a tick;
+  past 120 m its people sleep and are not drawn. The same slot is the same
+  person with the same name every visit.
+- **What it costs.** Measured in the rendered probe at 1280x720, the same
+  seven views with city life and with it switched off: 1.0 to 3.3 million
+  more triangles and 330 to 1,100 more draws a frame, and 1.5 to 4.2 ms more
+  frame time (the wall street 30.5 to 34.0 ms, the market 28.4 to 32.2, the
+  lane 31.9 to 36.1, a seller's lot 28.8 to 30.3). A person is 40 to 100
+  thousand triangles a frame with their shadow and a parked speeder 20 to 70,
+  which is why both have a cap (`max`). Arriving somewhere new, building
+  adds 1 to 8 ms to the worst frame. Headless, the worst frame with the
+  streets lived in is 5.4 ms. How full the streets are is three numbers
+  (`every_m`, `share`, `max`).
 
 ### The Heights
 

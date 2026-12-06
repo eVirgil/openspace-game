@@ -369,9 +369,13 @@ static func scrap_wall(kit: TownBuildings, m: Dictionary, p: Vector3, s: Vector3
 		var ph := rng.randf_range(0.35, 0.55)
 		var off := along * rng.randf_range(-length * 0.4, length * 0.4)
 		var py := rng.randf_range(0.8, maxf(1.6, s.y - 1.0))
-		var ps := Vector3(0.02, ph, pw) if x_wall else Vector3(pw, ph, 0.02)
+		# Each patch is a thicker plate than the one before, 4 cm prouder and
+		# 2 cm deeper, so two that land on each other share neither face
+		# (render rule 7b: step, never one plane).
+		var pt := 0.02 + 0.06 * k
+		var ps := Vector3(pt, ph, pw) if x_wall else Vector3(pw, ph, pt)
 		kit.part(kit.box(ps.x, ps.y, ps.z), scrap[(k + 2 + seed_value) % scrap.size()],
-			p + off + out * (face + 0.02) + Vector3(0, py, 0), Basis(out, rng.randf_range(-0.12, 0.12)))
+			p + off + out * (face + 0.01 - 0.02 * k + pt * 0.5) + Vector3(0, py, 0), Basis(out, rng.randf_range(-0.12, 0.12)))
 	var ins := Vector3(0.02, 0.4, 0.7) if x_wall else Vector3(0.7, 0.4, 0.02)
 	kit.part(kit.box(ins.x, ins.y, ins.z), scrap[(seed_value + 1) % scrap.size()],
 		p - out * (face + 0.015) + along * (length * 0.28) + Vector3(0, minf(2.05, s.y - 0.5), 0), Basis(out, 0.08))
