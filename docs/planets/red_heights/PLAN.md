@@ -925,6 +925,46 @@ of the station's finishes by name. One material a surface a centre, shared.
 - **Not yet:** the port's wall as masonry (the city plan, #1111, takes that
   wall down), hazard stripes on the merge lanes, dusk pictures.
 
+### The city plan (issue #1111)
+
+The places were the old walled towns set down on the city. The plan takes the
+walls down and runs the city through them. First part, built:
+
+- **No wall on the Crown.** `town_kit.wall.open` in `port_red.json`: TownGen
+  skips the wall's boxes and the gates' lintels and keeps the floor, the
+  apron and every way point (`gate`, `gate_*`, `desert_exit`), so the
+  garrison, the quarter's avenues and the speeder post stand where they did.
+- **A barracks compound** (`town_kit.barracks`): the hall, a second block
+  across a drill yard, a watchtower on each corner with a trooper on top, six
+  troopers drilling. A twin tower across the street at the gate
+  (`gate_towers`). About twenty troopers (`counts.guards`).
+- **The palace on display.** Two towers of its own at its front corners
+  (`palace.towers`); nothing taller than 5 m stands between the gate's way
+  point and its face (`tests/test_city_plan`).
+- **A city centre's houses.** Tower houses on both sides of the main street
+  (`towers_both_sides`), a taller tower in the list, lots 10 m apart.
+- **Blocks round the port.** The quarter's first four rows are city blocks in
+  the stone look, four to six storeys by the wall street and two or three
+  behind (`quarter.tall_rows` in `heights_city.json`); a block is one
+  collider and wears one of four walls (`tall_walls`), so the far quarter is
+  a mesh a wall a wedge still.
+- **No wall on the towns.** `settlements.open`: Sootwell and the Pilgrims'
+  Rest lose their three walls, Highfold its ring.
+- **People walk.** A ring's or a ledge's resident walks from their door to
+  the fire, the square or the gate and back (`SettlementGen._walks`), as a
+  town's stroll round their houses.
+- **Rails and shacks.** A shelf's rail leaves a gap where a road's deck meets
+  it and by a place's lift (`rail.gate_half_m`, `HeightsCity.rail_open`). A
+  shack stands on the ground under its lowest corner and is left out where
+  the ground falls more than `shanty.seat_m` across it; a foot-row block's
+  base goes down to its ground.
+
+![the Crown's port: before, and with no wall](plan_crown_no_wall.jpg)
+
+Not built yet: the quarter's rows on Sootwell's and the Pilgrims' Rest's tops,
+the villages dressed in the city's pieces, and the two outposts merged into
+towns with one map pin.
+
 ## The city pieces
 
 ![lantern at dusk](city_lantern_dusk.jpg)
