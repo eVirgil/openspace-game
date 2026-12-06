@@ -595,7 +595,7 @@ func test_the_sand_lies_under_the_crown_s_paving() -> void:
 func test_the_crown_s_top_is_a_quarter_of_small_homes_round_the_wall() -> void:
 	var c: Dictionary = data.centres[0]
 	var e: Dictionary = Heights.site(c, sp, spots[str(c.rock)], 1)
-	var q: Dictionary = Heights.quarter_of(c, sp, e, planet.town, data.crown)
+	var q: Dictionary = Heights.quarter_of(c, sp, e, planet.town, data.crown, Heights.life_of(planet, "crown"))
 	assert_false(q.is_empty(), "the Crown has a quarter")
 	var rock: Transform3D = e.rock
 	assert_almost_eq((rock * Vector3(0.0, float(q.y), 0.0)).y, 0.0, 0.01, "it stands on the town's floor, not the sand under it")

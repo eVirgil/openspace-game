@@ -38,6 +38,8 @@ extends Node3D
 
 const City := preload("res://src/systems/world/heights_city.gd")
 const Kit := preload("res://src/systems/world/town_buildings.gd")
+const Streets := preload("res://src/systems/world/quarter_streets.gd")
+const Life := preload("res://src/systems/world/quarter_life.gd")
 ## How far before a wedge's full version shows it is built.
 const LEAD_M := 160.0
 ## Half the width kept clear along the gate's side of a place's rock.
@@ -126,7 +128,7 @@ func _start() -> void:
 			continue
 		var e := site(c, sp, m, k)
 		var town: Dictionary = demo.town.data if demo != null and demo.get("town") != null else planet.get("town", {})
-		var q := quarter_of(c, sp, e, town, data.get("crown", {}))
+		var q := quarter_of(c, sp, e, town, data.get("crown", {}), life_of(planet, str(c.id)))
 		if not q.is_empty():
 			e["quarter"] = q
 		var w := way_of(c, sp, m)
@@ -202,8 +204,11 @@ static func site(c: Dictionary, sp: PlanetSphere, m: Dictionary, seed: int) -> D
 ## [[where, which way out]] (the layout's "gate" markers), clear: [Rect2] (the
 ## apron by the main gate, `apron_keep` along the wall from the gate's middle:
 ## the speeder seller's post stands there), tier (the rock's top: the rim),
-## rim (where the level ground ends) }. {} with no quarter or no town.
-static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dictionary, crown: Dictionary) -> Dictionary:
+## rim (where the level ground ends), squares (QuarterStreets.squares of `life`,
+## the planet's city_life for this centre: also in `clear`), life }. {} with no
+## quarter or no town.
+static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dictionary, crown: Dictionary,
+		life: Dictionary = {}) -> Dictionary:
 	var bd: Dictionary = town.get("bounds", {})
 	if not c.has("quarter") or bd.is_empty():
 		return {}
@@ -242,8 +247,18 @@ static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dic
 			clear.append(Rect2(minf(p0.x, p1.x), main.y + float(keep[0]), absf(p1.x - p0.x), float(keep[1]) - float(keep[0])))
 			# The apron is the town's own paving: the top's paving butts it.
 			hole = hole.merge(Rect2(minf(p0.x, p1.x), minf(p0.z, p1.z), absf(p1.x - p0.x), absf(p1.z - p0.z)))
+	# The squares of its life (markets, speeder stalls): no home stands on one.
+	var squares: Array = Streets.squares(life, rect, int(e.seed))
+	for s in squares:
+		clear.append(s.rect)
 	return { "y": y, "centre": tier.centre, "rect": rect, "hole": hole, "gates": gates, "clear": clear, "tier": tier,
-		"rim": float(crown.get("rim_m", 200.0)) }
+		"rim": float(crown.get("rim_m", 200.0)), "squares": squares, "life": life }
+
+
+## What lives on a centre's quarter: the planet's `city_life` block for it ({} with none).
+static func life_of(planet_cfg: Dictionary, id: String) -> Dictionary:
+	var all = (planet_cfg.get("cfg", planet_cfg) as Dictionary).get("city_life", {})
+	return (all as Dictionary).get(id, {}) if all is Dictionary else {}
 
 
 ## A rock's mesh frame on the ground (RockMountain's placement, turned and sunk).
@@ -954,6 +969,13 @@ func _terrace(e: Dictionary) -> void:
 		ground.invalidate_index()
 	boxes += i
 	e["terrace"] = root
+	# Who is on its streets (walkers, parked speeders, markets, speeder stalls):
+	# its own node, which builds what is near and lets go of what is far.
+	if demo != null and not (e.quarter.get("life", {}) as Dictionary).is_empty():
+		var life = Life.new()
+		life.setup(demo, ground, self, e)
+		add_child(life)
+		e["life"] = life
 
 
 ## One wedge's far version as meshes, a material each.
@@ -1200,6 +1222,17 @@ func _solid(root: Node3D, some: Array) -> void:
 	for sp in some:
 		body.add_child(Kit._box_shape(sp))
 	root.add_child(body)
+
+
+## The speeder mechanics' stalls on the quarters' squares (TownDemo watches them
+## with the race crews').
+func stalls() -> Array:
+	var out: Array = []
+	for e in centres:
+		var life = e.get("life")
+		if life != null and is_instance_valid(life):
+			out.append_array(life.stalls())
+	return out
 
 
 ## The centre with this id ({} when it is not here).

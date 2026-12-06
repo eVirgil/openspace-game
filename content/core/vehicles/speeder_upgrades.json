@@ -184,6 +184,100 @@
         "event_bought": "Someone had a %s fitted at Harrin's stall by the old ranch.",
         "event_scrapped": "Someone sold a speeder for scrap at Harrin's stall by the old ranch."
       }
+    },
+    "brask": {
+      "name": "Sana Brask",
+      "bay_radius": 9.0,
+      "outfit": { "head": "local:worn_darker", "torso": "local:worn_red", "legs": "local:worn_sand" },
+      "lines": {
+        "hello": "Up here you ride or you climb. Park her on the pad for parts, or pick a new one off my lot.",
+        "no_speeder": "Nothing on my pad. Park her on the lift for parts, or buy one off me.",
+        "speeders_hello": "Every model on the Heights, same price as the post by the main gate. Which one?",
+        "sold_speeder": "She's yours. I'll have her run round to the row on the apron by the main gate.",
+        "have_one": "You've got one of those already. One of each, same as everyone.",
+        "bought": "Done. She'll feel it on the first hairpin.",
+        "too_poor": "Come back when your credits can pay for it.",
+        "scrapped": "Pleasure doing business. The Heights eat spares."
+      },
+      "labels": {
+        "event_sold_speeder": "Someone bought a %s at Brask's lot by the Crown's main gate.",
+        "event_bought": "Someone had a %s fitted at Brask's lot by the Crown's main gate.",
+        "event_scrapped": "Someone sold a speeder for scrap at Brask's lot by the Crown's main gate."
+      }
+    },
+    "kolvane": {
+      "name": "Rhett Kolvane",
+      "bay_radius": 9.0,
+      "outfit": { "head": "local:worn_lighter", "torso": "local:worn_yellow", "legs": "local:worn_darker" },
+      "lines": {
+        "hello": "Best lot on the south side, and the only one. Park her on the pad, or buy one off me.",
+        "no_speeder": "Nothing on my pad. Park her on the lift for parts, or buy one off me.",
+        "speeders_hello": "Every model on the Heights, same price as the post by the main gate. Which one?",
+        "sold_speeder": "She's yours. She'll be waiting in the row on the apron by the main gate.",
+        "have_one": "You've got one of those already. One of each, same as everyone.",
+        "bought": "Done. She'll feel it on the first hairpin.",
+        "too_poor": "Come back when your credits can pay for it.",
+        "scrapped": "Pleasure doing business. The Heights eat spares."
+      },
+      "labels": {
+        "event_sold_speeder": "Someone bought a %s at Kolvane's lot under the Crown's south wall.",
+        "event_bought": "Someone had a %s fitted at Kolvane's lot under the Crown's south wall.",
+        "event_scrapped": "Someone sold a speeder for scrap at Kolvane's lot under the Crown's south wall."
+      }
+    },
+    "orlo": {
+      "name": "Tibb Orlo",
+      "sells_speeders": false,
+      "bay_radius": 9.0,
+      "outfit": { "head": "local:worn_darker", "torso": "local:worn_blue", "legs": "local:worn_darker" },
+      "lines": {
+        "hello": "The skyway shakes every bolt loose. Park her on the pad and I'll put them back.",
+        "no_speeder": "Nothing on my pad. I fit parts, I don't sell speeders. Brask by the main gate does.",
+        "bought": "Done. Bolted on and torqued.",
+        "too_poor": "Come back when your credits can pay for it.",
+        "scrapped": "Pleasure doing business. The Heights eat spares."
+      },
+      "labels": {
+        "talk": "[E] %s's bench (speeder parts)",
+        "event_bought": "Someone had a %s fitted at Orlo's bench under the Crown's north wall.",
+        "event_scrapped": "Someone sold a speeder for scrap at Orlo's bench under the Crown's north wall."
+      }
+    },
+    "dane": {
+      "name": "Merrow Dane",
+      "sells_speeders": false,
+      "bay_radius": 9.0,
+      "outfit": { "head": "local:worn_sand", "torso": "local:worn_red", "legs": "local:worn_lighter" },
+      "lines": {
+        "hello": "Forty years tuning for this hill. Park her on the pad and tell me what she lacks.",
+        "no_speeder": "No speeder on my pad. Ride her in and we'll talk parts.",
+        "bought": "Done. Bolted on and torqued.",
+        "too_poor": "Come back when your credits can pay for it.",
+        "scrapped": "Pleasure doing business. The Heights eat spares."
+      },
+      "labels": {
+        "talk": "[E] %s's bench (speeder parts)",
+        "event_bought": "Someone had a %s fitted at Dane's bench by the Crown's north corner.",
+        "event_scrapped": "Someone sold a speeder for scrap at Dane's bench by the Crown's north corner."
+      }
+    },
+    "vell": {
+      "name": "Yuna Vell",
+      "sells_speeders": false,
+      "bay_radius": 9.0,
+      "outfit": { "head": "local:worn_lighter", "torso": "local:worn_yellow", "legs": "local:worn_sand" },
+      "lines": {
+        "hello": "West wall, best prices, no questions. Park her on the pad.",
+        "no_speeder": "Nothing on my pad. Parts only here; Kolvane on the south side sells speeders.",
+        "bought": "Done. Bolted on and torqued.",
+        "too_poor": "Come back when your credits can pay for it.",
+        "scrapped": "Pleasure doing business. The Heights eat spares."
+      },
+      "labels": {
+        "talk": "[E] %s's bench (speeder parts)",
+        "event_bought": "Someone had a %s fitted at Vell's bench under the Crown's west wall.",
+        "event_scrapped": "Someone sold a speeder for scrap at Vell's bench under the Crown's west wall."
+      }
     }
   },
   "shared_groups": ["performance", "race", "lifter"],

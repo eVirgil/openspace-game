@@ -1943,12 +1943,15 @@ func _register_draw_distance() -> void:
 		+ [natives, outposts, droid_merchant_outposts, mechanic, speeder_post, salesman, beast] + race_stalls())
 
 
-## The speeder mechanics' stalls at the race crews' hangouts (Torrin's, Jorrin's).
+## The speeder mechanics' stalls at the race crews' hangouts (Torrin's, Jorrin's)
+## and on the squares of a city's quarter (Heights.stalls: the Crown's lots and benches).
 func race_stalls() -> Array:
 	var out: Array = []
 	for rc in race_crews:
 		if is_instance_valid(rc) and rc.stall != null and is_instance_valid(rc.stall):
 			out.append(rc.stall)
+	if heights != null and is_instance_valid(heights):
+		out.append_array(heights.stalls())
 	return out
 
 

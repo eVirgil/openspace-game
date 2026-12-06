@@ -373,6 +373,51 @@
     "note": "The Red Heights (docs/planets/red_heights/PLAN.md): the packed mountains within 1.5 km of the port and the city centres on three of them. `file` is written by tools/planets/red_heights_layout.py: its peaks join this planet's mountains (DesertLandforms.load_for), its centres are dressed with the city pieces by the Heights node (src/systems/world/heights.gd), and the places, outposts and roads here must match it (tests/test_red_heights.gut.gd).",
     "file": "res://content/core/heights/port_red.json"
   },
+  "city_life": {
+    "note": "Who and what is on the streets of a centre's quarter (the Crown's top outside the port's wall), by centre id. Read by Heights (the squares, cleared out of the rows of homes: QuarterStreets.squares) and QuarterLife (src/systems/world/quarter_life.gd), which puts it all there by distance. walkers: locals strolling the wall street, the lanes and the avenues, one slot every every_m of street (by kind of street), each there and back over stroll_m (turn_share of them turn along an avenue); a slot's walker stands when you are within in_m of it and goes past out_m, at most `max` at once. Those distances are hidden_x times as long for a slot on another street than the one you stand in (the homes hide it), so the people are spent where you can see them. Nobody is built nearer than pop_m, or nearer than pop_seen_m while the camera looks that way. parked: speeders left along the wall street and up the avenues, one slot every every_m, `share` of them taken; each is one of `models` by weight in one of its paints, stock (no upgrades); in_m, out_m, hidden_x, pop_seen_m and max as the walkers'. wake_m: past it a square's keepers and patrons sleep and are not drawn. squares: small squares where a pair of rows of homes would stand: side of the wall, at_m (the top's x on the north and south sides, its z on the east and west), ring (0: on the wall street; n: n lanes out), width_m. kind market: `stalls` (a `vendor` of content/core/vendors/ trades at it, `wares` dress it), a keeper a stall, `patrons` standing about. kind speeder_seller and speeder_tuner: a speeder mechanic's stall (`shop`: content/core/vehicles/speeder_upgrades.json shops; a tuner fits parts only), a seller's lot shows `display` speeders ([model, paint]). Built once you come within square_in_m.",
+    "crown": {
+      "walkers": {
+        "soldiers": ["red_local_resident", "red_local_resident", "red_local_resident", "red_local_patron", "red_local_merchant"],
+        "every_m": { "wall": 18.0, "avenue": 18.0, "lane": 36.0 }, "stroll_m": [35.0, 80.0], "turn_share": 0.35,
+        "in_m": 85.0, "out_m": 125.0, "hidden_x": 2.2, "pop_m": 8.0, "pop_seen_m": 25.0, "max": 18
+      },
+      "parked": {
+        "every_m": 13.0, "share": 0.6, "half_width_m": 1.3,
+        "in_m": 120.0, "out_m": 170.0, "hidden_x": 2.0, "pop_seen_m": 30.0, "max": 12,
+        "models": [
+          { "id": "speeder", "weight": 5, "paints": ["steel", "tide", "crimson"] },
+          { "id": "hauler", "weight": 3, "paints": ["work", "rust", "gunmetal"] },
+          { "id": "racer", "weight": 2, "paints": ["race", "gold", "dune"] }
+        ]
+      },
+      "square_in_m": 170.0,
+      "wake_m": 120.0,
+      "market": { "stall_size": [1.0, 1.1, 3.6], "keeper": "red_local_merchant", "patron": "red_local_patron" },
+      "squares": [
+        { "id": "north_market", "kind": "market", "side": "north", "at_m": -45.0, "ring": 0, "width_m": 16.0, "patrons": 3,
+          "stalls": [{ "vendor": "food_stall", "wares": "food" }, { "wares": "pottery" }, { "vendor": "gear_trader", "wares": "gear" }, { "wares": "produce" }] },
+        { "id": "south_market", "kind": "market", "side": "south", "at_m": 45.0, "ring": 0, "width_m": 16.0, "patrons": 3,
+          "stalls": [{ "vendor": "food_stall", "wares": "food" }, { "vendor": "garment_merchant", "wares": "fabric" }, { "wares": "spice" }, { "wares": "water" }] },
+        { "id": "south_west_market", "kind": "market", "side": "south", "at_m": -125.0, "ring": 0, "width_m": 16.0, "patrons": 2,
+          "stalls": [{ "vendor": "food_stall", "wares": "food" }, { "wares": "water" }, { "wares": "pottery" }] },
+        { "id": "west_market", "kind": "market", "side": "west", "at_m": 0.0, "ring": 0, "width_m": 16.0, "patrons": 3,
+          "stalls": [{ "vendor": "gear_trader", "wares": "gear" }, { "wares": "produce" }, { "vendor": "food_stall", "wares": "food" }, { "wares": "tech" }] },
+        { "id": "east_market", "kind": "market", "side": "east", "at_m": 90.0, "ring": 0, "width_m": 16.0, "patrons": 2,
+          "stalls": [{ "vendor": "food_stall", "wares": "food" }, { "wares": "tech" }, { "wares": "spice" }] },
+        { "id": "north_lanes_market", "kind": "market", "side": "north", "at_m": 40.0, "ring": 2, "width_m": 16.0, "patrons": 2,
+          "stalls": [{ "wares": "produce" }, { "wares": "pottery" }, { "vendor": "food_stall", "wares": "food" }] },
+        { "id": "south_lanes_market", "kind": "market", "side": "south", "at_m": -40.0, "ring": 2, "width_m": 16.0, "patrons": 2,
+          "stalls": [{ "wares": "spice" }, { "wares": "fabric" }, { "vendor": "food_stall", "wares": "food" }] },
+        { "id": "gate_lot", "kind": "speeder_seller", "side": "east", "at_m": -62.0, "ring": 0, "width_m": 26.0, "shop": "brask",
+          "display": [["racer", "gold"], ["hauler", "rust"], ["speeder", "tide"]] },
+        { "id": "south_lot", "kind": "speeder_seller", "side": "south", "at_m": -45.0, "ring": 0, "width_m": 26.0, "shop": "kolvane",
+          "display": [["speeder", "crimson"], ["racer", "dune"], ["hauler", "gunmetal"]] },
+        { "id": "north_bench", "kind": "speeder_tuner", "side": "north", "at_m": 45.0, "ring": 0, "width_m": 22.0, "shop": "orlo" },
+        { "id": "north_corner_bench", "kind": "speeder_tuner", "side": "north", "at_m": 125.0, "ring": 0, "width_m": 22.0, "shop": "dane" },
+        { "id": "west_bench", "kind": "speeder_tuner", "side": "west", "at_m": 92.0, "ring": 0, "width_m": 22.0, "shop": "vell" }
+      ]
+    }
+  },
   "settlements": {
     "clutter": { "on": true, "goods_odds": 0.8, "washing_odds": 0.5, "note": "Issue #944: the villages' lanes and stalls dressed like the port city's, a little fuller (town_kit.json clutter)." },
     "note": "Issue #877: the mountain country's towns, each on a flat-topped peak of its own (DesertLandforms.settlement_buttes adds the peak; SettlementGen lays the town out; Settlements builds, dresses and peoples it by sight). kind: town (TownGen with no landing bay, the place's kit laid over the shared one), ring (ranch houses round a yard in one round wall) or ledge (a hamlet on a low shelf). palette: its colours (content/look/settlements.json). folk: its people, <folk>_resident and so on in content/core/soldiers/. lift: a glass lift from the sand by its foot to the top. ramp: a lit road curling up round its peak, speeder wide. butte: its peak's numbers laid over the look file's (radius, top_radius, seed). Issue #944: a ring's houses (up to 8), residents, stalls (1 or 2) and well; a ledge's half (its size), houses (up to 5), residents, stalls and well; a town's size and residents.",
