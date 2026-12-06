@@ -294,7 +294,7 @@ func test_the_crown_holds_the_port_over_the_valley() -> void:
 	for b in planet.town.boxes:
 		if str(b.kind) == "bowl":
 			pits.append(Rect2(float(b.min[0]), float(b.min[2]), float(b.max[0]) - float(b.min[0]),
-				float(b.max[2]) - float(b.min[2])).grow(sp.sink_ramp + 1.0))
+				float(b.max[2]) - float(b.min[2])).grow(sp.sink_ramp + 2.5))   # the dip starts 2 m out (the sphere's `grow`), then the ramp
 	for i in 72:
 		var a := TAU * float(i) / 72.0
 		for r0: float in [0.0, 60.0, 120.0, 180.0, 210.0]:
@@ -555,7 +555,7 @@ func test_the_port_s_wall_has_more_ways_through_and_fine_houses_inside() -> void
 	assert_eq(lintels, 7, "the main gate, the new gates and doorways have a lintel; gaps are open")
 	assert_gt(villas, 40, "the houses inside are the ranch's casa (%d; the two landing pits take a fifth of the ground)" % villas)
 	assert_eq(plain, 0, "no plain hut inside the wall")
-	assert_gt(towers, 30, "and the tall blocks (%d)" % towers)
+	assert_gt(towers, 20, "and the tall blocks (%d; the palace, its forecourt and the cantina's yard took the west end's lots)" % towers)
 	var ways := 0
 	for m in town.markers:
 		if str(m.id).begins_with("gate_"):
@@ -825,3 +825,289 @@ func test_t88_runs_t89_s_shop_in_the_crown_s_pit_with_his_own_story() -> void:
 	assert_eq(card.ship_notes, card89.ship_notes, "the same ships")
 	assert_ne(str(card.backstory), str(card89.backstory))
 	assert_true(str(card.backstory).contains("before there was a city") and str(card.backstory).contains("ring station"))
+
+
+func _box(town: Dictionary, id: String) -> Dictionary:
+	for b in town.boxes:
+		if str(b.id) == id:
+			return b
+	return {}
+
+
+func _zone(town: Dictionary, id: String) -> Dictionary:
+	for z in town.zones:
+		if str(z.id) == id:
+			return z
+	return {}
+
+
+## The west end of the Crown is a palace at the head of the main street: two
+## floors you walk, stairs between them, terraces on the wings' roofs and
+## balconies inside and out, every drop railed.
+func test_the_crown_s_palace_is_walk_in_with_stairs_terraces_and_balconies() -> void:
+	var town: Dictionary = planet.town
+	var tl = load("res://src/systems/world/town_layout.gd").new()
+	tl.load_from_dict(town)
+	assert_eq(tl.validate(), [], "the town with its palace is a valid town")
+	var pk: Dictionary = town.get("palace", {})
+	assert_eq(str(pk.get("style", "")), "casa", "in the casa style")
+	var z := _zone(town, "palace")
+	assert_false(z.is_empty(), "the palace is a zone")
+	var street := _zone(town, "main_street")
+	assert_almost_eq(float(z.max[0]), float(street.min[0]), 0.01, "it stands at the head of the main street")
+	assert_almost_eq((float(z.min[1]) + float(z.max[1])) * 0.5, 0.0, 0.01, "on the street's line")
+	assert_lt(float(z.min[0]), float(town.bounds.min[0]) + 8.0, "at the west wall")
+	var up := float(pk.storey)
+	# The floors upstairs: a gallery and a balcony in the hall, a terrace a wing, the balcony out front.
+	for id in ["gallery", "inner_balcony", "balcony", "terrace_n", "terrace_s"]:
+		var f := _box(town, "palace_" + id)
+		assert_eq(str(f.get("kind", "")), "floor", "%s is a floor" % id)
+		assert_almost_eq(float(f.max[1]), up, 0.01, "%s is upstairs" % id)
+	for id in ["terrace_n", "terrace_s"]:
+		var f := _box(town, "palace_" + id)
+		assert_gt((float(f.max[0]) - float(f.min[0])) * (float(f.max[2]) - float(f.min[2])), 400.0, "a terrace is a roof you can cross")
+	assert_gt(float(_box(town, "palace_balcony").max[0]), float(z.max[0]) - 1.0, "the balcony is over the forecourt")
+	# The stairs: two flights a body can walk (the navmesh's slope), from the floor to the gallery's edge.
+	var gal := _box(town, "palace_gallery")
+	for id in ["stair_n", "stair_s"]:
+		var st := _box(town, "palace_" + id)
+		assert_eq(str(st.get("kind", "")), "ramp")
+		assert_almost_eq(float(st.min[1]), 0.0, 0.01)
+		assert_almost_eq(float(st.max[1]), up, 0.01, "%s reaches the floor upstairs" % id)
+		assert_almost_eq(float(st.min[0]), float(gal.max[0]), 0.01, "and lands on the gallery")
+		var slope := rad_to_deg(atan2(up, float(st.max[0]) - float(st.min[0])))
+		assert_lt(slope, float(TownNav.DEFAULTS.agent_max_slope) - 5.0, "%s is a slope people climb (%.0f degrees)" % [id, slope])
+		# The navmesh joins two cells only if the step between them is no more than a
+		# body's climb: a steeper flight bakes as islands and nobody paths up it.
+		var step := up / (float(st.max[0]) - float(st.min[0])) * float(TownNav.DEFAULTS.cell_size)
+		assert_lte(step, float(TownNav.DEFAULTS.agent_max_climb), "%s rises %.3f m a nav cell" % [id, step])
+	# Every edge with a drop has something to stop you: rails inside, parapets outside.
+	for id in ["gallery_rail", "inner_rail", "balcony_parapet"]:
+		var r := _box(town, "palace_" + id)
+		assert_eq(str(r.get("kind", "")), "wall", "%s blocks" % id)
+		assert_almost_eq(float(r.min[1]), up, 0.01)
+		assert_gte(float(r.max[1]) - up, 0.9, "%s is rail high" % id)
+	for id in ["side_s", "side_n_w", "back_n", "back_s"]:
+		assert_gte(float(_box(town, "palace_" + id).max[1]) - up, 0.9, "%s stands up round the terrace" % id)
+	# The hall is two floors high under its own roof, and its doors are open.
+	assert_gt(float(_box(town, "palace_back_hall").max[1]), up * 2.0, "the hall is two floors high")
+	for id in ["door_lintel", "balcony_door_lintel", "hall_n_arch_1", "hall_s_arch_2", "wing_n_front_lintel", "side_n_lintel", "hall_n_up_lintel"]:
+		var l := _box(town, "palace_" + id)
+		assert_eq(str(l.get("kind", "")), "overhead", "%s is over a way through" % id)
+		assert_gte(float(l.min[1]) - (up if id.contains("up") or id.begins_with("balcony") else 0.0), 2.2, "%s is over a head" % id)
+	# Nothing of the old cantina is left on the street's line, and no house stands in the forecourt.
+	for b in town.boxes:
+		if not b.has("look") or not (str(b.look).begins_with("hut_") or str(b.look).begins_with("tower_")):
+			continue
+		var before := float(b.min[0]) < float(z.max[0]) + float(pk.forecourt) and float(b.max[0]) > float(z.min[0]) \
+			and float(b.min[2]) < float(z.max[1]) and float(b.max[2]) > float(z.min[1])
+		assert_false(before, "%s stands in the palace or right before it" % b.id)
+
+
+## Every box part waiting in `kit` at its drawn size (the casa's parts are one
+## unit box scaled, which the kit's own audit does not measure), for SameLevel.
+func _kit_boxes(kit) -> Array:
+	var out: Array = []
+	for key in kit._groups:
+		var g: Array = kit._groups[key]
+		if not (g[0] is BoxMesh):
+			continue
+		var m: Material = g[1]
+		var nm := m.resource_name if m.resource_name != "" else m.get_class()
+		for w: Transform3D in g[2]:
+			var size := Vector3(w.basis.x.length(), w.basis.y.length(), w.basis.z.length()) * (g[0] as BoxMesh).size
+			out.append([w, size, "%s %s" % [nm, size.snappedf(0.01)], m.get_instance_id()])
+	return out
+
+
+## TownPalaceLook draws every box of it in the casa's parts, with nothing lying
+## on one plane with something else, and gives the roof and the planters bodies.
+func test_the_palace_is_drawn_in_the_casa_s_parts_with_no_two_faces_on_one_plane() -> void:
+	var Kit = load("res://src/systems/world/town_buildings.gd")
+	var Look = load("res://src/systems/world/town_palace_look.gd")
+	var SameLevel = load("res://tests/same_level.gd")
+	var tl = load("res://src/systems/world/town_layout.gd").new()
+	tl.load_from_dict(planet.town)
+	assert_true(Look.wanted(tl), "the red port has a palace to draw")
+	var mats := LookMaterials.new()
+	mats.style = TownStyle.parse("red_rock")
+	var kit = Kit.new(mats, null)
+	kit.town = tl
+	var decor := Node3D.new()
+	add_child_autofree(decor)
+	Look.dress(decor, tl, kit)
+	var all := _kit_boxes(kit)
+	var root := Node3D.new()
+	root.name = "Palace"
+	decor.add_child(root)
+	var parts: int = kit.flush(root)
+	assert_gt(parts, 1000, "a palace of parts (%d)" % parts)
+	assert_lt(root.get_child_count(), 60, "in a batch a material and mesh (%d draws)" % root.get_child_count())
+	assert_gt(kit.solids, 4, "the roof and the planters are solid (%d)" % kit.solids)
+	var boxes := all.size()
+	var bad: Array = SameLevel.seen(SameLevel.find(all))
+	var shown := bad.size()
+	for h in bad.slice(0, 12):
+		gut.p("on one plane: %s | %s at %s (%.2f m2)" % [h.a, h.b, h.at, float(h.area)])
+	assert_gt(boxes, 500, "every box was looked at (%d)" % boxes)
+	assert_eq(shown, 0, "no two finishes on one plane")
+	var lights := decor.get_node_or_null("PalaceLights")
+	assert_not_null(lights, "the rooms are lit")
+	for l in lights.get_children():
+		assert_false((l as Light3D).shadow_enabled, "no shadows from a room's lamp")
+		assert_true((l as Light3D).distance_fade_enabled, "and it fades with distance")
+	# The cantina beside it wears the same casa, though the town's style is the red rock.
+	var Villa = load("res://src/systems/world/town_villa.gd")
+	assert_false(Villa.is_villa(kit), "the red port is not a villa town")
+	assert_false(Villa.cantina_cfg(kit).is_empty(), "its cantina is dressed as one")
+	assert_not_null(Villa.villa_mat(kit, _box(planet.town, "cantina_wall_n")), "the cantina's walls are the casa's")
+	assert_null(Villa.villa_mat(kit, _box(planet.town, "house_e_01")), "a house is not the cantina")
+
+
+## The holo map of the city in the palace's hall: the Heights' own mountains,
+## centres, towers and skyway, with a pin on the palace.
+func test_the_palace_has_a_holo_map_of_the_city() -> void:
+	var Holo = load("res://src/systems/world/city_holo.gd")
+	var town: Dictionary = planet.town
+	var dais := _box(town, "palace_holo")
+	assert_eq(str(dais.get("shape", "")), "round", "a round dais in the hall")
+	var z := _zone(town, "palace")
+	assert_almost_eq((float(dais.min[2]) + float(dais.max[2])) * 0.5, 0.0, 0.01, "in the hall's middle")
+	var variants: Array = _json("res://content/look/desert_landforms.json").mountain_sets.heights.variants
+	var pl: Dictionary = Holo.plan(data, variants, float(planet.cfg.sphere_radius), 1500.0)
+	var want := (data.peaks as Array).size() + (data.places as Dictionary).size()
+	var every: Dictionary = Holo.plan(data, variants, float(planet.cfg.sphere_radius), 1.0e9)
+	assert_eq((every.mountains as Array).size(), want, "every mountain of the Heights can go on the map (%d)" % want)
+	assert_gt((pl.mountains as Array).size(), 150, "and the ones within its reach do (%d of %d)" % [(pl.mountains as Array).size(), want])
+	for q in pl.mountains:
+		assert_lt((q.at as Vector2).length(), 1500.01, "nothing past the map's edge")
+	var names: Array = (pl.names as Array).map(func(n): return str(n.text))
+	for c in data.centres:
+		assert_true(names.has(str(c.name)), "%s is named on it" % c.name)
+	var towers := 0
+	for c in data.centres:
+		towers += (c.towers as Array).size()
+	assert_eq((pl.towers as Array).size(), towers, "every tower of the centres")
+	assert_eq((pl.skyway as PackedVector2Array).size(), (data.skyway.pts as Array).size(), "the skyway's loop")
+	# A mountain is where the game puts it: the map is the ground's own.
+	var m: Dictionary = spots[str(data.peaks[5][3])]
+	var found := false
+	for q in pl.mountains:
+		if (q.at as Vector2).distance_to(m.map) < 1.0:
+			found = true
+	assert_true(found, "a peak is on the map where it stands")
+	var tl = load("res://src/systems/world/town_layout.gd").new()
+	tl.load_from_dict(town)
+	var holo: Node3D = Holo.make(tl, town.palace.holo, { "file": str(planet.cfg.heights.file), "radius": float(planet.cfg.sphere_radius) })
+	assert_not_null(holo, "the map is made")
+	add_child_autofree(holo)
+	for part in ["Rocks", "City", "Grid", "Wall", "Pin"]:
+		assert_not_null(holo.get_node_or_null(part), "it has its %s" % part.to_lower())
+	assert_gt(((holo.get_node("Rocks") as MeshInstance3D).mesh as ArrayMesh).get_surface_count(), 0)
+	assert_eq(holo.find_children("*", "Label3D", false, false).size(), (data.centres as Array).size(), "a name a centre")
+	var pin := holo.get_node("Pin") as Node3D
+	var half := float(town.palace.holo.r)
+	assert_lt(Vector2(pin.position.x, pin.position.z).length(), half, "the pin is on the dais")
+	var extent := 0.0
+	var aabb: AABB = (holo.get_node("Rocks") as MeshInstance3D).mesh.get_aabb()
+	extent = maxf(maxf(absf(aabb.position.x), absf(aabb.end.x)), maxf(absf(aabb.position.z), absf(aabb.end.z)))
+	assert_lt(extent, half + 0.2, "the map fits its dais (%.2f m)" % extent)
+	assert_almost_eq(float(z.min[0]) + float(town.palace.holo.at), (float(dais.min[0]) + float(dais.max[0])) * 0.5, 0.01)
+	assert_true(Holo.make(tl, {}, {}) == null, "no heights, no map")
+
+
+## The Crown's squid cyborgs: a court of them walking the palace's ground floor
+## and standing at the holo and out on its balconies, and more at the cantina's tables.
+func test_squid_cyborgs_walk_the_palace_and_drink_in_the_cantina() -> void:
+	var town: Dictionary = planet.town
+	var cc = CoreScript.shared()
+	var looks: Dictionary = _json("res://content/look/characters.json").get("archetypes", _json("res://content/look/characters.json"))
+	var court: Array = town.markers.filter(func(m): return str(m.id).begins_with("palace_court_"))
+	var pk: Dictionary = town.palace
+	assert_eq(court.size(), int(pk.court.walkers) + int(pk.court.standing) + int(pk.court.forecourt), "the whole court (%d)" % court.size())
+	var z := _zone(town, "palace")
+	var walking := 0
+	var upstairs := 0
+	var seen := {}
+	var routes := {}
+	for r in town.routes:
+		routes[str(r.id)] = r
+	for m in court:
+		assert_eq(str(m.soldier), "squid_courtier")
+		var look := str(m.get("profile", {}).get("archetype", ""))
+		assert_true(look.begins_with("suite_boss_"), "%s is a squid cyborg (%s)" % [m.id, look])
+		seen[look] = true
+		if float(m.pos[1]) > 1.0:
+			upstairs += 1
+		if not m.has("patrol"):
+			continue
+		var inside := true
+		for p in routes[str(m.patrol)].points:
+			if float(p[0]) < float(z.min[0]) or float(p[0]) > float(z.max[0]) or float(p[1]) < float(z.min[1]) or float(p[1]) > float(z.max[1]):
+				inside = false
+		if inside:
+			walking += 1
+	assert_gte(walking, 4, "squid cyborgs walk inside the palace (%d)" % walking)
+	assert_gte(upstairs, 3, "and stand on the gallery, a balcony and a terrace (%d)" % upstairs)
+	assert_gte(seen.size(), 4, "in their own casts (%d)" % seen.size())
+	var prof: Dictionary = cc.get_soldier("squid_courtier")
+	assert_false(prof.is_empty(), "the courtier's profile is in the manifest")
+	assert_gt(float(prof.get("walk_speed", 0.0)), 0.0, "and it walks")
+	assert_eq(str(prof.get("faction", "")), "locals")
+	# In the cantina: squid patrons at its tables, among the red locals.
+	var cz := _zone(town, "cantina")
+	var squids: Array = town.markers.filter(func(m): return str(m.id).begins_with("crown_squid_"))
+	assert_gte(squids.size(), 4, "squid cyborgs in the cantina (%d)" % squids.size())
+	for m in squids:
+		assert_eq(str(m.soldier), "squid_patron")
+		assert_true(float(m.pos[0]) > float(cz.min[0]) and float(m.pos[0]) < float(cz.max[0])
+			and float(m.pos[2]) > float(cz.min[1]) and float(m.pos[2]) < float(cz.max[1]), "%s is in the cantina" % m.id)
+	assert_gte(town.markers.filter(func(m): return str(m.id).begins_with("crown_patron_")).size(), 3, "among the locals")
+	assert_gte(town.boxes.filter(func(b): return str(b.id).begins_with("cantina_table_")).size(), 4, "at its tables")
+
+
+## The cantina stands beside the palace, its door on the forecourt's side, with
+## the home port's band on its stage playing the home port's set.
+func test_the_cantina_is_beside_the_palace_with_the_home_port_s_band() -> void:
+	var town: Dictionary = planet.town
+	var z := _zone(town, "palace")
+	var cz := _zone(town, "cantina")
+	assert_gte(float(cz.min[1]), float(z.max[1]), "the cantina is off the palace's north wall")
+	assert_lt(float(cz.min[1]) - float(z.max[1]), 10.0, "a lane away (%.0f m)" % (float(cz.min[1]) - float(z.max[1])))
+	var door := {}
+	for m in town.markers:
+		if str(m.id) == "cantina_door":
+			door = m
+	assert_almost_eq(float(door.pos[0]), float(cz.max[0]) + 1.0, 0.01, "its door faces the forecourt")
+	assert_almost_eq(float(door.pos[2]), (float(cz.min[1]) + float(cz.max[1])) * 0.5, 0.01)
+	# No house in the yard before its door.
+	for b in town.boxes:
+		if b.has("look") and (str(b.look).begins_with("hut_") or str(b.look).begins_with("tower_")):
+			var before := float(b.min[0]) < float(cz.max[0]) + 20.0 and float(b.max[0]) > float(cz.max[0]) \
+				and float(b.min[2]) < float(cz.max[1]) and float(b.max[2]) > float(cz.min[1])
+			assert_false(before, "%s stands before the cantina's door" % b.id)
+	# The band: the home port's three, on the stage, each with an instrument.
+	var home: Dictionary = _json("res://content/core/towns/port_square.json")
+	var home_band := {}
+	for m in home.markers:
+		if str(m.id).begins_with("band_"):
+			home_band[str(m.id)] = m
+	var stage := _box(town, "cantina_stage")
+	var band: Array = town.markers.filter(func(m): return str(m.id).begins_with("band_"))
+	assert_eq(band.size(), home_band.size(), "the whole band")
+	for m in band:
+		var his: Dictionary = home_band.get(str(m.id), {})
+		assert_eq(str(m.soldier), str(his.get("soldier", "")), "%s is the home port's" % m.id)
+		assert_eq(str(m.prop), str(his.get("prop", "")), "with the same instrument")
+		assert_almost_eq(float(m.pos[1]), float(stage.max[1]), 0.01, "on the stage")
+		assert_true(float(m.pos[0]) > float(stage.min[0]) and float(m.pos[0]) < float(stage.max[0])
+			and float(m.pos[2]) > float(stage.min[2]) and float(m.pos[2]) < float(stage.max[2]))
+		assert_lt(float(m.face[2]), float(m.pos[2]), "%s faces the room" % m.id)
+	assert_eq(str(town.club.style), str(home.club.style), "the home port's instruments")
+	assert_eq(str(town.club.get("room", "")), "casa", "in the casa cantina's own room")
+	assert_eq(str(planet.cfg.get("club", "")), str(_json("res://content/core/planets/port_desert.json").club), "playing the home cantina's set")
+	# The fixer is still at the far end of the bar, inside.
+	for m in town.markers:
+		if str(m.id) == "fixer":
+			assert_true(float(m.pos[0]) > float(cz.min[0]) + 1.0 and float(m.pos[2]) > float(cz.min[1]) + 1.0 and float(m.pos[2]) < float(cz.max[1]) - 1.0,
+				"the fixer is inside the cantina")

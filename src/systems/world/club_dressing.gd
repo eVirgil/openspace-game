@@ -4,6 +4,9 @@ extends Node3D
 ##
 ##   "club": { "style": "jazz", "bpm": 100 }
 ##
+## With a "room" (the red port's "casa": TownVilla dresses that cantina) the club
+## is the band and its instruments only, in the style's finish.
+##
 ## Every marker with a "prop" gets that instrument in front of it (ClubProps:
 ## "dj_desk", "drum_kit", "upright_bass"), built in the performer's own space so
 ## their hands land on it. Then the room for the style:
@@ -51,6 +54,8 @@ func dress(town, scene: Node, sb: StagedBuild = null) -> void:
 		if m.has("prop"):
 			_instrument(town, m)
 			await StagedBuild.slice_of(sb)
+	if str(cfg.get("room", "")) != "":
+		return                           # the room is someone else's (the Crown's casa cantina): the band's instruments only
 	match props.style:
 		"jazz":
 			await _jazz(town, scene, sb)

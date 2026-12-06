@@ -23,6 +23,7 @@ const PitBowl := preload("res://src/systems/world/pit_bowl.gd")
 const RingWall := preload("res://src/systems/world/ring_wall.gd")
 const StairTower := preload("res://src/systems/world/stair_tower.gd")
 const TownVilla := preload("res://src/systems/world/town_villa.gd")
+const TownPalaceLook := preload("res://src/systems/world/town_palace_look.gd")
 const STAIR_LIGHT := Color("#ffbe78")
 const PIT_PANEL := 3.0                ## metres: a panel of a metal-lined pit's wall
 const PIT_DUST := 0.1                 ## how much sand lies on a metal-lined pit's tread plate (the pads' own is 0.25 to 0.45)
@@ -62,7 +63,7 @@ func park_pit(town, look_env: LookEnvironment) -> void:
 
 
 ## The rest of dress(), in order, one piece a call: each is a few to tens of ms.
-const TOWN_STEPS := 10                ## town_steps().size()
+const TOWN_STEPS := 11                ## town_steps().size()
 func town_steps(town) -> Array:
 	return [
 		func():
@@ -70,6 +71,9 @@ func town_steps(town) -> Array:
 			kit.town = town
 			_apply_materials(town),
 		func(st: StagedBuild = null) -> void: await _build_buildings(town, st),    # issue #693: a building or a few a frame
+		func():
+			if TownPalaceLook.wanted(town):
+				TownPalaceLook.dress(self, town, kit),      # the Crown's palace, in the kit's batches
 		func():
 			if not BarracksHall.halls(town.boxes()).is_empty():
 				barracks = BarracksLook.new()              # issue #321: before the flush, its bunks and doors batch with the town's
@@ -195,8 +199,8 @@ func _apply_materials(town) -> void:
 		if str(b.kind) == "shell":
 			continue                                # issue #321: no node, its pieces are the hall
 		var mi := _box_mesh(str(b.id))
-		if mi != null and b.has("part_of"):
-			mi.visible = false                       # issue #321: BarracksLook and the kit draw the hall
+		if mi != null and (b.has("part_of") or str(b.get("zone", "")) == "palace"):
+			mi.visible = false                       # issue #321: BarracksLook and the kit draw the hall; TownPalaceLook the palace
 			continue
 		if mi == null:
 			push_warning("TownDecor: no gameplay node for box " + str(b.id))
@@ -342,7 +346,7 @@ func _dress_cantina(town) -> void:
 	var shell: Material = mats.plaster(0.0, 3.6, LookMaterials.CLOTH_TEAL)
 	var tower: Dictionary = town.get_box("stair_tower")
 	# A villa town's cantina: stone pilasters and portal, dark wooden beams.
-	var villa := TownVilla.is_villa(kit)
+	var villa := not TownVilla.cantina_cfg(kit).is_empty()      # the town's style, or this cantina's own (beside a palace)
 	var trim: Material = kit.trim
 	var beam: Material = kit.trim
 	if villa:

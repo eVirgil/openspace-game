@@ -29,6 +29,7 @@ extends RefCounted
 
 const KIT_PATH := "res://content/core/planets/town_kit.json"
 const BreakerYard := preload("res://src/systems/planets/breaker_yard_layout.gd")
+const TownPalace := preload("res://src/systems/planets/town_palace.gd")
 
 var kit: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -124,12 +125,20 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	var pits_w := 2.0 * (float(kit.get("pit", {}).get("half", 28.0)) + float(kit.get("pit", {}).get("ring", 6.0))) if pits else 0.0
 	var market_w := ceili(rest / 2.0) * 8.0 if market else 0.0
 	var district_need := maxf(market_w, 32.0 if barracks else 0.0) + 16.0      # + gate clearance
-	var square := maxf(float(kit.get("square", 8.0)), ceili(front / 2.0) * 8.0 + 4.0)
+	# The kit's "palace": a palace at the head of the street (TownPalace), a forecourt
+	# before the stalls, the cantina beside the palace with its door on a yard of its own.
+	var pal: Dictionary = kit.get("palace", {})
+	var palace := not pal.is_empty() and (opts.get("ring", {}) as Dictionary).is_empty()
+	var fore := float(pal.get("forecourt", 10.0)) if palace else 0.0
+	var head_l := float(pal.get("depth", 40.0)) if palace else cl
+	var square := maxf(float(kit.get("square", 8.0)), ceili(front / 2.0) * 8.0 + 4.0) + fore
 	# Inside the walls: big enough for the area factor and for what must fit.
 	var area := float(kit.get("area_at_50", 30000.0)) * area_factor(size)
 	var aspect := float(kit.get("aspect", 1.333))
-	var w_need := margin + cl + square + cols * bay + pits_w + district_need + margin
+	var w_need := margin + head_l + square + cols * bay + pits_w + district_need + margin
 	var d_need := maxf(cw + 2.0 * (lane + margin), 2.0 * (sh + 6.0 + lane) + 2.0 * margin)
+	if palace:
+		d_need = maxf(d_need, float(pal.get("width", 60.0)) + 2.0 * (cw + 2.0 * lane + margin))
 	if cols > 0:
 		d_need = maxf(d_need, 2.0 * (sh + 1.0 + bay) + 2.0 * margin)
 	if pits:
@@ -159,16 +168,30 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 		_ground(town_id, xi0 - wt, xi1 + wt, zi0 - wt, zi1 + wt, wt, wall, not more_gates.is_empty())
 	var x := xi0 + margin
 	var dome: Dictionary = opts.get("club_dome", {}) if round else {}
+	# The building at the head of the street: the palace, else the cantina. Beside a
+	# palace the cantina stands a lane off its north wall, its door on its own yard.
+	var head := {}
+	var cz := 0.0
+	if palace:
+		head = TownPalace.stamp(self, x, pal)
+		cz = float(head.z1) + float(pal.get("cantina_gap", lane)) + cw * 0.5
 	var cantina := _cantina(x, cl, cw, float(cdim.get("height", 5.5)), float(ccfg.get("door_half", 2.0)), opts,
-		size >= int(ccfg.get("patrons_from_size", 10)), full, Rect2(rc.x - rw, rc.y - rw, rw * 2.0, rw * 2.0) if not dome.is_empty() else Rect2())
+		size >= int(ccfg.get("patrons_from_size", 10)), full, Rect2(rc.x - rw, rc.y - rw, rw * 2.0, rw * 2.0) if not dome.is_empty() else Rect2(), cz)
+	if not palace:
+		head = cantina
+	else:
+		# The forecourt across the palace's face, and the cantina's yard off its north end.
+		var yard := float(pal.get("cantina_yard", 24.0))
+		_core.append(Rect2(float(head.end), float(head.z0), square, float(head.z1) - float(head.z0)))
+		_core.append(Rect2(float(cantina.x0), float(head.z1), float(cantina.end) - float(cantina.x0) + yard, float(cantina.z1) - float(head.z1)))
 	if dome.is_empty():
-		_front_stalls(cantina.end, square, front, sh)
+		_front_stalls(float(head.end) + fore, square - fore, front, sh)
 	var gs: Dictionary = opts.get("guards_side", {})
 	if round and dome.is_empty():
 		_cantina_homes(cantina, sh, gs.get("homes", {}))
 	if not gs.is_empty():
 		_guards_side(cantina, gs)
-	x = cantina.end + square
+	x = float(head.end) + square
 	if pit and round:
 		var pk: Dictionary = kit.get("pit", {})
 		var half := float(pk.get("half", 28.0))
@@ -228,10 +251,10 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 		_barracks(xi1 - 16.0 - 30.0, sh + lane)
 	if tower:
 		tower_rect = _watchtower(xi1)
-	_street(cantina.end, xi1, sh)
-	_guards(guards, cantina, xi1, sh, district_x0, tower)
-	_roamers(roamers, float(cantina.end), xi1 - wt, sh)
-	_street_patrol(float(cantina.end), xi1 - wt)
+	_street(float(head.end), xi1, sh)
+	_guards(guards, head, xi1, sh, district_x0, tower)
+	_roamers(roamers, float(head.end), xi1 - wt, sh)
+	_street_patrol(float(head.end), xi1 - wt)
 	if not more_gates.is_empty():
 		_gated_walls(xi0 - wt, xi1 + wt, zi0 - wt, zi1 + wt, wt, wall, more_gates, lane)
 	_lots(xi0, xi1, zi0, zi1, sh, residents)
@@ -261,9 +284,18 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 		"locals": { "alarm": alarms.get("locals", {}) },
 		"counts": { "guards": guards, "residents": residents, "roamers": roamers, "stalls": stalls, "merchants": front,
 			"bays": 1 if pit else (0 if no_bay else (_boxes.filter(func(b): return str(b.kind) == "ship").size() if pits else bays)) },
-		"club": dome.duplicate(),
+		"club": dome.duplicate() if not opts.has("band") else (opts.band as Dictionary).get("club", {}).duplicate(),
 		"cantina": { "dim": float(gs.dim) } if gs.has("dim") else {},    # issue #1016: its own house lights down
+		"palace": _palace_block(pal, xi0 + margin) if palace else {},     # TownPalaceLook draws it; the cantina beside it takes its style
 	}
+
+
+## The town data's "palace" block: the kit's, and where its back wall stands.
+static func _palace_block(pal: Dictionary, x0: float) -> Dictionary:
+	var out := pal.duplicate(true)
+	out.erase("note")
+	out["x0"] = x0
+	return out
 
 
 # ------------------------------------------------------------------ blocks
@@ -368,10 +400,10 @@ func _wall_piece(id: String, side: String, a: float, b: float, y0: float, y1: fl
 ## `dome` (issue #261): the dome's floor when the whole dome is the club: no
 ## building, the club's stage, DJ, dancer and crowd from the kit's "club_dome".
 func _cantina(x0: float, l: float, w: float, h: float, door: float, opts: Dictionary, patrons: bool, full: bool = false,
-		dome := Rect2()) -> Dictionary:
+		dome := Rect2(), cz := 0.0) -> Dictionary:
 	var x1 := x0 + l
-	var z0 := -w * 0.5
-	var z1 := w * 0.5
+	var z0 := cz - w * 0.5
+	var z1 := cz + w * 0.5
 	if dome.has_area():
 		_club_dome(dome, opts)
 		_marker("cantina_door", [x1 + 1.0, 0, 0], "waypoint")
@@ -381,13 +413,13 @@ func _cantina(x0: float, l: float, w: float, h: float, door: float, opts: Dictio
 	_layout_box("cantina_wall_w", "cantina", "wall", [x0, 0, z0], [x0 + 0.5, h, z1])
 	_layout_box("cantina_wall_n", "cantina", "wall", [x0 + 0.5, 0, z1 - 0.5], [x1 - 0.5, h, z1])
 	_layout_box("cantina_wall_s", "cantina", "wall", [x0 + 0.5, 0, z0], [x1 - 0.5, h, z0 + 0.5])
-	_layout_box("cantina_wall_e_s", "cantina", "wall", [x1 - 0.5, 0, z0], [x1, h, -door])
-	_layout_box("cantina_wall_e_n", "cantina", "wall", [x1 - 0.5, 0, door], [x1, h, z1])
-	_layout_box("cantina_door_lintel", "cantina", "overhead", [x1 - 0.5, 3.0, -door], [x1, h, door])
+	_layout_box("cantina_wall_e_s", "cantina", "wall", [x1 - 0.5, 0, z0], [x1, h, cz - door])
+	_layout_box("cantina_wall_e_n", "cantina", "wall", [x1 - 0.5, 0, cz + door], [x1, h, z1])
+	_layout_box("cantina_door_lintel", "cantina", "overhead", [x1 - 0.5, 3.0, cz - door], [x1, h, cz + door])
 	_layout_box("cantina_roof", "cantina", "roof", [x0, h, z0], [x1, h + 0.3, z1])
-	var cx0 := _cantina_bar(x0, l, w, opts)
-	var cz0 := snappedf(-w * 0.3, 0.1)
-	var cz1 := snappedf(w * 0.18, 0.1)
+	var cx0 := _cantina_bar(x0, l, w, opts, cz)
+	var cz0 := snappedf(cz - w * 0.3, 0.1)
+	var cz1 := snappedf(cz + w * 0.18, 0.1)
 	# Issue #75: every cantina has a stage, off the path from the door to the bar.
 	var st: Dictionary = kit.get("cantina", {}).get("stage", {})
 	var sd := float(st.get("full" if full else "small", 4.0))
@@ -403,28 +435,44 @@ func _cantina(x0: float, l: float, w: float, h: float, door: float, opts: Dictio
 			"id": "cantina_dancer",
 			"pos": [dancer_x, stage_y, snappedf(sz1 - sd * 0.5, 0.1)],
 			"role": "ambient", "soldier": str(gs.get("stage_dancer", "cantina_dancer")),     # issue #1016: AZ-406's
-			"face": [dancer_x, 0.0, 0.0],
+			"face": [dancer_x, 0.0, cz],
 		})
-	_marker("cantina_door", [x1 + 1.0, 0, 0], "waypoint")
+	_band(opts.get("band", {}), Vector2(snappedf(sx, 0.1), snappedf(sz1 - sd * 0.5, 0.1)), float(st.get("height", 0.6)))
+	_marker("cantina_door", [x1 + 1.0, 0, cz], "waypoint")
 	if patrons:
 		var n := 1
 		for z in [cz0 + 3.2, cz1 - 1.6]:
 			_markers.append({ "id": "patron_%d" % n, "pos": [cx0 + 2.75, 0, snappedf(z, 0.1)], "role": "ambient",
-				"soldier": "local_patron", "face": [cx0 - 2.0, 0, 0] })
+				"soldier": "local_patron", "face": [cx0 - 2.0, 0, cz] })
 			n += 1
 	_core.append(Rect2(x0, z0, l, w))
 	_zones.append({ "id": "cantina", "min": [x0, z0], "max": [x1, z1] })
-	return { "x0": x0, "end": x1, "z0": z0, "z1": z1 }
+	return { "x0": x0, "end": x1, "z0": z0, "z1": z1, "cz": cz }
+
+
+## The band on the cantina's stage (opts "band": { players: [{ id, soldier, prop,
+## at: [toward the room, across], face: [..] }] }, metres from the stage's middle;
+## the home port's three, port_square.json band_*). The stage is against the north
+## wall, so "toward the room" is south. ClubDressing stands each one's instrument
+## in front of them (the town's "club" block).
+func _band(band: Dictionary, stage: Vector2, y: float) -> void:
+	for p in band.get("players", []):
+		var at := Vector2(stage.x + float(p.at[1]), stage.y - float(p.at[0]))
+		var to := Vector2(stage.x + float(p.face[1]), stage.y - float(p.face[0]))
+		_markers.append({ "id": str(p.id), "pos": [snappedf(at.x, 0.01), y, snappedf(at.y, 0.01)], "role": "ambient",
+			"soldier": str(p.soldier), "prop": str(p.prop), "face": [snappedf(to.x, 0.01), y, snappedf(to.y, 0.01)] })
 
 
 ## The bar: its counter, the owner behind it and the spot in front of it. Returns
 ## the counter's back edge.
-func _cantina_bar(x0: float, l: float, w: float, opts: Dictionary) -> float:
+func _cantina_bar(x0: float, l: float, w: float, opts: Dictionary, cz := 0.0) -> float:
 	var cx0 := x0 + 0.5 + maxf(4.0, l * 0.25)
-	var cz0 := snappedf(-w * 0.3, 0.1)
-	var cz1 := snappedf(w * 0.18, 0.1)
-	_layout_box("bar_counter", "cantina", "counter", [cx0, 0, cz0], [cx0 + 2.0, 1.1, cz1])
-	var owner := { "id": "cantina_owner", "pos": [cx0 - 2.0, 0, 0], "role": "npc", "npc": "cantina_owner" }
+	var cz0 := snappedf(cz - w * 0.3, 0.1)
+	var cz1 := snappedf(cz + w * 0.18, 0.1)
+	# A cantina that is not on the street's line says where its room's middle is,
+	# so the back bar, the stools and the taps are drawn there (CantinaDressing.bar_frame).
+	_layout_box("bar_counter", "cantina", "counter", [cx0, 0, cz0], [cx0 + 2.0, 1.1, cz1], { "room_z": cz } if cz != 0.0 else {})
+	var owner := { "id": "cantina_owner", "pos": [cx0 - 2.0, 0, cz], "role": "npc", "npc": "cantina_owner" }
 	if opts.has("cantina_card"):
 		owner["card"] = str(opts.cantina_card)
 	if opts.has("cantina_look"):
@@ -432,7 +480,7 @@ func _cantina_bar(x0: float, l: float, w: float, opts: Dictionary) -> float:
 	if opts.has("cantina_planet"):
 		owner["planet"] = str(opts.cantina_planet)
 	_markers.append(owner)
-	_marker("bar_front", [cx0 + 3.5, 0, 0], "interact")
+	_marker("bar_front", [cx0 + 3.5, 0, cz], "interact")
 	return cx0
 
 
@@ -895,20 +943,21 @@ func _cantina_homes(cantina: Dictionary, sh: float, hk: Dictionary = {}) -> void
 ## metres from the cantina's door wall (dx, negative toward the bar) and across (z).
 func _guards_side(cantina: Dictionary, gs: Dictionary) -> void:
 	var door_x := float(cantina.end)
+	var cz := float(cantina.get("cz", 0.0))          # a cantina off the street's middle (beside a palace)
 	var tk: Dictionary = gs.get("table", {})
 	var r := float(tk.get("r", 0.55))
 	var seated: Array = []          # where everyone stands, for the dancers' stops
 	var count := {}
 	var n := 1
 	for tb in gs.get("tables", []):
-		var t := Vector2(door_x + float(tb.at[0]), float(tb.at[1]))
+		var t := Vector2(door_x + float(tb.at[0]), cz + float(tb.at[1]))
 		_layout_box("cantina_table_%d" % n, "cantina", "cover", [snappedf(t.x - r, 0.01), 0, snappedf(t.y - r, 0.01)],
 			[snappedf(t.x + r, 0.01), float(tk.get("h", 0.8)), snappedf(t.y + r, 0.01)], { "shape": "round" })
 		_gather(tb, t, float(tb.get("stand", gs.get("stand", 1.3))), gs, count, seated)
 		n += 1
 	for gp in gs.get("groups", []):
-		_gather(gp, Vector2(door_x + float(gp.at[0]), float(gp.at[1])), float(gp.get("stand", gs.get("stand", 1.3))), gs, count, seated)
-	_room_dancers(door_x, gs.get("room_dancers", {}), seated)
+		_gather(gp, Vector2(door_x + float(gp.at[0]), cz + float(gp.at[1])), float(gp.get("stand", gs.get("stand", 1.3))), gs, count, seated)
+	_room_dancers(door_x, gs.get("room_dancers", {}), seated, cz)
 
 
 ## The people round one table or group, evenly round it facing its middle: an
@@ -928,7 +977,8 @@ func _gather(spot: Dictionary, t: Vector2, stand: float, gs: Dictionary, count: 
 			mk["role"] = "trooper_post"
 			mk["soldier"] = str(od.get("soldier", "yard_trooper"))
 		else:
-			var pk: Dictionary = gs.get("patrons", {})
+			# "patron" is the block "patrons"; any other kind names its own (the Crown's "squid": "squids").
+			var pk: Dictionary = gs.get(kind + "s", gs.get("patrons", {}))
 			mk["id"] = "%s_%d" % [str(pk.get("prefix", "patron")), count[kind]]
 			mk["role"] = "ambient"
 			mk["soldier"] = str(pk.get("soldier", "local_patron"))
@@ -942,12 +992,12 @@ func _gather(spot: Dictionary, t: Vector2, stand: float, gs: Dictionary, count: 
 ## Dancers working the room: one loop of stops between the tables, each dancer
 ## starting at another stop (spread evenly round it), the route's "faces" turning
 ## her at each stop to the nearest person within reach (GuardBrain.patrol_faces).
-func _room_dancers(door_x: float, rd: Dictionary, seated: Array) -> void:
+func _room_dancers(door_x: float, rd: Dictionary, seated: Array, cz := 0.0) -> void:
 	var pts: Array = []
 	var faces: Array = []
 	var reach := float(rd.get("reach", 2.0))
 	for p in rd.get("stops", []):
-		var q := Vector2(door_x + float(p[0]), float(p[1]))
+		var q := Vector2(door_x + float(p[0]), cz + float(p[1]))
 		pts.append([snappedf(q.x, 0.01), snappedf(q.y, 0.01)])
 		var best := Vector2.INF
 		for o in seated:

@@ -197,8 +197,13 @@ Each phase is one PR, and the game works after each one.
    wall, out to the rim, on one paving.
    **The Crown's bay.** Done: see "The Crown's bay" under "In the game". Two
    of the home port's Pit inside the wall, one each side of the main street,
-   lined in metal, and T-88, who sells ships there. Still to come for the
-   Crown: the people and the band (their own PR).
+   lined in metal, and T-88, who sells ships there. **The Crown's palace.** Done: see "The Crown's palace" under "In the
+   game". The cantina at the head of the main street is gone. A casa palace
+   you walk through stands there (a hall two floors high, a gallery, stairs,
+   two roof terraces, balconies, a holo map of the city), squid cyborgs walk
+   it, and the cantina stands beside it in the casa's stone with the home
+   port's band. Still to come for the Crown and the city: people on the
+   streets, speeders, neighbourhood markets (their own PR).
 8. **Homesteads, multi-peak villages and bridges.** A homestead place kind (one
    piece from the settlement kit, 1 or 2 residents), villages over 2 or 3 tops,
    and top-to-top speeder bridges.
@@ -411,6 +416,72 @@ landing bay is now two of the home port's Pit.
   families who owned the claims built the ring station over the port and
   moved up to it. The red world has no planet card to take lore from; his is
   written from this plan and the planet's own files.
+
+### The Crown's palace
+
+![the palace from over the forecourt](game_palace_face.jpg)
+
+| | |
+|---|---|
+| ![the hall: the holo map, the stairs, the gallery](game_palace_hall.jpg) | ![the holo map of the city](game_palace_holo.jpg) |
+| ![down the hall from the gallery](game_palace_gallery.jpg) | ![a roof terrace](game_palace_terrace.jpg) |
+| ![the loggia](game_palace_loggia.jpg) | ![the great door](game_palace_door.jpg) |
+| ![the cantina beside it](game_palace_cantina.jpg) | ![the band and the squid cyborgs](game_palace_band.jpg) |
+
+![the Crown's west end from above: the cantina, the palace, the market](game_palace_aerial.jpg)
+
+The Crown's cantina stood alone at the west end of the main street. A palace
+stands there now, and the cantina is the next building north of it.
+
+- **A palace you walk through.** 40 m deep and 60 m wide against the west
+  wall, on the main street's line (`town_kit.palace` on the planet,
+  `TownPalace.stamp`). Across the front, a loggia behind ten columns. Through
+  the great door, a hall 20 m wide, 34 m long and 9.5 m high under a tile
+  roof. Either side of the hall, a wing a floor high with two rooms, reached
+  through arches from the hall, from the loggia and by a side door from the
+  cantina's lane. At the back of the hall two flights of stairs climb to a
+  gallery. From the gallery a door each side opens onto a roof terrace over
+  a wing (33 m by 19 m, a pergola, a parapet all round). At the hall's
+  front a balcony looks down inside, and through its door another runs the
+  whole width of the front over the loggia, looking out on the forecourt.
+- **It is town data, nothing else.** 75 boxes of the kinds the town has:
+  walls, floors at 4.5 m, two ramps (the stairs: 12 m long, 21 degrees, the
+  steepest the navmesh joins up at its cell and step sizes), overheads for
+  the door heads and the arcade. So the validator checks it, every box is a
+  collider, and the navmesh is baked over it like any building. Every edge
+  with a drop has a rail or a parapet. The lots, the stalls and the street
+  keep off it and off the 10 m forecourt before it.
+- **The casa's parts.** `TownPalaceLook` draws each box at its own size in
+  the casa's finishes (`TownVilla`: the hall in stone, the wings in stucco,
+  tile floors, timber beams, the tile roof, quoins, copings, round windows,
+  iron lanterns), with arch panels hung under every door head. 1,445 parts
+  in 40 draws, 45,000 triangles, batched with the town's buildings. Eleven
+  lights, no shadows, faded out by 67 m. No two finishes lie on one plane
+  (the palace's own test measures every box part).
+- **The holo map.** On a stone dais in the middle of the hall: the Heights
+  for 1.5 km round the port at 1 to 550 (`CityHolo`). Every mountain in
+  reach (166) in its tiers, the four centres with their towers in amber and
+  their names over them, the skyway's loop, the Crown's wall and a pin that
+  beats where you stand. It is read from the same files the world is built
+  from (`content/core/heights/port_red.json` and the mountain set), so it is
+  the city, not a drawing of one. 12,000 triangles in 7 draws on the game's
+  holo shader, made when you come within 70 m and hidden when you leave.
+- **The court.** Thirteen squid cyborgs (`squid_courtier`, the five suite
+  casts): five walk loops through the hall, the wings and the loggia, two
+  stand at the map, four stand upstairs (the gallery, the balconies, a
+  terrace) and two walk the forecourt.
+- **The cantina beside it.** 4 m north of the palace, its door on the
+  forecourt's side with a 24 m yard before it. It is the cantina the port
+  had, moved (`TownGen._cantina` takes where to stand), in the casa's stone
+  and tile (`palace.style`; the town's own style stays the red rock). On
+  its stage, the home port's band with their instruments
+  (`cantina_band` on the planet) playing the home cantina's set
+  (`"club": "dust_lounge"`). At its four tables, five squid cyborgs and four
+  locals (`cantina_crowd`). The owner, the bar and the fixer are where they
+  were in it.
+- **What moved.** The two pits stand 18 m further east to make room, with
+  everything in them. Inside the wall there are now 42 casas and 26 tall
+  blocks.
 
 ### The Heights
 

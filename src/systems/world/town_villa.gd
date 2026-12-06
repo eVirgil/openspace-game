@@ -389,17 +389,29 @@ static func is_villa(kit) -> bool:
 	return not cfg(kit).is_empty()
 
 
+## The roof's numbers the cantina is dressed by: the town style's, or in a town of
+## another style its palace's (the town data's `palace.style`: the red port's
+## cantina stands beside the palace and wears the same casa). {} for neither.
+static func cantina_cfg(kit) -> Dictionary:
+	var c := cfg(kit)
+	if not c.is_empty() or kit.town == null or not (kit.town.data is Dictionary):
+		return c
+	var name := str((kit.town.data.get("palace", {}) as Dictionary).get("style", ""))
+	return TownStyle.data().get("roofs", {}).get(name, {}) if name != "" else {}
+
+
 ## A villa town's material for a town box's kind, or null (TownDecor.material_for):
 ## the cantina's walls and lintel in the casa's stucco, its roof in stucco, the bar
 ## counter in the casa's wood; the deck out front of the gate in the town's paving.
 static func villa_mat(kit, b: Dictionary) -> Material:
-	if not is_villa(kit):
+	var cc := cantina_cfg(kit)
+	if cc.is_empty():
 		return null
 	if str(b.get("id", "")) == "gate_apron":
-		return kit.mats.paving(2.4)              # the deck out front: the town's own paving
+		return kit.mats.paving(2.4) if is_villa(kit) else null     # the deck out front: the town's own paving
 	if str(b.get("zone", "")) != "cantina":
 		return null
-	var v := V.new(kit, cfg(kit))
+	var v := V.new(kit, cc)
 	match str(b.kind):
 		"wall", "overhead":
 			return v.stucco_wall()
@@ -509,7 +521,7 @@ static func garrison(kit, b: Dictionary, kind: String, lx: float, lz: float, h: 
 ## drawn in stucco and dark wood by TownDecor with the kit's trim swapped.
 static func cantina(kit, x0: float, x1: float, z0: float, z1: float, ox0: float, ox1: float, oz0: float, oz1: float,
 		top: float, door_z0: float, door_z1: float, gy: float, beams: Array = []) -> void:
-	var v := V.new(kit, cfg(kit))
+	var v := V.new(kit, cantina_cfg(kit))
 	v.stucco = v.stone_trim()                     # stone trims on the stucco walls
 	var was: Transform3D = kit._xf
 	kit._xf = Transform3D.IDENTITY
@@ -567,11 +579,11 @@ static func floor_mat(kit, v: V) -> Material:
 
 ## The cantina's stone trim (the pilasters and portal) and dark beams, for TownDecor.
 static func trim_of(kit) -> Material:
-	return V.new(kit, cfg(kit)).stone_trim()
+	return V.new(kit, cantina_cfg(kit)).stone_trim()
 
 
 static func beam_of(kit) -> Material:
-	return V.new(kit, cfg(kit)).beam
+	return V.new(kit, cantina_cfg(kit)).beam
 
 
 

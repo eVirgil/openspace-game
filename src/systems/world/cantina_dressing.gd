@@ -40,7 +40,8 @@ var serve_z := 0.0                   ## where she stands along the counter; the 
 static func bar_frame(counter: Dictionary) -> Transform3D:
 	var front := str(counter.get("front", "+x"))
 	if front == "+x" or counter.is_empty():
-		return Transform3D.IDENTITY
+		# The room's middle is the town's own line unless the counter says otherwise ("room_z").
+		return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, float(counter.get("room_z", 0.0))))
 	var yaw: float = { "-x": PI, "+z": -PI * 0.5, "-z": PI * 0.5 }.get(front, 0.0)
 	var c := Vector3((float(counter.min[0]) + float(counter.max[0])) * 0.5, 0.0, (float(counter.min[2]) + float(counter.max[2])) * 0.5)
 	return Transform3D(Basis(Vector3.UP, yaw), c)
