@@ -110,7 +110,7 @@
     "mountain_px": [6.0, 16.0], "spire_px_per_m": 0.12, "spire_px": 5.0, "boulder_px_per_m": 0.35, "boulder_px": 3.5
   },
   "ranch_plan": {
-    "note": "Issue #920: T-52's plan of the ranch's yard (src/ui/ranch_plan_view.gd): the colours of the sand, the yard, the walls and the clear lane in from the gate, the 1 m grid, each palette group's pieces (content/core/locations/ranch_home.json 'groups'), a piece breaking a rule ('bad'), the picked one ('pick'), the wall corners you drag ('handle'), and the people's dots.",
+    "note": "Issue #920: T-52's plan of the ranch's yard (src/ui/ranch_plan_view.gd): the colours of the sand, the yard, the walls and the clear lane in from the gate, the 1 m grid, each palette group's pieces (content/core/locations/ranch_home.json 'groups'), a piece breaking a rule ('bad'), the picked one ('pick'), the wall corners you drag ('handle'), and the people's dots. 'ghost_ok' (#994): a piece held in the 3D miniature where it fits.",
     "sand": "#3a2f22",
     "yard": "#8a7656",
     "wall": "#e6d3ae",
@@ -119,7 +119,37 @@
     "bad": "#ff4a3a",
     "pick": "#fff2c0",
     "handle": "#ffcf6a",
+    "ghost_ok": "#58e67a",
     "gate": "#58e6d4",
-    "groups": { "keep": "#6fb7d8", "buildings": "#c9a46a", "stalls": "#d8805a", "decor": "#9aa86a", "people": "#e8e0c8" }
+    "groups": { "keep": "#6fb7d8", "buildings": "#c9a46a", "stalls": "#d8805a", "decor": "#9aa86a", "people": "#e8e0c8" },
+    "miniature": {
+      "note": "Issue #993: the live 3D miniature beside the plan (src/ui/ranch_miniature.gd). yaw_deg/pitch_deg: where the camera starts, round the yard's middle (yaw 0 looks in through the gate on +x; a three-quarter view from the gate), dist its distance in metres, dist_min/dist_max the wheel's limits, zoom_step how much one wheel step changes it, pitch_min_deg/pitch_max_deg how low and high a right-drag can take it, orbit_rad_px radians a pixel of drag. settle_s: the plan still this long, the yard's buildings are merged into one batch. width_ratio: its share of the row beside the flat plan (1 = the same), min_w its least width in px. sky/ambient/sun/sand: its own small world's colours (no weather, no time of day). mark_alpha: the see-through boxes over the picked piece ('pick') and the pieces breaking a rule ('bad'). lod_threshold: its viewport's mesh LOD threshold (Godot's default 1.0); higher draws the figures' low LODs, which a miniature cannot tell apart. Issue #994: ghost_alpha: the held piece drawn see-through 'ghost_ok' (green) where it fits, 'bad' where not; handle_m: the wall corners' posts, a block that size on each corner, handle_grab_m how big a box round each one a click catches.",
+      "yaw_deg": 35.0,
+      "pitch_deg": 38.0,
+      "dist": 105.0,
+      "dist_min": 30.0,
+      "dist_max": 180.0,
+      "zoom_step": 0.12,
+      "pitch_min_deg": 12.0,
+      "pitch_max_deg": 85.0,
+      "orbit_rad_px": 0.008,
+      "look_y": 2.0,
+      "fov": 40.0,
+      "settle_s": 0.8,
+      "width_ratio": 1.0,
+      "min_w": 260.0,
+      "sky": "#2a241d",
+      "ambient": "#a89a88",
+      "ambient_energy": 0.7,
+      "sun": "#fff0d8",
+      "sun_energy": 1.3,
+      "sand": "#a58660",
+      "sand_margin": 40.0,
+      "mark_alpha": 0.35,
+      "lod_threshold": 8.0,
+      "ghost_alpha": 0.45,
+      "handle_m": 1.4,
+      "handle_grab_m": 2.6
+    }
   }
 }

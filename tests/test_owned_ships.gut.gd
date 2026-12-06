@@ -269,3 +269,49 @@ func test_the_frigate_waits_on_the_big_pad_outside_the_pit() -> void:
 	assert_true(pilot.set_primary(k))
 	pilot.woke_in_pit()
 	assert_lt(_flat_dist((pilot.berths[i].visual as Node3D).global_position, c), 1.0, "waking, the frigate is on the big pad, not in the pit")
+
+
+# ---- issue #962: waking, none of yours left sunk in a floor ----------------------
+
+## The Lanner sank into the lava moon's pit floor and stayed there when the player
+## woke. Waking now stands every ship of yours here back on top of its floor.
+func _belly_gap(pilot: ShipPilot, i: int) -> float:
+	var v := pilot.berths[i].visual as Node3D
+	var u: Vector3 = pilot.ground.up_at(v.global_position)
+	return pilot.ground.height_above(v.global_position - u * float(pilot.berths[i].clearance))
+
+
+func test_waking_stands_your_sunk_ships_back_on_the_floor() -> void:
+	for planet in ["cinder_station", "port_desert"]:
+		WorldState.reset()
+		WorldState.set_flag("ships_unlocked")
+		GameFlow.planet_id = planet
+		WorldState.hangar = "courier"
+		var k := Fleet.keep("gunship")
+		var t = _town()
+		var pilot: ShipPilot = t.pilot
+		var c: int = pilot.berth_of(k)
+		if c < 0:                      # off the home planet: one you landed by the pit earlier
+			var foot: Vector3 = pilot.clear_spot(pilot._pad_foot(), 16.0)
+			c = pilot._spawn_owned(k, Transform3D(Basis.IDENTITY, foot))
+			pilot._stand(c, foot, 0.0)
+			pilot._remember(c)
+		assert_gt(c, 0, "%s: the gunship stands by the pit" % planet)
+		if c <= 0:
+			continue
+		var v := pilot.berths[c].visual as Node3D
+		var u: Vector3 = pilot.ground.up_at(v.global_position)
+		var resting: float = _belly_gap(pilot, c)
+		assert_almost_eq(resting, 0.0, 0.1, "%s: it rests on the floor" % planet)
+		var before := v.global_position
+		pilot.woke_in_pit()
+		assert_lt(v.global_position.distance_to(before), 0.05, "%s: one on the floor does not move" % planet)
+		v.global_position -= u * 1.5
+		pilot._remember(c)
+		pilot.woke_in_pit()
+		assert_almost_eq(_belly_gap(pilot, c), 0.0, 0.1, "%s: the sunk gunship is back on the floor" % planet)
+		assert_almost_eq(Fleet.spot_xf(Fleet.spot(k)).origin.distance_to(v.global_position), 0.0, 0.05, "%s: and saved there" % planet)
+		var p: int = pilot.berth_of(Fleet.T89)
+		assert_almost_eq(_belly_gap(pilot, p), 0.0, 0.1, "%s: the primary is on its pad" % planet)
+		t.free()
+	GameFlow.planet_id = ""

@@ -45,6 +45,12 @@ const RAMP_SPREAD := 1.6
 ## bubble and never jumps. void_bodies: [centre, radius] of each planet here.
 var void_space := false
 var void_bodies: Array = []
+## Issue #1075: boxes that come and go too often to sit in `boxes` (each change
+## there rebuilds the whole index): objects with boxes_near(p, reach) -> Array of
+## box dicts (as add_box makes them), asked by height_above and hit on top of the
+## index. A ringed planet's ring rocks (RingRocks), built round the camera.
+var extra: Array = []
+const EXTRA_REACH := 250.0        ## an extra box lowers height_above only within this of it
 
 
 func add_boulders(list: Array) -> void:
@@ -156,6 +162,21 @@ static func box_xf(b: Dictionary) -> Transform3D:
 ## skipped too. A cell is skipped when no item in it can reach the line (its
 ## items' axes are within `spread` of the cell's).
 func height_above(p: Vector3) -> float:
+	var h := _height_above_core(p)
+	if extra.is_empty() or not is_finite(h) and h > 0.0:
+		return h
+	var reach := clampf(h, 0.5, EXTRA_REACH)
+	for src in extra:
+		for b in src.boxes_near(p, reach):
+			if b.has("hit_c"):
+				var rr: float = float(b.hit_r) + reach
+				if p.distance_squared_to(b.hit_c) > rr * rr:
+					continue
+			h = _box_contrib(b, p, h)
+	return h
+
+
+func _height_above_core(p: Vector3) -> float:
 	if void_space:
 		return INF
 	var sp := sphere()
@@ -246,7 +267,9 @@ func height_above(p: Vector3) -> float:
 ## What a plain box does to h (a wreck plate is handled by the caller).
 static func _box_contrib(b: Dictionary, p: Vector3, h: float) -> float:
 	var lp := p
-	if b.has("xf"):
+	if b.has("hit_inv"):
+		lp = (b.hit_inv as Transform3D) * p        # the frame's inverse, kept (_hit_box, RingRocks)
+	elif b.has("xf"):
 		lp = box_xf(b).affine_inverse() * p
 	var mn: Vector3 = b.min
 	var mx: Vector3 = b.max
@@ -876,6 +899,18 @@ func ground_at(x: float, z: float, below: float = INF) -> float:
 ## ground, not obstacles (ground_at handles them), and so are surfaces the sphere's
 ## bottom is resting on from above.
 func hit(p: Vector3, r: float) -> String:
+	var id := _hit_core(p, r)
+	if id != "" or extra.is_empty() or void_space:
+		return id
+	for src in extra:
+		for b in src.boxes_near(p, r):
+			id = _hit_box(b, p, r)
+			if id != "":
+				return id
+	return ""
+
+
+func _hit_core(p: Vector3, r: float) -> String:
 	if void_space:
 		return ""
 	if _ix_stale():

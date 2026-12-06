@@ -173,6 +173,7 @@ var _alarm: AudioStreamPlayer    ## the seeker warning's alarm, made when it fir
 var bay_landing := false          ## issue #75: Z near the bay: she is flying herself in
 var bay_landings := 0             ## times that brought her down (traces, tests)
 var bay_ranch := false            ## Z near your ranch: bay_landing flies her onto its pad, not the bay
+var bay_ranch_pad := 0            ## which of the ranch's pads (HomeRanch.pad_spot) Z is taking her to
 var docking := false              ## issue #193: Z by the cruiser: she is flying herself into its bay
 var dockings := 0                 ## times that brought her down there (traces, tests)
 var _dock_target = null           ## what she is docking in: the cruiser or a SpaceStation
@@ -909,38 +910,54 @@ func bay_land() -> bool:
 		return false
 	bay_landing = true
 	bay_ranch = ranch
+	bay_ranch_pad = int(ranch_in_reach()[2]) if ranch else 0
 	_throttle = 0.0
 	hud.toast(GameFlow.label("bay_landing") % (GameFlow.label("ranch_place") if ranch else bay_place()), 3.0)
 	return true
 
 
-## Z near your ranch (yours, on the home planet): the ranch's pad, [foot, yaw], when
-## she is within the ranch's ship.land_reach_m of it and nearer it than her own
-## bay, or her bay is the ranch's pad (your primary once you woke there) and she
-## is near it; and no other ship of yours stands on it. Else []. Z then sets her
-## down there (_ranch_step) instead of the bay's flat run.
+## Z near your ranch (yours, on the home planet): a ranch pad, [foot, yaw, pad],
+## when she is within the ranch's ship.land_reach_m of it and nearer it than her
+## own bay, or her bay is that pad (a ship of yours that woke there) and she is
+## near it. The pad is her own (ranch_pad_of) while no other ship of yours stands
+## on it, else the first free one; [] with none free. Z then sets her down there
+## (_ranch_step) instead of the bay's flat run.
 func ranch_in_reach() -> Array:
 	if not piloting or _fight_flying() or atmo.state != AtmoFlight.State.FLYING or NetSession.is_guest():
 		return []
-	if not HomeRanch.wakes_here() or atmo.altitude() >= atmo.space_altitude:
+	if not HomeRanch.wakes_here() or atmo.altitude() >= atmo.space_altitude or ground == null:
 		return []
 	var p := atmo.position()
-	var hp := home_pad()
-	if hp.is_empty():
-		return []
-	var foot: Vector3 = hp[0]
+	var mine := ranch_pad_of(str(berths[berth].get("key", ""))) if berth < berths.size() else -1
+	var order: Array = range(HomeRanch.pad_count())
+	if mine >= 0:
+		order.erase(mine)
+		order.push_front(mine)
 	var room := GameFlow.setting("call_pad_room", 8.0)
-	if _flat(home - foot, ground.up_at(foot)).length() < room:
-		if not near_bay():
-			return []                  # her bay is the ranch's pad, and she is far from it
-	elif not HomeRanch.near(ground, p, HomeRanch.land_reach()) or p.distance_to(home) < p.distance_to(foot):
-		return []                      # not by the ranch, or her own bay (the pit) is the nearer
-	for j in berths.size():
-		if j == berth or bool(berths[j].get("destroyed", false)) or not is_instance_valid(berths[j].visual):
+	for k: int in order:
+		var hp := HomeRanch.pad_spot(ground, k)
+		if hp.is_empty() or _pad_taken(hp[0], berth):
 			continue
-		if _flat((berths[j].visual as Node3D).global_position - foot, ground.up_at(foot)).length() < room:
-			return []                  # another of yours on it: Z takes her to the bay as before
-	return hp
+		var foot: Vector3 = hp[0]
+		if _flat(home - foot, ground.up_at(foot)).length() < room:
+			if not near_bay():
+				return []              # her bay is this pad, and she is far from it
+		elif not HomeRanch.near(ground, p, HomeRanch.land_reach()) or p.distance_to(home) < p.distance_to(foot):
+			return []                  # not by the ranch, or her own bay (the pit) is the nearer
+		return [hp[0], hp[1], k]
+	return []                          # every pad has a ship of yours on it: Z takes her to the bay as before
+
+
+## Another ship of yours (not berth `but`) stands on the pad at `foot`.
+func _pad_taken(foot: Vector3, but: int) -> bool:
+	var room := GameFlow.setting("call_pad_room", 8.0)
+	for j in berths.size():
+		if j == but or bool(berths[j].get("destroyed", false)) or not is_instance_valid(berths[j].visual):
+			continue
+		var at: Vector3 = atmo.position() if j == berth else (berths[j].visual as Node3D).global_position
+		if _flat(at - foot, ground.up_at(foot)).length() < room:
+			return true
+	return false
 
 
 ## One frame of the autopilot: across to a point high over the pad (higher than
@@ -980,7 +997,7 @@ func _bay_step(dt: float) -> void:
 ## (_fly_down_to), across at cruise height and straight down onto the pad, nose
 ## the pad's way.
 func _ranch_step(dt: float) -> void:
-	var hp := home_pad()
+	var hp := HomeRanch.pad_spot(ground, bay_ranch_pad) if HomeRanch.wakes_here() and ground != null else []
 	if hp.is_empty():
 		bay_landing = false            # the ranch is gone from under her (sold, a reload): fly on
 		bay_ranch = false
@@ -2052,12 +2069,54 @@ func wreck_respawn() -> void:
 	_tow_home(false)
 
 
-## Issue #919: the ranch's landing pad, while the ranch is yours and on this
-## planet: [foot on the pad's top, yaw], else [].
-func home_pad() -> Array:
+## Issue #919: ship `key`'s landing pad at the ranch (your primary's by default),
+## while the ranch is yours and on this planet: [foot on the pad's top, yaw], else
+## [] (no ranch, or more ships than pads: ranch_pad_of).
+func home_pad(key := "") -> Array:
 	if not HomeRanch.wakes_here() or ground == null:
 		return []
-	return HomeRanch.pad_spot(ground)
+	return HomeRanch.pad_spot(ground, ranch_pad_of(key if key != "" else Fleet.primary()))
+
+
+## Which of the ranch's pads is ship `key`'s (the layout's order): your primary's
+## the first, your other ships' the next ones, in the fleet's order. -1 when there
+## are more ships than pads (that one waits where it was left, as before).
+static func ranch_pad_of(key: String) -> int:
+	if key == "":
+		return -1
+	var order: Array = [Fleet.primary()] if Fleet.primary() != "" else []
+	for e in Fleet.owned():
+		if not order.has(str(e.key)):
+			order.append(str(e.key))
+	var i := order.find(key)
+	return i if i >= 0 and i < HomeRanch.pad_count() else -1
+
+
+## Your ships other than the primary that have a ranch pad and stand on this
+## planet in or by the yard (or have no spot yet): each on its own pad. The plan
+## moved or added a pad (RanchDroid), or the fleet was just placed.
+func park_fleet_at_ranch() -> void:
+	if not HomeRanch.wakes_here() or ground == null or piloting:
+		return
+	var r := HomeRanch.half(HomeRanch.size_max()) + 6.0
+	for i in berths.size():
+		var key := str(berths[i].get("key", ""))
+		if key == "" or key == Fleet.primary() or berths[i].has("hijacked_by") or bool(berths[i].get("destroyed", false)):
+			continue
+		if not is_instance_valid(berths[i].visual):
+			continue
+		var hp := home_pad(key)
+		var at: Vector3 = atmo.position() if i == berth else (berths[i].visual as Node3D).global_position
+		if hp.is_empty() or not HomeRanch.near(ground, at, r):
+			continue
+		var u := ground.up_at(hp[0])
+		berths[i].home = (hp[0] as Vector3) + u * float(berths[i].clearance)
+		berths[i].home_yaw = float(hp[1])
+		if i == berth:
+			home = berths[i].home
+			home_yaw = float(hp[1])
+		_stand(i, hp[0], float(hp[1]))
+		_remember(i)
 
 
 ## Issue #918: where you wake on this planet when you go down (any way: troopers,
@@ -2080,8 +2139,9 @@ func ranch_wake() -> Vector3:
 
 
 func _tow_home(wake := true) -> void:
-	# Issue #919: your primary goes home to the ranch's pad once the ranch is yours.
-	var hp := home_pad() if Fleet.primary() != "" and str(berths[berth].get("key", "")) == Fleet.primary() else []
+	# Issue #919: a ship of yours goes home to its ranch pad once the ranch is yours.
+	var tk := str(berths[berth].get("key", ""))
+	var hp := home_pad(tk) if tk != "" else []     # issue #919: its own ranch pad, if it has one
 	if not hp.is_empty():
 		var u := ground.up_at(hp[0])
 		home = (hp[0] as Vector3) + u * float(berths[berth].clearance)
@@ -2208,9 +2268,10 @@ func _update_hud(agl_now: float) -> void:
 
 ## Issue #55: in town the garrison treats your ship as hostile from the moment it
 ## lifts off until it is back on the ground (or gone to space). Issue #200: not in
-## a story save, where flying out of port raises no alarm.
+## a story save, where flying out of port raises no alarm. Issue #1033: nor the
+## opening landing, a free roam game's first minute (the autopilot brings you in).
 func hostile_in_town() -> bool:
-	return piloting and not _fight_flying() and not WorldState.story_mode() and atmo.state != AtmoFlight.State.PARKED \
+	return piloting and not opening and not _fight_flying() and not WorldState.story_mode() and atmo.state != AtmoFlight.State.PARKED \
 		and atmo.state != AtmoFlight.State.CRASHED and TownNav.in_town(demo.town, atmo.position())
 
 
@@ -2643,7 +2704,7 @@ func place_fleet() -> void:
 			if i > 0 and _on_pad(i):
 				_move_aside(i)
 		elif s.is_empty() and (here == PlanetGen.home_id() or key == Fleet.LAN):
-			var at := lan_pad() if key == Fleet.LAN else []      # issue #401: on the pad the host gave it
+			var at := lan_pad() if key == Fleet.LAN else home_pad(key)    # issue #401: the host's pad; #919: its ranch pad
 			var foot: Vector3 = at[0] if not at.is_empty() else clear_spot(_pad_foot(), GameFlow.setting("call_aside_min", 16.0))
 			var i := _spawn_owned(key, Transform3D(Basis.IDENTITY, foot)) if foot != Vector3.INF else -1
 			if i >= 0:
@@ -2701,13 +2762,27 @@ func _stow(i: int) -> void:
 ## so it stays where you left it.
 func woke_in_pit(to_pit := true) -> void:
 	woke.emit()
-	if not to_pit or piloting or berths.is_empty() or not Fleet.goes_to_pit():
+	if not to_pit or piloting or berths.is_empty():
 		return
-	calling = false
-	if call_dock != null:
-		docking = false                # a call's way into a station's bay, cut short
-		call_dock = null
-	bring_primary_to_pit()
+	if Fleet.goes_to_pit():
+		calling = false
+		if call_dock != null:
+			docking = false                # a call's way into a station's bay, cut short
+			call_dock = null
+		bring_primary_to_pit()
+	_unsink_owned()                    # issue #962: none of yours left sunk in a floor
+
+
+## Issue #962: each of your ships here that has sunk into a floor stood back on top
+## of it and saved there. One already on the floor, one in the air and ships that
+## are not yours (bays, outposts) stay as they are.
+func _unsink_owned() -> void:
+	for i in berths.size():
+		if berth_key(i) == "" or bool(berths[i].get("destroyed", false)) or not is_instance_valid(berths[i].visual):
+			continue
+		if i == berth and (piloting or atmo.state != AtmoFlight.State.PARKED):
+			continue
+		_unsink(i)
 
 
 ## The primary on the pit pad: moved there (or brought from wherever it is, another

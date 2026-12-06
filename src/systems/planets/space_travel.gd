@@ -30,6 +30,7 @@ const CAPTURE := 400.0               ## metres outside a body's radius that coun
 const HYSTERESIS := 300.0            ## issue #99: leaving needs this much more than arriving
 const GAS_SHADER := preload("res://src/systems/look/shaders/gas_giant.gdshader")
 const RING_SHADER := preload("res://src/systems/look/shaders/gas_ring.gdshader")
+const RING_FOG_SHADER := preload("res://src/systems/look/shaders/ring_fog.gdshader")
 const HAZE_SHADER := preload("res://src/systems/look/shaders/gas_haze.gdshader")
 const PAINT_SHADER := preload("res://src/systems/look/shaders/painted_ball.gdshader")
 const PAINT_LAMP := Color("#f0c77c")   ## a painted moon's lamps (the station's status light)
@@ -706,6 +707,42 @@ static func make_ring(center: Vector3, r: float, ring: Dictionary) -> MeshInstan
 	rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rmi.extra_cull_margin = outer * r
 	return rmi
+
+
+## Issue #1075: the ring as a thick band of fog (ring_fog.gdshader), for the
+## planet's own scene, where you can fly into it: a box round the band's slab in
+## the ring's plane, half_thick_m either side of it, the fog marched per pixel.
+## `ring.fog` holds its numbers; null when the ring has no fog block.
+static func make_ring_fog(center: Vector3, r: float, ring: Dictionary) -> MeshInstance3D:
+	var fog = ring.get("fog", null)
+	if not fog is Dictionary:
+		return null
+	var outer := float(ring.get("outer", 2.5))
+	var half := float(fog.get("half_thick_m", 300.0))
+	var box := BoxMesh.new()
+	box.size = Vector3(2.0 * outer * r, 2.0 * half, 2.0 * outer * r)
+	var mi := MeshInstance3D.new()
+	mi.name = "RingFog"
+	mi.mesh = box
+	var rn := GameFlow.vec(ring.get("normal", [0.25, 0.95, 0.2])).normalized()
+	var side := rn.cross(Vector3.FORWARD if absf(rn.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	mi.basis = Basis(side, rn, side.cross(rn)).orthonormalized()
+	mi.position = center
+	var m := ShaderMaterial.new()
+	m.shader = RING_FOG_SHADER
+	m.set_shader_parameter("ring_color", Color(str(ring.get("color", "#e8d6c0"))))
+	m.set_shader_parameter("shade_color", Color(str(fog.get("shade", "#6b5c66"))))
+	m.set_shader_parameter("radius", r)
+	m.set_shader_parameter("inner", float(ring.get("inner", 1.35)))
+	m.set_shader_parameter("outer", outer)
+	m.set_shader_parameter("half_thick", half)
+	m.set_shader_parameter("density", float(fog.get("density", 0.0022)))
+	m.set_shader_parameter("puff_m", float(fog.get("puff_m", 420.0)))
+	m.set_shader_parameter("steps", int(fog.get("steps", 20)))
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = outer * r
+	return mi
 
 
 ## A neighbour's ball mesh (a noisy rock for a small body, a plain sphere for a

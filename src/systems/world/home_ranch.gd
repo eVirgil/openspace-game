@@ -52,6 +52,26 @@ static func kept(kind: String) -> bool:
 	return (cfg().get("keep", []) as Array).has(kind)
 
 
+## A kept piece you may have more of (its palette entry's "many"): every ranch
+## keeps at least one, and T-52's plan adds as many more as the caps allow.
+static func many(kind: String) -> bool:
+	return bool(kind_cfg(kind).get("many", false))
+
+
+## T-52's plan can put another of `kind` in the yard (not a kept one, unless many).
+static func addable(kind: String) -> bool:
+	return not kind_cfg(kind).is_empty() and (not kept(kind) or many(kind))
+
+
+## Piece `id` of layout `l` may be deleted: not the last of a kind every ranch keeps.
+static func deletable(l: Dictionary, id: String) -> bool:
+	var p := piece(l, id)
+	if p.is_empty():
+		return false
+	var k := str(p.get("kind", ""))
+	return not kept(k) or (many(k) and pieces_of(l, k).size() > 1)
+
+
 # ------------------------------------------------------------------ owning it (#917)
 
 static func owned() -> bool:
@@ -90,6 +110,34 @@ static func state() -> Dictionary:
 
 static func refinery_cfg() -> Dictionary:
 	return cfg().get("refinery", {})
+
+
+## Its tanks: [{ style, at: [x, z] }] in the piece's frame, the first the one the
+## refinery node is (RanchYardLook.refinery); one core tank when none are set.
+static func refinery_tanks() -> Array:
+	var t: Array = refinery_cfg().get("tanks", [])
+	return t if not t.is_empty() else [{ "style": str(refinery_cfg().get("style", "core")), "at": [0.0, 0.0] }]
+
+
+## How high the steel floor under the tanks stands.
+static func refinery_floor_h() -> float:
+	return float(refinery_cfg().get("floor_h", 0.15))
+
+
+## The middle of every tank of the layout's refinery, in the ranch's frame ([]
+## with none): [E] empties it from within reach of any of them.
+static func tank_spots(l: Dictionary = {}) -> Array:
+	if l.is_empty():
+		l = layout()
+	var ps := pieces_of(l, "refinery")
+	if ps.is_empty():
+		return []
+	var xf := piece_xf(ps[0])
+	var out: Array = []
+	for t in refinery_tanks():
+		var a: Array = t.get("at", [0.0, 0.0])
+		out.append(xf * Vector3(float(a[0]), 0.0, float(a[1])))
+	return out
 
 
 static func rate_s() -> float:
@@ -182,7 +230,8 @@ static func wall_t() -> float:
 
 ## The yard a new world starts with (the location file's).
 static func default_layout() -> Dictionary:
-	return { "size": float(yard().get("size", 64)), "pieces": (cfg().get("layout", []) as Array).duplicate(true) }
+	return { "size": float(yard().get("size", 64)), "walls": str(yard().get("wall_style", "lookout")),
+		"pieces": (cfg().get("layout", []) as Array).duplicate(true) }
 
 
 ## The yard as it is now: the plan's, else the default.
@@ -198,8 +247,22 @@ static func layout() -> Dictionary:
 static func set_layout(l: Dictionary) -> bool:
 	if not bool(check(l).ok):
 		return false
-	state()["layout"] = { "size": float(l.size), "pieces": (l.pieces as Array).duplicate(true) }
+	state()["layout"] = { "size": float(l.size), "walls": wall_style(l), "pieces": (l.pieces as Array).duplicate(true) }
 	return true
+
+
+## The walls' style in layout `l`: one of the home's styles (RanchHouse.styles()),
+## the yard's "wall_style" when it names none (an older save) or one there is not.
+static func wall_style(l: Dictionary) -> String:
+	var s := str(l.get("walls", ""))
+	if RanchHouse.styles().has(s):
+		return s
+	return str(yard().get("wall_style", "lookout"))
+
+
+## The walls' style's name on T-52's plan.
+static func wall_label(style: String) -> String:
+	return str(yard().get("wall_styles", {}).get(style, style.capitalize()))
 
 
 static func piece(l: Dictionary, id: String) -> Dictionary:
@@ -286,7 +349,8 @@ static func check(l: Dictionary) -> Dictionary:
 	if npcs.size() > int(caps.get("npcs", 16)):
 		return { "ok": false, "why": "cap_npcs", "bad": [] }
 	for k in cfg().get("keep", []):
-		if pieces_of(l, str(k)).size() != 1:
+		var n := pieces_of(l, str(k)).size()
+		if n < 1 or (n > 1 and not many(str(k))):
 			return { "ok": false, "why": "keep", "bad": [] }
 	var counts := {}
 	for p in ps:
@@ -425,8 +489,10 @@ static func solids(p: Dictionary, shut: bool) -> Array:
 			]
 		"pad":
 			local = [{ "id": str(p.id), "size": s, "center": Vector3.ZERO, "nav": false }]
-		"camp", "street_lamp", "banner", "refinery":
-			return []                 # the camp's seats and the refinery's tank have their own bodies
+		"camp", "street_lamp", "banner":
+			return []                 # the camp's seats have their own bodies
+		"refinery":                   # its tanks have their own bodies: here, the floor they stand on
+			local = [{ "id": str(p.id) + "_floor", "size": Vector3(s.x, refinery_floor_h(), s.z), "center": Vector3.ZERO, "nav": false }]
 		"stall":
 			local = [{ "id": str(p.id), "size": s, "center": Vector3.ZERO, "nav": true }]
 		"droid_post":
@@ -623,17 +689,43 @@ static func wake_world(sp: PlanetSphere) -> Vector3:
 	return on_ball(sp, frame_on(sp), bed_side_local())
 
 
-## The ship's spot on the pad: [foot on the pad's top, yaw] ([] with no ranch).
-static func pad_spot(ground: WorldGround) -> Array:
-	return world_spot(ground, spot_local("pad"), NOSE_OUT, size_of("pad").y)
+## How many landing pads the yard has: your first that many ships have one each.
+static func pad_count(l: Dictionary = {}) -> int:
+	return pieces_of(l if not l.is_empty() else layout(), "pad").size()
 
 
-## The speeder's spot in the garage, its nose out of the mouth: [foot, yaw].
-static func garage_spot(ground: WorldGround) -> Array:
-	var g := spot_local("garage")
-	if g.is_empty():
+## A ship's spot on pad `i` (the layout's order): [foot on the pad's top, yaw]
+## ([] with no ranch, or fewer pads).
+static func pad_spot(ground: WorldGround, i := 0) -> Array:
+	var ps := spots_local("pad")
+	if i < 0 or i >= ps.size():
 		return []
-	return world_spot(ground, g, NOSE_OUT)
+	return world_spot(ground, ps[i], NOSE_OUT, size_of("pad").y)
+
+
+## [middle, yaw] (ranch frame, as spot_local) of every piece of `kind`, in the
+## layout's order: the garages, the pads.
+static func spots_local(kind: String, l: Dictionary = {}) -> Array:
+	if l.is_empty():
+		l = layout()
+	var out: Array = []
+	for p in pieces_of(l, kind):
+		out.append([piece_xf(p).origin, float(posmod(int(p.get("turn", 0)), 4)) * PI * 0.5])
+	return out
+
+
+## How many garages the yard has: your first that many speeders wait in them.
+static func garage_count(l: Dictionary = {}) -> int:
+	return pieces_of(l if not l.is_empty() else layout(), "garage").size()
+
+
+## Speeder `i`'s spot in garage `i` (the layout's order), its nose out of the
+## mouth: [foot, yaw]. [] when the yard has fewer garages.
+static func garage_spot(ground: WorldGround, i := 0) -> Array:
+	var gs := spots_local("garage")
+	if i < 0 or i >= gs.size():
+		return []
+	return world_spot(ground, gs[i], NOSE_OUT)
 
 
 ## The ranch is where the home planet's player wakes (owned, on the home planet).

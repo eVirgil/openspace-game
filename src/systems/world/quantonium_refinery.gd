@@ -215,6 +215,17 @@ func own_glow() -> Dictionary:
 	return { "mat": _own_glow, "light": _light }
 
 
+## The ranch's second tank: the first tank's own glow (own_glow) on this one too,
+## so one fill shows on both.
+func share_glow(m: StandardMaterial3D) -> void:
+	if m == null:
+		return
+	_own_glow = m
+	for n in _sets.intact + _sets.keep:
+		if n is MeshInstance3D and str((n as MeshInstance3D).name).ends_with("_glow"):
+			(n as MeshInstance3D).material_override = m
+
+
 func _boom(at: Vector3, size: float) -> void:
 	if host != null and is_instance_valid(host) and host.is_inside_tree():
 		ExplosionFx.big(host, at, size)

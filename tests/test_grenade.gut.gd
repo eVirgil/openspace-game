@@ -154,6 +154,31 @@ func test_the_blast_wrecks_what_is_close_and_spares_what_is_not() -> void:
 	assert_true(hurt.has(near) and hurt.has(speeder), "it reports what it hurt")
 
 
+## Issue #984: on a height-map ground (the planet's and the town's colliders) Jolt
+## reports one result per triangle the sphere touches, 300 or more under a blast.
+## They must never crowd the trooper beside it out of the blast.
+func test_a_blast_on_the_sand_kills_the_trooper_beside_it() -> void:
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var ground := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var hm := HeightMapShape3D.new()
+	hm.map_width = 65
+	hm.map_depth = 65
+	var heights := PackedFloat32Array()
+	heights.resize(65 * 65)
+	heights.fill(0.0)
+	hm.map_data = heights
+	col.shape = hm
+	ground.add_child(col)
+	root.add_child(ground)
+	var near := _trooper(Vector3(2, 0, 0))
+	await wait_physics_frames(3)
+	var hurt := Blast.damage(root.get_world_3d().direct_space_state, Vector3(0, 0.3, 0), cfg, null, null)
+	assert_true(near.dead, "the trooper 2 m from a blast on the sand is dead")
+	assert_true(hurt.has(near), "and the blast reports it")
+
+
 func test_a_blast_kill_flings_harder_than_a_bolt() -> void:
 	var rc := Ragdoll.load_config()
 	var fling := Ragdoll.blast_fling(Vector3(1, 0, 0), Vector3.ZERO, float(cfg.blast_radius), Vector3.UP, rc)

@@ -15,6 +15,10 @@ extends RefCounted
 ## vehicle_damage, player_damage, blast_size, noise_radius.
 
 const MAX_HITS := 128
+## Issue #984: how many times a full result list is asked again (each time without
+## the bodies already seen). Each pass drops at least one whole body, so the ground
+## (one body, hundreds of triangle results under Jolt) is gone after the first.
+const MAX_PASSES := 8
 
 
 ## The fireball, the boom and the noise at `at`, then the damage. `host` is the
@@ -44,15 +48,31 @@ static func damage(space: PhysicsDirectSpaceState3D, at: Vector3, cfg: Dictionar
 	q.collide_with_areas = false
 	var seen := {}
 	var out: Array = []
-	for r in space.intersect_shape(q, MAX_HITS):
-		var t := target(r.collider)
-		if t == null or seen.has(t.get_instance_id()):
-			continue
-		seen[t.get_instance_id()] = true
-		if skip_players and "peer_id" in t:
-			continue
-		if hit(t, at, cfg, shooter, player):
-			out.append(t)
+	# Issue #984: since Jolt (#827) a height map comes back as one result per
+	# triangle in the sphere, 300 or more for a blast on the sand, so one capped
+	# query could fill up with ground and never see the trooper beside it. While
+	# the list comes back full, ask again without every body already looked at
+	# (the ground, walls, targets already hurt) until it comes back short.
+	var skip: Array[RID] = []
+	var skipped := {}
+	for pass_i in MAX_PASSES:
+		q.exclude = skip
+		var hits := space.intersect_shape(q, MAX_HITS)
+		for r in hits:
+			var rid: RID = r.rid
+			if not skipped.has(rid):
+				skipped[rid] = true
+				skip.append(rid)
+			var t := target(r.collider)
+			if t == null or seen.has(t.get_instance_id()):
+				continue
+			seen[t.get_instance_id()] = true
+			if skip_players and "peer_id" in t:
+				continue
+			if hit(t, at, cfg, shooter, player):
+				out.append(t)
+		if hits.size() < MAX_HITS:
+			break
 	return out
 
 

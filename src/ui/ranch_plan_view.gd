@@ -19,11 +19,18 @@ extends CanvasLayer
 ## Enter (or Save) closes it and hands the layout back (on_save); Esc (or Cancel)
 ## closes it with nothing changed (on_cancel).
 ##
+## Issue #993: a live 3D miniature of the yard (RanchMiniature): every change
+## shows in it at once. Only with the look layer (mini_mats set by whoever opens
+## the plan); built when the plan opens, freed when it closes. Issue #994: you
+## lay the yard out in it too (pick, drag, corner posts: the same editing calls
+## as the flat map); Tab switches between it and the flat map.
+##
 ## Rules: HomeRanch.check (pure, the same the save keeps). Words: T-52's file.
 ## Colours: content/look/map.json "ranch_plan".
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const PANEL := Color(0.06, 0.05, 0.04, 0.94)
+const WALLS := "_walls"                ## `picked` when the walls are picked (their style)
 
 var work: Dictionary = {}              ## the layout being edited
 var picked := ""                       ## the picked piece's id
@@ -38,6 +45,12 @@ var _carry := ""                       ## a palette kind following the mouse
 var _mouse_was := Input.MOUSE_MODE_VISIBLE
 var _counted := false
 var _look: Dictionary = {}
+var mini_mats: LookMaterials           ## the yard's materials: set for a 3D miniature (null: the flat plan alone)
+var mini_env: LookEnvironment
+var mini: RanchMiniature               ## the 3D miniature while the plan is open
+var _mini_seen := 0                    ## the work's hash the miniature last showed
+var _row: HBoxContainer
+var show_3d := false                   ## #994: the 3D miniature shown, the flat map hidden (Tab)
 
 var root: Control
 var plan: Control
@@ -48,7 +61,9 @@ var info: Label
 var msg_label: Label
 var hint: Label
 var turn_btn: Button
-var style_btn: Button
+var style_row: HBoxContainer           ## the picked home's or walls' styles, one button each
+var style_label: Label
+var style_buttons: Dictionary = {}     ## style -> Button
 var del_btn: Button
 var save_btn: Button
 
@@ -93,6 +108,7 @@ func _ready() -> void:
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
+	_row = row
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(210, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -123,7 +139,19 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 8)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	col.add_child(buttons)
-	style_btn = _button(buttons, _l("plan_style") % RanchHouse.label_of(RanchHouse.style_of({})), style_picked)
+	style_row = HBoxContainer.new()
+	style_row.add_theme_constant_override("separation", 4)
+	buttons.add_child(style_row)
+	style_label = Label.new()
+	style_label.add_theme_color_override("font_color", DroidMenu.AMBER)
+	style_row.add_child(style_label)
+	for st in RanchHouse.styles():
+		var stb := _button(style_row, str(st), func(): set_style(picked, str(st)))
+		stb.toggle_mode = true
+		style_buttons[str(st)] = stb
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(16, 0)
+	buttons.add_child(gap)
 	turn_btn = _button(buttons, "Turn (R)", turn_picked)
 	del_btn = _button(buttons, "Delete (Del)", delete_picked)
 	_button(buttons, _l("plan_cancel"), cancel)
@@ -161,17 +189,16 @@ func group_color(kind: String) -> Color:
 
 
 func _build_palette() -> void:
+	var pal: Dictionary = HomeRanch.palette()
 	for g in HomeRanch.cfg().get("groups", []):
-		if str(g.get("id", "")) == "keep":
-			continue
+		var kinds: Array = pal.keys().filter(func(k): return str(pal[k].get("group", "")) == str(g.id) and HomeRanch.addable(str(k)))
+		if kinds.is_empty():
+			continue                 # the kept pieces you can't add more of
 		var head := Label.new()
 		head.text = str(g.get("label", g.id))
 		head.add_theme_color_override("font_color", DroidMenu.AMBER)
 		palette_box.add_child(head)
-		var pal: Dictionary = HomeRanch.palette()
-		for kind in pal:
-			if str(pal[kind].get("group", "")) != str(g.id) or HomeRanch.kept(str(kind)):
-				continue
+		for kind in kinds:
 			var b := Button.new()
 			b.text = str(pal[kind].get("label", kind))
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -202,11 +229,13 @@ func open(layout: Dictionary, save_fn: Callable, cancel_fn: Callable) -> void:
 	if not _counted:
 		DroidMenu.open_count += 1
 		_counted = true
+	_open_mini()
 	refresh()
 
 
 func _close() -> void:
 	root.visible = false
+	_close_mini()
 	if _counted:
 		DroidMenu.open_count = maxi(0, DroidMenu.open_count - 1)
 		_counted = false
@@ -239,6 +268,66 @@ func cancel() -> void:
 		on_cancel.call()
 
 
+# ------------------------------------------------------------------ the 3D miniature (#993)
+
+func _open_mini() -> void:
+	_close_mini()
+	if mini_mats == null or _row == null:
+		hint.text = _l("plan_hint")
+		return
+	mini = RanchMiniature.new()
+	mini.view = self
+	mini.setup(mini_mats, mini_env, HomeRanch.owned())
+	_row.add_child(mini)
+	show_3d = true
+	hint.text = "%s  ·  %s" % [_l("plan_hint"), _l("plan_hint_3d")]
+	_mini_seen = 0
+	sync_mini()
+	_apply_view()
+
+
+func _close_mini() -> void:
+	if mini != null and is_instance_valid(mini):
+		mini.get_parent().remove_child(mini)
+		mini.queue_free()
+	mini = null
+	show_3d = false
+	_apply_view()
+
+
+## #994: Tab: the 3D view or the flat map (both edit the same layout).
+func toggle_view() -> void:
+	if mini == null:
+		return
+	show_3d = not show_3d
+	_apply_view()
+
+
+func _apply_view() -> void:
+	if plan == null:
+		return
+	plan.visible = mini == null or not show_3d
+	if mini != null:
+		mini.visible = show_3d
+
+
+## The miniature shows the work as it is now (a drag included), and the pick and
+## the pieces in the way.
+func sync_mini() -> void:
+	if mini == null:
+		return
+	var h := work.hash()
+	if h != _mini_seen:
+		_mini_seen = h
+		mini.show_layout(work)
+	mini.set_marks(picked, _bad)
+
+
+func _process(_dt: float) -> void:
+	if is_open():
+		sync_mini()
+
+
 # ------------------------------------------------------------------ editing (the tests call these)
 
 ## Add a piece of `kind` at (x, z), snapped. Its id, or "" when it cannot go there
@@ -261,7 +350,7 @@ func add_piece(kind: String, x: float, z: float, turn := 0) -> String:
 
 func can_add(kind: String) -> bool:
 	var kc := HomeRanch.kind_cfg(kind)
-	if kc.is_empty() or HomeRanch.kept(kind):
+	if not HomeRanch.addable(kind):
 		return false
 	if kc.has("max") and _count_kind(kind) >= int(kc.max):
 		return false
@@ -318,21 +407,46 @@ func turn_picked() -> void:
 		turn_piece(picked)
 
 
-## The home's next style (piece `id`, a home). False for any other piece.
-func style_piece(id: String) -> bool:
+## `id` has a style to pick: the walls (WALLS) or a home.
+func has_style(id: String) -> bool:
+	if id == WALLS:
+		return true
 	var p := HomeRanch.piece(work, id)
-	if p.is_empty() or str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) != "home":
+	return not p.is_empty() and str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) == "home"
+
+
+## The style of `id` (the walls or a home), "" for anything else.
+func style_of(id: String) -> String:
+	if id == WALLS:
+		return HomeRanch.wall_style(work)
+	return RanchHouse.style_of(HomeRanch.piece(work, id)) if has_style(id) else ""
+
+
+## Give `id` (the walls, or a home) `style`, one of the home's styles. False for
+## anything else.
+func set_style(id: String, style: String) -> bool:
+	if not has_style(id) or not RanchHouse.styles().has(style):
+		refresh()
 		return false
-	p["style"] = RanchHouse.next_style(RanchHouse.style_of(p))
+	if id == WALLS:
+		work["walls"] = style
+	else:
+		HomeRanch.piece(work, id)["style"] = style
 	_say("")
 	refresh()
 	return true
 
 
-## T or the Style button: the picked piece if it is the home, else the home.
+## The next style for `id` (the walls, or a home). False for any other piece.
+func style_piece(id: String) -> bool:
+	if not has_style(id):
+		return false
+	return set_style(id, RanchHouse.next_style(style_of(id)))
+
+
+## T: the picked walls' or home's next style, else the home's.
 func style_picked() -> void:
-	var p := HomeRanch.piece(work, picked)
-	if not p.is_empty() and str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) == "home":
+	if has_style(picked):
 		style_piece(picked)
 		return
 	var homes := HomeRanch.pieces_of(work, "home")
@@ -346,8 +460,9 @@ func delete_piece(id: String) -> bool:
 	var p := HomeRanch.piece(work, id)
 	if p.is_empty():
 		return false
-	if HomeRanch.kept(str(p.kind)):
-		_say(_l("plan_keep") % str(HomeRanch.kind_cfg(str(p.kind)).get("label", p.kind)).to_lower())
+	if not HomeRanch.deletable(work, id):
+		var k := str(p.kind)
+		_say(_l("plan_keep_one" if HomeRanch.many(k) else "plan_keep") % str(HomeRanch.kind_cfg(k).get("label", k)).to_lower())
 		return false
 	(work.pieces as Array).erase(p)
 	if picked == id:
@@ -379,6 +494,47 @@ func set_size(size: float) -> bool:
 		return false
 	refresh()
 	return true
+
+
+## A piece being dragged (on the flat map or in the 3D miniature) to (x, z),
+## snapped: true where it would fit. Nothing is kept until drop_piece.
+func drag_piece(id: String, x: float, z: float) -> bool:
+	var p := HomeRanch.piece(work, id)
+	if p.is_empty():
+		return false
+	p.at = [snap(x), snap(z)]
+	var ok := _fits(p)
+	_bad = [] if ok else [id]
+	return ok
+
+
+## The dragged piece let go: kept where it fits (move_piece's rules), else back at
+## `from`, where it was picked up.
+func drop_piece(id: String, from: Array) -> bool:
+	var p := HomeRanch.piece(work, id)
+	if p.is_empty():
+		return false
+	var now: Array = (p.at as Array).duplicate()
+	p.at = from.duplicate()
+	return move_piece(id, float(now[0]), float(now[1]))
+
+
+## A wall corner being dragged: the walls `want` a side (snapped, within the
+## limits), the pieces it would leave outside or in the gate lane red. Nothing is
+## kept until drop_size.
+func drag_size(want: float) -> void:
+	var step := float(HomeRanch.yard().get("step", 2))
+	work.size = clampf(snappedf(want, step), HomeRanch.size_min(), HomeRanch.size_max())
+	_bad = HomeRanch.outside(work) + HomeRanch.in_lane(work)
+	if title != null:
+		title.text = "%s  -  %s" % [_l("plan_title"), _l("plan_size") % int(work.size)]
+
+
+## The corner let go: the new size kept (set_size's rules), else back to `from`.
+func drop_size(from: float) -> bool:
+	var now := float(work.size)
+	work.size = from
+	return set_size(now)
 
 
 func snap(v: float) -> float:
@@ -421,11 +577,16 @@ func refresh() -> void:
 		(palette_buttons[kind] as Button).disabled = not can_add(str(kind))
 	var p := HomeRanch.piece(work, picked)
 	turn_btn.disabled = p.is_empty()
-	var homes := HomeRanch.pieces_of(work, "home")
-	style_btn.disabled = homes.is_empty()
-	if not homes.is_empty():
-		style_btn.text = _l("plan_style") % RanchHouse.label_of(RanchHouse.style_of(homes[0]))
-	del_btn.disabled = p.is_empty() or HomeRanch.kept(str(p.get("kind", "")))
+	style_row.visible = has_style(picked)
+	if style_row.visible:
+		var walls := picked == WALLS
+		style_label.text = _l("plan_style_walls" if walls else "plan_style_home")
+		var now := style_of(picked)
+		for st in style_buttons:
+			var b: Button = style_buttons[st]
+			b.text = HomeRanch.wall_label(str(st)) if walls else RanchHouse.label_of(str(st))
+			b.set_pressed_no_signal(str(st) == now)
+	del_btn.disabled = p.is_empty() or not HomeRanch.deletable(work, str(p.get("id", "")))
 	save_btn.disabled = not bool(HomeRanch.check(work).ok)
 	plan.queue_redraw()
 
@@ -456,6 +617,8 @@ func _input(event: InputEvent) -> void:
 					cancel()
 			KEY_ENTER, KEY_KP_ENTER:
 				save()
+			KEY_TAB:
+				toggle_view()
 			KEY_R:
 				turn_picked()
 			KEY_T:
@@ -487,6 +650,15 @@ func _input(event: InputEvent) -> void:
 					_drag = ""
 					add_piece(kind, at.x, at.y)
 					get_viewport().set_input_as_handled()
+			elif mb.button_index == MOUSE_BUTTON_LEFT and mini != null and mini.visible \
+					and mini.get_global_rect().has_point(mb.global_position) and (mb.pressed or _drag == "new"):
+				var f: Vector3 = mini.ray_floor(mb.global_position - mini.get_global_rect().position)
+				var kind := _carry
+				_carry = ""
+				_drag = ""
+				if f != Vector3.INF:
+					add_piece(kind, f.x, f.z)       # #994: dropped straight into the 3D yard
+				get_viewport().set_input_as_handled()
 			elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and _drag == "new":
 				_drag = ""                     # let go over the palette: it stays in hand; click the yard to drop it
 
@@ -543,6 +715,10 @@ class Plan extends Control:
 		for p in view.work.get("pieces", []):
 			if HomeRanch.foot_of(p).has_point(y):
 				hit = str(p.id)                # the last drawn (on top) wins
+		if hit == "" and on_wall(y, s):
+			view.picked = WALLS                # the walls: their style, nothing to drag
+			view.refresh()
+			return
 		view.picked = hit
 		if hit != "":
 			var p := HomeRanch.piece(view.work, hit)
@@ -551,37 +727,33 @@ class Plan extends Control:
 			view._drag_off = Vector2(float(p.at[0]), float(p.at[1])) - y
 		view.refresh()
 
+	## Yard point `y` is on the walls (within a metre, or a few pixels), not the gate.
+	func on_wall(y: Vector2, s: float) -> bool:
+		var h := HomeRanch.half(s)
+		var tol := clampf(6.0 / px(), 1.0, 2.0) if px() > 0.0 else 1.0
+		var ax := absf(y.x)
+		var az := absf(y.y)
+		if absf(az - h) <= tol and ax <= h + tol:
+			return true
+		return absf(ax - h) <= tol and az <= h + tol and not (y.x > 0.0 and az < HomeRanch.gate_w() * 0.5)
+
 	func _motion(at: Vector2) -> void:
 		match view._drag:
 			"piece":
-				var p := HomeRanch.piece(view.work, view.picked)
-				if p.is_empty():
-					return
 				var y := to_yard(at) + view._drag_off
-				p.at = [view.snap(y.x), view.snap(y.y)]
-				view._bad = [] if view._fits(p) else [view.picked]
+				view.drag_piece(view.picked, y.x, y.y)
 				queue_redraw()
 			"corner":
 				var y := to_yard(at)
-				var want := maxf(absf(y.x), absf(y.y)) * 2.0
-				var step := float(HomeRanch.yard().get("step", 2))
-				view.work.size = clampf(snappedf(want, step), HomeRanch.size_min(), HomeRanch.size_max())
-				view._bad = HomeRanch.outside(view.work) + HomeRanch.in_lane(view.work)
-				view.title.text = "%s  -  %s" % [view._l("plan_title"), view._l("plan_size") % int(view.work.size)]
+				view.drag_size(maxf(absf(y.x), absf(y.y)) * 2.0)
 				queue_redraw()
 
 	func _release(_at: Vector2) -> void:
 		match view._drag:
 			"piece":
-				var p := HomeRanch.piece(view.work, view.picked)
-				if not p.is_empty():
-					var now: Array = (p.at as Array).duplicate()
-					p.at = view._drag_from
-					view.move_piece(view.picked, float(now[0]), float(now[1]))
+				view.drop_piece(view.picked, view._drag_from)
 			"corner":
-				var now := float(view.work.size)
-				view.work.size = float(view._drag_from[0])
-				view.set_size(now)
+				view.drop_size(float(view._drag_from[0]))
 		view._drag = ""
 		view.refresh()
 
@@ -602,8 +774,8 @@ class Plan extends Control:
 		var lane := HomeRanch.gate_lane(s)
 		draw_rect(Rect2(to_px(lane.position), lane.size * k), view._c("lane", "#c9b07a55"))
 		# The walls, the gate's gap on the right.
-		var wc := view._c("wall", "#e6d3ae")
-		var wt := maxf(2.0, HomeRanch.wall_t() * k)
+		var wc := view._c("pick", "#fff2c0") if view.picked == WALLS else view._c("wall", "#e6d3ae")
+		var wt := maxf(2.0, HomeRanch.wall_t() * k) * (2.0 if view.picked == WALLS else 1.0)
 		var gw := HomeRanch.gate_w() * 0.5
 		draw_line(to_px(Vector2(-h, -h)), to_px(Vector2(h, -h)), wc, wt)
 		draw_line(to_px(Vector2(-h, h)), to_px(Vector2(h, h)), wc, wt)
