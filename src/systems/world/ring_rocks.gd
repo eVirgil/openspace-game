@@ -1,7 +1,9 @@
 class_name RingRocks
 extends Node3D
 ## Issue #1075 (split out of #311 and #312): real rocks in a ringed planet's ring.
-## The ring itself stays the painted band (SpaceTravel.make_ring); a planet whose
+## The ring itself is the painted band (SpaceTravel.make_ring) from afar and, in
+## the planet's own scene, a thick band of fog (make_ring_fog, body.ring.fog) the
+## rocks sit inside, fading into it with distance; a planet whose
 ## body.ring has a "rocks" block also gets solid rocks in it, from boulders to
 ## rocks bigger than a ship, that you weave round, bump into slowly and crash into
 ## fast (boxes of kind "roof", as the asteroid field's, FieldRocks), and that AI
@@ -28,11 +30,11 @@ extends Node3D
 const DEFAULTS := {
 	"seed": 1075,
 	"cell_m": 200.0,           ## the ring plane's cells, a square this wide
-	"per_cell": 2.6,           ## rocks in a cell in the band's middle (fewer toward its edges)
+	"per_cell": 7.0,           ## rocks in a cell in the band's middle (fewer toward its edges)
 	"edge_share": 0.3,         ## how many at the band's inner and outer edge, x per_cell
 	"size_m": [6.0, 46.0],     ## a rock's radius, small ones far more often
-	"thick_m": 70.0,           ## half the band's thickness (most rocks are well inside it)
-	"build_m": 1400.0,         ## cells built within this of the camera
+	"thick_m": 240.0,          ## half the band's thickness (most rocks are well inside it)
+	"build_m": 1000.0,         ## cells built within this of the camera
 	"release_m": 400.0,        ## kept this much further out once built
 	"cells_per_tick": 6,       ## new cells added a tick at most (build over ticks)
 	"tick_s": 0.25,            ## how often the camera's cells are checked
