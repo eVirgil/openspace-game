@@ -69,6 +69,12 @@ func dress(parent: Node3D, stalls: Array, backs: Dictionary = {}, trades: Dictio
 	_string_lights(parent, list)
 
 
+## Issue #993: one stall box alone, as the `i`th of its row (its colours), no
+## string lights (T-52's miniature dresses the yard's stalls one at a time).
+func dress_one(parent: Node3D, b: Dictionary, i: int, trade: Dictionary = {}) -> void:
+	_stall(parent, b, i, {}, trade)
+
+
 ## Stalls that are not town boxes (the space station's round market floors): each
 ## { id, xf (its frame: y up, +X the customer side, the origin on the floor under
 ## the counter's middle), size: Vector3(depth, height, length) }. No back panels

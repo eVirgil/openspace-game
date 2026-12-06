@@ -19,6 +19,11 @@ extends CanvasLayer
 ## Enter (or Save) closes it and hands the layout back (on_save); Esc (or Cancel)
 ## closes it with nothing changed (on_cancel).
 ##
+## Issue #993: beside the flat plan, a live 3D miniature of the yard
+## (RanchMiniature): every change shows in it at once. Only with the look layer
+## (mini_mats set by whoever opens the plan); built when the plan opens, freed
+## when it closes.
+##
 ## Rules: HomeRanch.check (pure, the same the save keeps). Words: T-52's file.
 ## Colours: content/look/map.json "ranch_plan".
 
@@ -38,6 +43,11 @@ var _carry := ""                       ## a palette kind following the mouse
 var _mouse_was := Input.MOUSE_MODE_VISIBLE
 var _counted := false
 var _look: Dictionary = {}
+var mini_mats: LookMaterials           ## the yard's materials: set for a 3D miniature (null: the flat plan alone)
+var mini_env: LookEnvironment
+var mini: RanchMiniature               ## the 3D miniature while the plan is open
+var _mini_seen := 0                    ## the work's hash the miniature last showed
+var _row: HBoxContainer
 
 var root: Control
 var plan: Control
@@ -93,6 +103,7 @@ func _ready() -> void:
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
+	_row = row
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(210, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -202,11 +213,13 @@ func open(layout: Dictionary, save_fn: Callable, cancel_fn: Callable) -> void:
 	if not _counted:
 		DroidMenu.open_count += 1
 		_counted = true
+	_open_mini()
 	refresh()
 
 
 func _close() -> void:
 	root.visible = false
+	_close_mini()
 	if _counted:
 		DroidMenu.open_count = maxi(0, DroidMenu.open_count - 1)
 		_counted = false
@@ -237,6 +250,45 @@ func cancel() -> void:
 	_close()
 	if on_cancel.is_valid():
 		on_cancel.call()
+
+
+# ------------------------------------------------------------------ the 3D miniature (#993)
+
+func _open_mini() -> void:
+	_close_mini()
+	if mini_mats == null or _row == null:
+		hint.text = _l("plan_hint")
+		return
+	mini = RanchMiniature.new()
+	mini.setup(mini_mats, mini_env, HomeRanch.owned())
+	_row.add_child(mini)
+	hint.text = "%s  ·  %s" % [_l("plan_hint"), _l("plan_hint_3d")]
+	_mini_seen = 0
+	sync_mini()
+
+
+func _close_mini() -> void:
+	if mini != null and is_instance_valid(mini):
+		mini.get_parent().remove_child(mini)
+		mini.queue_free()
+	mini = null
+
+
+## The miniature shows the work as it is now (a drag included), and the pick and
+## the pieces in the way.
+func sync_mini() -> void:
+	if mini == null:
+		return
+	var h := work.hash()
+	if h != _mini_seen:
+		_mini_seen = h
+		mini.show_layout(work)
+	mini.set_marks(picked, _bad)
+
+
+func _process(_dt: float) -> void:
+	if is_open():
+		sync_mini()
 
 
 # ------------------------------------------------------------------ editing (the tests call these)

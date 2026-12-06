@@ -254,6 +254,12 @@ each PR checked and measured, are in the archive under "The per-PR log".
 
 Checked by bots, headless runs and stills only; the numbers are first guesses.
 
+- **T-52's 3D miniature (#993):** the people are the real skinned models with no
+  LODs, so a full yard (16 people) costs about 150 draws and 430k triangles in the
+  miniature alone while the plan is open (315 draws with the buildings batched,
+  492 while you are moving things). The stalls' string lights are not in it, nor
+  are the stall keepers or the market row outside the gate. Fixed light, not the
+  time of day. Checked by a headless test and a rendered probe, not by hand.
 - **The ranch (#917-#920):** checked by a headless test and rendered stills, not
   played through by hand. The refinery's 54 s a unit is the issue's number. The
   home's four styles (lookout, bungalow, casa, noir hab) were checked by rendered

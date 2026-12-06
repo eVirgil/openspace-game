@@ -29,8 +29,6 @@ extends Node3D
 ## Ranches.WAKE_DIST (Ranches does it for all of its people); no lights but the
 ## camp's fire and the refinery's lamp (no shadows, fading out).
 
-const TownMarket := preload("res://src/systems/world/town_market.gd")
-const TownBuildings := preload("res://src/systems/world/town_buildings.gd")
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const KEEPER_BACK := 1.3
 const SHOP_FRONT := 1.4
@@ -64,7 +62,6 @@ var tank_in_reach := false
 var slept := 0                         ## times you slept here (tests)
 var emptied := 0                       ## units taken out of the tank (tests)
 var last_toast := ""
-var _ember: StandardMaterial3D         ## the camp's embers, one material for every rebuild
 
 
 func setup(p_ranches, entry: Dictionary) -> void:
@@ -404,100 +401,21 @@ func _mats() -> LookMaterials:
 	return d.mats if d != null and d.get("mats") != null else demo._flat_mats()
 
 
-## The walls, every piece and the market row, through the ranch's building kit.
+## The walls, every piece and the market row, through the ranch's building kit
+## (RanchYardLook: the same pieces T-52's 3D miniature shows).
 func _dress() -> void:
 	look_root = Node3D.new()
 	look_root.name = "RanchLook"
 	(r.root as Node3D).add_child(look_root)
 	var mats := _mats()
-	var kit = Ranches.RanchKit.new(mats, demo.look)
-	var market := TownMarket.new(kit)
-	var looks: Dictionary = CoreContent.read_json(ItemKit.LOOKS_PATH).get("stalls", {}).get("vendors", {})
-	var dirt := 1.0e7 if not lived else -1.0e7               # the plaster shader's dirt: all over the wreck
-	var lk: Dictionary = _cfg().get("look", {})
-	var wall: Material = mats.plaster(dirt, -1.0e7, LookMaterials.CLOTH_SAND, Color(str(lk.get("wall", "#d6c09c"))))
-	var cap: Material = mats.plaster(dirt, -1.0e7, LookMaterials.CLOTH_SAND, Color(str(lk.get("cap", "#b89a72"))))
-	var banner: Material = mats.canvas(Color(str(lk.get("banner", LookMaterials.CLOTH_TEAL.to_html()))))
-	var stalls: Array = []
-	var trades := {}
-	var homes: Array = []                       # [xf, size, cfg]: their insides go on a node of their own
-	for b in HomeRanch.wall_boxes(float(lay.get("size", 64)), not lived):
-		var s := WorldGround._v3(b.size)
-		var c := WorldGround._v3(b.position)
-		kit._xf = Transform3D.IDENTITY
-		match str(b.look):
-			"wall":
-				kit.part(kit.box(s.x, s.y + 0.6, s.z), wall, c + Vector3(0, (s.y - 0.6) * 0.5, 0))
-				kit.part(kit.box(s.x + 0.25, 0.22, s.z + 0.25), cap, c + Vector3(0, s.y + 0.11, 0))
-			"gate":
-				kit.part(kit.box(s.x, s.y + 0.6, s.z), wall, c + Vector3(0, (s.y - 0.6) * 0.5, 0))
-				kit.part(kit.box(s.x + 0.4, 0.35, s.z + 0.4), cap, c + Vector3(0, s.y + 0.17, 0))
-				if lived:
-					kit.part(kit.box(0.05, 2.4, s.z * 0.7), banner, c + Vector3(s.x * 0.5 + 0.04, s.y - 1.7, 0))
-					kit.part(kit.box(0.25, 0.25, 0.25), kit.door_glow, c + Vector3(0, s.y + 0.48, 0))
-			"gate_bar":
-				# Planks nailed across the gap and a chain: shut since the last owner left.
-				for k in 4:
-					kit.part(kit.box(0.16, 0.3, s.z + 0.6), kit.crate_woods[k % kit.crate_woods.size()],
-						c + Vector3(0.1, 0.5 + k * 0.7, 0), Basis(Vector3.RIGHT, 0.03 * (k - 1.5)))
-				for side: float in [-1.0, 1.0]:
-					kit.part(kit.box(0.12, s.y, 0.12), kit.metal, c + Vector3(0.2, s.y * 0.5, side * s.z * 0.25))
+	var yl := RanchYardLook.new(mats, demo.look, _cfg().get("look", {}), lived)
+	yl.walls(float(lay.get("size", 64)))
 	for p in lay.get("pieces", []):
-		var k := str(p.get("kind", ""))
-		var kc := HomeRanch.kind_cfg(k)
-		if bool(kc.get("npc", false)):
-			continue
-		var xf := HomeRanch.piece_xf(p)
-		var s := HomeRanch.size_of(k)
-		match str(kc.get("look", "")):
-			"home":
-				var style := RanchHouse.style_of(p)
-				RanchHouse.dress(kit, mats, xf, s, kc, style, lived)     # the wreck's doorway boarded or locked
-				homes.append([xf, s, kc, style])
-				if lived and demo.use_look:
-					_make_door(kit, mats, xf, s, kc, style)
-			"garage":
-				_garage(kit, mats, xf, s, wall, cap)
-			"pad":
-				_pad(kit, mats, xf, s)
-			"camp":
-				_camp(kit, mats, xf)
-			"banner":
-				_banner(kit, mats, xf, s, banner)
-			"boulder":
-				kit._xf = xf
-				kit.part(kit.ball(s.x * 0.5, s.y * 1.6, true, 10), mats.rock(-1.0e7), Vector3(0, -s.y * 0.3, 0))
-			"refinery":
-				pass                     # its own node (_build_refinery)
-			"stall", "droid_post":
-				var bb := HomeRanch.building(p)
-				var c := WorldGround._v3(bb.position)
-				var f := HomeRanch.turned(Vector3(1, 0, 0), int(p.get("turn", 0)))
-				if str(kc.look) == "droid_post":
-					var hut := { "id": "ranch_%s_hut" % p.id, "look": "hut_round", "face": bb.face, "wall_mat": wall }
-					var hs := Vector3(s.x * 0.62, s.y, s.z)
-					var hc := c - f * (s.x * 0.19)
-					var hw := HomeRanch.turned(hs, int(p.get("turn", 0))).abs()
-					hut["min"] = [hc.x - hw.x * 0.5, 0, hc.z - hw.z * 0.5]
-					hut["max"] = [hc.x + hw.x * 0.5, hs.y, hc.z + hw.z * 0.5]
-					kit.build(hut)
-					kit.antennas(Vector3(0, hs.y, 0), 4.0)
-					c = c + f * (s.x * 0.5 - 0.4)
-				var w := 2.6 if str(kc.look) == "stall" else 2.2
-				var ext := HomeRanch.turned(Vector3(1.0, 1.0, w), int(p.get("turn", 0))).abs()
-				var box := { "id": "ranch_%s" % p.id, "face": bb.face, "look": "stall",
-					"min": [c.x - ext.x * 0.5, 0, c.z - ext.z * 0.5], "max": [c.x + ext.x * 0.5, 1.0, c.z + ext.z * 0.5] }
-				stalls.append(box)
-				if lived:
-					var trade: Dictionary = looks.get("droid_merchant" if bool(kc.get("droid", false)) else str(kc.get("vendor", "")), {})
-					if not trade.is_empty():
-						trades[box.id] = trade
-			_:
-				var bb := HomeRanch.building(p)
-				var c := WorldGround._v3(bb.position)
-				var bs := WorldGround._v3(bb.size)
-				kit.build({ "id": "ranch_%s" % p.id, "face": bb.face, "look": str(kc.look), "wall_mat": wall,
-					"min": [c.x - bs.x * 0.5, 0, c.z - bs.z * 0.5], "max": [c.x + bs.x * 0.5, bs.y, c.z + bs.z * 0.5] })
+		yl.piece(p)
+		if lived and demo.use_look and str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) == "home":
+			var h: Array = yl.homes.back()
+			door = yl.door(h[0], h[1], h[2], h[3])
+			_door_shut = door.get_meta("shut")
 	# The market row outside the gate: open whoever owns the ranch.
 	var o: Dictionary = _cfg().get("outside", {})
 	for b in o.get("buildings", []):
@@ -506,128 +424,33 @@ func _dress() -> void:
 		var box := { "id": "ranch_%s" % b.id, "face": str(b.get("face", "+x")), "look": str(b.get("look", "")),
 			"min": [c.x - s.x * 0.5, 0, c.z - s.z * 0.5], "max": [c.x + s.x * 0.5, s.y, c.z + s.z * 0.5] }
 		if str(b.get("look", "")) == "stall":
-			stalls.append(box)
+			yl.stalls.append(box)
 			var sc: Dictionary = o.get("stalls", {}).get(str(b.id), {})
-			var trade: Dictionary = looks.get("droid_merchant" if bool(sc.get("droid", false)) else str(sc.get("vendor", "")), {})
-			if not trade.is_empty():
-				trades[box.id] = trade
+			yl.add_trade(box.id, "droid_merchant" if bool(sc.get("droid", false)) else str(sc.get("vendor", "")))
 		else:
-			kit._xf = Transform3D.IDENTITY
-			kit.build(box)
-	market.dress(look_root, stalls, {}, trades)
+			yl.kit._xf = Transform3D.IDENTITY
+			yl.kit.build(box)
 	# Render rule 1: every box, cylinder and ring merged into one mesh a material
 	# (forty piece sizes would otherwise be forty MultiMeshes).
-	kit.flush_merged(look_root, Transform3D.IDENTITY)
+	yl.flush(look_root)
+	if door != null:
+		look_root.add_child(door)
 	# The house's inside on its own node, drawn only within the control rooms'
 	# room_m (render rule 6: no occlusion culling, so an inside seen from the yard
 	# would cost its every material).
 	var dd: Dictionary = CoreContent.read_json(DrawDistance.LOOK_PATH).get("draw_distance", {})
-	for h in homes:
+	for h in yl.homes:
 		var inside := Node3D.new()
 		inside.name = "HomeInside"
 		look_root.add_child(inside)
-		RanchHouse.dress_inside(kit, mats, h[0], h[1], h[2], h[3], lived)
-		kit.flush_merged(inside, Transform3D.IDENTITY)
+		RanchHouse.dress_inside(yl.kit, mats, h[0], h[1], h[2], h[3], lived)
+		yl.kit.flush_merged(inside, Transform3D.IDENTITY)
 		for n in inside.find_children("*", "GeometryInstance3D", true, false):
 			var gi := n as GeometryInstance3D
 			gi.visibility_range_end = float(dd.get("room_m", 50.0))
 			gi.visibility_range_end_margin = float(dd.get("room_m", 50.0)) * float(dd.get("fade_margin", 0.1))
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	ranches._draw_range(look_root)
-
-
-## The house's own door while it is yours: a panel in the style's finish (planks,
-## or the station's panel) that slides along the inside of its front wall as you
-## come (_tick_door). Drawn only, no collider.
-func _make_door(kit, mats: LookMaterials, xf: Transform3D, s: Vector3, kc: Dictionary, style: String) -> void:
-	var b := RanchHouse.room_b("home", s, kc)
-	var w := OutpostRoom.wall(b)
-	var dw := OutpostRoom.door_width(b)
-	var dh := OutpostRoom.door_height(b)
-	door = MeshInstance3D.new()
-	door.name = "HomeDoor"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.08, dh, dw)
-	door.mesh = bm
-	door.material_override = RanchHouse.door_mat(kit, mats, style)
-	_door_shut = xf * Transform3D(Basis.IDENTITY, Vector3(RanchHouse.door_x(s, kc) - w - 0.1, dh * 0.5, 0))   # clear of the lining
-	door.transform = _door_shut
-	look_root.add_child(door)
-
-
-## Skrugs's kind of garage: three walls you drive into and a roof, a work light
-## under it, a lamp over the mouth, an oil stain and a parts rack.
-func _garage(kit, mats: LookMaterials, xf: Transform3D, s: Vector3, wall: Material, cap: Material) -> void:
-	kit._xf = xf
-	var w := 0.3
-	kit.part(kit.box(w, s.y + 0.4, s.z), wall, Vector3(-s.x * 0.5 + w * 0.5, (s.y - 0.4) * 0.5, 0))
-	for side: float in [-1.0, 1.0]:
-		kit.part(kit.box(s.x, s.y + 0.4, w), wall, Vector3(0, (s.y - 0.4) * 0.5, side * (s.z * 0.5 - w * 0.5)))
-	kit.part(kit.box(s.x + 0.5, w, s.z + 0.3), cap, Vector3(0.1, s.y - w * 0.5, 0))
-	kit.part(kit.box(s.x - 0.6, 0.02, s.z - 1.0), mats.flat(Color("#3a332c"), 0.95), Vector3(0.2, 0.01, 0))
-	if lived:
-		kit.part(kit.box(s.x * 0.6, 0.05, 0.25), kit.window_glow, Vector3(0, s.y - w - 0.05, 0))
-		kit.part(kit.box(0.2, 0.12, s.z * 0.5), kit.door_glow, Vector3(s.x * 0.5 + 0.2, s.y - 0.3, 0))
-	kit.part(kit.box(0.5, 1.8, 1.6), kit.metal, Vector3(-s.x * 0.5 + 0.6, 0.9, s.z * 0.5 - 1.2))
-	for k in 3:
-		kit.part(kit.box(0.4, 0.04, 1.5), kit.trim, Vector3(-s.x * 0.5 + 0.6, 0.5 + k * 0.6, s.z * 0.5 - 1.2))
-
-
-## The landing pad: a steel plate with a painted ring and a lamp at each corner.
-func _pad(kit, mats: LookMaterials, xf: Transform3D, s: Vector3) -> void:
-	kit._xf = xf
-	kit.part(kit.box(s.x, s.y + 0.3, s.z), mats.pad_metal(s.x * 0.5, 0.45 if lived else 0.9), Vector3(0, (s.y - 0.3) * 0.5, 0))
-	kit.part(kit.box(s.x + 0.3, s.y * 0.6, 0.3), kit.trim, Vector3(0, s.y * 0.3, s.z * 0.5))
-	kit.part(kit.box(s.x + 0.3, s.y * 0.6, 0.3), kit.trim, Vector3(0, s.y * 0.3, -s.z * 0.5))
-	kit.part(kit.box(0.3, s.y * 0.6, s.z), kit.trim, Vector3(s.x * 0.5, s.y * 0.3, 0))
-	kit.part(kit.box(0.3, s.y * 0.6, s.z), kit.trim, Vector3(-s.x * 0.5, s.y * 0.3, 0))
-	var paint := mats.flat(Color("#e0b040") if lived else Color("#7a6a50"), 0.7)
-	kit.part(kit.ring(s.x * 0.3, s.x * 0.34, s.y, s.y + 0.015, 32), paint, Vector3.ZERO)
-	kit.part(kit.box(0.4, 0.015, s.z * 0.36), paint, Vector3(0, s.y + 0.008, 0))
-	if not lived:
-		return
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			kit.part(kit.box(0.3, 0.12, 0.3), kit.door_glow, Vector3(sx * (s.x * 0.5 - 0.4), s.y + 0.06, sz * (s.z * 0.5 - 0.4)))
-
-
-## The campsite: a ring of stones with embers, crates round it to sit on (their
-## colliders are in the yard's body) and the fire's light.
-func _camp(kit, mats: LookMaterials, xf: Transform3D) -> void:
-	kit._xf = xf
-	var stone := mats.flat(Color("#6f655b"), 0.95)
-	kit.part(kit.ring(0.7, 1.05, -0.1, 0.35), stone, Vector3.ZERO)
-	for i in 4:
-		var a := TAU * (float(i) + 0.35) / 4.0
-		kit.part(kit.box(0.7, 0.45, 0.6), kit.crate_woods[i % kit.crate_woods.size()],
-			Vector3(cos(a), 0, sin(a)) * 2.6 + Vector3(0, 0.22, 0), Basis(Vector3.UP, a + 0.4))
-	if not lived:
-		kit.part(kit.cyl(0.6, 0.6, 0.08, 10), mats.flat(Color("#2a2522"), 0.95), Vector3(0, 0.05, 0))
-		return
-	if _ember == null:
-		_ember = mats.glow(Color("#ff7a2a"))
-		_ember.emission_energy_multiplier = 2.5
-	var ember := _ember
-	kit.part(kit.cyl(0.65, 0.65, 0.12, 12), ember, Vector3(0, 0.08, 0))
-	var light := OmniLight3D.new()
-	light.name = "CampFire"
-	light.light_color = Color("#ff9a4a")
-	light.light_energy = 1.6
-	light.omni_range = 9.0
-	light.shadow_enabled = false
-	light.distance_fade_enabled = true
-	light.distance_fade_begin = 120.0
-	light.distance_fade_length = 30.0
-	light.transform = xf * Transform3D(Basis.IDENTITY, Vector3(0, 1.0, 0))
-	look_root.add_child(light)
-
-
-## A banner on a pole: the ranch's colours.
-func _banner(kit, mats: LookMaterials, xf: Transform3D, s: Vector3, cloth: Material) -> void:
-	kit._xf = xf
-	kit.part(kit.cyl(0.06, 0.08, s.y, 8), kit.metal, Vector3(0, s.y * 0.5, 0))
-	kit.part(kit.box(0.04, s.y * 0.45, s.z * 0.9), cloth, Vector3(0.05, s.y * 0.68, s.z * 0.45))
-	kit.part(kit.box(0.3, 0.1, 0.3), kit.trim, Vector3(0, 0.05, 0))
 
 
 # ------------------------------------------------------------------ the refinery
@@ -639,19 +462,11 @@ func _build_refinery() -> void:
 	var ps := HomeRanch.pieces_of(lay, "refinery")
 	if ps.is_empty():
 		return
-	refinery = QuantoniumRefinery.new()
-	refinery.name = "RanchRefinery"
-	refinery.host = demo
-	refinery.label = str(r.label)
-	refinery.invulnerable = true
+	refinery = RanchYardLook.refinery(ps[0], str(r.label), demo)
 	(r.root as Node3D).add_child(refinery)
-	refinery.transform = HomeRanch.piece_xf(ps[0])
 	var mats: LookMaterials = _mats() if demo.use_look else null
-	var wall: Material = mats.plaster(-1.0e7, -1.0e7, LookMaterials.CLOTH_SAND, Color("#cbb594")) if mats != null else null
-	var mark: Material = mats.flat(LookMaterials.CLOTH_TEAL, 0.6, 0.2) if mats != null else null
-	refinery.build(str(HomeRanch.refinery_cfg().get("style", "core")), mats, wall, mark, 0.6, "ranch_home")
+	RanchYardLook.build_refinery(refinery, mats, lived)
 	if not lived:
-		refinery.cold_ruin()
 		return
 	_glow = refinery.own_glow()
 	_glow_base = float(QuantoniumRefinery.look_cfg().get("glow_energy", 2.4))
