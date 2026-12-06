@@ -120,3 +120,55 @@ func test_only_cells_round_the_camera_are_built_and_far_ones_go() -> void:
 	rr.update(_in_plane(Vector2(1, 0), 5200.0, far))
 	assert_eq(rr.cells.size(), 0, "all let go once she is far from the band")
 	assert_eq(rr.boxes().size(), 0, "and their boxes with them")
+
+
+func test_a_rocks_top_faces_away_from_the_giant() -> void:
+	var cell := Vector2i(int(5200.0 / float(cfg.cell_m)), 0)
+	var rocks := RingRocks.cell_rocks(cfg, ring, r, cell, [])
+	assert_gt(rocks.size(), 0)
+	for rk in rocks:
+		var out_up := (rk.c as Vector3).normalized()
+		var lean := rad_to_deg((rk.basis as Basis).y.normalized().angle_to(out_up))
+		assert_lt(lean, float(cfg.tilt_deg) + 0.5, "its top leans no more than tilt_deg off the ball's up")
+
+
+## Issue: land on a ring rock and step out, or jetpack into one: the rocks near
+## you are solid to your body, and only those.
+func test_the_rocks_near_you_can_be_stood_on() -> void:
+	var rr := RingRocks.new()
+	var g := WorldGround.new()
+	g.setup({ "terrain": { "sphere_radius": r } })
+	rr.setup(center, r, ring, cfg, [], g, null)
+	add_child_autofree(rr)
+	var p := _in_plane(Vector2(1, 0), 5200.0)
+	for i in 100:
+		if rr.update(p):
+			break
+	var rocks := rr.built()
+	assert_gt(rocks.size(), 0)
+	# The nearest rock to p, and the rest within feet_m all get a body.
+	var near: Dictionary = rocks[0]
+	for rk in rocks:
+		if (rk.xf as Transform3D).origin.distance_to(p) < (near.xf as Transform3D).origin.distance_to(p):
+			near = rk
+	for i in 20:
+		rr.update(p)
+	assert_true(rr.feet.has(near.id), "the nearest rock is solid to your body")
+	var far_n := 0
+	for id in rr.feet:
+		var rk: Dictionary = rocks.filter(func(x): return x.id == id)[0]
+		if (rk.xf as Transform3D).origin.distance_to(p) > float(cfg.feet_m) + float(rk.r) + 1.0:
+			far_n += 1
+	assert_eq(far_n, 0, "and none further than feet_m")
+	assert_lt(rr.feet.size(), rocks.size(), "far rocks have no body")
+	await wait_physics_frames(2)
+	# Drop a ray onto its top along the ball's up there: it meets the rock.
+	var xf: Transform3D = near.xf
+	var up := (xf.origin - center).normalized()
+	var top := xf.origin + up * float(near.r) * 3.0
+	var q := PhysicsRayQueryParameters3D.create(top, xf.origin)
+	var hit := rr.get_world_3d().direct_space_state.intersect_ray(q)
+	assert_false(hit.is_empty(), "something solid on the rock's top to stand on")
+	# Move far away: the bodies go.
+	rr.update(_in_plane(Vector2(1, 0), 5200.0, 3000.0))
+	assert_eq(rr.feet.size(), 0, "no bodies once you are far from the band")

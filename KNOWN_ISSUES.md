@@ -339,7 +339,7 @@ Stubs and fakes: things a player might expect that aren't there.
   Remnant hunt you only on their own floor (from another floor they wait on the
   walkway on your side) and can't follow you up a hatch; their cover is only
   behind furniture (no doorframes or wall corners); the roof hatches need the jetpack; the
-  glass middle means you can't drop over the railing; the ring's rocks (#1075) are only in the part of the ring inside the giant's own scene, and you can't walk on them; home
+  glass middle means you can't drop over the railing; the ring's rocks (#1075) are only in the part of the ring inside the giant's own scene; home
   can't be seen from it; without the look layer there's no furniture.
 - **The belt's wrecks (#317):** not on the F11 map or the objective pointer;
   their crates open once and stay open (as the desert's); you can't fly the
