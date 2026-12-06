@@ -92,6 +92,34 @@ static func refinery_cfg() -> Dictionary:
 	return cfg().get("refinery", {})
 
 
+## Its tanks: [{ style, at: [x, z] }] in the piece's frame, the first the one the
+## refinery node is (RanchYardLook.refinery); one core tank when none are set.
+static func refinery_tanks() -> Array:
+	var t: Array = refinery_cfg().get("tanks", [])
+	return t if not t.is_empty() else [{ "style": str(refinery_cfg().get("style", "core")), "at": [0.0, 0.0] }]
+
+
+## How high the steel floor under the tanks stands.
+static func refinery_floor_h() -> float:
+	return float(refinery_cfg().get("floor_h", 0.15))
+
+
+## The middle of every tank of the layout's refinery, in the ranch's frame ([]
+## with none): [E] empties it from within reach of any of them.
+static func tank_spots(l: Dictionary = {}) -> Array:
+	if l.is_empty():
+		l = layout()
+	var ps := pieces_of(l, "refinery")
+	if ps.is_empty():
+		return []
+	var xf := piece_xf(ps[0])
+	var out: Array = []
+	for t in refinery_tanks():
+		var a: Array = t.get("at", [0.0, 0.0])
+		out.append(xf * Vector3(float(a[0]), 0.0, float(a[1])))
+	return out
+
+
 static func rate_s() -> float:
 	return maxf(1.0, float(refinery_cfg().get("rate_s", 54.0)))
 
@@ -440,8 +468,10 @@ static func solids(p: Dictionary, shut: bool) -> Array:
 			]
 		"pad":
 			local = [{ "id": str(p.id), "size": s, "center": Vector3.ZERO, "nav": false }]
-		"camp", "street_lamp", "banner", "refinery":
-			return []                 # the camp's seats and the refinery's tank have their own bodies
+		"camp", "street_lamp", "banner":
+			return []                 # the camp's seats have their own bodies
+		"refinery":                   # its tanks have their own bodies: here, the floor they stand on
+			local = [{ "id": str(p.id) + "_floor", "size": Vector3(s.x, refinery_floor_h(), s.z), "center": Vector3.ZERO, "nav": false }]
 		"stall":
 			local = [{ "id": str(p.id), "size": s, "center": Vector3.ZERO, "nav": true }]
 		"droid_post":

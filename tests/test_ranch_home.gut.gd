@@ -389,6 +389,55 @@ func test_every_wall_style_builds() -> void:
 		assert_gt(n.get_child_count(), 0, "%s walls are drawn" % st)
 
 
+# ------------------------------------------------------------------ the refinery's tanks
+
+## The refinery piece is the reactor column and the big globe tank side by side on
+## a steel floor as wide as the piece: a floor you walk on (a solid), both tanks
+## lit by the one fill glow, [E] from beside either, and the yard a new world
+## starts with still keeps every rule.
+func test_the_refinery_is_two_tanks_on_a_wide_floor() -> void:
+	WorldState.set_flag(HomeRanch.OWNED)
+	var l := HomeRanch.layout()
+	assert_true(bool(HomeRanch.check(l).ok), "the starting yard keeps the rules: %s" % [HomeRanch.check(l)])
+	var tanks := HomeRanch.refinery_tanks()
+	assert_eq(tanks.size(), 2, "two tanks")
+	assert_eq([str(tanks[0].style), str(tanks[1].style)], ["core", "globe"], "the column and the globe")
+	var p: Dictionary = HomeRanch.pieces_of(l, "refinery")[0]
+	var s := HomeRanch.size_of("refinery")
+	var floor_box: Dictionary = {}
+	for b in HomeRanch.solids(p, false):
+		if str(b.id).ends_with("_floor"):
+			floor_box = b
+	assert_false(floor_box.is_empty(), "its floor is a solid")
+	assert_almost_eq((floor_box.size as Vector3).y, HomeRanch.refinery_floor_h(), 0.001, "a low step up")
+	assert_almost_eq((floor_box.size as Vector3).x * (floor_box.size as Vector3).z, s.x * s.z, 0.01, "as wide as the piece")
+	var spots := HomeRanch.tank_spots(l)
+	assert_eq(spots.size(), 2, "[E] from beside either tank")
+	assert_almost_eq((spots[0] as Vector3).distance_to(spots[1]), 12.0, 0.01, "12 m apart, as at the outposts")
+	# The look: the first tank, the second beside it, the floor under both, one glow.
+	var host := Node3D.new()
+	add_child_autofree(host)
+	var q := RanchYardLook.refinery(p, "", null)
+	host.add_child(q)
+	RanchYardLook.build_refinery(q, LookMaterials.new(), true)
+	var all := RanchYardLook.tanks_of(q)
+	assert_eq(all.size(), 2, "both tanks built")
+	assert_eq((all[1] as QuantoniumRefinery).style, "globe", "the second is the globe")
+	assert_true((all[1] as QuantoniumRefinery).invulnerable, "it never goes up either")
+	var fl := q.get_node_or_null("RefineryFloor") as MeshInstance3D
+	assert_not_null(fl, "the floor is drawn")
+	var top := (fl.global_position.y + (fl.mesh as BoxMesh).size.y * 0.5)
+	assert_almost_eq(top, HomeRanch.refinery_floor_h(), 0.001, "the tanks stand on its top")
+	var g := RanchYardLook.own_glow(q)
+	var shared := 0
+	for t in all:
+		for n in (t as Node).get_children():
+			if n is MeshInstance3D and str(n.name).ends_with("_glow") and (n as MeshInstance3D).material_override == g.mat:
+				shared += 1
+	assert_eq(shared, 2, "one fill glow on both tanks")
+	assert_eq((g.lights as Array).size(), 2, "both lamps follow the fill")
+
+
 # ------------------------------------------------------------------ bug: the relay's pit
 
 ## The Ridgeback droid relay stands on the ranch's level ground beside its gate.

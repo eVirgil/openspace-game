@@ -49,7 +49,7 @@ var stall: SpeederStall                ## the speeder stall outside (kept)
 var door: MeshInstance3D               ## the house's door while it is yours (look only)
 var _door_shut := Transform3D()
 var _door_k := 0.0
-var _glow: Dictionary = {}             ## the refinery's own glow { mat, light }
+var _glow: Dictionary = {}             ## the refinery's own glow { mat, light, lights } (RanchYardLook.own_glow)
 var _glow_base := 2.4
 var _light_base := 2.2
 var inside_posts: Array = []           ## the yard's people's posts (torn down by apply)
@@ -225,9 +225,9 @@ func _tick_glow() -> void:
 	var f := HomeRanch.fill()
 	var breath := 1.0 + 0.2 * sin(Time.get_ticks_msec() * 0.001 * TAU * 0.5)
 	(m as StandardMaterial3D).emission_energy_multiplier = _glow_base * (0.12 + 0.88 * f) * breath
-	var l = _glow.get("light", null)
-	if l != null and is_instance_valid(l):
-		(l as OmniLight3D).light_energy = _light_base * (0.1 + 0.9 * f)
+	for l in _glow.get("lights", []):
+		if l != null and is_instance_valid(l):
+			(l as OmniLight3D).light_energy = _light_base * (0.1 + 0.9 * f)
 
 
 ## [E] at the bed and the tank (while nothing else has the E key).
@@ -247,15 +247,14 @@ func _tick_prompts(p: Node3D, local: Vector3) -> void:
 		if InputMap.has_action("interact") and Input.is_action_just_pressed("interact"):
 			sleep()
 		return
-	var tk := HomeRanch.spot_local("refinery", lay)
-	if not tk.is_empty():
-		var c: Vector3 = tk[0]
+	for c: Vector3 in HomeRanch.tank_spots(lay):
 		if Vector2(local.x - c.x, local.z - c.z).length() <= float(HomeRanch.refinery_cfg().get("reach", 7.5)):
 			tank_in_reach = true
 			var n := HomeRanch.tank()
 			gear.hud.set_prompt(_l("tank_prompt") % [n, HomeRanch.cap()] if n > 0 else _l("tank_empty") % _mmss(HomeRanch.next_in()))
 			if n > 0 and InputMap.has_action("interact") and Input.is_action_just_pressed("interact"):
 				empty_tank()
+			return
 
 
 static func _mmss(s: float) -> String:
@@ -468,7 +467,7 @@ func _build_refinery() -> void:
 	RanchYardLook.build_refinery(refinery, mats, lived)
 	if not lived:
 		return
-	_glow = refinery.own_glow()
+	_glow = RanchYardLook.own_glow(refinery)
 	_glow_base = float(QuantoniumRefinery.look_cfg().get("glow_energy", 2.4))
 	_light_base = float(QuantoniumRefinery.look_cfg().get("light", {}).get("energy", 2.2))
 	if mats != null:
