@@ -409,7 +409,7 @@ func _dress() -> void:
 	(r.root as Node3D).add_child(look_root)
 	var mats := _mats()
 	var yl := RanchYardLook.new(mats, demo.look, _cfg().get("look", {}), lived)
-	yl.walls(float(lay.get("size", 64)))
+	yl.walls(float(lay.get("size", 64)), HomeRanch.wall_style(lay))
 	for p in lay.get("pieces", []):
 		yl.piece(p)
 		if lived and demo.use_look and str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) == "home":

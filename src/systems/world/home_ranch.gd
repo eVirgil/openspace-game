@@ -182,7 +182,8 @@ static func wall_t() -> float:
 
 ## The yard a new world starts with (the location file's).
 static func default_layout() -> Dictionary:
-	return { "size": float(yard().get("size", 64)), "pieces": (cfg().get("layout", []) as Array).duplicate(true) }
+	return { "size": float(yard().get("size", 64)), "walls": str(yard().get("wall_style", "lookout")),
+		"pieces": (cfg().get("layout", []) as Array).duplicate(true) }
 
 
 ## The yard as it is now: the plan's, else the default.
@@ -198,8 +199,22 @@ static func layout() -> Dictionary:
 static func set_layout(l: Dictionary) -> bool:
 	if not bool(check(l).ok):
 		return false
-	state()["layout"] = { "size": float(l.size), "pieces": (l.pieces as Array).duplicate(true) }
+	state()["layout"] = { "size": float(l.size), "walls": wall_style(l), "pieces": (l.pieces as Array).duplicate(true) }
 	return true
+
+
+## The walls' style in layout `l`: one of the home's styles (RanchHouse.styles()),
+## the yard's "wall_style" when it names none (an older save) or one there is not.
+static func wall_style(l: Dictionary) -> String:
+	var s := str(l.get("walls", ""))
+	if RanchHouse.styles().has(s):
+		return s
+	return str(yard().get("wall_style", "lookout"))
+
+
+## The walls' style's name on T-52's plan.
+static func wall_label(style: String) -> String:
+	return str(yard().get("wall_styles", {}).get(style, style.capitalize()))
 
 
 static func piece(l: Dictionary, id: String) -> Dictionary:

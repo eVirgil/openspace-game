@@ -43,6 +43,7 @@ var shown: Dictionary = {}             ## piece id -> the look its node is (or w
 var batch_sigs: Dictionary = {}        ## piece id -> where it stands in the batch
 var lay: Dictionary = {}
 var walls_size := -1.0
+var walls_style := ""
 var picked := ""
 var bad: Array = []
 var built := 0                         ## pieces built (tests, probes)
@@ -158,7 +159,7 @@ func show_layout(l: Dictionary) -> void:
 	_row = RanchYardLook.stall_row(lay, outside)
 	_look.stall_order = _row
 	var size := float(lay.get("size", 64))
-	if size != walls_size:
+	if size != walls_size or HomeRanch.wall_style(lay) != walls_style:
 		_build_walls(size)
 	var stale := false
 	var here := {}
@@ -257,7 +258,8 @@ func _build_walls(size: float) -> void:
 	walls_node = Node3D.new()
 	walls_node.name = "Walls"
 	yard.add_child(walls_node)
-	_look.walls(size)
+	walls_style = HomeRanch.wall_style(lay)
+	_look.walls(size, walls_style)
 	_look.flush(walls_node)
 	walls_size = size
 	_place_handles(size)
@@ -385,6 +387,8 @@ func _place_marks() -> void:
 	for c in _marks.get_children():
 		_marks.remove_child(c)
 		c.queue_free()
+	if walls_node != null:
+		_overlay(walls_node, _mark_mat("pick", "#fff2c0") if picked == RanchPlanView.WALLS else null)
 	var ids: Array = bad.duplicate()
 	if picked != "" and not ids.has(picked):
 		ids.append(picked)
@@ -447,7 +451,8 @@ func screen_of(p: Vector3) -> Vector2:
 	return cam.unproject_position(p)
 
 
-## The piece under pixel `at`: the nearest box the ray meets ("" for none).
+## The piece under pixel `at`: the nearest box the ray meets, the walls
+## (RanchPlanView.WALLS) included ("" for none).
 func hit_piece(at: Vector2) -> String:
 	var o := cam.project_ray_origin(at)
 	var d := cam.project_ray_normal(at)
@@ -461,6 +466,13 @@ func hit_piece(at: Vector2) -> String:
 		if hit != null and o.distance_to(hit) < best_d:
 			best_d = o.distance_to(hit)
 			best = str(p.get("id", ""))
+	for b in HomeRanch.wall_boxes(walls_size, false):      # the walls: picked for their style
+		var bs := WorldGround._v3(b.size)
+		var bc := WorldGround._v3(b.position)
+		var hit = AABB(bc - Vector3(bs.x * 0.5, 0.0, bs.z * 0.5), bs).intersects_ray(o, d)
+		if hit != null and o.distance_to(hit) < best_d:
+			best_d = o.distance_to(hit)
+			best = RanchPlanView.WALLS
 	return best
 
 
@@ -486,7 +498,7 @@ func press(at: Vector2) -> void:
 		return
 	var id := hit_piece(at)
 	view.picked = id
-	if id != "":
+	if id != "" and id != RanchPlanView.WALLS:
 		var p := HomeRanch.piece(view.work, id)
 		var f := ray_floor(at)
 		_drag = "piece"
