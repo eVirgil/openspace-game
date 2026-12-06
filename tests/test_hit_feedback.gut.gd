@@ -247,3 +247,21 @@ func test_player_weapons_feed_the_marker() -> void:
 	assert_eq(w.feedback.hit_markers_shown, 1)
 	w._cross.visible = false      # aimed down sights hides the crosshair
 	assert_true(w.feedback.marker.is_showing())
+
+
+## Boarding a ship disables the player mid-flash; the flash must not stay lit.
+func test_hurt_flash_clears_when_the_player_is_disabled() -> void:
+	var p := PlayerBody.new()
+	add_child_autofree(p)
+	var bolts := Node3D.new()
+	add_child_autofree(bolts)
+	var rig := Node3D.new()
+	add_child_autofree(rig)
+	var kit := PlayerKit.attach(p, rig, bolts, LookMaterials.new())
+	kit._hurt_left = 0.25                 # as _on_hurt leaves it
+	kit._hurt_flash.color.a = kit._hurt_left * 1.2
+	assert_gt(kit._hurt_flash.color.a, 0.0, "lit by the hit")
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+	assert_eq(kit._hurt_flash.color.a, 0.0, "gone once aboard")
+	assert_eq(kit._hurt_left, 0.0)
+	p.process_mode = Node.PROCESS_MODE_INHERIT
