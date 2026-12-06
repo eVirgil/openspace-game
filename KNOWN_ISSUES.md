@@ -260,6 +260,8 @@ Checked by bots, headless runs and stills only; the numbers are first guesses.
   492 while you are moving things). The stalls' string lights are not in it, nor
   are the stall keepers or the market row outside the gate. Fixed light, not the
   time of day. Checked by a headless test and a rendered probe, not by hand.
+  Dragging in it (#994) was checked the same way: a headless test that drives the
+  mouse calls and rendered stills of the ghost, not with a real mouse.
 - **The ranch (#917-#920):** checked by a headless test and rendered stills, not
   played through by hand. The refinery's 54 s a unit is the issue's number. The
   home's four styles (lookout, bungalow, casa, noir hab) were checked by rendered

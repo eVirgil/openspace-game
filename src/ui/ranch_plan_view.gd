@@ -19,10 +19,11 @@ extends CanvasLayer
 ## Enter (or Save) closes it and hands the layout back (on_save); Esc (or Cancel)
 ## closes it with nothing changed (on_cancel).
 ##
-## Issue #993: beside the flat plan, a live 3D miniature of the yard
-## (RanchMiniature): every change shows in it at once. Only with the look layer
-## (mini_mats set by whoever opens the plan); built when the plan opens, freed
-## when it closes.
+## Issue #993: a live 3D miniature of the yard (RanchMiniature): every change
+## shows in it at once. Only with the look layer (mini_mats set by whoever opens
+## the plan); built when the plan opens, freed when it closes. Issue #994: you
+## lay the yard out in it too (pick, drag, corner posts: the same editing calls
+## as the flat map); Tab switches between it and the flat map.
 ##
 ## Rules: HomeRanch.check (pure, the same the save keeps). Words: T-52's file.
 ## Colours: content/look/map.json "ranch_plan".
@@ -48,6 +49,7 @@ var mini_env: LookEnvironment
 var mini: RanchMiniature               ## the 3D miniature while the plan is open
 var _mini_seen := 0                    ## the work's hash the miniature last showed
 var _row: HBoxContainer
+var show_3d := false                   ## #994: the 3D miniature shown, the flat map hidden (Tab)
 
 var root: Control
 var plan: Control
@@ -260,11 +262,14 @@ func _open_mini() -> void:
 		hint.text = _l("plan_hint")
 		return
 	mini = RanchMiniature.new()
+	mini.view = self
 	mini.setup(mini_mats, mini_env, HomeRanch.owned())
 	_row.add_child(mini)
+	show_3d = true
 	hint.text = "%s  ·  %s" % [_l("plan_hint"), _l("plan_hint_3d")]
 	_mini_seen = 0
 	sync_mini()
+	_apply_view()
 
 
 func _close_mini() -> void:
@@ -272,6 +277,24 @@ func _close_mini() -> void:
 		mini.get_parent().remove_child(mini)
 		mini.queue_free()
 	mini = null
+	show_3d = false
+	_apply_view()
+
+
+## #994: Tab: the 3D view or the flat map (both edit the same layout).
+func toggle_view() -> void:
+	if mini == null:
+		return
+	show_3d = not show_3d
+	_apply_view()
+
+
+func _apply_view() -> void:
+	if plan == null:
+		return
+	plan.visible = mini == null or not show_3d
+	if mini != null:
+		mini.visible = show_3d
 
 
 ## The miniature shows the work as it is now (a drag included), and the pick and
@@ -433,6 +456,47 @@ func set_size(size: float) -> bool:
 	return true
 
 
+## A piece being dragged (on the flat map or in the 3D miniature) to (x, z),
+## snapped: true where it would fit. Nothing is kept until drop_piece.
+func drag_piece(id: String, x: float, z: float) -> bool:
+	var p := HomeRanch.piece(work, id)
+	if p.is_empty():
+		return false
+	p.at = [snap(x), snap(z)]
+	var ok := _fits(p)
+	_bad = [] if ok else [id]
+	return ok
+
+
+## The dragged piece let go: kept where it fits (move_piece's rules), else back at
+## `from`, where it was picked up.
+func drop_piece(id: String, from: Array) -> bool:
+	var p := HomeRanch.piece(work, id)
+	if p.is_empty():
+		return false
+	var now: Array = (p.at as Array).duplicate()
+	p.at = from.duplicate()
+	return move_piece(id, float(now[0]), float(now[1]))
+
+
+## A wall corner being dragged: the walls `want` a side (snapped, within the
+## limits), the pieces it would leave outside or in the gate lane red. Nothing is
+## kept until drop_size.
+func drag_size(want: float) -> void:
+	var step := float(HomeRanch.yard().get("step", 2))
+	work.size = clampf(snappedf(want, step), HomeRanch.size_min(), HomeRanch.size_max())
+	_bad = HomeRanch.outside(work) + HomeRanch.in_lane(work)
+	if title != null:
+		title.text = "%s  -  %s" % [_l("plan_title"), _l("plan_size") % int(work.size)]
+
+
+## The corner let go: the new size kept (set_size's rules), else back to `from`.
+func drop_size(from: float) -> bool:
+	var now := float(work.size)
+	work.size = from
+	return set_size(now)
+
+
 func snap(v: float) -> float:
 	return snappedf(v, float(HomeRanch.yard().get("grid", 1.0)))
 
@@ -508,6 +572,8 @@ func _input(event: InputEvent) -> void:
 					cancel()
 			KEY_ENTER, KEY_KP_ENTER:
 				save()
+			KEY_TAB:
+				toggle_view()
 			KEY_R:
 				turn_picked()
 			KEY_T:
@@ -539,6 +605,15 @@ func _input(event: InputEvent) -> void:
 					_drag = ""
 					add_piece(kind, at.x, at.y)
 					get_viewport().set_input_as_handled()
+			elif mb.button_index == MOUSE_BUTTON_LEFT and mini != null and mini.visible \
+					and mini.get_global_rect().has_point(mb.global_position) and (mb.pressed or _drag == "new"):
+				var f: Vector3 = mini.ray_floor(mb.global_position - mini.get_global_rect().position)
+				var kind := _carry
+				_carry = ""
+				_drag = ""
+				if f != Vector3.INF:
+					add_piece(kind, f.x, f.z)       # #994: dropped straight into the 3D yard
+				get_viewport().set_input_as_handled()
 			elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and _drag == "new":
 				_drag = ""                     # let go over the palette: it stays in hand; click the yard to drop it
 
@@ -606,34 +681,20 @@ class Plan extends Control:
 	func _motion(at: Vector2) -> void:
 		match view._drag:
 			"piece":
-				var p := HomeRanch.piece(view.work, view.picked)
-				if p.is_empty():
-					return
 				var y := to_yard(at) + view._drag_off
-				p.at = [view.snap(y.x), view.snap(y.y)]
-				view._bad = [] if view._fits(p) else [view.picked]
+				view.drag_piece(view.picked, y.x, y.y)
 				queue_redraw()
 			"corner":
 				var y := to_yard(at)
-				var want := maxf(absf(y.x), absf(y.y)) * 2.0
-				var step := float(HomeRanch.yard().get("step", 2))
-				view.work.size = clampf(snappedf(want, step), HomeRanch.size_min(), HomeRanch.size_max())
-				view._bad = HomeRanch.outside(view.work) + HomeRanch.in_lane(view.work)
-				view.title.text = "%s  -  %s" % [view._l("plan_title"), view._l("plan_size") % int(view.work.size)]
+				view.drag_size(maxf(absf(y.x), absf(y.y)) * 2.0)
 				queue_redraw()
 
 	func _release(_at: Vector2) -> void:
 		match view._drag:
 			"piece":
-				var p := HomeRanch.piece(view.work, view.picked)
-				if not p.is_empty():
-					var now: Array = (p.at as Array).duplicate()
-					p.at = view._drag_from
-					view.move_piece(view.picked, float(now[0]), float(now[1]))
+				view.drop_piece(view.picked, view._drag_from)
 			"corner":
-				var now := float(view.work.size)
-				view.work.size = float(view._drag_from[0])
-				view.set_size(now)
+				view.drop_size(float(view._drag_from[0]))
 		view._drag = ""
 		view.refresh()
 

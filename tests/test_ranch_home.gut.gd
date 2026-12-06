@@ -273,6 +273,66 @@ func test_no_look_layer_no_miniature() -> void:
 	assert_true(plan.move_piece("garage", -12, 22), "and it works as before")
 
 
+# ------------------------------------------------------------------ #994
+
+## Press at yard point `from` in the miniature, drag to `to`, let go there.
+func _drag_3d(m: RanchMiniature, from: Vector3, to: Vector3) -> void:
+	m.press(m.screen_of(from))
+	m.drag(m.screen_of(to))
+	m.release(m.screen_of(to))
+
+
+func test_the_miniature_picks_drags_and_resizes_like_the_flat_map() -> void:
+	var plan := _mini_plan()
+	var m := plan.mini
+	assert_true(plan.show_3d and m.visible and not plan.plan.visible, "the 3D view first")
+	plan.toggle_view()
+	assert_true(plan.plan.visible and not m.visible, "Tab: the flat map")
+	plan.toggle_view()
+	# A fixed view from almost straight above.
+	m.stretch = false
+	m.vp.size = Vector2i(900, 600)
+	m.pitch = deg_to_rad(85.0)
+	m.dist = 140.0
+	m._place_camera()
+	var g0 := HomeRanch.piece(plan.work, "garage")
+	var g_at := Vector3(float(g0.at[0]), 0, float(g0.at[1]))
+	m.press(m.screen_of(g_at))
+	m.release(m.screen_of(g_at))
+	assert_eq(plan.picked, "garage", "a click on the garage picks it")
+	# Drag it to a free spot: it is there, snapped to the grid.
+	_drag_3d(m, g_at, Vector3(-12.3, 0, 22.4))
+	assert_eq(HomeRanch.piece(plan.work, "garage").at, [-12.0, 22.0], "dragged and snapped")
+	# Onto the pad: red while held, refused, back where it was.
+	var pad := HomeRanch.piece(plan.work, "pad")
+	m.press(m.screen_of(Vector3(-12, 0, 22)))
+	m.drag(m.screen_of(Vector3(float(pad.at[0]), 0, float(pad.at[1]))))
+	var held: Node3D = m.nodes["garage"]
+	var gi := held.find_children("*", "GeometryInstance3D", true, false)[0] as GeometryInstance3D
+	assert_eq(gi.material_overlay, m._mark_mat("bad", "#ff4a3a", float(m.cfg.get("ghost_alpha", 0.45))), "held on the pad: red")
+	m.release(m.screen_of(Vector3(float(pad.at[0]), 0, float(pad.at[1]))))
+	assert_eq(HomeRanch.piece(plan.work, "garage").at, [-12.0, 22.0], "dropped on the pad: back where it was")
+	assert_null(gi.material_overlay, "let go: no ghost")
+	# A corner out to 80 m; then in past a hut: refused, the hut red.
+	_drag_3d(m, m.corners(float(plan.work.size))[0], Vector3(40, 0, 40))
+	assert_eq(float(plan.work.size), 80.0, "the corner dragged out: 80 m walls")
+	_drag_3d(m, m.corners(80.0)[0], Vector3(24, 0, 24))
+	assert_eq(float(plan.work.size), 80.0, "dragged in past a hut: refused")
+	assert_true(plan._bad.has("house_a"), "the hut in the way is red")
+	assert_true(m.bad.has("house_a"), "red in the miniature too")
+	# The same moves on the flat map make the same layout, and it saves.
+	var flat := RanchPlanView.new()
+	add_child_autofree(flat)
+	flat.open(HomeRanch.layout(), func(_l): return true, func(): pass)
+	flat.move_piece("garage", -12, 22)
+	flat.move_piece("garage", float(pad.at[0]), float(pad.at[1]))
+	flat.set_size(80)
+	flat.set_size(48)
+	assert_eq(plan.work, flat.work, "the 3D moves made the flat map's layout")
+	assert_true(plan.save(), "and it saves")
+	assert_eq(HomeRanch.layout(), flat.work)
+
+
 # ------------------------------------------------------------------ bug: the relay's pit
 
 ## The Ridgeback droid relay stands on the ranch's level ground beside its gate.
