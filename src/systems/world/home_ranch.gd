@@ -52,6 +52,26 @@ static func kept(kind: String) -> bool:
 	return (cfg().get("keep", []) as Array).has(kind)
 
 
+## A kept piece you may have more of (its palette entry's "many"): every ranch
+## keeps at least one, and T-52's plan adds as many more as the caps allow.
+static func many(kind: String) -> bool:
+	return bool(kind_cfg(kind).get("many", false))
+
+
+## T-52's plan can put another of `kind` in the yard (not a kept one, unless many).
+static func addable(kind: String) -> bool:
+	return not kind_cfg(kind).is_empty() and (not kept(kind) or many(kind))
+
+
+## Piece `id` of layout `l` may be deleted: not the last of a kind every ranch keeps.
+static func deletable(l: Dictionary, id: String) -> bool:
+	var p := piece(l, id)
+	if p.is_empty():
+		return false
+	var k := str(p.get("kind", ""))
+	return not kept(k) or (many(k) and pieces_of(l, k).size() > 1)
+
+
 # ------------------------------------------------------------------ owning it (#917)
 
 static func owned() -> bool:
@@ -329,7 +349,8 @@ static func check(l: Dictionary) -> Dictionary:
 	if npcs.size() > int(caps.get("npcs", 16)):
 		return { "ok": false, "why": "cap_npcs", "bad": [] }
 	for k in cfg().get("keep", []):
-		if pieces_of(l, str(k)).size() != 1:
+		var n := pieces_of(l, str(k)).size()
+		if n < 1 or (n > 1 and not many(str(k))):
 			return { "ok": false, "why": "keep", "bad": [] }
 	var counts := {}
 	for p in ps:
@@ -673,12 +694,29 @@ static func pad_spot(ground: WorldGround) -> Array:
 	return world_spot(ground, spot_local("pad"), NOSE_OUT, size_of("pad").y)
 
 
-## The speeder's spot in the garage, its nose out of the mouth: [foot, yaw].
-static func garage_spot(ground: WorldGround) -> Array:
-	var g := spot_local("garage")
-	if g.is_empty():
+## [middle, yaw] (ranch frame, as spot_local) of every piece of `kind`, in the
+## layout's order: the garages, the pads.
+static func spots_local(kind: String, l: Dictionary = {}) -> Array:
+	if l.is_empty():
+		l = layout()
+	var out: Array = []
+	for p in pieces_of(l, kind):
+		out.append([piece_xf(p).origin, float(posmod(int(p.get("turn", 0)), 4)) * PI * 0.5])
+	return out
+
+
+## How many garages the yard has: your first that many speeders wait in them.
+static func garage_count(l: Dictionary = {}) -> int:
+	return pieces_of(l if not l.is_empty() else layout(), "garage").size()
+
+
+## Speeder `i`'s spot in garage `i` (the layout's order), its nose out of the
+## mouth: [foot, yaw]. [] when the yard has fewer garages.
+static func garage_spot(ground: WorldGround, i := 0) -> Array:
+	var gs := spots_local("garage")
+	if i < 0 or i >= gs.size():
 		return []
-	return world_spot(ground, g, NOSE_OUT)
+	return world_spot(ground, gs[i], NOSE_OUT)
 
 
 ## The ranch is where the home planet's player wakes (owned, on the home planet).

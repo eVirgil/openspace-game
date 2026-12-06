@@ -389,6 +389,56 @@ func test_every_wall_style_builds() -> void:
 		assert_gt(n.get_child_count(), 0, "%s walls are drawn" % st)
 
 
+# ------------------------------------------------------------------ many garages
+
+## The garage is a kept piece you may have many of: the palette offers it, the
+## plan adds them up to the yard's cap, deletes them down to one (never the last),
+## and your speeders wait one to a garage, in the layout's order.
+func test_as_many_garages_as_you_like_one_speeder_each() -> void:
+	WorldState.set_flag(HomeRanch.OWNED)
+	assert_true(HomeRanch.addable("garage"), "the garage can be added")
+	assert_false(HomeRanch.addable("home"), "the home still can't")
+	var plan := RanchPlanView.new()
+	add_child_autofree(plan)
+	plan.open(HomeRanch.layout(), func(l): return HomeRanch.set_layout(l), func(): pass)
+	assert_true(plan.palette_buttons.has("garage"), "the palette offers garages")
+	assert_false(plan.palette_buttons.has("home"), "but not homes")
+	var a := plan.add_piece("garage", -22, 9)
+	var b := plan.add_piece("garage", -10, 20)
+	assert_ne(a, "", "a second garage")
+	assert_ne(b, "", "a third")
+	assert_true(bool(HomeRanch.check(plan.work).ok), "three garages keep the rules: %s" % [HomeRanch.check(plan.work)])
+	assert_true(plan.delete_piece(a), "an extra one can go")
+	assert_true(plan.delete_piece("garage"), "so can the first, while another stands")
+	assert_false(plan.delete_piece(b), "never the last one")
+	plan.picked = b
+	plan.refresh()
+	assert_true(plan.del_btn.disabled, "Delete is off for the last garage")
+	var two := plan.add_piece("garage", -22, 20)
+	assert_ne(two, "", "another again")
+	assert_true(plan.save(), "saved")
+	# The speeders: one to a garage, in the layout's order; the next has none.
+	var g := _ground()
+	assert_eq(HomeRanch.garage_count(), 2, "two garages")
+	var gps := HomeRanch.pieces_of(HomeRanch.layout(), "garage")
+	for i in 2:
+		var gs := HomeRanch.garage_spot(g, i)
+		var gl := HomeRanch.frame(g).affine_inverse() * (gs[0] as Vector3)
+		assert_true(HomeRanch.foot_of(gps[i]).has_point(Vector2(gl.x, gl.z)), "speeder %d waits in garage %d" % [i, i])
+	assert_true(HomeRanch.garage_spot(g, 2).is_empty(), "a third speeder has no garage (it waits in the row)")
+	var post := SpeederPost.new()
+	post.ground = g
+	autofree(post)
+	assert_almost_eq((post.line_spot(1)[0] as Vector3).distance_to(HomeRanch.garage_spot(g, 1)[0]), 0.0, 0.01, "the post parks speeder 1 in garage 1")
+	# A layout with no garage, or two of a kept kind you can't have many of, is refused.
+	var none := HomeRanch.layout().duplicate(true)
+	none.pieces = (none.pieces as Array).filter(func(p): return str(p.kind) != "garage")
+	assert_eq(str(HomeRanch.check(none).why), "keep", "at least one garage")
+	var homes := HomeRanch.layout().duplicate(true)
+	(homes.pieces as Array).append({ "id": "home_2", "kind": "home", "at": [0, 0], "turn": 0 })
+	assert_eq(str(HomeRanch.check(homes).why), "keep", "still one home")
+
+
 # ------------------------------------------------------------------ the refinery's tanks
 
 ## The refinery piece is the reactor column and the big globe tank side by side on
