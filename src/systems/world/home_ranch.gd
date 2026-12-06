@@ -689,9 +689,18 @@ static func wake_world(sp: PlanetSphere) -> Vector3:
 	return on_ball(sp, frame_on(sp), bed_side_local())
 
 
-## The ship's spot on the pad: [foot on the pad's top, yaw] ([] with no ranch).
-static func pad_spot(ground: WorldGround) -> Array:
-	return world_spot(ground, spot_local("pad"), NOSE_OUT, size_of("pad").y)
+## How many landing pads the yard has: your first that many ships have one each.
+static func pad_count(l: Dictionary = {}) -> int:
+	return pieces_of(l if not l.is_empty() else layout(), "pad").size()
+
+
+## A ship's spot on pad `i` (the layout's order): [foot on the pad's top, yaw]
+## ([] with no ranch, or fewer pads).
+static func pad_spot(ground: WorldGround, i := 0) -> Array:
+	var ps := spots_local("pad")
+	if i < 0 or i >= ps.size():
+		return []
+	return world_spot(ground, ps[i], NOSE_OUT, size_of("pad").y)
 
 
 ## [middle, yaw] (ranch frame, as spot_local) of every piece of `kind`, in the

@@ -439,6 +439,43 @@ func test_as_many_garages_as_you_like_one_speeder_each() -> void:
 	assert_eq(str(HomeRanch.check(homes).why), "keep", "still one home")
 
 
+# ------------------------------------------------------------------ many pads
+
+## The landing pad is a kept piece you may have many of, like the garage. Each
+## ship of yours has a pad: the primary the first, the rest in the fleet's order,
+## any more than the yard has pads none (they wait where they were left).
+func test_many_landing_pads_one_ship_each() -> void:
+	WorldState.set_flag(HomeRanch.OWNED)
+	assert_true(HomeRanch.addable("pad"), "the pad can be added")
+	var plan := RanchPlanView.new()
+	add_child_autofree(plan)
+	plan.open(HomeRanch.layout(), func(l): return HomeRanch.set_layout(l), func(): pass)
+	assert_true(plan.palette_buttons.has("pad"), "the palette offers pads")
+	assert_true(plan.set_size(HomeRanch.size_max()), "the walls out to the biggest yard, for room")
+	var b := plan.add_piece("pad", -36, 36)
+	assert_ne(b, "", "a second pad: %s" % [plan.work.pieces.map(func(q): return [q.id, q.at])])
+	assert_true(bool(HomeRanch.check(plan.work).ok), "two pads keep the rules: %s" % [HomeRanch.check(plan.work)])
+	assert_true(plan.save(), "saved")
+	assert_eq(HomeRanch.pad_count(), 2, "two pads")
+	var g := _ground()
+	var pps := HomeRanch.pieces_of(HomeRanch.layout(), "pad")
+	for i in 2:
+		var ps := HomeRanch.pad_spot(g, i)
+		var pl := HomeRanch.frame(g).affine_inverse() * (ps[0] as Vector3)
+		assert_true(HomeRanch.foot_of(pps[i]).has_point(Vector2(pl.x, pl.z)), "pad %d's spot is on pad %d" % [i, i])
+	assert_true(HomeRanch.pad_spot(g, 2).is_empty(), "no third pad")
+	# Three ships: the primary on the first pad, the next on the second, the third none.
+	WorldState.hangar = "interceptor"
+	WorldState.kept_ships = [{ "key": "k1", "ship": "courier" }, { "key": "k2", "ship": "gunship" }]
+	Fleet.set_primary("k1")
+	assert_eq(ShipPilot.ranch_pad_of("k1"), 0, "the primary's is the first pad")
+	assert_eq(ShipPilot.ranch_pad_of(Fleet.T89), 1, "the next ship's the second")
+	assert_eq(ShipPilot.ranch_pad_of("k2"), -1, "more ships than pads: none")
+	assert_eq(ShipPilot.ranch_pad_of(""), -1, "no key, no pad")
+	assert_true(plan.delete_piece("pad"), "the first pad can go while another stands")
+	assert_false(plan.delete_piece(b), "never the last one")
+
+
 # ------------------------------------------------------------------ the refinery's tanks
 
 ## The refinery piece is the reactor column and the big globe tank side by side on
