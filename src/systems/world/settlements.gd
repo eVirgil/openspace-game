@@ -962,7 +962,7 @@ func _dress_way(s: Dictionary) -> void:
 ## frame) -> the ground's height there (a pier stands on it). Static: the Crown's
 ## road down (heights.gd) is the same pieces, with piers of its own (`s.piers`:
 ## none from here).
-static func way_parts(kit, s: Dictionary, deck: Material, trim: Material, sand: Callable) -> void:
+static func way_parts(kit, s: Dictionary, deck: Material, trim: Material, sand: Callable, deck_of := Callable()) -> void:
 	for p in way_up(s):
 		var xf: Transform3D = p.xf
 		var mn: Vector3 = p.min
@@ -971,7 +971,9 @@ static func way_parts(kit, s: Dictionary, deck: Material, trim: Material, sand: 
 		# (The same box that is solid: piece_box.)
 		var b := piece_box(s, p)
 		var size: Vector3 = b[1]
-		kit.part(kit.box(size.x, size.y, size.z), deck if sloped or str(p.kind) == "floor" else trim, (b[0] as Transform3D).origin, (b[0] as Transform3D).basis)
+		# (`deck_of`: a road with more than one surface picks a piece's own.)
+		var dm: Material = deck_of.call(p) if deck_of.is_valid() else deck
+		kit.part(kit.box(size.x, size.y, size.z), dm if sloped or str(p.kind) == "floor" else trim, (b[0] as Transform3D).origin, (b[0] as Transform3D).basis)
 		if sloped:
 			# A pier under its middle, down to the sand (or the shelf below).
 			var under := (mn.y + mx.y) * 0.5 - SLAB

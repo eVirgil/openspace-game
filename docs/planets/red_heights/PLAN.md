@@ -852,6 +852,79 @@ everything the red world builds from the building kit.
   lookup can fall through, so a road's solid shapes and its boxes in the
   ship's ground lap 3 cm over each joint (`Settlements.SEAM`).
 
+### Paint (issues #1097, #1098)
+
+Before on the left, after on the right.
+
+![the Crown's top](game_paint_top.jpg)
+
+![the wall street](game_paint_wall_street.jpg)
+
+![an avenue](game_paint_avenue.jpg)
+
+![a market street](game_paint_market_street.jpg)
+
+![a works street](game_paint_works_street.jpg)
+
+![the old town](game_paint_old_street.jpg)
+
+![the Crown's stone shelves](game_paint_crown_stone.jpg)
+
+![the skyway deck](game_paint_deck.jpg)
+
+The city was the right shapes in one colour. Three things made it so, and none
+was the list of colours:
+
+- **The town's style washed every plaster.** The port's `red_rock` style pulls
+  a plaster 82% of the way to red rock, so three beiges came out as one orange.
+- **Every wall was all dirt.** The plaster darkens toward the ground it is
+  told about, and the city told every building the port's floor. A block on a
+  shelf 40 m under that was dirt colour from foot to roof.
+- **The ship's panels ignore their colour.** The hull, wall, deck and trim
+  finishes take their colour from the ship's own four tones, so the noir
+  walls' colours in the data did nothing.
+
+Now every floor and wall is a line in `content/look/heights_city.json`, read
+by `HeightsCity.surface`: `[kind, colour, size]`, a kind being `plaster` (the
+town's, washed), `paint` (the colour as written), `stone` (dressed blocks and
+mortar), `flags` and `slabs` (stone floors), `paving`, `wood`, `enamel`, or any
+of the station's finishes by name. One material a surface a centre, shared.
+
+- **Floors** (`floors`): the lanes are small dark flags, the wall street wide
+  pale ones, the avenues a third, the squares brick pavers; each district's
+  shelf street is its own (tread plate in the works, teal tile in the market,
+  flags on the stone shelves); roof plazas, footbridges, the road down. The
+  street surfaces are thin slabs laid 2 to 5 cm over the terrace's paving
+  (`HeightsCity.street_paint`), in the wedge's own meshes.
+- **The skyway** is a dark deck plate between lighter kerbs, the ramps a
+  second, browner tone, the piers panelled plate, and a dashed lane line each
+  way between the cruise and the passing lane.
+- **Homes** (`quarter.walls`): twelve walls (eight paints: lime white,
+  ochre, terracotta, rose, grey-teal, sand, deep red, blue-grey; two in the
+  town's plaster; two in stone blocks), the painted ones with a band at the
+  foot or under the roof. A street takes five of the twelve
+  (`per_street`) and the next street starts two along (`street_step`), so next
+  door is a little different and three streets on is another neighbourhood.
+  Doors and visors come in five paints (`quarter.doors`).
+- **Walls meet their ground.** A home is told its own floor, in its rock's
+  frame, so the dirt rises from its own paving on a tilted rock too. A shelf
+  block has no ground told and no dirt.
+- **Blocks in three parts:** a ground floor (`base`), the wall, a roof slab
+  (`roof`), and the first ledge in the district's own metal (`accent`: brass
+  in the market, hazard stripes in the works). Each district's wall list is
+  ten. Stone blocks stand on a dressed-stone ground floor.
+- **Far is near.** A far home or block takes the material its near one does.
+- **Cost, measured** at 1280x720 in thirteen views, before and after: 8 to 24%
+  more draws a frame (the wall street 6,387 to 6,966, the works street 1,596
+  to 1,985), triangles within 2%, the frame's time unchanged (38.2 to 38.0 ms
+  on the wall street, 29.9 to 30.0 on the works street). That is over the
+  issues' 5 and 10%: each new colour in sight is a mesh a wedge, drawn again
+  for each shadow split. Flat things (street slabs, roof slabs, ledges) cast
+  no shadow. 119 materials for the whole city, held under 150 by
+  `tests/test_heights_paint.gut.gd`.
+- **Not yet:** the port's wall as masonry (the city plan, #1111, takes that
+  wall down), hazard stripes on the merge lanes, dusk pictures.
+
 ## The city pieces
 
 ![lantern at dusk](city_lantern_dusk.jpg)

@@ -361,7 +361,9 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 			var draws := 0
 			for root in roots:
 				draws += root.find_children("*", "GeometryInstance3D", true, false).size()
-			assert_lte(draws, 3 * n, "a mesh a plaster a wedge (%d)" % draws)
+			# (A far home wears its near wall, so nothing changes colour as you
+			# walk up: issue #1098. The list is short, tests/test_heights_paint.)
+			assert_lte(draws, (City.data().quarter.walls as Array).size() * n, "a mesh a wall a wedge (%d)" % draws)
 		else:
 			assert_between(solids, homes, homes * 2, "a home is solid: a box, two with an upper storey")
 			var quiet := 0

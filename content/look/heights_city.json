@@ -51,17 +51,51 @@
     "lamp_every": 5
   },
   "stone": {
-    "note": "The town's own plaster (LookMaterials.plaster, the planet's town style), warm windows and lamps.",
-    "tints": [
-      "#d8c2a0",
-      "#e2d0b0",
-      "#cdb08a"
-    ],
+    "note": "A stone block's walls, by turn: [kind, colour] (HeightsCity.surface: `plaster` the town's plaster through its style, `paint` plaster in the colour as written, `stone` dressed stone blocks). base: its ground floor's own finish. Warm windows and lamps.",
     "lamp": "#ffc46a",
-    "lamp_energy": 2.6
+    "lamp_energy": 2.6,
+    "walls": [
+      [
+        "stone",
+        "#b98c6c"
+      ],
+      [
+        "plaster",
+        "#d8c2a0"
+      ],
+      [
+        "paint",
+        "#d9c3a2"
+      ],
+      [
+        "stone",
+        "#9c7460"
+      ],
+      [
+        "paint",
+        "#c08a5c"
+      ],
+      [
+        "plaster",
+        "#cdb08a"
+      ],
+      [
+        "stone",
+        "#c9ab8a"
+      ],
+      [
+        "paint",
+        "#a9603f"
+      ]
+    ],
+    "base": [
+      "stone",
+      "#7d5e50",
+      1.7
+    ]
   },
   "noir": {
-    "note": "Metal panel walls (finishes of the cruiser metal shader we already compile: [finish, colour]), neon signs and strips, pipes, roof tanks and wall vents. No new shader. A district (districts) is this with its own numbers over it.",
+    "note": "Metal panel walls (finishes of the cruiser metal shader we already compile: [finish, colour]), neon signs and strips, pipes, roof tanks and wall vents. No new shader. base: a block's ground floor; roof: its roof inside the parapet; accent: the ledge over its ground floor. A district (districts) is this with its own numbers over it.",
     "walls": [
       [
         "plate",
@@ -69,15 +103,39 @@
       ],
       [
         "wall",
-        "#4b423b"
+        "#5a4c40"
       ],
       [
         "hull",
-        "#30353b"
+        "#3a4048"
       ],
       [
         "plate",
         "#55483a"
+      ],
+      [
+        "tile",
+        "#33505a"
+      ],
+      [
+        "cargo",
+        "#4a4d42"
+      ],
+      [
+        "pavers",
+        "#6a4a3c"
+      ],
+      [
+        "veneer",
+        "#4c3626"
+      ],
+      [
+        "rubber",
+        "#303036"
+      ],
+      [
+        "plate",
+        "#6a3f30"
       ]
     ],
     "trim": [
@@ -93,7 +151,19 @@
     "sign_share": 0.7,
     "pipe_share": 0.6,
     "tank_share": 0.4,
-    "vent_share": 0.45
+    "vent_share": 0.45,
+    "base": [
+      "plate",
+      "#25262a"
+    ],
+    "roof": [
+      "rubber",
+      "#242428"
+    ],
+    "accent": [
+      "trim",
+      "#3a3c40"
+    ]
   },
   "districts": {
     "note": "A noir centre's own character (content/core/heights: a centre's `district`). Each is `noir` with these over it, so a district changes numbers and adds pieces, never a shader. works: the city's works (stacks on the roofs with a hot band, a furnace mouth at the street, ducts, a pipe run round every shelf, pipe bridges between blocks; stack: [m, m] wide and tall). market: stalls under an awning at a block's door and along every shelf's rail (one every stall_m, stall_share of them), a string of lanterns along the front and lines of them across the street to the rail (line_share of the blocks, none over line_max_m), lit billboards, more footbridges. awnings: [finish, colour]. Everything is boxes on the building kit; glows, never lights.",
@@ -105,7 +175,7 @@
         ],
         [
           "wall",
-          "#3a3532"
+          "#4a3f38"
         ],
         [
           "hull",
@@ -114,6 +184,30 @@
         [
           "plate",
           "#2f3033"
+        ],
+        [
+          "cargo",
+          "#4a4d42"
+        ],
+        [
+          "plate",
+          "#74452a"
+        ],
+        [
+          "pavers",
+          "#5a3b30"
+        ],
+        [
+          "rubber",
+          "#2b2725"
+        ],
+        [
+          "wall",
+          "#6a4a34"
+        ],
+        [
+          "plate",
+          "#3c3a3a"
         ]
       ],
       "trim": [
@@ -144,7 +238,19 @@
       "duct_share": 0.5,
       "rail_pipes": true,
       "pipe_bridge_share": 0.7,
-      "shanty_tank_share": 0.3
+      "shanty_tank_share": 0.3,
+      "base": [
+        "plate",
+        "#221f1e"
+      ],
+      "roof": [
+        "grate",
+        "#2a2a2c"
+      ],
+      "accent": [
+        "hazard",
+        "#d9a441"
+      ]
     },
     "market": {
       "walls": [
@@ -154,11 +260,11 @@
         ],
         [
           "wall",
-          "#5a4034"
+          "#6a4638"
         ],
         [
           "hull",
-          "#2f4450"
+          "#35505c"
         ],
         [
           "plate",
@@ -166,7 +272,27 @@
         ],
         [
           "wall",
-          "#4a3550"
+          "#5a3f62"
+        ],
+        [
+          "tile",
+          "#2f5a5c"
+        ],
+        [
+          "tile",
+          "#7a3a44"
+        ],
+        [
+          "veneer",
+          "#5a3a26"
+        ],
+        [
+          "pavers",
+          "#7a5a48"
+        ],
+        [
+          "tile",
+          "#c9b48a"
         ]
       ],
       "neons": [
@@ -213,7 +339,19 @@
         0.4,
         0.48
       ],
-      "line_lantern_m": 2.1
+      "line_lantern_m": 2.1,
+      "base": [
+        "tile",
+        "#23282c"
+      ],
+      "roof": [
+        "rubber",
+        "#26262a"
+      ],
+      "accent": [
+        "brass",
+        "#b08a3a"
+      ]
     }
   },
   "tower": {
@@ -391,23 +529,23 @@
     "road_half_m": 7.0,
     "walls": [
       [
-        "plaster",
+        "paint",
         "#c9a27a"
       ],
       [
-        "plaster",
+        "paint",
         "#5f8f8a"
       ],
       [
-        "plaster",
+        "paint",
         "#c4694a"
       ],
       [
-        "plaster",
+        "paint",
         "#dccba6"
       ],
       [
-        "plaster",
+        "paint",
         "#7c8fb2"
       ],
       [
@@ -421,6 +559,14 @@
       [
         "hull",
         "#7a3a2e"
+      ],
+      [
+        "paint",
+        "#b8a13c"
+      ],
+      [
+        "plate",
+        "#3f6f86"
       ]
     ],
     "roof": [
@@ -433,7 +579,7 @@
     ]
   },
   "quarter": {
-    "note": "The quarter round a walled town on a centre's top (the Crown: the port's small homes, outside its wall; HeightsCity.quarter). Rings of homes round the town, back to back in pairs (back_m between their backs), a lane (lane_m) between pairs, the doors on the lanes. wall_street_m: the street along the town's wall. edge_m: the walk along the rim. avenue_m: the street from each of the wall's gates straight out to the rim. width, depth, gap: a home and the slot beside it. heights: a home's wall, picked by a hash; its band is one of `bands` by that height, its plaster one of `tints` (the town's own). looks: [kind, weight]: block (a flat roof behind a parapet), stepped (an upper storey upper_m high at the back), long (a barrel roof), round (a drum under a dome). yard_share: lots left empty. door_share: the homes with the town's arched door (the rest have a plain one, a sixth the triangles). terrace: the paving it all stands on, one piece from the town's wall and apron out to inset_m inside the rock's rim, level with the town's floor (the sand lies under it: the heights file's crown under_m) and thick_m deep; `segments` round. It is the floor: what walks on it stands on the mesh, and the ship's ground has it as rows row_m deep across the top, then solid_sectors boxes from lap_m inside what the rows cover out to the edge.",
+    "note": "The quarter round a walled town on a centre's top (the Crown: the port's small homes, outside its wall; HeightsCity.quarter). Rings of homes round the town, back to back in pairs (back_m between their backs), a lane (lane_m) between pairs, the doors on the lanes. wall_street_m: the street along the town's wall. edge_m: the walk along the rim. avenue_m: the street from each of the wall's gates straight out to the rim. width, depth, gap: a home and the slot beside it. heights: a home's wall height, picked by a hash. walls: a home's wall, [kind, colour, band colour, band height] (HeightsCity.surface kinds; the band is painted that high over the floor: 0.5 is the foot of the wall, 3.1 a line under the lowest roofs). A street picks from per_street of them in a row and the next street starts street_step further down the list, so a street has its own colours. doors: a plain door and its visor, by turn. looks: [kind, weight]: block (a flat roof behind a parapet), stepped (an upper storey upper_m high at the back), long (a barrel roof), round (a drum under a dome). yard_share: lots left empty. door_share: the homes with the town's arched door (the rest have a plain one, a sixth the triangles). terrace: the paving it all stands on, one piece from the town's wall and apron out to inset_m inside the rock's rim, level with the town's floor (the sand lies under it: the heights file's crown under_m) and thick_m deep; `segments` round. It is the floor: what walks on it stands on the mesh, and the ship's ground has it as rows row_m deep across the top, then solid_sectors boxes from lap_m inside what the rows cover out to the edge.",
     "wall_street_m": 7.0,
     "edge_m": 4.0,
     "avenue_m": 7.0,
@@ -459,17 +605,6 @@
       4.2,
       4.8,
       5.4
-    ],
-    "bands": [
-      "#2f7a78",
-      "#b8322a",
-      "#d9a441",
-      "#d8c2a0"
-    ],
-    "tints": [
-      "#d8c2a0",
-      "#e2d0b0",
-      "#cdb08a"
     ],
     "looks": [
       [
@@ -502,6 +637,172 @@
       "solid_sectors": 144,
       "lap_m": 8.0
     },
-    "door_share": 0.34
+    "door_share": 0.34,
+    "walls": [
+      [
+        "paint",
+        "#e8dabf",
+        "#2f7a78",
+        0.5
+      ],
+      [
+        "paint",
+        "#cf9a45",
+        "#7e2f28",
+        0.5
+      ],
+      [
+        "stone",
+        "#b98c6c"
+      ],
+      [
+        "paint",
+        "#b85c3c",
+        "#e8dabf",
+        3.1
+      ],
+      [
+        "paint",
+        "#c99184",
+        "#8a3a30",
+        0.5
+      ],
+      [
+        "plaster",
+        "#d8c2a0",
+        "#d9a441",
+        3.1
+      ],
+      [
+        "paint",
+        "#6f8f8a",
+        "#e8dabf",
+        3.1
+      ],
+      [
+        "paint",
+        "#dcc296",
+        "#b8322a",
+        0.5
+      ],
+      [
+        "stone",
+        "#8f6c5c"
+      ],
+      [
+        "paint",
+        "#7e2f28",
+        "#d9a441",
+        3.1
+      ],
+      [
+        "plaster",
+        "#cdb08a",
+        "#2f7a78",
+        3.1
+      ],
+      [
+        "paint",
+        "#8f9aa3",
+        "#3d4a55",
+        0.5
+      ]
+    ],
+    "per_street": 5,
+    "street_step": 2,
+    "doors": [
+      [
+        "wood",
+        "#7a5232"
+      ],
+      [
+        "wood",
+        "#4a382a"
+      ],
+      [
+        "enamel",
+        "#2f7a78"
+      ],
+      [
+        "enamel",
+        "#8a2f28"
+      ],
+      [
+        "enamel",
+        "#c99a3a"
+      ]
+    ]
+  },
+  "floors": {
+    "note": "Every kind of floor the city lays, each a surface [kind, colour, size] (HeightsCity.surface): `paving` the town's own slabs (size: a slab, no colour), `flags` flagstones and `slabs` plain slabs in the colour as written, or a finish of the metal shader we already compile (tile, plate, pavers, rubber, deck, grate, trim, hazard...). terrace: the paving a top's quarter stands on, which is also its lanes. wall_street, avenue, square: laid over it as thin slabs. shelf_<look>: a shelf street (stone, noir, or a district's own). plaza, plaza_noir: a block's roof plaza. deck, ramp: the skyway and its merge ramps; kerb and pier are theirs. way: a centre's road down.",
+    "terrace": [
+      "flags",
+      "#8f6250",
+      0.8
+    ],
+    "wall_street": [
+      "flags",
+      "#c8a57e",
+      1.5
+    ],
+    "avenue": [
+      "flags",
+      "#b48867",
+      1.1
+    ],
+    "square": [
+      "pavers",
+      "#a85a3e"
+    ],
+    "shelf_stone": [
+      "flags",
+      "#a87c5e",
+      1.0
+    ],
+    "shelf_noir": [
+      "plate",
+      "#4b4a4c"
+    ],
+    "shelf_works": [
+      "plate",
+      "#5c483a"
+    ],
+    "shelf_market": [
+      "tile",
+      "#3c5a62"
+    ],
+    "plaza": [
+      "tile",
+      "#b0684a"
+    ],
+    "plaza_noir": [
+      "rubber",
+      "#37373b"
+    ],
+    "footbridge": [
+      "plate",
+      "#56524e"
+    ],
+    "deck": [
+      "deck",
+      "#34302f"
+    ],
+    "ramp": [
+      "deck",
+      "#54402f"
+    ],
+    "kerb": [
+      "trim",
+      "#6a625c"
+    ],
+    "pier": [
+      "plate",
+      "#6a625c"
+    ],
+    "way": [
+      "flags",
+      "#9c7258",
+      1.3
+    ]
   }
 }

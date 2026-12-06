@@ -203,7 +203,9 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 			var far := (w.far as Node3D).find_children("*", "GeometryInstance3D", true, false)
 			var near := (w.near as Node3D).find_children("*", "GeometryInstance3D", true, false)
 			assert_gt(far.size(), 0)
-			assert_lt(far.size(), 24, "the far version is a mesh a material (the Crown wears two looks)")
+			# (A far block or home wears its near wall, issue #1098: ten walls a
+			# look, twelve for the homes, and the Crown wears two looks.)
+			assert_lt(far.size(), 48, "the far version is a mesh a material (%d)" % far.size())
 			assert_eq((far[0] as GeometryInstance3D).visibility_range_begin, float(City.data().far.far_m))
 			assert_eq((near[0] as GeometryInstance3D).visibility_range_end, float(City.data().far.far_m))
 			for body in (w.near as Node3D).find_children("*", "StaticBody3D", true, false):
@@ -250,7 +252,7 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 	# and its deck and ramps a speeder's ground with nothing of the city in them.
 	var sky: Dictionary = h.sky
 	var sroot: Node3D = sky.root
-	assert_lt(sroot.find_children("*", "GeometryInstance3D", true, false).size(), 7, "deck, trim, two glow strips, dashes")
+	assert_lt(sroot.find_children("*", "GeometryInstance3D", true, false).size(), 8, "deck, ramp, trim, two glow strips, dashes")
 	assert_eq(sroot.find_children("*", "Light3D", true, false).size(), 0, "its strips are glows")
 	shapes = 0
 	for body in sroot.find_children("*", "StaticBody3D", true, false):
