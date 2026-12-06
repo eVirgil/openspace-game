@@ -2,6 +2,28 @@
 
 Plain English, newest on top. One entry per milestone.
 
+## New version is 1.7.9 (2026-12-06)
+
+- Share builds are now **OpenSpace V1.7.9**. Everything below, down to "New
+  version is 1.7.8", is in it, plus what was merged since the Dec 5 rebuild:
+- **Red Heights:** the red world's mountain city is in: taller peaks, the
+  Crown on an 80 m rock with a lit road, a speeder skyway loop with merge
+  ramps and traffic, noir districts, the works, markets and a shanty, the
+  Crown's bay with two pits and T-88, its palace with a holo map of the city,
+  SquidBorgs and a casa cantina, and city life on top (people, parked
+  speeders, speeder sellers and tuners).
+- **Ranch:** a live 3D miniature of your yard beside the flat plan, where you
+  drag the real pieces; pick the home's wall styles by clicking them; a
+  refinery with a reactor column and globe tank; as many speeder garages and
+  landing pads as you like, one speeder or ship waiting in each.
+- **Ringed giant:** the ring is a thick band of fog with real rocks you weave
+  through, land on, stand on or jetpack onto.
+- **Racing:** Hard rivals run Nitro III and the crew leader surges back from
+  behind; the racer rules the straights, the Sand-boxer the switchbacks.
+- **Fixes:** grenades hurt everyone in their radius every time; ships sunk
+  into a floor stand back on top when you wake; the Remnant no longer sound
+  the alarm at your landing in the free roam opening.
+
 ## New version is 1.7.8 (2026-12-02)
 
 - Share builds are **OpenSpace V1.7.8**, last rebuilt on Dec 5 with
