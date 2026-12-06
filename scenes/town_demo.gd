@@ -639,7 +639,11 @@ func _dress_gas_ring() -> void:
 		look.track_material(hz.material_override as ShaderMaterial)
 	if ring.is_empty():
 		return
-	var rmi := SpaceTravel.make_ring(Vector3(0, -r, 0), r, ring)
+	# Issue #1075: up close the ring is a thick band of fog you fly into (its
+	# body.ring.fog); without one, the flat painted band the neighbours draw.
+	var rmi := SpaceTravel.make_ring_fog(Vector3(0, -r, 0), r, ring)
+	if rmi == null:
+		rmi = SpaceTravel.make_ring(Vector3(0, -r, 0), r, ring)
 	add_child(rmi)
 	var m := rmi.material_override as ShaderMaterial
 	m.set_shader_parameter("visibility", 0.8)
