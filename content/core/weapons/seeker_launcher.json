@@ -14,8 +14,7 @@
   "range": 700.0,
   "mag": 1,
   "reload_time": 1.3,
-  "splash_radius": 5.0,
-  "splash_damage": 120,
+  "blast": "grenade",
   "blast_size": 0.6,
   "lock_time": 1.2,
   "lock_cone_deg": 6.0,
@@ -26,5 +25,5 @@
   "width": 0.2,
   "spread_deg": 0.0,
   "hud": "SEEKERS",
-  "note": "IP-neutral. A shoulder tube that fires seekers, the ship missile's bolt made small (seek, turn_rate, blast_size, splash), and loads them from your grenades: 'item' is the stack it draws on, one per shot (no grenades, no shot). 'mag' 1: one in the tube, and the next goes in over reload_time after each shot while you have grenades. Free fire: off the tube at the crosshair, straight. Lock on: aimed in (right-click), hold a ship or speeder within lock_cone_deg of the crosshair and lock_range m for lock_time seconds (MissileLock, the same lock the ship's seekers use; losing it bleeds the lock off twice as fast) and the next seeker homes on it, bursting within proximity m of it. 'damage' is a hit on a ship's hull (ShipHull), 'personnel_damage' a hit on anything else (a speeder, a person), as ship_missile; where it bursts it goes up like a vehicle (ExplosionFx.big at blast_size) and hurts everything within splash_radius by splash_damage. What it can lock: speeders, the Remnant interceptor in the air and a barracks pad's interceptor (ShipHull.lock_check). Guards hear it out to noise_radius."
+  "note": "IP-neutral. A shoulder tube that fires seekers, the ship missile's bolt made small (seek, turn_rate, blast_size), and loads them from your grenades: 'item' is the stack it draws on, one per shot (no grenades, no shot). 'mag' 1: one in the tube, and the next goes in over reload_time after each shot while you have grenades. Free fire: off the tube at the crosshair, straight. Lock on: aimed in (right-click), hold a ship or speeder within lock_cone_deg of the crosshair and lock_range m for lock_time seconds (MissileLock, the same lock the ship's seekers use; losing it bleeds the lock off twice as fast) and the next seeker homes on it, bursting within proximity m of it. 'damage' is a hit on a ship's hull (ShipHull), 'personnel_damage' a hit on anything else (a speeder, a person), as ship_missile; where it bursts it goes up like a vehicle (ExplosionFx.big at blast_size) and does the blast of the weapon named in 'blast' (the grenade it loaded: grenade.json's blast_radius, blast_damage, vehicle_damage and player_damage through Blast, so everyone in the radius takes the same, speeders and droids are wrecked, and you are hurt too if you stand in it; a ship's hull takes only the direct hit). What it can lock: speeders, the Remnant interceptor in the air and a barracks pad's interceptor (ShipHull.lock_check). Guards hear it out to noise_radius."
 }

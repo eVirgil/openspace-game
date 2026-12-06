@@ -54,6 +54,10 @@ var proximity := 0.0
 ## and hurts nothing; what it hit is the shooter's game's to say.
 var picture := false
 var blast_size := 0.0
+## The seeker launcher's: where it bursts it does a grenade's blast (Blast.damage
+## with this config, content/core/weapons/grenade.json) instead of the splash
+## above: everyone in blast_radius, the shooter too, as for a thrown grenade.
+var blast: Dictionary = {}
 var reflected := 0             ## times a blade has sent it back
 var _streak: MeshInstance3D
 
@@ -91,7 +95,11 @@ func apply_to(target: Object) -> void:
 	if picture:
 		return
 	handle_hit(target)
-	if splash_radius > 0.0:
+	if not blast.is_empty():
+		if is_inside_tree():
+			for t in Blast.damage(get_world_3d().direct_space_state, global_position, blast, shooter, shooter):
+				on_splash.emit(t)
+	elif splash_radius > 0.0:
 		_splash(target)
 
 

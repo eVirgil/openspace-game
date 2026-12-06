@@ -733,15 +733,15 @@ func fire_seeker() -> Node:
 	b.turn_rate = float(c.get("turn_rate", 2.4))
 	b.proximity = float(c.get("proximity", 3.0)) if b.seek != null else 0.0
 	b.blast_size = float(c.get("blast_size", 0.6))
-	b.splash_radius = float(c.get("splash_radius", 5.0))
-	b.splash_damage = float(c.get("splash_damage", 120.0))
+	# Where it bursts it is the grenade it loaded: that weapon's blast ("blast").
+	b.blast = CoreContent.read_json("res://content/core/weapons/%s.json" % str(c.get("blast", "grenade")))
 	var sphere := PlanetSphere.current
 	if sphere != null:
 		# Round the ball, the ground far off has no collider: ask how high it is.
 		b.over_ground = func(p: Vector3) -> float: return sphere.height_above_ground(p)
 		b.ground_up = func(p: Vector3) -> Vector3: return sphere.up_at(p)
 	b.on_hit.connect(func(t): hit_something.emit(t, b.damage))
-	b.on_splash.connect(func(t): hit_something.emit(t, b.splash_damage))
+	b.on_splash.connect(func(t): hit_something.emit(t, float(b.blast.get("blast_damage", 0.0))))
 	if bolt_parent != null:
 		bolt_parent.add_child(b)
 		b.global_position = origin
