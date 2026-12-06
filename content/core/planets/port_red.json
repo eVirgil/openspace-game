@@ -25,9 +25,20 @@
     "clutter": { "on": true, "note": "Issue #944: doorsteps, goods, lamps and washing in the lanes, signs and goods at the stalls (town_kit.json clutter)." },
     "note": "Issue #875: the port city built tall: the shared kit (content/core/planets/town_kit.json) with taller towers, more of them (tower_share) and from a smaller size. Only this planet's town.",
     "tower_share": 0.75,
+    "towers_both_sides": true,
+    "towers_both_sides_note": "Issue #1111: tower houses on both sides of the main street (the shared kit keeps them north of it).",
+    "gate_towers": 2,
+    "gate_towers_note": "Issue #1111: a watchtower each side of the main street where the gate was, a sentry on each (TownGen._watchtower): with no wall, the front gate is the street running in between two towers.",
+    "barracks": {
+      "note": "Issue #1111: the Crown's barracks is a compound by the front gate (TownGen._barracks): the hall you walk into on the street, a drill yard `yard` m deep behind it, a second block across the yard (`annex`: [deep, tall]) and a watchtower (`tower`: [across, tall]) with a sentry on each corner, `side` m out from the hall's ends; the corner by the gate is the gate's own tower. `drill`: troopers standing in the yard in rows of three. They are the garrison's posts like any other (trooper_tower_2 to 4, trooper_drill_1 on), so they go with the town when it is taken.",
+      "compound": true, "side": 10.0, "yard": 16.0, "annex": [12.0, 9.0], "tower": [6.0, 14.0], "drill": 6
+    },
+    "counts": {"guards": {"per": 9, "min": 1, "max": 24}, "residents": {"per": 5, "min": 0, "max": 30}, "stalls": {"per": 12, "min": 1, "max": 40}, "merchants": {"per": 4, "min": 1, "max": 14}, "bays": {"per": 3, "min": 1, "max": 10}, "roamers": {"per": 2, "min": 3, "max": 10}},
+    "counts_note": "The shared kit's counts (a planet's kit replaces the whole block) with 9 guards at size 50, not 5 (about 20 here): the towers' sentries and the compound's drill are posts too.",
     "chaos": 0.8,
     "chaos_note": "Issue #945: the port city grew, it was not planned: houses of every size in rows that wander out from the main street, on lanes that bend and dog-leg (town_kit.json chaos_note).",
     "towers": [
+      { "look": "tower_block", "w": [8, 9], "d": [8, 9], "h": [30.0, 42.0], "weight": 2, "note": "Issue #1111: the tall ones, the Crown's skyline from the front gate." },
       {
         "look": "tower_block",
         "w": [
@@ -75,14 +86,15 @@
       }
     ],
     "huts_note": "The Crown inside its wall is the fine quarter: no small homes (those stand outside the wall, in the Heights' quarter round the top: content/core/heights/port_red.json, the crown's `quarter`). A house here is a villa, the ranch's casa on the town kit's boxes (`villa`: a roof from content/look/town_styles.json `roofs`, TownVilla.cfg_for), on bigger lots; the towers above are the tall apartments.",
-    "lot": 12.0,
+    "lot": 10.0,
     "huts": [
       { "look": "hut_stepped", "w": [8, 10], "d": [7, 9], "h": [4.5, 5.5], "weight": 3, "villa": "casa" },
       { "look": "hut_block", "w": [8, 10], "d": [7, 9], "h": [4.5, 5.5], "weight": 3, "villa": "casa" },
       { "look": "hut_long", "w": [9, 10], "d": [6, 7], "h": [4.0, 4.5], "weight": 2, "villa": "casa" }
     ],
     "wall": {
-      "note": "The shared kit's wall (thickness, height, the east gate's width) with more ways through it (TownGen._gated_walls): the Crown's wall is kept, but the quarter outside it comes and goes. at: 0 to 1 along the side from its west or south end. kind gate: a wide opening under a lintel; door: a doorway, the wall carried over it from door_height; gap: the wall stops and starts again. gate_reach: metres kept clear inside each one.",
+      "note": "Issue #1111: the Crown has no wall (`open`: TownGen builds none of it): it is the middle of a city, and its streets run straight out into the quarter round it. What is left of the wall is where it stood: the town's edge, the main gate's marker on the east side (between the two gate towers) and a way in at each of `gates`, each with a marker (gate_<side>_<n>) and `gate_reach` metres kept clear inside it, which the quarter's avenues line up on. at: 0 to 1 along the side from its west or south end. thickness, height, gate_width and the gates' kind and width are a wall's numbers: they shape the edge and the lanes, and are a wall's again with `open` false.",
+      "open": true,
       "thickness": 2.0,
       "height": 6.0,
       "gate_width": 12.0,
@@ -102,6 +114,7 @@
     "palace": {
       "note": "The Crown's palace, at the head of the main street where the cantina stood (TownGen builds it with src/systems/planets/town_palace.gd, which has the plan; TownPalaceLook draws it in the casa style, `style`: a roof from content/look/town_styles.json). Metres: `depth` back wall to front, `width` across the street's line; `storey` is the upstairs floor's height, `hall_height` the hall's walls, `parapet` the terraces' and balconies' walls. In the palace's own metres (x from the back wall, z across, north positive): the hall's `arches` to the wings and its `upper_door` to the terraces (x from, to), the `wing_door` in each wing's front and cross walls (z from, to), the north wall's `side_door` toward the cantina (x from, to), the `stair` flights up the hall's side walls to the `gallery`, the `holo` map's dais (`at` x, `r`, `h`) and a table a room (`tables`: min and max [x, z], `as` what TownPalaceLook lays on it). `forecourt` is the open ground between the palace and the square's stalls; the cantina stands `cantina_gap` off the palace's north wall with a yard `cantina_yard` deep in front of its door. `court` is who lives here: `soldier` in the `looks` dealt in turn, `walkers` on loops through the ground floor, `standing` at the holo, on the gallery, the balcony and a terrace, `forecourt` taking a turn out front.",
       "style": "casa",
+      "towers": { "note": "Issue #1111: the palace's own towers, one off each front corner (TownGen._palace_towers), so from the front gate the main street ends between two towers with the palace's face between them. `size` across, `height`, `out` m past the palace's side walls (under zero: that far inside them, clear of the cantina's yard, which starts 4 m past the north wall); a tower house of the kit (`look`) in the palace's style (`villa`).", "size": 7.0, "height": 30.0, "out": -4.0, "forward": 0.6, "look": "tower_block", "villa": "casa" },
       "depth": 40.0, "width": 60.0, "wall": 0.6, "storey": 4.5, "slab": 0.3, "hall_height": 9.5, "parapet": 1.0,
       "hall_half": 10.0, "loggia": 6.0, "column": 0.8, "column_height": 3.6, "bay": 6.0,
       "door_half": 2.5, "great_door_height": 3.6, "balcony_door_half": 1.5, "door_height": 3.2,

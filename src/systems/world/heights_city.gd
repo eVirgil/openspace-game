@@ -273,7 +273,9 @@ static func part_mat(mats: LookMaterials, style: String, part: String) -> Materi
 ## dirt rises from the valley floor it stands on.
 static func shanty_mat(mats: LookMaterials, i: int) -> Material:
 	var ws: Array = data().shanty.walls
-	return surface(mats, ws[absi(i) % ws.size()], { "ground_y": 0.0 })
+	# (No dirt band: a shack stands on its own ground, anywhere from the rock's
+	# foot down the slope, and one material is every shack's.)
+	return surface(mats, ws[absi(i) % ws.size()])
 
 
 ## [plaster or a metal finish, colour] as a material (one each, shared).
@@ -618,16 +620,21 @@ static func _shaft(kit, mats: LookMaterials, at: Transform3D, off: Transform3D, 
 
 
 # ---------------------------------------------------------------- the shanty
+## Where a shack's ground is asked: its middle and its four corners.
+const SEAT := [[0.0, 0.0], [0.5, 0.5], [0.5, -0.5], [-0.5, 0.5], [-0.5, -0.5]]
+
 
 ## The shanty belt round a centre's foot (`plan` standing in `frame`): see
 ## heights_city.json `shanty`. `keep`: circles [Vector2 in the rock's frame,
 ## radius] no shack stands in (neighbouring rocks, roads), a plain list or
 ## keep_bins's; `gate`: the rock's +X side stays open for a lift and its road.
+## `ground`: the land's height at a point of the rock's frame (none: the
+## rock's foot level), what a shack stands on.
 ## `style` "noir" hangs a neon sign on a few. Near, a shack is solid (one box,
 ## its whole stack). `far`: one plain box a shack. `only`: one wedge of it.
 ## { shacks, boxes: [[Transform3D in the rock's frame, size]] } of what it built.
 static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Transform3D, style: String, seed: int,
-		far := false, only := -1, gate := false, keep = []) -> Dictionary:
+		far := false, only := -1, gate := false, keep = [], ground := Callable()) -> Dictionary:
 	var d := data()
 	var sh: Dictionary = d.shanty
 	use_frame(frame)
@@ -679,10 +686,29 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 					break
 			if blocked:
 				continue
+			# It stands on the ground under it (issue #1111): `ground` is the land's
+			# height at a point, in the rock's frame (the ball curves away from the
+			# rock's foot, and the sand rolls). Its floor is its lowest corner's
+			# ground, so no corner hangs in the air; where the ground falls more
+			# than seat_m across it, there is no shack.
+			var gy := 0.0
+			if ground.is_valid():
+				var ux := Vector2.from_angle(ac)
+				var uz := ux.orthogonal()
+				var lo := INF
+				var hi := -INF
+				for cs in SEAT:
+					var g := float(ground.call(p + ux * dp * float(cs[0]) + uz * w * float(cs[1])))
+					lo = minf(lo, g)
+					hi = maxf(hi, g)
+				if hi - lo > float(sh.get("seat_m", 1.5)):
+					out["unseated"] = int(out.get("unseated", 0)) + 1
+					continue
+				gy = lo
 			out.shacks += 1
 			var kit = kits[sec if only < 0 else 0]
 			var st := 1 + int(_h(n, 4, 32) * _h(n, 5, 32) * tall * 1.6)
-			var bx := Transform3D(Basis(Vector3.UP, -ac + deg_to_rad((_h(n, 6, 32) - 0.5) * float(sh.yaw_jitter_deg))), Vector3(p.x, 0.0, p.y))
+			var bx := Transform3D(Basis(Vector3.UP, -ac + deg_to_rad((_h(n, 6, 32) - 0.5) * float(sh.yaw_jitter_deg))), Vector3(p.x, gy, p.y))
 			var total := float(st) * fl
 			boxes.append([bx * Transform3D(Basis.IDENTITY, Vector3(0, total * 0.5, 0)), Vector3(dp, total, w)])
 			var wall := shanty_mat(mats, n)
@@ -768,22 +794,31 @@ static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dic
 	var off := float(qd.wall_street_m)
 	var row := 0
 	var st := { "n": seed * 9973 }
+	# The first rows are city blocks, not homes (`tall_rows`: [storeys from, to]
+	# a row, counting out from the town; `tall_width`: how much wider their lots).
+	var tall: Array = q.get("tall_rows", qd.get("tall_rows", []))
+	var tall_w := float(qd.get("tall_width", 1.5))
 	while off + float(qd.depth[0]) < far_off:
 		var facing_in := row % 2 == 0
+		# A block's ledges and parapet stand out from its body: a tall row keeps
+		# that much more between two of them, so none cross at a corner.
+		var pad := float(qd.get("tall_pad", 0.6)) if row < tall.size() else 0.0
 		for k in 4:
 			var sd: Array = sides[k]
 			var from: Vector2 = sd[0]
 			var along: Vector2 = sd[1]
 			var outw: Vector2 = sd[3]
 			# Along the side.
-			var s := _h(seed, row * 8 + k, 71) * float(qd.gap[1])
+			var s := _h(seed, row * 8 + k, 71) * float(qd.gap[1]) + pad * 0.5
 			while s < float(sd[2]):
 				var lot := _lot(qd, st)
+				if row < tall.size():
+					_tall_lot(lot, tall[row], tall_w, dmax)
 				var w: float = lot.w
 				var dp: float = lot.dp
 				var at := s + w * 0.5
 				s += w + float(lot.gap)
-				if s - float(lot.gap) > float(sd[2]) or lot.yard:
+				if s - float(lot.gap) + pad * 0.5 > float(sd[2]) or lot.yard:
 					continue
 				# A row's fronts stand in line on its lane; its backs wander.
 				var oc := off + dp * 0.5 if facing_in else off + dmax - dp * 0.5
@@ -795,14 +830,16 @@ static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dic
 			var a := 0.0
 			while a < PI * 0.5:
 				var lot := _lot(qd, st)
+				if row < tall.size():
+					_tall_lot(lot, tall[row], tall_w, dmax)
 				var w: float = lot.w
 				var dp: float = lot.dp
 				var oc := off + dp * 0.5 if facing_in else off + dmax - dp * 0.5
 				# The angle a home takes is by its inner face (its corners must not cross).
 				var inner := oc - dp * 0.5
-				if inner < w * 0.5 + 0.5:
+				if inner < (w + pad) * 0.5 + 0.5:
 					break
-				var half := asin(w * 0.5 / inner)
+				var half := asin(minf(1.0, (w + pad) * 0.5 / inner))
 				var ac := a + half
 				a += 2.0 * half + float(lot.gap) / inner
 				if a - float(lot.gap) / inner > PI * 0.5 or lot.yard:
@@ -825,6 +862,15 @@ static func _lot(qd: Dictionary, st: Dictionary) -> Dictionary:
 		"dp": snappedf(lerpf(float(qd.depth[0]), float(qd.depth[1]), _h(n, 1, 72)), 0.5),
 		"gap": lerpf(float(qd.gap[0]), float(qd.gap[1]), _h(n, 2, 72)),
 		"yard": _h(n, 3, 72) < float(qd.yard_share) }
+
+
+## A lot of a tall row: wider, the row's full depth, never a yard, and its
+## storeys ([from, to]).
+static func _tall_lot(lot: Dictionary, storeys: Array, wider: float, depth: float) -> void:
+	lot["w"] = snappedf(float(lot.w) * wider, 0.5)
+	lot["dp"] = depth
+	lot["yard"] = false
+	lot["storeys"] = storeys
 
 
 ## How far `p` is outside `r` (0 inside it).
@@ -880,16 +926,46 @@ static func _quarter_home(kits: Array, mats: LookMaterials, frame: Transform3D, 
 		if pick < 0.0:
 			kind = str(k[0])
 			break
+	# A tall row's lot is a city block in the stone look, so many storeys.
+	var storeys: Array = lot.get("storeys", [])
+	var is_block := storeys.size() >= 2
+	if is_block:
+		var span := maxi(1, int(storeys[1]) - int(storeys[0]) + 1)
+		h = float(data().floor_m) * float(int(storeys[0]) + int(_h(n, 4, 72) * float(span)) % span)
+		kind = "block"
 	var ac := u.angle()
 	if in_keep(keep, p, ac, Vector2(dp, w) * 0.5, y + h + (float(qd.upper_m) if kind == "stepped" else 0.0)):
 		return
 	var sec := sector_of(p - c, ns)
 	out.homes += 1
+	if is_block:
+		out["blocks"] = int(out.get("blocks", 0)) + 1
 	if only >= 0 and sec != only:
 		return
 	var kit = kits[sec if only < 0 else 0]
 	var bx := Transform3D(Basis(Vector3.UP, -ac + (PI if facing_in else 0.0)), Vector3(p.x, y, p.y))
 	kit._xf = frame * bx
+	if is_block:
+		# Its wall is one of a few of the stone look's (`tall_walls`: which), so
+		# the far quarter stays a handful of meshes a wedge.
+		var ws := walls_of("stone")
+		var picks: Array = qd.get("tall_walls", [0])
+		var bi := n * ws.size() + int(picks[n % picks.size()]) % ws.size()
+		var wm := wall_mat(mats, "stone", bi)
+		_bodies[wm.get_instance_id()] = true           # a block's body throws a shadow, as a home's
+		var bm := part_mat(mats, "stone", "base")
+		if bm != null:
+			_bodies[bm.get_instance_id()] = true
+		if far:
+			kit.part(kit.box(dp, h, w), wm, Vector3(0, h * 0.5, 0))
+		else:
+			# One collider a block: its body. (The parapet's four are on a roof
+			# nobody walks; render rules, few colliders.)
+			var s0: int = (kit._solids as Array).size()
+			block(kit, mats, frame * bx, dp, w, h, "stone", bi)
+			(kit._solids as Array).resize(s0 + 1)
+		(out.boxes as Array).append([bx * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(dp, h, w)])
+		return
 	# Its street: the pair of rows it stands in (they face the same lane).
 	for b in home(kit, mats, dp, w, h, n, (int(lot.get("row", 0)) + 1) / 2, kind, y, far):
 		(out.boxes as Array).append([bx * (b[0] as Transform3D), b[1]])
@@ -1254,7 +1330,7 @@ static func set_range(root: Node3D, box: AABB, far: bool) -> int:
 ## are a node of their own that is not drawn from up there). { blocks, walks, rails }.
 static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Transform3D, style: String,
 		noir_below_y: float, seed: int, far := false, only := -1, gate_keep := 0.0, keep = [],
-		low_kit = null, low_y := -INF) -> Dictionary:
+		low_kit = null, low_y := -INF, ground := Callable()) -> Dictionary:
 	var d := data()
 	var bk: Dictionary = d.block
 	var wk: Dictionary = d.walk
@@ -1317,10 +1393,22 @@ static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, fra
 			var mine := only < 0 or sec == only
 			var high = kits[sec if only < 0 else 0]
 			var kit = low_kit if low_kit != null and y + hgt < low_y else high
-			var bx := Transform3D(Basis(Vector3.UP, -ac), Vector3(p.x, y, p.y))
+			# A foot-row block stands on the ground under it (`ground`: the land's
+			# height in the rock's frame, as the shanty's): its base goes down to
+			# its lowest corner's ground and its roof stays where it was.
+			var base_y := y
+			var hb := hgt
+			if mine and k < 0 and ground.is_valid():
+				var ux := Vector2.from_angle(ac)
+				var lo := 0.0
+				for cs in SEAT:
+					lo = minf(lo, float(ground.call(p + ux * depth * float(cs[0]) + ux.orthogonal() * wz * float(cs[1]))))
+				base_y = floorf(lo * 10.0) / 10.0
+				hb = hgt - base_y
+			var bx := Transform3D(Basis(Vector3.UP, -ac), Vector3(p.x, base_y, p.y))
 			if mine:
-				block(kit, mats, frame * bx, depth, wz, hgt, st, n_id, plaza, far)
-				boxes.append([bx * Transform3D(Basis.IDENTITY, Vector3(0, hgt * 0.5, 0)), Vector3(depth, hgt, wz)])
+				block(kit, mats, frame * bx, depth, wz, hb, st, n_id, plaza, far)
+				boxes.append([bx * Transform3D(Basis.IDENTITY, Vector3(0, hb * 0.5, 0)), Vector3(depth, hb, wz)])
 			out.blocks += 1
 			# The market: lines of lanterns from the block across its street to the rail.
 			var blk: Dictionary = look_of(st) if is_noir(st) else {}
@@ -1372,7 +1460,7 @@ static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, fra
 	for k in tiers.size():
 		var y := float(tiers[k].top)
 		out.rails += rail([low_kit] if low_kit != null and y + 8.0 < low_y else kits, mats, tiers[k], frame,
-			"noir" if y < noir_below_y - 0.5 else style, k, far, only)
+			"noir" if y < noir_below_y - 0.5 else style, k, far, only, keep, minf(gate_keep, float(d.rail.get("gate_half_m", 4.0))))
 	return out
 
 
@@ -1420,7 +1508,8 @@ static func pipes(kit, mats: LookMaterials, frame: Transform3D, p0: Vector3, p1:
 ## The rail round a shelf's edge (tier `t`, standing in `frame`): posts and a
 ## top bar, off the ways up; lamps along a stone street, a neon strip under the
 ## lip of a noir one (shelf `k` picks its colour). How many pieces.
-static func rail(kits: Array, mats: LookMaterials, t: Dictionary, frame: Transform3D, style: String, k: int, far := false, only := -1) -> int:
+static func rail(kits: Array, mats: LookMaterials, t: Dictionary, frame: Transform3D, style: String, k: int, far := false, only := -1,
+		keep = [], gate_half := 0.0) -> int:
 	var d := data()
 	var rl: Dictionary = d.rail
 	var step := deg_to_rad(float(rl.step_deg))
@@ -1445,6 +1534,10 @@ static func rail(kits: Array, mats: LookMaterials, t: Dictionary, frame: Transfo
 			continue
 		var q0: Vector2 = c + Vector2.from_angle(a0) * (RockMountain.wall(t, a0, y) - EDGE_M)
 		var q1: Vector2 = c + Vector2.from_angle(a1) * (RockMountain.wall(t, a1, y) - EDGE_M)
+		# No rail (or lamp post) across a way through (issue #1111): a road or a
+		# bridge that meets this edge, the gate side's lift and its bridge.
+		if rail_open(keep, q0, q1, y, rh, gate_half):
+			continue
 		var dlt := q1 - q0
 		var length := snappedf(dlt.length(), 0.2)
 		var sec := sector_of(q0, ns)
@@ -1475,6 +1568,33 @@ static func rail(kits: Array, mats: LookMaterials, t: Dictionary, frame: Transfo
 				kit.part(kit.box(0.14, 3.2, 0.14), kit.metal, Vector3(-length * 0.5, 1.6, 0.3))
 			kit.part(kit.box(0.45, 0.25, 0.45), lamp, Vector3(-length * 0.5, 3.3, 0.3))
 	return made
+
+
+## Does a way through cross the rail piece from `q0` to `q1` (the rock's frame)
+## on a shelf at `y`? A road in `keep` (a circle with a height: way_keep's and
+## the skyway's, a road's half width and 4 m) whose deck is at this shelf's
+## level, within its own width and a metre; or, with `gate_half`, the strip
+## that wide each side of the rock's +X line (a place's lift and its bridge).
+static func rail_open(keep, q0: Vector2, q1: Vector2, y: float, rail_h: float, gate_half := 0.0) -> bool:
+	if gate_half > 0.0 and maxf(q0.x, q1.x) > 0.0 and minf(q0.y, q1.y) < gate_half and maxf(q0.y, q1.y) > -gate_half:
+		return true
+	var mid := (q0 + q1) * 0.5
+	var along := q1 - q0
+	var len2 := maxf(along.length_squared(), 0.0001)
+	for list: Array in keep_lists(keep, mid, along.length()):
+		for kc in list:
+			if (kc as Array).size() < 3:
+				continue
+			# (A road's circle is cut 2.5 m and a slab under its deck: way_keep.)
+			var ky := float(kc[2])
+			if ky > y + rail_h or ky < y - 6.0:
+				continue
+			var cp: Vector2 = kc[0]
+			var near := q0 + along * clampf((cp - q0).dot(along) / len2, 0.0, 1.0)
+			var reach := maxf(float(kc[1]) - 3.0, 1.0)
+			if near.distance_squared_to(cp) < reach * reach:
+				return true
+	return false
 
 
 ## A line of lanterns from a block's front (frame `at`, the wall at x `x0`) out

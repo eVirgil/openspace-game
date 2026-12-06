@@ -355,6 +355,14 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 		tris[far] = _tris(roots)
 		homes = int(st.homes)
 		assert_gt(homes, 900, "a dense quarter (%d)" % homes)
+		# The first rows round the town are city blocks, taller than any home.
+		assert_gt(int(st.get("blocks", 0)), 150, "rows of blocks round the town (%d)" % int(st.get("blocks", 0)))
+		var tallest_home := float((City.data().quarter.heights as Array).max()) + float(City.data().quarter.upper_m)
+		var over := 0
+		for b in st.boxes:
+			if float((b[1] as Vector3).y) > tallest_home + 0.5:
+				over += 1
+		assert_gte(over, int(st.blocks) / 2, "and they stand over the homes (%d)" % over)
 		if far:
 			assert_eq((st.boxes as Array).size(), homes, "far, a box a home")
 			assert_eq(solids, 0, "and nothing solid")
@@ -363,7 +371,9 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 				draws += root.find_children("*", "GeometryInstance3D", true, false).size()
 			# (A far home wears its near wall, so nothing changes colour as you
 			# walk up: issue #1098. The list is short, tests/test_heights_paint.)
-			assert_lte(draws, (City.data().quarter.walls as Array).size() * n, "a mesh a wall a wedge (%d)" % draws)
+			# The first rows' blocks wear a few of the stone look's walls (#1111).
+			var qd: Dictionary = City.data().quarter
+			assert_lte(draws, ((qd.walls as Array).size() + (qd.tall_walls as Array).size()) * n, "a mesh a wall a wedge (%d)" % draws)
 		else:
 			assert_between(solids, homes, homes * 2, "a home is solid: a box, two with an upper storey")
 			var quiet := 0

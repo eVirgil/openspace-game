@@ -38,6 +38,8 @@ var _markers: Array = []
 var _routes: Array = []
 var _zones: Array = []
 var _core: Array = []           ## Rect2s (x, z) nothing else may use (plus a lane)
+var _tower_posts: Array = []    ## sentries on the towers past the gate's own (_watchtower, _barracks)
+var _yard_posts: Array = []     ## the drill in a barracks compound's yard
 
 
 func _init(kit_data: Dictionary = {}) -> void:
@@ -94,6 +96,8 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	_routes = []
 	_zones = []
 	_core = []
+	_tower_posts = []
+	_yard_posts = []
 	var lane := float(kit.get("lane", 5.0))
 	var margin := float(kit.get("margin", 3.0))
 	var sh := float(kit.get("street_half", 6.0))
@@ -124,7 +128,10 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	var cols := 0 if pit or pits or no_bay else int(ceil(bays / 2.0))
 	var pits_w := 2.0 * (float(kit.get("pit", {}).get("half", 28.0)) + float(kit.get("pit", {}).get("ring", 6.0))) if pits else 0.0
 	var market_w := ceili(rest / 2.0) * 8.0 if market else 0.0
-	var district_need := maxf(market_w, 32.0 if barracks else 0.0) + 16.0      # + gate clearance
+	var bk: Dictionary = kit.get("barracks", {})
+	var compound := barracks and bool(bk.get("compound", false))
+	var barracks_w := (32.0 + 2.0 * float(bk.get("side", 10.0)) if compound else 32.0) if barracks else 0.0
+	var district_need := maxf(market_w, barracks_w) + 16.0      # + gate clearance
 	# The kit's "palace": a palace at the head of the street (TownPalace), a forecourt
 	# before the stalls, the cantina beside the palace with its door on a yard of its own.
 	var pal: Dictionary = kit.get("palace", {})
@@ -146,7 +153,10 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	if market:
 		d_need = maxf(d_need, 2.0 * (sh + 21.0) + 2.0 * margin)
 	if barracks:
-		d_need = maxf(d_need, 2.0 * (sh + lane + 20.0) + 2.0 * margin)
+		var deep := 20.0
+		if compound:
+			deep += float(bk.get("yard", 16.0)) + float((bk.get("annex", [12.0, 9.0]) as Array)[0])
+		d_need = maxf(d_need, 2.0 * (sh + lane + deep) + 2.0 * margin)
 	var w := snappedf(maxf(sqrt(area * aspect), w_need), 1.0)
 	var d := snappedf(maxf(sqrt(area / aspect), d_need), 2.0)
 	var xi0 := -w * 0.5
@@ -175,6 +185,7 @@ func build(town_id: String, size: int, seed: int, opts: Dictionary = {}) -> Dict
 	if palace:
 		head = TownPalace.stamp(self, x, pal)
 		cz = float(head.z1) + float(pal.get("cantina_gap", lane)) + cw * 0.5
+		_palace_towers(head, pal.get("towers", {}))
 	var cantina := _cantina(x, cl, cw, float(cdim.get("height", 5.5)), float(ccfg.get("door_half", 2.0)), opts,
 		size >= int(ccfg.get("patrons_from_size", 10)), full, Rect2(rc.x - rw, rc.y - rw, rw * 2.0, rw * 2.0) if not dome.is_empty() else Rect2(), cz)
 	if not palace:
@@ -316,10 +327,15 @@ func _ground(_town_id: String, x0: float, x1: float, z0: float, z1: float, wt: f
 	var apron := float(kit.get("apron", 30.0))
 	_layout_box("ground", "ground", "floor", [x0, -0.5, z0], [x1, 0, z1])
 	_layout_box("gate_apron", "ground", "floor", [x1, -0.5, z0], [x1 + apron, 0, z1])
-	_layout_box("wall_east_s", "perimeter", "wall", [x1 - wt, 0, z0], [x1, h, -gh])
-	_layout_box("wall_east_n", "perimeter", "wall", [x1 - wt, 0, gh], [x1, h, z1])
-	_layout_box("gate_lintel", "perimeter", "overhead", [x1 - wt, h - 1.0, -gh], [x1, h, gh])
-	if not gated:
+	# The kit's `wall.open`: a town with no wall round it (the Crown, the middle
+	# of a city). Its floor, its apron and its gates' markers are as a walled
+	# town's, so everything that finds its way by them still does.
+	var open := bool(wall.get("open", false))
+	if not open:
+		_layout_box("wall_east_s", "perimeter", "wall", [x1 - wt, 0, z0], [x1, h, -gh])
+		_layout_box("wall_east_n", "perimeter", "wall", [x1 - wt, 0, gh], [x1, h, z1])
+		_layout_box("gate_lintel", "perimeter", "overhead", [x1 - wt, h - 1.0, -gh], [x1, h, gh])
+	if not gated and not open:
 		_layout_box("wall_west", "perimeter", "wall", [x0, 0, z0], [x0 + wt, h, z1])
 		_layout_box("wall_north", "perimeter", "wall", [x0 + wt, 0, z1 - wt], [x1 - wt, h, z1])
 		_layout_box("wall_south", "perimeter", "wall", [x0 + wt, 0, z0], [x1 - wt, h, z0 + wt])
@@ -340,6 +356,7 @@ func _gated_walls(x0: float, x1: float, z0: float, z1: float, wt: float, wall: D
 	var h := float(wall.get("height", 6.0))
 	var reach := float(wall.get("gate_reach", 24.0))
 	var door_h := float(wall.get("door_height", 3.4))
+	var open := bool(wall.get("open", false))      # no wall: the ways in keep their markers and their clear lanes
 	for side in ["west", "north", "south"]:
 		# Along the side: `a0` to `a1` (z for the west wall, x for the others).
 		var a0 := z0 if side == "west" else x0 + wt
@@ -360,10 +377,11 @@ func _gated_walls(x0: float, x1: float, z0: float, z1: float, wt: float, wall: D
 			if float(c[0]) < at + 1.0:
 				continue                 # two openings in one place: the first stands
 			n += 1
-			_wall_piece("wall_%s_%d" % [side, n], side, at, float(c[0]), 0.0, h, x0, x1, z0, z1, wt, "wall")
+			if not open:
+				_wall_piece("wall_%s_%d" % [side, n], side, at, float(c[0]), 0.0, h, x0, x1, z0, z1, wt, "wall")
 			gn += 1
 			var top0 := h - 1.0 if str(c[2]) == "gate" else door_h
-			if str(c[2]) != "gap":
+			if str(c[2]) != "gap" and not open:
 				_wall_piece("gate_%s_%d_lintel" % [side, gn], side, float(c[0]), float(c[1]), top0, h, x0, x1, z0, z1, wt, "overhead")
 			var mid := (float(c[0]) + float(c[1])) * 0.5
 			var half := (float(c[1]) - float(c[0])) * 0.5
@@ -382,7 +400,8 @@ func _gated_walls(x0: float, x1: float, z0: float, z1: float, wt: float, wall: D
 					_core.append(Rect2(mid - keep, z0 + wt, keep * 2.0, reach))
 			at = float(c[1])
 		n += 1
-		_wall_piece("wall_%s_%d" % [side, n] if n > 1 else "wall_" + side, side, at, a1, 0.0, h, x0, x1, z0, z1, wt, "wall")
+		if not open:
+			_wall_piece("wall_%s_%d" % [side, n] if n > 1 else "wall_" + side, side, at, a1, 0.0, h, x0, x1, z0, z1, wt, "wall")
 
 
 ## One piece of a side's wall from `a` to `b` along it, `y0` to `y1` high.
@@ -1634,17 +1653,88 @@ func _market(x0: float, stalls: int, merchants: int, sh: float, _opts: Dictionar
 func _barracks(x0: float, z0: float) -> void:
 	_layout_box("barracks_hall", "barracks", "solid", [x0, 0, z0 + 2.0], [x0 + 30.0, 6.0, z0 + 20.0],
 		{ "look": "hall", "face": "-z", "style": "garrison", "interior": "barracks" })   # issue #321: you walk in (BarracksHall)
-	_core.append(Rect2(x0, z0, 30.0, 22.0))
-	_zones.append({ "id": "barracks", "min": [x0, z0], "max": [x0 + 30.0, z0 + 22.0] })
+	var bk: Dictionary = kit.get("barracks", {})
+	if not bool(bk.get("compound", false)):
+		_core.append(Rect2(x0, z0, 30.0, 22.0))
+		_zones.append({ "id": "barracks", "min": [x0, z0], "max": [x0 + 30.0, z0 + 22.0] })
+		return
+	# The kit's `barracks.compound` (issue #1111): the hall, a drill yard behind
+	# it, a second block across the yard and a watchtower on each corner (the
+	# gate's own tower is the corner by the gate). Metres from the hall: `side`
+	# out to the corner towers, `yard` deep, the `annex` [deep, tall], a tower
+	# `tower` [across, tall]. `drill`: troopers in the yard, in rows of three.
+	var side := float(bk.get("side", 10.0))
+	var yard := float(bk.get("yard", 16.0))
+	var annex: Array = bk.get("annex", [12.0, 9.0])
+	var tw: Array = bk.get("tower", [6.0, 12.0])
+	var ts := float(tw[0])
+	var ya := z0 + 20.0                 # the hall's back wall
+	var yb := ya + yard                 # the annex's front
+	var zb := yb + float(annex[0])      # the compound's back
+	var xa := x0 - side
+	var xb := x0 + 30.0 + side
+	_layout_box("barracks_annex", "barracks", "solid", [x0, 0, yb], [x0 + 30.0, float(annex[1]), zb],
+		{ "look": "hall", "face": "-z", "style": "garrison" })
+	# The corner towers: the two at the back, and the street corner away from the gate.
+	var spots := [[xa, z0 + 2.0], [xa, zb - ts], [xb - ts, zb - ts]]
+	for i in spots.size():
+		var q: Array = spots[i]
+		_layout_box("watchtower_%d" % (i + 2), "barracks", "solid", [float(q[0]), 0, float(q[1])], [float(q[0]) + ts, float(tw[1]), float(q[1]) + ts],
+			{ "look": "watchtower", "face": "-x" if i < 2 else "+x", "style": "garrison" })
+		_tower_posts.append({ "id": "trooper_tower_%d" % (i + 2), "pos": [float(q[0]) + ts * 0.5, float(tw[1]), float(q[1]) + ts * 0.5],
+			"soldier": "tower_sentry" })
+	# The drill: rows of three across the yard, facing the hall's back.
+	var drill := int(bk.get("drill", 6))
+	for i in drill:
+		var col := i % 3
+		var row := i / 3
+		var px := snappedf(x0 + 15.0 + (float(col) - 1.0) * 3.0, 0.1)
+		var pz := snappedf(ya + yard * 0.35 + float(row) * 2.4, 0.1)
+		_yard_posts.append({ "id": "trooper_drill_%d" % (i + 1), "pos": [px, 0, pz], "soldier": "yard_trooper", "face": [px, 0, ya] })
+	_core.append(Rect2(xa, z0, xb - xa, zb - z0))
+	_zones.append({ "id": "barracks", "min": [xa, z0], "max": [xb, zb] })
 
 
+## The gate's watchtower, north of the main street. The kit's `gate_towers` 2:
+## its twin across the street (a town with no wall still has a front gate: the
+## street runs in between two towers).
 func _watchtower(xi1: float) -> Rect2:
 	var r := Rect2(xi1 - 10.0, 13.0, 6.0, 6.0)
 	_layout_box("watchtower", "gatehouse", "solid", [r.position.x, 0, r.position.y], [r.end.x, 12.0, r.end.y],
 		{ "look": "watchtower", "face": "-x", "style": "garrison" })
 	_core.append(r)
 	_zones.append({ "id": "gatehouse", "min": [r.position.x, r.position.y], "max": [r.end.x, r.end.y] })
+	if int(kit.get("gate_towers", 1)) >= 2:
+		var t := Rect2(r.position.x, -r.end.y, r.size.x, r.size.y)
+		_layout_box("watchtower_s", "gatehouse_s", "solid", [t.position.x, 0, t.position.y], [t.end.x, 12.0, t.end.y],
+			{ "look": "watchtower", "face": "-x", "style": "garrison" })
+		_core.append(t)
+		_zones.append({ "id": "gatehouse_s", "min": [t.position.x, t.position.y], "max": [t.end.x, t.end.y] })
+		_tower_posts.append({ "id": "trooper_tower_s", "pos": [t.position.x + 3.0, 12.0, t.position.y + 3.0], "soldier": "tower_sentry" })
 	return r
+
+
+## The palace's own towers (its `towers`: { size, height, look, villa, out }): one
+## off each front corner, `out` m past the palace's side walls and level with its
+## face, so from the gate the street ends between two towers with the palace's
+## face between them. A tower house of the town's kit, in the palace's style.
+func _palace_towers(head: Dictionary, tk: Dictionary) -> void:
+	if tk.is_empty():
+		return
+	var ts := float(tk.get("size", 7.0))
+	var h := float(tk.get("height", 26.0))
+	var gap := float(tk.get("out", 1.0))
+	for sd in [1.0, -1.0]:
+		var side := float(sd)
+		var za := float(head.z1) + gap if side > 0.0 else float(head.z0) - gap - ts
+		# (`forward`: clear of the palace's face, so the two share no plane.)
+		var r := Rect2(float(head.end) + float(tk.get("forward", 0.6)), za, ts, ts)
+		var extra := { "look": str(tk.get("look", "tower_block")), "face": "+x" }
+		if tk.has("villa"):
+			extra["villa"] = str(tk.villa)
+		_layout_box("palace_tower_" + ("n" if side > 0.0 else "s"), "residential_e" if side > 0.0 else "residential_w", "solid",
+			[r.position.x, 0, r.position.y], [r.end.x, h, r.end.y], extra)
+		_core.append(r)
 
 
 func _street(x0: float, x1: float, sh: float) -> void:
@@ -1663,6 +1753,8 @@ func _guards(n: int, cantina: Dictionary, xi1: float, sh: float, district_x0: fl
 		"face": [door + 20.0, 0, 3.5] })
 	if tower:
 		posts.append({ "id": "trooper_tower", "pos": [xi1 - 7.0, 12.0, 16.0], "soldier": "tower_sentry" })
+		posts.append_array(_tower_posts)       # the gate's twin and the barracks' corners
+	posts.append_array(_yard_posts)            # the drill in the barracks' yard
 	var x := district_x0 + 4.0
 	var k := 1
 	while posts.size() < n and x < xi1 - 16.0:
@@ -1708,11 +1800,14 @@ func _lots(xi0: float, xi1: float, zi0: float, zi1: float, sh: float, residents:
 		lots = _loose_lots(xi0, xi1, zi0, zi1, sh, lot, lane, chaos, fits)
 	var towers_ok := residents >= 3
 	var share := float(kit.get("tower_share", 0.3))
+	var both := bool(kit.get("towers_both_sides", false))
 	var n := 0
 	for r in lots:
 		n += 1
 		var north: bool = (r as Rect2).get_center().y > 0.0
-		var pool: Array = kit.get("towers", []) if towers_ok and north and _rng.randf() < share else kit.get("huts", [])
+		# (Towers stand north of the street, so the street keeps its sun; the kit's
+		# `towers_both_sides` puts them on both: the middle of a city.)
+		var pool: Array = kit.get("towers", []) if towers_ok and (north or both) and _rng.randf() < share else kit.get("huts", [])
 		_building("house_%s_%02d" % ["e" if north else "w", n], r, _weighted(pool), north)
 	# Residents stroll round a lot each, along the lanes.
 	var order := range(lots.size())

@@ -906,13 +906,14 @@ func _far(e: Dictionary) -> void:
 		kits.append(Kit.new(mats, _look()))
 	var rock: Transform3D = e.rock
 	var st: Dictionary = City.dress_centre(kits, mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, true, -1,
-		GATE_KEEP_M if e.gate else 0.0, e.get("bins", []))
+		GATE_KEEP_M if e.gate else 0.0, e.get("bins", []), null, -INF, ground_of(e))
 	var all: Array = st.boxes
 	City.use_frame(rock)
 	for t in e.towers:
 		for b in City.tower(kits[int(t.sector)], mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i), true):
 			all.append([(t.xf as Transform3D) * (b[0] as Transform3D), b[1]])
-	var sh: Dictionary = City.shanty(kits, mats, e.plan, rock, e.look, e.seed, true, -1, e.gate, e.get("bins", []))
+	var sh: Dictionary = City.shanty(kits, mats, e.plan, rock, e.look, e.seed, true, -1, e.gate, e.get("bins", []), ground_of(e))
+	e["unseated"] = int(sh.get("unseated", 0))
 	all.append_array(sh.boxes)
 	e["shacks"] = int(sh.shacks)
 	shacks += int(sh.shacks)
@@ -1184,7 +1185,7 @@ func _near(e: Dictionary, j: int) -> void:
 	var rock: Transform3D = e.rock
 	var low = Kit.new(mats, _look()) if e.has("hide") else null
 	City.dress_centre([kit], mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, false, j, GATE_KEEP_M if e.gate else 0.0,
-		e.get("bins", []), low, float(e.hide.low_y) if e.has("hide") else -INF)
+		e.get("bins", []), low, float(e.hide.low_y) if e.has("hide") else -INF, ground_of(e))
 	City.use_frame(rock)
 	for t in e.towers:
 		if int(t.sector) == j:
@@ -1197,11 +1198,24 @@ func _near(e: Dictionary, j: int) -> void:
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Near"))
 
 
+## The land's height under a point of centre `e`'s rock frame ([x, z]), in that
+## frame: what a shack stands on (HeightsCity.shanty). Not valid with no ball.
+func ground_of(e: Dictionary) -> Callable:
+	var sp := ground.sphere() if ground != null else null
+	if sp == null:
+		return Callable()
+	var rock: Transform3D = e.rock
+	var inv := rock.affine_inverse()
+	return func(p: Vector2) -> float:
+		var q := sp.world_to_map(rock * Vector3(p.x, 0.0, p.y))
+		return (inv * sp.surface_at(q.x, q.y)).y
+
+
 ## One wedge of the shanty belt planned; its meshes and colliders after it.
 func _shanty(e: Dictionary, j: int) -> void:
 	var mats := _mats()
 	var kit = Kit.new(mats, _look())
-	City.shanty([kit], mats, e.plan, e.rock, e.look, e.seed, false, j, e.gate, e.get("bins", []))
+	City.shanty([kit], mats, e.plan, e.rock, e.look, e.seed, false, j, e.gate, e.get("bins", []), ground_of(e))
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Shanty"))
 
 
