@@ -189,17 +189,16 @@ func group_color(kind: String) -> Color:
 
 
 func _build_palette() -> void:
+	var pal: Dictionary = HomeRanch.palette()
 	for g in HomeRanch.cfg().get("groups", []):
-		if str(g.get("id", "")) == "keep":
-			continue
+		var kinds: Array = pal.keys().filter(func(k): return str(pal[k].get("group", "")) == str(g.id) and HomeRanch.addable(str(k)))
+		if kinds.is_empty():
+			continue                 # the kept pieces you can't add more of
 		var head := Label.new()
 		head.text = str(g.get("label", g.id))
 		head.add_theme_color_override("font_color", DroidMenu.AMBER)
 		palette_box.add_child(head)
-		var pal: Dictionary = HomeRanch.palette()
-		for kind in pal:
-			if str(pal[kind].get("group", "")) != str(g.id) or HomeRanch.kept(str(kind)):
-				continue
+		for kind in kinds:
 			var b := Button.new()
 			b.text = str(pal[kind].get("label", kind))
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -351,7 +350,7 @@ func add_piece(kind: String, x: float, z: float, turn := 0) -> String:
 
 func can_add(kind: String) -> bool:
 	var kc := HomeRanch.kind_cfg(kind)
-	if kc.is_empty() or HomeRanch.kept(kind):
+	if not HomeRanch.addable(kind):
 		return false
 	if kc.has("max") and _count_kind(kind) >= int(kc.max):
 		return false
@@ -461,8 +460,9 @@ func delete_piece(id: String) -> bool:
 	var p := HomeRanch.piece(work, id)
 	if p.is_empty():
 		return false
-	if HomeRanch.kept(str(p.kind)):
-		_say(_l("plan_keep") % str(HomeRanch.kind_cfg(str(p.kind)).get("label", p.kind)).to_lower())
+	if not HomeRanch.deletable(work, id):
+		var k := str(p.kind)
+		_say(_l("plan_keep_one" if HomeRanch.many(k) else "plan_keep") % str(HomeRanch.kind_cfg(k).get("label", k)).to_lower())
 		return false
 	(work.pieces as Array).erase(p)
 	if picked == id:
@@ -586,7 +586,7 @@ func refresh() -> void:
 			var b: Button = style_buttons[st]
 			b.text = HomeRanch.wall_label(str(st)) if walls else RanchHouse.label_of(str(st))
 			b.set_pressed_no_signal(str(st) == now)
-	del_btn.disabled = p.is_empty() or HomeRanch.kept(str(p.get("kind", "")))
+	del_btn.disabled = p.is_empty() or not HomeRanch.deletable(work, str(p.get("id", "")))
 	save_btn.disabled = not bool(HomeRanch.check(work).ok)
 	plan.queue_redraw()
 
