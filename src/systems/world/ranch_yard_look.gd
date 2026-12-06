@@ -60,19 +60,20 @@ static func stall_row(l: Dictionary, outside: Dictionary) -> Dictionary:
 	return out
 
 
-## The walls and the gate of a yard `size` a side (barred while it is not yours).
-func walls(size: float) -> void:
+## The walls and the gate of a yard `size` a side (barred while it is not yours),
+## in `style`: one of the home's styles (RanchHouse.styles()), in that house's
+## own materials. "lookout" (and "") is the plaster wall the yard always had.
+func walls(size: float, style := "") -> void:
+	var st := _wall_set(style)
 	for b in HomeRanch.wall_boxes(size, not lived):
 		var s := WorldGround._v3(b.size)
 		var c := WorldGround._v3(b.position)
 		kit._xf = Transform3D.IDENTITY
 		match str(b.look):
 			"wall":
-				kit.part(kit.box(s.x, s.y + 0.6, s.z), wall, c + Vector3(0, (s.y - 0.6) * 0.5, 0))
-				kit.part(kit.box(s.x + 0.25, 0.22, s.z + 0.25), cap, c + Vector3(0, s.y + 0.11, 0))
+				_wall_run(c, s, st, float(st.cap_h), float(st.cap_out))
 			"gate":
-				kit.part(kit.box(s.x, s.y + 0.6, s.z), wall, c + Vector3(0, (s.y - 0.6) * 0.5, 0))
-				kit.part(kit.box(s.x + 0.4, 0.35, s.z + 0.4), cap, c + Vector3(0, s.y + 0.17, 0))
+				_wall_run(c, s, st, float(st.get("gate_cap_h", float(st.cap_h) * 1.6)), float(st.cap_out) + 0.15, false)
 				if lived:
 					kit.part(kit.box(0.05, 2.4, s.z * 0.7), banner, c + Vector3(s.x * 0.5 + 0.04, s.y - 1.7, 0))
 					kit.part(kit.box(0.25, 0.25, 0.25), kit.door_glow, c + Vector3(0, s.y + 0.48, 0))
@@ -83,6 +84,77 @@ func walls(size: float) -> void:
 						c + Vector3(0.1, 0.5 + k * 0.7, 0), Basis(Vector3.RIGHT, 0.03 * (k - 1.5)))
 				for side: float in [-1.0, 1.0]:
 					kit.part(kit.box(0.12, s.y, 0.12), kit.metal, c + Vector3(0.2, s.y * 0.5, side * s.z * 0.25))
+
+
+## A wall style's materials and numbers: the body and its cap always; a footing,
+## posts along it and a glowing strip under the cap where the style has them.
+func _wall_set(style: String) -> Dictionary:
+	var st := { "body": wall, "cap": cap, "cap_h": 0.22, "cap_out": 0.25, "gate_cap_h": 0.35 }
+	if style == "" or style == "lookout" or not RanchHouse.styles().has(style):
+		return st
+	var Looks := RanchHouse.Looks
+	var h = Looks._h(kit, mats, HomeRanch.size_of("home"), HomeRanch.kind_cfg("home"), RanchHouse.look_of(style), lived)
+	match style:
+		"bungalow":
+			# Planks in a steel frame, as the cabin: plank boards, a trim rail on top,
+			# a steel post every few metres and a steel plinth.
+			st.body = h.wood("plank_dark")
+			st.cap = h.wood("trim")
+			st.cap_h = 0.18
+			st.cap_out = 0.18
+			st.post = h.mats.painted(h.col("steel_dark"), 0.6, 0.5)
+			st.post_every = 4.0
+			st.post_out = 0.24
+			st.foot = st.post
+			st.foot_h = 0.45
+		"casa":
+			# Stone on a stucco footing, a terracotta cap.
+			st.body = h.stone()
+			st.cap = h.flat("terracotta", 0.8)
+			st.cap_h = 0.26
+			st.cap_out = 0.45
+			st.foot = h.plaster("stucco")
+			st.foot_h = 0.55
+		"noir":
+			# The station's hull plate, a trim band on top with a neon line under it
+			# both sides, a trim pilaster every few metres.
+			st.body = h.station("wall", "hull")
+			st.cap = h.station("trim", "trim")
+			st.cap_h = 0.24
+			st.cap_out = 0.2
+			st.post = st.cap
+			st.post_every = 8.0
+			st.post_out = 0.3
+			st.glow = h.lit("neon_b", 3.0)
+	return st
+
+
+## One run of wall (or a gate post) at `c`, `s` its box: the body sunk 0.6 into
+## the sand, the cap, and the style's footing, posts and glow.
+func _wall_run(c: Vector3, s: Vector3, st: Dictionary, cap_h: float, cap_out: float, extras := true) -> void:
+	kit.part(kit.box(s.x, s.y + 0.6, s.z), st.body, c + Vector3(0, (s.y - 0.6) * 0.5, 0))
+	kit.part(kit.box(s.x + cap_out, cap_h, s.z + cap_out), st.cap, c + Vector3(0, s.y + cap_h * 0.5, 0))
+	var along_x := s.x >= s.z
+	var t := s.z if along_x else s.x
+	var length := s.x if along_x else s.z
+	if st.has("foot"):
+		var fh := float(st.foot_h)
+		var fs := Vector3(length + 0.16, fh + 0.3, t + 0.16) if along_x else Vector3(t + 0.16, fh + 0.3, length + 0.16)
+		kit.part(kit.box(fs.x, fs.y, fs.z), st.foot, c + Vector3(0, (fh - 0.3) * 0.5, 0))
+	if not extras:
+		return
+	if st.has("post"):
+		var n := maxi(1, int(floor(length / float(st.post_every))))
+		for i in n + 1:
+			var u := -length * 0.5 + length * float(i) / float(n)
+			var ps := Vector3(0.36, s.y + 0.42, t + float(st.post_out))      # sunk 0.3, its top 0.12 into the cap
+			var off := Vector3(u, 0, 0) if along_x else Vector3(0, 0, u)
+			kit.part(kit.box(ps.x if along_x else ps.z, ps.y, ps.z if along_x else ps.x), st.post,
+				c + off + Vector3(0, (s.y - 0.18) * 0.5, 0))
+	if st.has("glow"):
+		for side: float in [-1.0, 1.0]:
+			var off := Vector3(0, s.y - 0.35, side * (t * 0.5 + 0.03)) if along_x else Vector3(side * (t * 0.5 + 0.03), s.y - 0.35, 0)
+			kit.part(kit.box(length if along_x else 0.04, 0.06, 0.04 if along_x else length), st.glow, c + off)
 
 
 ## Piece `p` of the layout, where it stands (its "at" and "turn"). People and the

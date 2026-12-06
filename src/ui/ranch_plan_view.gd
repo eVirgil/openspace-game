@@ -30,6 +30,7 @@ extends CanvasLayer
 
 const CoreContent := preload("res://src/systems/dataload/core_content.gd")
 const PANEL := Color(0.06, 0.05, 0.04, 0.94)
+const WALLS := "_walls"                ## `picked` when the walls are picked (their style)
 
 var work: Dictionary = {}              ## the layout being edited
 var picked := ""                       ## the picked piece's id
@@ -60,7 +61,9 @@ var info: Label
 var msg_label: Label
 var hint: Label
 var turn_btn: Button
-var style_btn: Button
+var style_row: HBoxContainer           ## the picked home's or walls' styles, one button each
+var style_label: Label
+var style_buttons: Dictionary = {}     ## style -> Button
 var del_btn: Button
 var save_btn: Button
 
@@ -136,7 +139,19 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 8)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	col.add_child(buttons)
-	style_btn = _button(buttons, _l("plan_style") % RanchHouse.label_of(RanchHouse.style_of({})), style_picked)
+	style_row = HBoxContainer.new()
+	style_row.add_theme_constant_override("separation", 4)
+	buttons.add_child(style_row)
+	style_label = Label.new()
+	style_label.add_theme_color_override("font_color", DroidMenu.AMBER)
+	style_row.add_child(style_label)
+	for st in RanchHouse.styles():
+		var stb := _button(style_row, str(st), func(): set_style(picked, str(st)))
+		stb.toggle_mode = true
+		style_buttons[str(st)] = stb
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(16, 0)
+	buttons.add_child(gap)
 	turn_btn = _button(buttons, "Turn (R)", turn_picked)
 	del_btn = _button(buttons, "Delete (Del)", delete_picked)
 	_button(buttons, _l("plan_cancel"), cancel)
@@ -393,21 +408,46 @@ func turn_picked() -> void:
 		turn_piece(picked)
 
 
-## The home's next style (piece `id`, a home). False for any other piece.
-func style_piece(id: String) -> bool:
+## `id` has a style to pick: the walls (WALLS) or a home.
+func has_style(id: String) -> bool:
+	if id == WALLS:
+		return true
 	var p := HomeRanch.piece(work, id)
-	if p.is_empty() or str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) != "home":
+	return not p.is_empty() and str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) == "home"
+
+
+## The style of `id` (the walls or a home), "" for anything else.
+func style_of(id: String) -> String:
+	if id == WALLS:
+		return HomeRanch.wall_style(work)
+	return RanchHouse.style_of(HomeRanch.piece(work, id)) if has_style(id) else ""
+
+
+## Give `id` (the walls, or a home) `style`, one of the home's styles. False for
+## anything else.
+func set_style(id: String, style: String) -> bool:
+	if not has_style(id) or not RanchHouse.styles().has(style):
+		refresh()
 		return false
-	p["style"] = RanchHouse.next_style(RanchHouse.style_of(p))
+	if id == WALLS:
+		work["walls"] = style
+	else:
+		HomeRanch.piece(work, id)["style"] = style
 	_say("")
 	refresh()
 	return true
 
 
-## T or the Style button: the picked piece if it is the home, else the home.
+## The next style for `id` (the walls, or a home). False for any other piece.
+func style_piece(id: String) -> bool:
+	if not has_style(id):
+		return false
+	return set_style(id, RanchHouse.next_style(style_of(id)))
+
+
+## T: the picked walls' or home's next style, else the home's.
 func style_picked() -> void:
-	var p := HomeRanch.piece(work, picked)
-	if not p.is_empty() and str(HomeRanch.kind_cfg(str(p.get("kind", ""))).get("look", "")) == "home":
+	if has_style(picked):
 		style_piece(picked)
 		return
 	var homes := HomeRanch.pieces_of(work, "home")
@@ -537,10 +577,15 @@ func refresh() -> void:
 		(palette_buttons[kind] as Button).disabled = not can_add(str(kind))
 	var p := HomeRanch.piece(work, picked)
 	turn_btn.disabled = p.is_empty()
-	var homes := HomeRanch.pieces_of(work, "home")
-	style_btn.disabled = homes.is_empty()
-	if not homes.is_empty():
-		style_btn.text = _l("plan_style") % RanchHouse.label_of(RanchHouse.style_of(homes[0]))
+	style_row.visible = has_style(picked)
+	if style_row.visible:
+		var walls := picked == WALLS
+		style_label.text = _l("plan_style_walls" if walls else "plan_style_home")
+		var now := style_of(picked)
+		for st in style_buttons:
+			var b: Button = style_buttons[st]
+			b.text = HomeRanch.wall_label(str(st)) if walls else RanchHouse.label_of(str(st))
+			b.set_pressed_no_signal(str(st) == now)
 	del_btn.disabled = p.is_empty() or HomeRanch.kept(str(p.get("kind", "")))
 	save_btn.disabled = not bool(HomeRanch.check(work).ok)
 	plan.queue_redraw()
@@ -670,6 +715,10 @@ class Plan extends Control:
 		for p in view.work.get("pieces", []):
 			if HomeRanch.foot_of(p).has_point(y):
 				hit = str(p.id)                # the last drawn (on top) wins
+		if hit == "" and on_wall(y, s):
+			view.picked = WALLS                # the walls: their style, nothing to drag
+			view.refresh()
+			return
 		view.picked = hit
 		if hit != "":
 			var p := HomeRanch.piece(view.work, hit)
@@ -677,6 +726,16 @@ class Plan extends Control:
 			view._drag_from = (p.at as Array).duplicate()
 			view._drag_off = Vector2(float(p.at[0]), float(p.at[1])) - y
 		view.refresh()
+
+	## Yard point `y` is on the walls (within a metre, or a few pixels), not the gate.
+	func on_wall(y: Vector2, s: float) -> bool:
+		var h := HomeRanch.half(s)
+		var tol := clampf(6.0 / px(), 1.0, 2.0) if px() > 0.0 else 1.0
+		var ax := absf(y.x)
+		var az := absf(y.y)
+		if absf(az - h) <= tol and ax <= h + tol:
+			return true
+		return absf(ax - h) <= tol and az <= h + tol and not (y.x > 0.0 and az < HomeRanch.gate_w() * 0.5)
 
 	func _motion(at: Vector2) -> void:
 		match view._drag:
@@ -715,8 +774,8 @@ class Plan extends Control:
 		var lane := HomeRanch.gate_lane(s)
 		draw_rect(Rect2(to_px(lane.position), lane.size * k), view._c("lane", "#c9b07a55"))
 		# The walls, the gate's gap on the right.
-		var wc := view._c("wall", "#e6d3ae")
-		var wt := maxf(2.0, HomeRanch.wall_t() * k)
+		var wc := view._c("pick", "#fff2c0") if view.picked == WALLS else view._c("wall", "#e6d3ae")
+		var wt := maxf(2.0, HomeRanch.wall_t() * k) * (2.0 if view.picked == WALLS else 1.0)
 		var gw := HomeRanch.gate_w() * 0.5
 		draw_line(to_px(Vector2(-h, -h)), to_px(Vector2(h, -h)), wc, wt)
 		draw_line(to_px(Vector2(-h, h)), to_px(Vector2(h, h)), wc, wt)

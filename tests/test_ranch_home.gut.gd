@@ -333,6 +333,62 @@ func test_the_miniature_picks_drags_and_resizes_like_the_flat_map() -> void:
 	assert_eq(HomeRanch.layout(), flat.work)
 
 
+# ------------------------------------------------------------------ wall styles
+
+func test_the_walls_take_the_homes_styles_picked_like_the_home() -> void:
+	var plan := _mini_plan()
+	var m := plan.mini
+	assert_eq(HomeRanch.wall_style(plan.work), "lookout", "a new ranch: the plaster walls")
+	# The walls are picked on the flat map (not through the gate's gap) and in 3D.
+	assert_true(plan.plan.on_wall(Vector2(0, -32), 64.0), "the north wall on the flat map")
+	assert_false(plan.plan.on_wall(Vector2(32, 0), 64.0), "the gate's gap is no wall")
+	m.stretch = false
+	m.vp.size = Vector2i(900, 600)
+	m.pitch = deg_to_rad(85.0)
+	m.dist = 140.0
+	m._place_camera()
+	m.press(m.screen_of(Vector3(0, 3.0, -32)))
+	m.release(m.screen_of(Vector3(0, 3.0, -32)))
+	assert_eq(plan.picked, RanchPlanView.WALLS, "a click on the wall in 3D picks the walls")
+	assert_true(plan.style_row.visible, "the walls picked: their styles to pick from")
+	assert_eq(plan.style_buttons.size(), RanchHouse.styles().size(), "one button a style, the home's styles")
+	assert_true(plan.set_style(RanchPlanView.WALLS, "casa"))
+	plan.sync_mini()
+	assert_eq(HomeRanch.wall_style(plan.work), "casa")
+	assert_eq(m.walls_style, "casa", "the miniature's walls rebuilt in stone and tile")
+	assert_true((plan.style_buttons["casa"] as Button).button_pressed, "the picked style shows pressed")
+	# The home picked: the same buttons, the home's styles.
+	plan.picked = "home"
+	plan.refresh()
+	assert_true(plan.style_row.visible)
+	assert_true(plan.set_style("home", "noir"))
+	assert_eq(RanchHouse.style_of(HomeRanch.piece(plan.work, "home")), "noir")
+	# Anything else: no styles.
+	plan.picked = "garage"
+	plan.refresh()
+	assert_false(plan.style_row.visible, "the garage has no style")
+	assert_false(plan.set_style("garage", "casa"))
+	# Kept by the save, and through a save and load.
+	assert_true(plan.save())
+	assert_eq(HomeRanch.wall_style(HomeRanch.layout()), "casa", "the walls' style is kept")
+	var save := WorldState.to_save()
+	WorldState.reset()
+	WorldState.from_save(save)
+	assert_eq(HomeRanch.wall_style(HomeRanch.layout()), "casa", "through a save and load")
+
+
+func test_every_wall_style_builds() -> void:
+	WorldState.set_flag(HomeRanch.OWNED)
+	var mats := LookMaterials.new()
+	for st in RanchHouse.styles():
+		var yl := RanchYardLook.new(mats, null, {}, true)
+		var n := Node3D.new()
+		add_child_autofree(n)
+		yl.walls(64.0, str(st))
+		assert_gt(yl.flush(n), 0, "%s walls have parts" % st)
+		assert_gt(n.get_child_count(), 0, "%s walls are drawn" % st)
+
+
 # ------------------------------------------------------------------ bug: the relay's pit
 
 ## The Ridgeback droid relay stands on the ranch's level ground beside its gate.
