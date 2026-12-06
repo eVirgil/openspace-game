@@ -89,34 +89,201 @@ static func _noise(mats: LookMaterials) -> Texture2D:
 	return mats.noise if "noise" in mats else null
 
 
-## A block's wall: the town's plaster, or one of the noir metal panels.
+# ---------------------------------------------------------------- paint
+
+## Every kind of floor the city lays; each has a surface in heights_city.json
+## `floors` (tests/test_heights_paint.gut.gd checks the table has them all).
+const FLOORS := ["terrace", "wall_street", "avenue", "square", "shelf_stone", "shelf_noir", "shelf_works",
+	"shelf_market", "plaza", "plaza_noir", "footbridge", "deck", "ramp", "way", "kerb", "pier"]
+## The surfaces a look can name besides the metal shader's finishes.
+const PLASTERS := ["plaster", "paint", "stone", "flags", "slabs"]
+const KINDS := ["plaster", "paint", "stone", "flags", "slabs", "paving", "wood", "enamel"]
+
+static var _paints := {}
+## The frame the pieces being queued stand in (a centre's rock): a wall's stone
+## courses and its dirt band are laid in it, so they are level on a rock far
+## round the ball. use_frame() sets it; every builder here does.
+static var _frame := Transform3D.IDENTITY
+static var _frame_key := ""
+
+
+static func use_frame(frame: Transform3D) -> void:
+	_frame = frame
+	_frame_key = "%d" % hash([frame.origin.snappedf(0.01), frame.basis.get_euler().snappedf(0.0001)])
+
+
+## Whether `spec` ([kind, colour, ...]) names a surface there is.
+static func is_surface(spec) -> bool:
+	if not (spec is Array) or (spec as Array).is_empty():
+		return false
+	var kind := str(spec[0])
+	if kind not in KINDS and not SpaceStation.FINISHES.has(kind):
+		return false
+	return kind == "paving" or ((spec as Array).size() > 1 and Color.html_is_valid(str(spec[1])))
+
+
+## A surface from the look, one material each, shared: [kind, colour, size].
+##   plaster  the town's plaster, coloured through its style (the red rock)
+##   paint    plaster in the colour as written
+##   stone    dressed stone blocks in the colour as written (size: a block's length)
+##   flags    flagstones in the colour as written (size: a slab)
+##   slabs    plain square slabs in the colour as written (size: a slab)
+##   paving   the town's own paving (size: a slab; no colour)
+##   wood     the stalls' planks
+##   enamel   painted metal (doors, shutters)
+##   anything else: a finish of the metal shader we already compile
+## `opt`: ground_y (where the wall meets its ground, in the frame: the dirt
+## rises from there; none without it), band (a painted band's colour) and
+## band_y (its height in the frame).
+static func surface(mats: LookMaterials, spec: Array, opt := {}) -> Material:
+	var kind := str(spec[0])
+	var c := Color(str(spec[1])) if spec.size() > 1 and Color.html_is_valid(str(spec[1])) else Color("#c4a882")
+	var size := float(spec[2]) if spec.size() > 2 else 0.0
+	match kind:
+		"paving":
+			return mats.paving(size if size > 0.0 else 1.1)
+		"wood":
+			return mats.wood(c)
+		"enamel":
+			return StallTextures.painted(c, 0.6, 0.3)
+	if kind in PLASTERS:
+		return _plaster(mats, kind, c, size, opt)
+	return _metal(mats, kind, c)
+
+
+static func _plaster(mats: LookMaterials, kind: String, c: Color, size: float, opt: Dictionary) -> Material:
+	var gy := float(opt.get("ground_y", -1.0e7))
+	var band_y := float(opt.get("band_y", -1000.0))
+	var band: Color = opt.get("band", LookMaterials.CLOTH_TEAL)
+	var key := "%s/%s/%s/%s/%s/%s/%s/%d" % [kind, c.to_html(), size, gy, band_y, band.to_html(), _frame_key, mats.get_instance_id()]
+	if _paints.has(key) and is_instance_valid(_paints[key]):
+		return _paints[key]
+	# The town's own plaster (its style's dirt, drift and finish), then ours over it.
+	var base: Material = mats.plaster(gy, band_y, band, c)
+	var m: Material = base
+	if base is ShaderMaterial and (base as ShaderMaterial).shader == LookMaterials.PLASTER:
+		var sm: ShaderMaterial = base.duplicate()
+		sm.set_shader_parameter("local_from_world", Projection(_frame.affine_inverse()))
+		if kind != "plaster":
+			sm.set_shader_parameter("plaster", c)
+			sm.set_shader_parameter("band_color", band)
+		if gy < -1.0e6:
+			sm.set_shader_parameter("dirt_height", 0.0)
+		match kind:
+			"stone":
+				sm.set_shader_parameter("stone", 1.0)
+				sm.set_shader_parameter("block_size", Vector2(size if size > 0.0 else 1.1, (size if size > 0.0 else 1.1) * 0.42))
+				sm.set_shader_parameter("mortar_color", c.darkened(0.5))
+			"flags", "slabs":
+				sm.set_shader_parameter("stone", 1.0 if kind == "flags" else 0.0)
+				sm.set_shader_parameter("tile_size", size if size > 0.0 else 1.1)
+				sm.set_shader_parameter("dirt_height", 0.0)
+				sm.set_shader_parameter("mortar_color", c.darkened(0.55))
+				sm.set_shader_parameter("metallic_amount", 0.0)
+		m = sm
+	_paints[key] = m
+	return m
+
+
+## A finish of the metal shader in `c`. The room finishes (tile, plate, rubber,
+## pavers...) take the colour as their tint; the ship's own (hull, wall, deck,
+## trim) take it as their metal's colour, which RanchHouse.finish leaves grey.
+static func _metal(mats: LookMaterials, name: String, c: Color) -> Material:
+	var key := "metal/%s/%s" % [name, c.to_html()]
+	if _paints.has(key) and is_instance_valid(_paints[key]):
+		return _paints[key]
+	var sm := ShaderMaterial.new()
+	sm.shader = RanchHouse.SHADER
+	sm.set_shader_parameter("finish", int(SpaceStation.FINISHES.get(name, 3)))
+	sm.set_shader_parameter("tint", c)
+	sm.set_shader_parameter("hull_color", c)
+	sm.set_shader_parameter("wall_color", c)
+	sm.set_shader_parameter("deck_color", c)
+	sm.set_shader_parameter("trim_color", c if name == "trim" else c.darkened(0.35))
+	sm.set_shader_parameter("room_n", 0.0)
+	var noise := _noise(mats)
+	if noise != null:
+		sm.set_shader_parameter("noise_tex", noise)
+	_paints[key] = sm
+	return sm
+
+
+## How many materials the city's paint has made (a cap in the test).
+static func paint_count() -> int:
+	return _paints.size()
+
+
+## A kind of floor's surface (heights_city.json `floors`).
+static func floor_mat(mats: LookMaterials, kind: String) -> Material:
+	var fl: Dictionary = data().get("floors", {})
+	var spec = fl.get(kind, ["paving", "", 1.1])
+	var m := surface(mats, spec if spec is Array else ["paving", "", 1.1])
+	_lies_flat[m.get_instance_id()] = true
+	return m
+
+
+## What lies flat on something bigger (a street's paving, a roof's finish, a
+## ledge) throws no shadow of its own: the block or the rock under it does.
+## Turns the shadow pass off for those meshes under `root`; how many.
+static var _lies_flat := {}
+static func flat_shadows_off(root: Node3D) -> int:
+	var off := 0
+	for ch in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := ch as GeometryInstance3D
+		var m: Material = gi.material_override
+		if m != null and _lies_flat.has(m.get_instance_id()):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			off += 1
+	return off
+
+
+## A shelf street's floor by the look of its centre.
+static func shelf_floor(style: String) -> String:
+	if not is_noir(style):
+		return "shelf_stone"
+	return "shelf_%s" % style if (data().get("floors", {}) as Dictionary).has("shelf_%s" % style) else "shelf_noir"
+
+
+## The walls of a look: stone's, or a noir look's with its district's over them.
+static func walls_of(style: String) -> Array:
+	return look_of(style).walls if is_noir(style) else data().stone.walls
+
+
+## A block's wall: one of its look's walls by turn.
 static func wall_mat(mats: LookMaterials, style: String, i: int) -> Material:
-	var d := data()
-	if is_noir(style):
-		var ws: Array = look_of(style).walls
-		var w: Array = ws[absi(i) % ws.size()]
-		return RanchHouse.finish(str(w[0]), Color(str(w[1])), _noise(mats))
-	var ts: Array = d.stone.tints
-	return mats.plaster(0.0, -1000.0, LookMaterials.CLOTH_TEAL, Color(str(ts[absi(i) % ts.size()])))
+	var ws := walls_of(style)
+	return surface(mats, ws[absi(i) % ws.size()])
 
 
-## A shack's wall: painted plaster or scrap metal, by turn (shanty.walls).
+## A part of a block in its look's own finish (`base`: its ground floor,
+## `roof`, `accent`: the band over the ground floor); null where the look has
+## none.
+static func part_mat(mats: LookMaterials, style: String, part: String) -> Material:
+	var lk: Dictionary = look_of(style) if is_noir(style) else data().stone
+	var spec = lk.get(part)
+	if not (spec is Array):
+		return null
+	var m := surface(mats, spec)
+	if part != "base":
+		_lies_flat[m.get_instance_id()] = true
+	return m
+
+
+## A shack's wall: painted plaster or scrap metal, by turn (shanty.walls); the
+## dirt rises from the valley floor it stands on.
 static func shanty_mat(mats: LookMaterials, i: int) -> Material:
 	var ws: Array = data().shanty.walls
-	return _finish(mats, ws[absi(i) % ws.size()])
+	return surface(mats, ws[absi(i) % ws.size()], { "ground_y": 0.0 })
 
 
 ## [plaster or a metal finish, colour] as a material (one each, shared).
 static func _finish(mats: LookMaterials, w: Array) -> Material:
-	if str(w[0]) == "plaster":
-		return mats.plaster(0.0, -1000.0, LookMaterials.CLOTH_TEAL, Color(str(w[1])))
-	return RanchHouse.finish(str(w[0]), Color(str(w[1])), _noise(mats))
+	return surface(mats, w)
 
 
 static func trim_mat(kit, mats: LookMaterials, style: String) -> Material:
 	if is_noir(style):
-		var t: Array = look_of(style).trim
-		return RanchHouse.finish(str(t[0]), Color(str(t[1])), _noise(mats))
+		return surface(mats, look_of(style).trim)
 	return kit.trim
 
 
@@ -208,8 +375,16 @@ static func block(kit, mats: LookMaterials, at: Transform3D, lx: float, lz: floa
 	var wall := wall_mat(mats, style, i)
 	var trim := trim_mat(kit, mats, style)
 	kit._xf = at
+	var base := part_mat(mats, style, "base")
 	if far:
 		kit.part(kit.box(lx, h, lz), wall, Vector3(0, h * 0.5, 0))
+	elif base != null and h > fl * 2.0:
+		# The ground floor in its own finish: the body in two boxes, one on the
+		# other (the same faces as one box, so nothing new shares a plane), and
+		# one collider for both.
+		kit.part(kit.box(lx, fl, lz), base, Vector3(0, fl * 0.5, 0))
+		kit.part(kit.box(lx, h - fl, lz), wall, Vector3(0, fl + (h - fl) * 0.5, 0))
+		kit.add_collider(at * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(lx, h, lz))
 	else:
 		kit.solid_part(kit.box(lx, h, lz), wall, Vector3(0, h * 0.5, 0))
 	if far:
@@ -228,17 +403,23 @@ static func block(kit, mats: LookMaterials, at: Transform3D, lx: float, lz: floa
 			_district_block(kit, mats, nr, style, lx, lz, h, i, plaza, true, 0.0)
 		return
 	var every := maxi(1, int(d.block.ledge_floors))
+	var accent := part_mat(mats, style, "accent")
 	var f := every
 	while f * fl < h - 1.0:
-		kit.part(kit.box(lx + 0.4, 0.22, lz + 0.4), trim if noir else wall, Vector3(0, f * fl, 0))
+		# (The ledge over the ground floor is the look's accent, where it has one.)
+		kit.part(kit.box(lx + 0.4, 0.22, lz + 0.4), accent if f == every and accent != null else (trim if noir else wall), Vector3(0, f * fl, 0))
 		f += every
+	var roof := part_mat(mats, style, "roof")
 	if plaza:
-		kit.part(kit.box(lx + 2.4, 0.14, lz), mats.paving(1.1), Vector3(-1.0, h + 0.07, 0))
+		kit.part(kit.box(lx + 2.4, 0.14, lz), floor_mat(mats, "plaza_noir" if noir else "plaza"), Vector3(-1.0, h + 0.07, 0))
 		kit.part(kit.box(0.08, 0.08, lz), kit.metal, Vector3(lx * 0.5 - 0.1, h + 1.0, 0))
 		for s in [-1.0, 0.0, 1.0]:
 			kit.part(kit.box(0.08, 1.0, 0.08), kit.metal, Vector3(lx * 0.5 - 0.1, h + 0.5, s * (lz * 0.5 - 0.1)))
 	else:
 		kit.parapet(lx + 0.2, lz + 0.2, h, 0.6, wall)
+		if roof != null:
+			# The roof's own finish, inside the parapet, 5 cm over the body's top.
+			kit.part(kit.box(lx - 0.5, 0.05, lz - 0.5), roof, Vector3(0, h + 0.025, 0))
 		kit.part(kit.box(1.8, 1.3, 1.5), trim, Vector3(-lx * 0.22, h + 0.65, lz * 0.22))
 		if _h(i, 1, 0) < 0.4:
 			kit.antennas(Vector3(-lx * 0.25, h, -lz * 0.2), 3.5 + _h(i, 2, 0) * 2.5, PI * 0.5)
@@ -449,6 +630,7 @@ static func shanty(kits: Array, mats: LookMaterials, plan: Dictionary, frame: Tr
 		far := false, only := -1, gate := false, keep = []) -> Dictionary:
 	var d := data()
 	var sh: Dictionary = d.shanty
+	use_frame(frame)
 	var ns := kits.size() if only < 0 else int(d.far.sectors)
 	var t0: Dictionary = plan.tiers[0]
 	var c0: Vector2 = t0.centre
@@ -558,6 +740,7 @@ static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dic
 		far := false, only := -1, keep = []) -> Dictionary:
 	var d := data()
 	var qd: Dictionary = d.quarter
+	use_frame(frame)
 	var ns := kits.size() if only < 0 else int(d.far.sectors)
 	var out := { "homes": 0, "boxes": [] }
 	var rect: Rect2 = q.rect
@@ -604,6 +787,7 @@ static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dic
 					continue
 				# A row's fronts stand in line on its lane; its backs wander.
 				var oc := off + dp * 0.5 if facing_in else off + dmax - dp * 0.5
+				lot["row"] = row
 				_quarter_home(kits, mats, frame, q, out, from + along * at + outw * oc, outw, lot, facing_in, far, only, ns, keep)
 			# Round the corner at the side's end: the next side's first corner.
 			var corner: Vector2 = (sides[(k + 1) % 4] as Array)[0]
@@ -624,6 +808,7 @@ static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dic
 				if a - float(lot.gap) / inner > PI * 0.5 or lot.yard:
 					continue
 				var u := Vector2.from_angle(a0 + ac)
+				lot["row"] = row
 				_quarter_home(kits, mats, frame, q, out, corner + u * oc, u, lot, facing_in, far, only, ns, keep)
 		# Back to back, then a lane.
 		off += dmax + (back if facing_in else lerpf(float(qd.lane_m[0]), float(qd.lane_m[1]), _h(seed, row, 73)))
@@ -705,20 +890,40 @@ static func _quarter_home(kits: Array, mats: LookMaterials, frame: Transform3D, 
 	var kit = kits[sec if only < 0 else 0]
 	var bx := Transform3D(Basis(Vector3.UP, -ac + (PI if facing_in else 0.0)), Vector3(p.x, y, p.y))
 	kit._xf = frame * bx
-	# The band the homes stand at in the world (their plaster's band is by height).
-	var world_y := (frame * Vector3(c.x, y, c.y)).y
-	for b in home(kit, mats, dp, w, h, n, level, kind, world_y, far):
+	# Its street: the pair of rows it stands in (they face the same lane).
+	for b in home(kit, mats, dp, w, h, n, (int(lot.get("row", 0)) + 1) / 2, kind, y, far):
 		(out.boxes as Array).append([bx * (b[0] as Transform3D), b[1]])
 
 
-## A home's wall: the town's plaster, its band `band_y` up in the world.
-static func home_mat(mats: LookMaterials, i: int, level: int, band_y: float) -> Material:
+## Which of the quarter's walls home `i` on street `street` wears: a street
+## picks from `per_street` of them in a row, and the next street starts
+## `street_step` further down the list, so a street has its own colours and
+## the next one is a little different. The same home, the same wall.
+static func home_spec(i: int, street: int) -> Array:
 	var qd: Dictionary = data().quarter
-	var ts: Array = qd.tints
-	var bs: Array = qd.bands
-	var m := mats.plaster(0.0, band_y, Color(str(bs[level % bs.size()])), Color(str(ts[absi(i) % ts.size()])))
+	var ws: Array = qd.walls
+	var span := clampi(int(qd.get("per_street", ws.size())), 1, ws.size())
+	return ws[(maxi(street, 0) * int(qd.get("street_step", 1)) + absi(hash([i, 77])) % span) % ws.size()]
+
+
+## A home's wall ([kind, colour, band colour, band height]): the dirt rises
+## from `ground_y` (the top's floor, in the frame) and its painted band is that
+## high over it.
+static func home_mat(mats: LookMaterials, i: int, street: int, ground_y: float) -> Material:
+	var w := home_spec(i, street)
+	var opt := { "ground_y": ground_y }
+	if w.size() > 3 and Color.html_is_valid(str(w[2])):
+		opt["band"] = Color(str(w[2]))
+		opt["band_y"] = ground_y + float(w[3])
+	var m := surface(mats, [w[0], w[1]], opt)
 	_bodies[m.get_instance_id()] = true
 	return m
+
+
+## A home's plain door and the visor over it: one of the quarter's `doors`.
+static func door_mat(kit, i: int) -> Material:
+	var ds: Array = data().quarter.get("doors", [])
+	return surface(kit.mats, ds[absi(hash([i, 78])) % ds.size()]) if not ds.is_empty() else kit.panel
 
 
 ## Only a home's body throws a shadow: its door, visor, windows and parapet sit
@@ -740,18 +945,18 @@ static func body_shadows_only(root: Node3D) -> int:
 ## side), `lx` deep and `lz` wide: the town's huts in a few boxes, with the
 ## town's own door and window. `kind`: block (a flat roof behind a parapet),
 ## stepped (an upper storey at the back, a terrace in front of it), long (a
-## barrel roof), round (a drum under a dome). `level`: which of the quarter's
-## heights it is (its band's colour). `far`: one plain box. What stands in the
+## barrel roof), round (a drum under a dome). `street`: which of the quarter's
+## streets it is on (home_spec: its wall); `ground_y`: the floor it stands on,
+## in the frame. `far`: one plain box in the same wall. What stands in the
 ## ship's ground: [[Transform3D in the home's frame, size]].
-static func home(kit, mats: LookMaterials, lx: float, lz: float, h: float, i: int, level: int, kind: String,
-		world_y: float, far := false) -> Array:
+static func home(kit, mats: LookMaterials, lx: float, lz: float, h: float, i: int, street: int, kind: String,
+		ground_y: float, far := false) -> Array:
 	var qd: Dictionary = data().quarter
 	var out: Array = [[Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(lx, h, lz)]]
+	var mat := home_mat(mats, i, street, ground_y)
 	if far:
-		var ts: Array = qd.tints
-		kit.part(kit.box(lx, h, lz), mats.plaster(0.0, -1000.0, LookMaterials.CLOTH_TEAL, Color(str(ts[absi(i) % 2]))), Vector3(0, h * 0.5, 0))
+		kit.part(kit.box(lx, h, lz), mat, Vector3(0, h * 0.5, 0))
 		return out
-	var mat := home_mat(mats, i, level, snappedf(world_y + h - 0.5, 0.1))
 	var at: Transform3D = kit._xf
 	var front := lx * 0.5
 	var dz := clampf((_h(i, 6, 74) - 0.5) * (lz - 2.4), -lz * 0.5 + 1.2, lz * 0.5 - 1.2)
@@ -773,7 +978,7 @@ static func home(kit, mats: LookMaterials, lx: float, lz: float, h: float, i: in
 		kit.part(kit.box(lx, hb, lz), mat, Vector3(0, hb * 0.5, 0))
 		out[0] = [Transform3D(Basis.IDENTITY, Vector3(0, hb * 0.5, 0)), Vector3(lx, hb, lz)]
 		_home_door(kit, TownBuildings.on_wall(front - 0.02, 0, dz), i)
-		kit.part(kit.box(0.8, 0.1, 2.0), kit.trim, Vector3(front + 0.25, 2.65, dz))      # the visor over the door
+		kit.part(kit.box(0.8, 0.1, 2.0), door_mat(kit, i), Vector3(front + 0.25, 2.65, dz))      # the visor over the door
 		match kind:
 			"stepped":
 				# The upper storey at the back, a terrace in front of it.
@@ -820,8 +1025,55 @@ static func _home_door(kit, on: Transform3D, i: int) -> void:
 		kit.door(on)
 		return
 	kit._at(on, kit.box(0.12, 2.3, 1.7), kit.trim, Vector3(0.02, 1.15, 0))
-	kit._at(on, kit.box(0.1, 2.1, 1.3), kit.panel, Vector3(0.05, 1.05, 0))
+	kit._at(on, kit.box(0.1, 2.1, 1.3), door_mat(kit, i), Vector3(0.05, 1.05, 0))
 	kit._at(on, kit.box(0.04, 0.08, 0.9), kit.door_glow, Vector3(0.12, 1.85, 0))
+
+
+## The quarter's streets painted on its paving (`plan`: QuarterStreets.plan):
+## a thin slab a stretch of the wall street and of every avenue, and one a
+## square, each in its own surface (floors: wall_street, avenue, square). The
+## lanes are the paving itself. Each kind lies at its own height over the
+## paving, so where an avenue crosses the wall street no two share a plane
+## (RENDER_RULES 7b); what walks there stands on the paving under it. `only`:
+## one wedge's. How many slabs.
+const STREET_LIFT := { "wall": 0.02, "avenue": 0.035, "square": 0.05 }
+static func street_paint(kit, mats: LookMaterials, frame: Transform3D, q: Dictionary, plan: Dictionary, only := -1) -> int:
+	var ns := int(data().far.sectors)
+	var c: Vector2 = q.centre
+	var y := float(q.y)
+	var made := 0
+	use_frame(frame)
+	for st in plan.get("stretches", []):
+		var kind := str(st.kind)
+		if not STREET_LIFT.has(kind):
+			continue
+		var a: Vector2 = st.a
+		var b: Vector2 = st.b
+		var length := a.distance_to(b)
+		if length < 1.0:
+			continue
+		var mat := floor_mat(mats, "wall_street" if kind == "wall" else kind)
+		var lift := float(STREET_LIFT[kind])
+		var dir := (b - a) / length
+		# In pieces of 24 m or so, each in the wedge its middle is in.
+		var n := maxi(1, int(ceil(length / 24.0)))
+		var piece := snappedf(length / float(n), 0.01)
+		for i in n:
+			var m := a + dir * (float(i) + 0.5) * length / float(n)
+			if only >= 0 and sector_of(m - c, ns) != only:
+				continue
+			kit._xf = frame * Transform3D(Basis(Vector3.UP, atan2(-dir.y, dir.x)), Vector3(m.x, y, m.y))
+			kit.part(kit.box(piece, 0.1, float(st.w)), mat, Vector3(0, lift - 0.05, 0))
+			made += 1
+	for sq in plan.get("squares", []):
+		var r: Rect2 = sq.rect
+		var m := r.get_center()
+		if only >= 0 and sector_of(m - c, ns) != only:
+			continue
+		kit._xf = frame * Transform3D(Basis.IDENTITY, Vector3(m.x, y, m.y))
+		kit.part(kit.box(snappedf(r.size.x, 0.01), 0.1, snappedf(r.size.y, 0.01)), floor_mat(mats, "square"), Vector3(0, float(STREET_LIFT.square) - 0.05, 0))
+		made += 1
+	return made
 
 
 ## How far the top's paving reaches at angle `a` from its middle: `inset`
@@ -1006,6 +1258,7 @@ static func dress_centre(kits: Array, mats: LookMaterials, plan: Dictionary, fra
 	var d := data()
 	var bk: Dictionary = d.block
 	var wk: Dictionary = d.walk
+	use_frame(frame)
 	var level := float(d.level_m)
 	var fl := float(d.floor_m)
 	var tiers: Array = plan.tiers
@@ -1132,9 +1385,9 @@ static func walk(kit, mats: LookMaterials, frame: Transform3D, p0: Vector3, p1: 
 	kit._xf = frame * Transform3D(Basis(Vector3.UP, atan2(-dlt.z, dlt.x)), (p0 + p1) * 0.5 + Vector3(0, 0.03, 0))
 	var edge: Material = neon(mats, i, style) if is_noir(style) else kit.door_glow
 	if far:
-		kit.part(kit.box(length, 0.25, width), mats.hull(-50.0, 1.2), Vector3(0, -0.125, 0))
+		kit.part(kit.box(length, 0.25, width), floor_mat(mats, "footbridge"), Vector3(0, -0.125, 0))
 		return
-	kit.solid_part(kit.box(length, 0.25, width), mats.hull(-50.0, 1.2), Vector3(0, -0.125, 0))
+	kit.solid_part(kit.box(length, 0.25, width), floor_mat(mats, "footbridge"), Vector3(0, -0.125, 0))
 	kit.part(kit.box(length, 0.35, 0.4), kit.trim, Vector3(0, -0.4, 0))
 	for s in [-1.0, 1.0]:
 		var z: float = s * (width * 0.5 - 0.06)
@@ -1181,7 +1434,7 @@ static func rail(kits: Array, mats: LookMaterials, t: Dictionary, frame: Transfo
 	var trim := trim_mat(kit_of(kits), mats, style)
 	var stall_m := float(lk.get("stall_m", 0.0)) if noir else 0.0
 	var street_w := float(d.street.width_m)
-	var pave: Material = mats.hull(-50.0, 2.0) if noir else mats.paving(1.1)
+	var pave: Material = floor_mat(mats, shelf_floor(style))
 	var n := int(round(TAU / step))
 	var ns := kits.size() if only < 0 else int(d.far.sectors)
 	var made := 0
@@ -1284,7 +1537,7 @@ static func deck(kit, mats: LookMaterials, pts: PackedVector3Array, width: float
 	var kerb := float(sk.kerb)
 	var every := float(sk.pillar_every)
 	var bury := float(sk.bury_m)
-	var slab := mats.hull(-50.0, 2.0)
+	var slab := floor_mat(mats, "deck")
 	var edge := glow(mats, strip, float(sk.glow_energy))
 	var dash := mats.flat(Color(str(sk.dash)), 0.8)
 	var out := { "slabs": 0, "piers": 0 }

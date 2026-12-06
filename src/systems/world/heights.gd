@@ -908,6 +908,7 @@ func _far(e: Dictionary) -> void:
 	var st: Dictionary = City.dress_centre(kits, mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, true, -1,
 		GATE_KEEP_M if e.gate else 0.0, e.get("bins", []))
 	var all: Array = st.boxes
+	City.use_frame(rock)
 	for t in e.towers:
 		for b in City.tower(kits[int(t.sector)], mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i), true):
 			all.append([(t.xf as Transform3D) * (b[0] as Transform3D), b[1]])
@@ -920,6 +921,10 @@ func _far(e: Dictionary) -> void:
 		all.append_array(qr.boxes)
 		e["homes"] = int(qr.homes)
 		homes += int(qr.homes)
+		# Its streets, planned once here at load (the plan takes a fifth of a
+		# second): the paint on them (_quarter) and the life on them (QuarterLife)
+		# both read this one.
+		e["streets"] = Streets.plan(e.quarter, int(e.seed), (e.quarter as Dictionary).get("life", {}), e.get("bins", e.get("keep", [])))
 		_queue.push_front(_terrace.bind(e))
 	if ground != null:
 		var i := 0
@@ -948,7 +953,7 @@ func _terrace(e: Dictionary) -> void:
 	add_child(root)
 	var mi := MeshInstance3D.new()
 	mi.mesh = City.terrace_mesh(e.quarter)
-	mi.material_override = _mats().paving(float(City.data().quarter.terrace.tile_m))
+	mi.material_override = City.floor_mat(_mats(), "terrace")
 	mi.transform = rock
 	root.add_child(mi)
 	# What walks on it stands on the mesh itself (one shape: the rim is ragged,
@@ -1020,7 +1025,8 @@ func _way_look(w: Dictionary) -> void:
 	var lk: Dictionary = City.data().way
 	var trim := mats.flat(Color(str(lk.trim)), 0.8)
 	kit._xf = w.rock
-	Settlements.way_parts(kit, w, mats.paving(1.1), trim, func(_q: Vector3) -> float: return 0.0)
+	City.use_frame(w.rock)
+	Settlements.way_parts(kit, w, City.floor_mat(mats, "way"), trim, func(_q: Vector3) -> float: return 0.0)
 	for b in w.piers:
 		var sz: Vector3 = b[1]
 		kit.part(kit.box(sz.x, sz.y, sz.z), trim, (b[0] as Transform3D).origin, (b[0] as Transform3D).basis)
@@ -1056,13 +1062,23 @@ func _sky_look(w: Dictionary) -> void:
 	var kit = Kit.new(mats, _look())
 	kit.solid = false
 	var lk: Dictionary = City.data().skyway
-	var trim := mats.flat(Color(str(City.data().way.trim)), 0.8)
+	var trim := City.floor_mat(mats, "kerb")
+	var pier := City.floor_mat(mats, "pier")
 	var kerb := float(w.kerb_h)
 	kit._xf = Transform3D.IDENTITY
-	Settlements.way_parts(kit, w, mats.hull(-50.0, 2.0), trim, func(_q: Vector3) -> float: return 0.0)
+	City.use_frame(Transform3D.IDENTITY)
+	# The deck is a road plate; a ramp and its spiral a second tone.
+	var deck_mat := City.floor_mat(mats, "deck")
+	var ramp_mat := City.floor_mat(mats, "ramp")
+	Settlements.way_parts(kit, w, deck_mat, trim, func(_q: Vector3) -> float: return 0.0,
+		func(p: Dictionary) -> Material: return deck_mat if str(p.id).begins_with("road_s") else ramp_mat)
 	var strip := City.glow(mats, Color(str(lk.glow)), float(lk.glow_energy))
 	var ramp_strip := City.glow(mats, Color(str(lk.ramp_glow)), float(lk.glow_energy))
 	var dash := mats.flat(Color(str(lk.dash)), 0.8)
+	# The line between the cruise lane and the passing lane, each way (the
+	# traffic's own lanes), where the planet has traffic.
+	var tc: Dictionary = traffic_of(planet) if not planet.is_empty() else {}
+	var lane_z := (float(tc.get("lane_m", 0.0)) + float(tc.get("pass_m", 0.0))) * 0.5 if not tc.is_empty() else 0.0
 	for p in w.pieces:
 		var xf: Transform3D = p.xf
 		var mn: Vector3 = p.min
@@ -1080,12 +1096,15 @@ func _sky_look(w: Dictionary) -> void:
 			var sloped := str(p.get("rise", "")) == "+x"
 			var sl := HillRamp.slab(len, mn.y if sloped else mx.y, mx.y, 0.0)
 			kit.part(kit.box(len * 0.45, 0.04, 0.3), dash, xf * (sl.origin + sl.basis.y * 0.02 + Vector3((mn.x + mx.x) * 0.5, 0, 0)), xf.basis * sl.basis)
+			if on_deck and lane_z > 0.5 and lane_z < float(w.width) * 0.5 - 1.0 and mx.z - mn.z > lane_z * 2.0 + 1.0:
+				for sz2 in [-lane_z, lane_z]:
+					kit.part(kit.box(len * 0.3, 0.04, 0.16), dash, xf * (sl.origin + sl.basis.y * 0.02 + Vector3((mn.x + mx.x) * 0.5, 0, sz2)), xf.basis * sl.basis)
 	for b in w.piers:
 		var sz: Vector3 = b[1]
 		var at: Transform3D = b[0]
-		kit.part(kit.box(sz.x, sz.y, sz.z), trim, at.origin, at.basis)
+		kit.part(kit.box(sz.x, sz.y, sz.z), pier, at.origin, at.basis)
 		if str(b[2]) == "pier":
-			kit.part(kit.box(sz.x + 0.8, 1.4, float(w.width) * 0.8), trim, at * Vector3(0, sz.y * 0.5 - 0.7, 0), at.basis)
+			kit.part(kit.box(sz.x + 0.8, 1.4, float(w.width) * 0.8), pier, at * Vector3(0, sz.y * 0.5 - 0.7, 0), at.basis)
 	var root := Node3D.new()
 	root.name = "Skyway"
 	add_child(root)
@@ -1166,6 +1185,7 @@ func _near(e: Dictionary, j: int) -> void:
 	var low = Kit.new(mats, _look()) if e.has("hide") else null
 	City.dress_centre([kit], mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, false, j, GATE_KEEP_M if e.gate else 0.0,
 		e.get("bins", []), low, float(e.hide.low_y) if e.has("hide") else -INF)
+	City.use_frame(rock)
 	for t in e.towers:
 		if int(t.sector) == j:
 			City.tower(kit, mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i))
@@ -1190,6 +1210,10 @@ func _quarter(e: Dictionary, j: int) -> void:
 	var mats := _mats()
 	var kit = Kit.new(mats, _look())
 	City.quarter([kit], mats, e.rock, e.quarter, e.seed, false, j, e.get("bins", []))
+	# Its streets painted on the paving, each in its own surface.
+	if not e.has("streets"):
+		e["streets"] = Streets.plan(e.quarter, int(e.seed), (e.quarter as Dictionary).get("life", {}), e.get("bins", e.get("keep", [])))
+	e["street_slabs"] = int(e.get("street_slabs", 0)) + City.street_paint(kit, mats, e.rock, e.quarter, e.streets, j)
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Quarter"))
 
 
@@ -1219,6 +1243,8 @@ func _near_mesh(e: Dictionary, j: int, kit, what: String) -> void:
 		w["low"] = root
 	else:
 		w.near = root
+	if what != "Quarter":
+		City.flat_shadows_off(root)
 
 
 func to_global_xf(xf: Transform3D) -> Transform3D:
