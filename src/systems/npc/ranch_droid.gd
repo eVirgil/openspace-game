@@ -258,8 +258,9 @@ func save_plan(l: Dictionary) -> bool:
 	return true
 
 
-## Issue #919: the pad or the garage may have moved: your primary back on the pad
-## if it was standing in the yard, your speeder back in the garage.
+## Issue #919: the pads or the garages may have moved: your primary back on its
+## pad if it was standing in the yard, your other ships on theirs, your speeders
+## back in their garages.
 func _home_vehicles() -> void:
 	var post = demo.get("speeder_post") if demo != null else null
 	if post != null and is_instance_valid(post):
@@ -267,6 +268,7 @@ func _home_vehicles() -> void:
 	var pl = demo.get("pilot") if demo != null else null
 	if pl == null or not is_instance_valid(pl) or pl.piloting or pl.calling:
 		return
+	pl.park_fleet_at_ranch()
 	var i: int = pl.berth_of(Fleet.primary(), true)
 	if i < 0 or not is_instance_valid(pl.berths[i].visual):
 		return
