@@ -1,0 +1,314 @@
+extends GutTest
+## Traffic on the Red Heights' skyway (the red world's `skyway_traffic` block):
+## the lines it drives (SkywayRoutes: two rings and two shuttles that go up and
+## down the merge ramps), and the driving (TrafficSim: following, giving way at
+## the ramps, passing). The traffic in the world (speeders carried on the deck)
+## is the red world trace's (tests/test_red_world_trace.gut.gd).
+
+const CoreScript := preload("res://src/systems/dataload/core_content.gd")
+const Landforms := preload("res://src/systems/look/desert_landforms.gd")
+const Heights := preload("res://src/systems/world/heights.gd")
+const Routes := preload("res://src/systems/world/skyway_routes.gd")
+const Sim := preload("res://src/systems/world/traffic_sim.gd")
+
+var planet: Dictionary
+var sp: PlanetSphere
+var sky: Dictionary
+var cfg: Dictionary
+var tracks: Array = []
+var deck: Dictionary
+
+
+func before_all() -> void:
+	var cc = CoreScript.new()
+	cc.load_from()
+	planet = PlanetGen.build("port_red", cc)
+	sp = PlanetTerrain.for_planet(planet).sphere
+	var data: Dictionary = Landforms.heights_of(planet.cfg)
+	var spots := {}
+	for m in Landforms.mountain_spots(Landforms.load_for(planet), sp):
+		spots[str(m.id)] = m
+	var c: Dictionary = data.centres[0]
+	var way: Dictionary = Heights.way_of(c, sp, spots[str(c.rock)])
+	sky = Heights.skyway_of(data, sp, spots.values(), RoadNetwork.plan(planet, sp), [way])
+	cfg = Heights.traffic_of(planet)
+	tracks = Routes.plan(sky, sp, cfg)
+	deck = Routes.line(Routes.smooth(sky.path, true), true)
+
+
+func _by_id(id: String) -> Dictionary:
+	for t in tracks:
+		if str(t.id) == id:
+			return t
+	return {}
+
+
+func test_the_red_world_has_traffic_and_stock_speeders_to_drive() -> void:
+	assert_false(cfg.is_empty(), "the red world has a skyway_traffic block")
+	assert_eq(tracks.size(), (cfg.circuits as Array).size(), "every circuit is a track")
+	var cars := 0
+	for c in cfg.circuits:
+		cars += int(c.count)
+	assert_gt(cars, 20, "enough cars to see some wherever you stand")
+	var looks := 0
+	for m in cfg.models:
+		var mc := HoverModel.load_config(str(m.id))
+		assert_false(mc.is_empty(), "%s is a speeder" % m.id)
+		for p in m.paints:
+			assert_true(((mc.get("look", {}) as Dictionary).get("paints", {}) as Dictionary).has(str(p)), "%s comes in %s" % [m.id, p])
+			looks += 1
+	assert_gt(looks, 6, "different speeders in different paints")
+	assert_true(Heights.traffic_of({}).is_empty(), "no block, no traffic")
+	assert_true(Routes.plan({}, sp, cfg).is_empty(), "no skyway, no tracks")
+
+
+func test_a_ring_goes_once_round_the_deck_each_way_on_its_own_half() -> void:
+	var half := float(sky.width) * 0.5
+	for id in ["ring_with", "ring_against"]:
+		var t := _by_id(id)
+		assert_false(t.is_empty(), id)
+		assert_almost_eq(float(t.len), float(deck.len), 80.0, "%s is one lap of the deck" % id)
+		var way := 1.0 if id == "ring_with" else -1.0
+		var worst_step := 0.0
+		var off_side := 0
+		var not_deck := 0
+		var uphill := 0.0
+		for i in int(t.n):
+			var j := (i + 1) % int(t.n)
+			worst_step = maxf(worst_step, absf((t.pts[i] as Vector3).distance_to(t.pts[j]) - float(t.step)))
+			not_deck += 0 if int(t.kind[i]) == Routes.DECK else 1
+			# Keeping right: the way the deck's points run is on the right half.
+			if absf(float(t.dl[i]) + way * float(cfg.lane_m)) > 0.01 or float(t.dd[i]) != way:
+				off_side += 1
+			uphill = maxf(uphill, absf((t.tans[i] as Vector3).dot(sp.up_at(t.pts[i]))))
+		assert_lt(worst_step, 0.2, "%s: a point every %.1f m" % [id, t.step])
+		assert_eq(not_deck, 0, "%s never leaves the deck" % id)
+		assert_eq(off_side, 0, "%s keeps to its lane" % id)
+		assert_lt(float(cfg.lane_m) + float(cfg.car_wide_m) * 0.5, half - 0.4, "a car in the cruise lane is inside the kerb")
+		assert_lt(uphill, 0.02, "%s is level" % id)
+		assert_true((t.zones as Array).is_empty(), "%s gives way to nobody" % id)
+	# The passing lane: plain deck only, and never beside a ramp.
+	var t0 := _by_id("ring_with")
+	var open := 0
+	for i in int(t0.n):
+		if int(t0.pass[i]) == 1:
+			open += 1
+			for r in sky.ramps:
+				assert_gt((t0.pts[i] as Vector3).distance_to((r.path as PackedVector3Array)[2]), 100.0, "no passing beside the %s ramp" % r.id)
+	assert_gt(float(open) * float(t0.step), 1200.0, "over a kilometre of deck to pass on")
+
+
+func test_a_shuttle_goes_up_and_down_both_its_ramps_and_turns_at_their_feet() -> void:
+	var half := float(sky.width) * 0.5
+	for c in cfg.circuits:
+		if str(c.kind) != "shuttle":
+			continue
+		var t := _by_id(str(c.id))
+		assert_false(t.is_empty(), str(c.id))
+		var n := int(t.n)
+		var kinds := [0, 0, 0, 0]
+		var worst_step := 0.0
+		var tightest := INF
+		var outside := 0
+		for i in n:
+			kinds[int(t.kind[i])] += 1
+			worst_step = maxf(worst_step, absf((t.pts[i] as Vector3).distance_to(t.pts[(i + 1) % n]) - float(t.step)))
+			tightest = minf(tightest, 1.0 / maxf(absf(float(t.turn[i])), 0.0001))
+			# On the deck's own stretch it is between the kerbs, or over a ramp's lane.
+			if not is_nan(float(t.du[i])) and absf(float(t.dl[i])) > half - float(cfg.car_wide_m) * 0.5 and absf(float(t.dl[i])) < half + 1.3:
+				var beside := false
+				for r in sky.ramps:
+					for p: Vector3 in (r.path as PackedVector3Array).slice(0, 8):
+						beside = beside or p.distance_to(t.pts[i]) < 14.0
+				outside += 0 if beside else 1
+			assert_gt(float(t.lim[i]), 2.0, "it never has to stop for the road alone")
+		assert_lt(worst_step, 0.45, "%s: an even line" % c.id)
+		assert_gt(kinds[Routes.RAMP] * float(t.step), 2000.0, "%s is on a ramp for over two kilometres a lap: up and down both" % c.id)
+		assert_gt(kinds[Routes.DECK] * float(t.step), 1500.0, "and on the deck between them")
+		assert_gt(kinds[Routes.TURN], 8, "and turns round at their feet")
+		assert_gt(tightest, 3.0, "%s turns no tighter than a speeder can" % c.id)
+		assert_eq(outside, 0, "%s crosses the deck's edge only at a ramp's lane" % c.id)
+		# Each ramp is reached at its top and at its foot.
+		for rid in c.ramps:
+			var r: Dictionary = {}
+			for e in sky.ramps:
+				if str(e.id) == str(rid):
+					r = e
+			var path: PackedVector3Array = r.path
+			var top := INF
+			var foot := INF
+			for i in range(0, n, 2):
+				top = minf(top, (t.pts[i] as Vector3).distance_to(path[6]))
+				foot = minf(foot, (t.pts[i] as Vector3).distance_to(path[path.size() - 4]))
+			assert_lt(top, 4.0, "%s is on the %s ramp at its top" % [c.id, rid])
+			assert_lt(foot, 7.0, "and at its foot")
+		# It gives way coming on at both ramps, and going off where it has to cross.
+		var groups := {}
+		for z in t.zones:
+			groups[str(z.group)] = int(groups.get(str(z.group), 0)) + 1
+			assert_gt(float(z.leave), float(z.enter), "a zone has a way in and a way out")
+			assert_false((z.bands as Array).is_empty())
+		for rid in c.ramps:
+			assert_true(groups.has(str(rid)), "%s gives way at the %s ramp" % [c.id, rid])
+
+
+func test_what_goes_up_a_ramp_keeps_to_the_deck_s_side() -> void:
+	# So nothing coming off the deck crosses what is coming on, inside the ramp's own lane.
+	var t := _by_id("west_east")
+	var n := int(t.n)
+	for r in sky.ramps:
+		if not ["west", "east"].has(str(r.id)):
+			continue
+		var path: PackedVector3Array = r.path
+		# Just past its lane beside the deck: both ways are on the ramp there.
+		var ro: Dictionary = Routes.ramp_of(deck, sp, sky, r)
+		var mid: Vector3 = Routes.at(ro.ln, float(ro.lane) + 8.0)[0]
+		var near_deck: Vector3 = Routes.at(deck, Routes.nearest(deck, mid))[0]
+		var up_d := INF
+		var down_d := INF
+		for i in n:
+			var p: Vector3 = t.pts[i]
+			if p.distance_to(mid) > 6.0:
+				continue
+			# Going down it runs the way the ramp's points do.
+			var down := (t.tans[i] as Vector3).dot(Routes.at(ro.ln, float(ro.lane) + 8.0)[1]) > 0.0
+			var d := p.distance_to(near_deck)
+			if down:
+				down_d = minf(down_d, d)
+			else:
+				up_d = minf(up_d, d)
+		assert_lt(up_d, down_d - 2.0, "on the %s ramp the way up is the nearer the deck" % r.id)
+
+
+## Two cars in one place: within a car's length nose to tail and less than a
+## car's width apart (side by side in two lanes their middles are 3.4 m apart; a
+## speeder is about 2 m wide).
+func _touching(a, b) -> bool:
+	var d: Vector3 = b.pos - a.pos
+	if d.length_squared() > 49.0:
+		return false
+	var along := absf(d.dot(a.fwd))
+	var side := (d - (a.fwd as Vector3) * d.dot(a.fwd)).length()
+	return along < 6.0 and side < 2.3
+
+
+func _run(sim, minutes: float, others: Array = []) -> Dictionary:
+	var dt := 1.0 / 60.0
+	var closest := INF
+	var touches := 0
+	var longest := 0.0
+	var near_other := INF
+	for k in int(minutes * 60.0 / dt):
+		sim.step(dt, Vector3.INF, others)
+		if k % 6 != 0 or float(k) * dt < 30.0:
+			continue                           # (they start wherever they were dealt out)
+		var cars: Array = sim.cars
+		for a in cars.size():
+			longest = maxf(longest, cars[a].held_s)
+			for e in others:
+				near_other = minf(near_other, (cars[a].pos as Vector3).distance_to(e[0]))
+			for b in range(a + 1, cars.size()):
+				closest = minf(closest, (cars[a].pos as Vector3).distance_to(cars[b].pos))
+				touches += 1 if _touching(cars[a], cars[b]) else 0
+	return { "closest": closest, "longest": longest, "near_other": near_other, "touches": touches }
+
+
+func test_they_drive_for_a_quarter_of_an_hour_and_never_touch() -> void:
+	var sim = Sim.new(tracks, cfg)
+	sim.awake_all = true
+	var r := _run(sim, 15.0)
+	assert_eq(int(r.touches), 0, "no two cars are ever in one place")
+	# (Side by side in two lanes is 3.4 m; one coming on beside a slow one squeezes a little closer.)
+	assert_gt(float(r.closest), 2.5, "the closest any two get (%.2f m)" % r.closest)
+	assert_eq(sim.forced, 0, "nobody stands so long it is waved through")
+	assert_lt(float(r.longest), 55.0, "the longest wait for a gap (%.0f s)" % r.longest)
+	assert_gt(sim.passes, 40, "they pass each other (%d times)" % sim.passes)
+	var laps := {}
+	var passers := 0
+	for c in sim.cars:
+		laps[c.track] = int(laps.get(c.track, 0)) + c.laps
+		passers += 1 if c.passes > 0 else 0
+	for ti in tracks.size():
+		assert_gt(int(laps.get(ti, 0)), int(tracks[ti].count), "%s: every car is round at least once on average (%d laps)" % [tracks[ti].id, laps.get(ti, 0)])
+	assert_gt(passers, 8, "and not just one of them")
+	# The same seed is the same traffic.
+	var again = Sim.new(tracks, cfg)
+	var twice = Sim.new(tracks, cfg)
+	for k in 600:
+		again.step(1.0 / 60.0, Vector3.INF, [])
+		twice.step(1.0 / 60.0, Vector3.INF, [])
+	assert_eq(again.cars[7].pos, twice.cars[7].pos)
+	assert_eq(str(again.cars[7].model) + again.cars[7].paint, str(twice.cars[7].model) + twice.cars[7].paint)
+
+
+func test_far_from_you_they_only_move_and_wake_clear_of_each_other() -> void:
+	var sim = Sim.new(tracks, cfg)
+	var t: Dictionary = _by_id("ring_with")
+	var eye: Vector3 = (t.pts[600] as Vector3) + (t.ups[600] as Vector3) * 3.0
+	for k in 3600:
+		sim.step(1.0 / 60.0, Vector3.INF, [])
+	assert_eq(sim.cars.filter(func(c): return c.awake).size(), 0, "nobody to see them: none thinks")
+	assert_gt(sim.cars.filter(func(c): return c.s > 300.0 or c.laps > 0).size(), 20, "but they have all gone on")
+	var touches := 0
+	var seen := float(cfg.in_m)
+	for k in 3600:
+		sim.step(1.0 / 60.0, eye, [])
+		if k % 6 == 0 and k > 600:
+			# (Those near enough to have a speeder: what you can see.)
+			var awake: Array = sim.cars.filter(func(c): return c.awake and (c.pos as Vector3).distance_to(eye) < seen)
+			for a in awake.size():
+				for b in range(a + 1, awake.size()):
+					touches += 1 if _touching(awake[a], awake[b]) else 0
+	var awake_n: int = sim.cars.filter(func(c): return c.awake).size()
+	assert_gt(awake_n, 3, "near you they think (%d)" % awake_n)
+	assert_lt(awake_n, sim.cars.size(), "and only near you")
+	for c in sim.cars:
+		if c.awake:
+			assert_lt((c.pos as Vector3).distance_to(eye), float(cfg.awake_m) * 1.2 + 30.0)
+	assert_eq(touches, 0, "those that woke were set down clear of the others")
+	# One shot to bits is off the road, and comes back.
+	sim.wreck(3, 5.0)
+	sim.step(1.0 / 60.0, Vector3.INF, [])
+	assert_gt(sim.cars[3].out_s, 0.0)
+	for k in 400:
+		sim.step(1.0 / 60.0, Vector3.INF, [])
+	assert_lte(sim.cars[3].out_s, 0.0, "it is back")
+
+
+func test_they_stop_for_you_and_go_round_a_speeder_left_in_the_lane() -> void:
+	var t: Dictionary = _by_id("ring_with")
+	# Somewhere they may pass.
+	var at := 0
+	for i in int(t.n):
+		var ok := true
+		for k in range(-120, 160, 20):
+			ok = ok and int(t.pass[posmod(i + k, int(t.n))]) == 1
+		if ok:
+			at = i
+			break
+	var sim = Sim.new(tracks, cfg)
+	sim.awake_all = true
+	var thing: Vector3 = t.pts[at]
+	var r := _run(sim, 6.0, [[thing, Vector3.ZERO]])
+	assert_gt(float(r.near_other), 2.3, "nothing drives through it (nearest %.2f m)" % r.near_other)
+	var laps := 0
+	for c in sim.cars:
+		if c.track == tracks.find(t):
+			laps += c.laps
+	assert_gt(laps, 10, "and the lane keeps moving: they pull out round it (%d laps in six minutes)" % laps)
+	assert_eq(sim.forced, 0)
+	# On the kerb you are out of the way.
+	var kerb: Vector3 = (t.pts[at] as Vector3) + (t.rights[at] as Vector3) * (float(sky.width) * 0.5 - 0.2 - float(cfg.lane_m))
+	var calm = Sim.new(tracks, cfg)
+	calm.awake_all = true
+	var before := 0
+	_run(calm, 2.0, [[kerb + (t.ups[at] as Vector3) * 0.4, Vector3.ZERO]])
+	for c in calm.cars:
+		before += c.passes if c.track == tracks.find(t) else 0
+	var open = Sim.new(tracks, cfg)
+	open.awake_all = true
+	_run(open, 2.0, [])
+	var plain := 0
+	for c in open.cars:
+		plain += c.passes if c.track == tracks.find(t) else 0
+	assert_eq(before, plain, "standing on the kerb changes nothing")

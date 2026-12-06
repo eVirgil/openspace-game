@@ -3,7 +3,8 @@ extends SceneTree
 ## world. It loads (PLACE_*), its town stands with red locals in it (TOWN_*), its
 ## five Remnant outposts are built (OUTPOSTS_*), its own people walk the desert
 ## half (NATIVES_*), a skirmish waits on the way up (ENCOUNTER), and standing in
-## the thickest mountain pocket costs no more frame than the street (FRAME_*).
+## the thickest mountain pocket costs no more frame than the street (FRAME_*),
+## the Crown's streets are lived in (LIFE_*) and the skyway carries traffic (TRAFFIC_*).
 ## Writes test_results/red_world_trace.txt for tests/test_red_world_trace.gut.gd.
 ##
 ## Run: godot --headless --fixed-fps 60 --path . -s res://scenes/red_world_trace.gd
@@ -142,6 +143,127 @@ func _city_life() -> void:
 	demo.npc_brains = false
 
 
+## Traffic on the skyway: its lines lie on the deck and the ramps (TRAFFIC_OFF_*),
+## watched from beside the deck speeders come, drive, pass and stay at their
+## height, one shot to bits leaves the road, they go round you standing in the
+## lane, and they are let go when you leave.
+func _traffic() -> void:
+	var tr = demo.heights.traffic if demo.heights != null else null
+	out("TRAFFIC_NODE", tr != null and tr.sim != null)
+	if tr == null or tr.sim == null:
+		return
+	out("TRAFFIC_TRACKS", tr.tracks.size())
+	out("TRAFFIC_CARS", tr.sim.cars.size())
+	var ground: WorldGround = demo.pilot.ground
+	var pass_m := float(tr.cfg.lane_m) - float(tr.cfg.pass_m)
+	var checked := 0
+	var off := 0
+	var blocked := 0
+	for t in tr.tracks:
+		for i in range(0, int(t.n), 2):
+			for lat in ([0.0, -pass_m] if int(t.pass[i]) == 1 else [0.0]):
+				checked += 1
+				var on := false
+				var hit := false
+				# (Where a ramp's lane meets the deck there is a hair's gap between the two floors.)
+				for nudge in [0.0, 0.4, -0.4]:
+					var p: Vector3 = t.pts[i] + t.rights[i] * (lat + nudge) + t.ups[i] * 1.5
+					if absf(ground.height_above(p) - 1.5) < 0.4:
+						on = true
+						hit = ground.hit(p, 1.2) != ""
+						break
+				off += 0 if on else 1
+	out("TRAFFIC_POINTS", checked)
+	out("TRAFFIC_OFF_GROUND", off)
+	out("TRAFFIC_BLOCKED", blocked)
+	# Watch from beside a stretch of plain deck.
+	var ring: Dictionary = tr.tracks[0]
+	var n := int(ring.n)
+	var at := 0
+	for i in range(0, n, 20):
+		var ok := true
+		for k in range(-160, 200, 20):
+			ok = ok and int(ring.pass[posmod(i + k, n)]) == 1
+		if ok:
+			at = i
+			break
+	var up: Vector3 = ring.ups[at]
+	var before := get_root().get_camera_3d()
+	var cam := Camera3D.new()
+	get_root().add_child(cam)
+	cam.global_position = (ring.pts[at] as Vector3) + up * 7.0 + (ring.rights[at] as Vector3) * 9.0
+	cam.make_current()
+	_worst = 0.0
+	_last = 0
+	_measuring = true
+	await frames(600)
+	_measuring = false
+	out("FRAME_TRAFFIC_BUILD_MS", snappedf(_worst, 0.01))
+	var was := {}
+	for id in tr.nodes:
+		was[id] = tr.nodes[id].global_position
+	out("TRAFFIC_SPEEDERS", tr.nodes.size())
+	out("TRAFFIC_MAX", int(tr.cfg.max))
+	out("FRAME_TRAFFIC_MS", await worst_over(900, 0))
+	var moved := 0
+	var off_height := 0
+	var ticking := 0
+	var rideable := 0
+	var looks := {}
+	var closest := INF
+	var ids: Array = tr.nodes.keys()
+	for id in ids:
+		var s: SpeederNode = tr.nodes[id]
+		moved += 1 if was.has(id) and (s.global_position - (was[id] as Vector3)).length() > 20.0 else 0
+		off_height += 1 if absf(ground.height_above(s.global_position) - float(s.cfg.get("hover_height", 1.05))) > 0.3 else 0
+		ticking += 1 if s.is_physics_processing() else 0
+		rideable += 1 if s.rideable else 0
+		looks["%s/%s" % [s.cfg.get("id", ""), s.paint]] = true
+		for id2 in ids:
+			if id2 > id:
+				closest = minf(closest, s.global_position.distance_to(tr.nodes[id2].global_position))
+	out("TRAFFIC_MOVED", moved)
+	out("TRAFFIC_KEPT", was.keys().filter(func(id): return tr.nodes.has(id)).size())
+	out("TRAFFIC_OFF_HEIGHT", off_height)
+	out("TRAFFIC_TICKING", ticking)
+	out("TRAFFIC_RIDEABLE", rideable)
+	out("TRAFFIC_LOOKS", looks.size())
+	out("TRAFFIC_CLOSEST_M", snappedf(closest, 0.1))
+	out("TRAFFIC_PASSES", tr.sim.passes)
+	# Shoot one to bits: its car is off the road.
+	if not ids.is_empty():
+		var shot: SpeederNode = tr.nodes[ids[0]]
+		shot.apply_damage(float(shot.model.max_hp) * 2.0)
+		await frames(3)
+		out("TRAFFIC_WRECKS", tr.wrecks)
+		out("TRAFFIC_WRECK_OFF_ROAD", tr.sim.cars[ids[0]].out_s > 0.0 and not tr.nodes.has(ids[0]))
+	# Stand in the lane: they go round, nobody drives through you.
+	var stand: Vector3 = (ring.pts[at] as Vector3) + up * 0.4
+	place(stand)
+	var nearest := INF
+	for k in 1800:
+		await physics_frame
+		place(stand)
+		if k < 150:
+			continue                      # (you did not walk here: one already on top of the spot can not stop)
+		for id in tr.nodes:
+			var d: Vector3 = tr.nodes[id].global_position - stand
+			d -= up * d.dot(up)
+			nearest = minf(nearest, d.length())
+	out("TRAFFIC_NEAREST_TO_YOU_M", snappedf(nearest, 0.01))
+	out("TRAFFIC_FORCED", tr.sim.forced)
+	# Leave: they are let go.
+	place(Vector3(40.0, 0.3, 60.0))
+	cam.global_position += up * 900.0
+	await frames(30)
+	out("TRAFFIC_AFTER_LEAVING", tr.nodes.size())
+	out("TRAFFIC_FREES", tr.frees)
+	cam.queue_free()
+	if before != null and is_instance_valid(before):
+		before.make_current()
+	await frames(2)
+
+
 func _run() -> void:
 	await frames(2)
 	WorldState.system = "red_reach"
@@ -184,6 +306,7 @@ func _run() -> void:
 	out("TUNNEL_RANGES", spots.filter(func(m): return m.has("course")).size())
 	out("FRAME_STREET_MS", await worst_over(120))
 	await _city_life()
+	await _traffic()
 	# The pocket with the most peaks within 600 m of its middle.
 	var best := Vector2.ZERO
 	var most := -1

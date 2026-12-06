@@ -40,6 +40,7 @@ const City := preload("res://src/systems/world/heights_city.gd")
 const Kit := preload("res://src/systems/world/town_buildings.gd")
 const Streets := preload("res://src/systems/world/quarter_streets.gd")
 const Life := preload("res://src/systems/world/quarter_life.gd")
+const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
 ## How far before a wedge's full version shows it is built.
 const LEAD_M := 160.0
 ## Half the width kept clear along the gate's side of a place's rock.
@@ -55,6 +56,7 @@ var shapes := 0                    ## box colliders made so far (the near wedges
 var shacks := 0                    ## shacks in the shanty belts
 var homes := 0                     ## homes in the quarters on the tops
 var sky: Dictionary = {}           ## the skyway (skyway_of), {} with none
+var traffic                        ## the skyway's traffic (SkywayTraffic), null with none
 var _queue: Array = []
 var _watched: Array = []           ## the centres with `hide` (see _process)
 var _started := false
@@ -1038,6 +1040,12 @@ func _sky_ground(w: Dictionary) -> void:
 		boxes += _way_ground(w)
 		ground.invalidate_index()
 	_queue.push_front(_sky_look.bind(w))
+	# Its traffic, once it is ground to drive on.
+	var tc := traffic_of(planet)
+	if demo != null and not tc.is_empty() and traffic == null:
+		traffic = Traffic.new()
+		traffic.setup(demo, ground, w, tc)
+		add_child(traffic)
 
 
 ## The skyway as meshes, a material each: the deck's slabs, its kerbs and piers,
@@ -1233,6 +1241,12 @@ func stalls() -> Array:
 		if life != null and is_instance_valid(life):
 			out.append_array(life.stalls())
 	return out
+
+
+## What drives the skyway: the planet's `skyway_traffic` block ({} with none).
+static func traffic_of(planet_cfg: Dictionary) -> Dictionary:
+	var all = (planet_cfg.get("cfg", planet_cfg) as Dictionary).get("skyway_traffic", {})
+	return all if all is Dictionary else {}
 
 
 ## The centre with this id ({} when it is not here).

@@ -713,8 +713,67 @@ Phase 7. A centre's look is stone or noir; a noir centre can name a
   centres built, these views draw 2.2 to 5.3 million triangles and 1,800 to
   4,200 draws a frame; the skyway's share is 63,000 to 388,000 triangles,
   shadows included, in 5 meshes.
-- **Not yet:** traffic on it, signs naming the exits, the deck through a
-  centre's towers, ramps up to the shelf streets.
+- **Not yet:** signs naming the exits, the deck through a centre's towers,
+  ramps up to the shelf streets.
+
+### Traffic on the skyway
+
+![a speeder passing a hauler on the deck](game_traffic_pass.jpg)
+
+![an overtake, from over the kerb](game_traffic_overtake.gif)
+
+| | |
+|---|---|
+| ![one coming at you in the cruise lane](game_traffic_deck.jpg) | ![the deck from above](game_traffic_over.jpg) |
+| ![the West ramp and the deck](game_traffic_ramp.jpg) | ![on the West ramp's spiral](game_traffic_spiral.jpg) |
+
+The deck was built and empty. It carries traffic now: 50 speeders that
+drive it for ever, all from one block (`skyway_traffic` on
+`content/core/planets/port_red.json`).
+
+- **Where they drive.** Four closed lines, so nothing ever arrives anywhere
+  and stops. Two rings go round the whole deck, one each way (16 cars each).
+  Two shuttles (9 cars each) go up one merge ramp, along the deck, down
+  another, turn round at its foot and come back: West and East, West and
+  Market. So every ramp has cars going up and down its spiral.
+- **Keeping right.** Each half of the deck is two lanes: a cruise lane 5.4 m
+  from the middle and a passing lane 2 m from it. A ramp is one lane each
+  way, and what goes up keeps to the deck's side, so nothing coming off the
+  deck crosses what is coming on.
+- **How they drive** (`traffic_sim.gd`, pure numbers). Each car has its own
+  pace (14 to 22 m/s, haulers slower, racers faster), slows for bends, the
+  ramps (10 m/s) and the turn at a ramp's foot, and keeps a gap behind what
+  is ahead. Coming onto the deck, or crossing its other half to reach a
+  ramp, it waits for a gap; the one that has to cross waits in its own
+  passing lane so the lane behind it keeps moving.
+- **Passing.** Held up by something slower on plain deck, with the passing
+  lane empty ahead and nothing faster coming up behind, a car pulls out,
+  goes by and pulls back in. There is no passing within 150 m of a ramp.
+  In 40 simulated minutes: 856 overtakes, no two cars ever overlapping, the
+  longest wait for a gap 37 s, nobody stuck. The closest two got was 2.7 m,
+  once, where one came on beside a slowing car (side by side in two lanes is
+  3.4 m).
+- **You on the road.** They brake for you and for a speeder you left in the
+  lane, and on plain deck pull out round it. Shoot one to bits and its car
+  is off the road for 90 s.
+- **Speeders, not new models.** Each car is the planet's own Sand-boxer,
+  hauler or racer in one of three paints, stock. They are carried along
+  their line (`SpeederNode.carry`): no hover step, not rideable, nobody
+  aboard to draw.
+- **Built by distance** (`skyway_traffic.gd`). Far cars only move along
+  their line, which costs nothing. Within 450 m of you they think (give way,
+  pass); within 320 m a car gets its speeder, one built a tick, 14 at most,
+  never within 60 m in front of the camera; past 380 m it is let go.
+- **What it costs.** Measured in the rendered probe at 1280x720, seven views
+  with traffic and with it switched off: 0.5 to 0.75 ms more a frame, 0.3 to
+  0.6 million more triangles and 110 to 200 more draws, with 11 to 14
+  speeders out. Headless, the worst frame with traffic round you is 4.3 ms
+  and 5.8 ms while they are built.
+- **How full it is.** A car about every 180 m each way, plus the shuttles.
+  More than that and the ramps start to queue: at 66 cars the same test
+  jammed. A fuller deck needs longer merge lanes, not bigger numbers.
+- **Not yet:** traffic on the valley roads, the front ramps and the port's
+  road down; riding or stealing one; drivers you can see.
 
 ### Front ramps
 
