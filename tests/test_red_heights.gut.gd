@@ -906,6 +906,11 @@ func test_the_crown_s_palace_is_walk_in_with_stairs_terraces_and_balconies() -> 
 			continue
 		var before := float(b.min[0]) < float(z.max[0]) + float(pk.forecourt) and float(b.max[0]) > float(z.min[0]) \
 			and float(b.min[2]) < float(z.max[1]) and float(b.max[2]) > float(z.min[1])
+		if str(b.id).begins_with("palace_tower_"):
+			# The palace's own towers (issue #1111): at its front corners, off the door's line.
+			assert_gt(absf(float(b.min[2]) + float(b.max[2])) * 0.5, 20.0, "%s stands at a corner of the face" % b.id)
+			assert_gt(float(b.max[1]), float(_box(town, "palace_back_hall").max[1]) + 8.0, "and over the palace's roof")
+			continue
 		assert_false(before, "%s stands in the palace or right before it" % b.id)
 
 

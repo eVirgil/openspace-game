@@ -542,6 +542,8 @@
       "ledge": "red_ledge_fence",
       "bar": "food_stall"
     },
+    "open": true,
+    "open_note": "Issue #1111: no place up here has a wall round it (SettlementGen.is_open): the two towns lose their three walls and Highfold its ring, so each is a neighbourhood of the city. A place can say its own \"open\".",
     "wake_m": 360.0,
     "draw_m": 1600.0,
     "places": [

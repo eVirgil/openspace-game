@@ -338,6 +338,7 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 	var n := int(City.data().far.sectors)
 	var tris := {}
 	var homes := 0
+	var blocks := 0
 	for far in [false, true]:
 		Kit.audit = []
 		var kits := _kits(mats, n)
@@ -354,6 +355,7 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 		assert_eq(shown, 0, "no two finishes on one plane show (%s)" % ("far" if far else "near"))
 		tris[far] = _tris(roots)
 		homes = int(st.homes)
+		blocks = int(st.get("blocks", 0))
 		assert_gt(homes, 900, "a dense quarter (%d)" % homes)
 		# The first rows round the town are city blocks, taller than any home.
 		assert_gt(int(st.get("blocks", 0)), 150, "rows of blocks round the town (%d)" % int(st.get("blocks", 0)))
@@ -380,7 +382,8 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 			for root in roots:
 				quiet += City.body_shadows_only(root)
 			assert_gt(quiet, n, "what is not a home's body throws no shadow")
-	assert_lt(int(tris[false]), homes * 320, "a home near is a few boxes and a door (%d triangles a home)" % (int(tris[false]) / homes))
+	# (A block of the first rows is a home's budget and half again: its storeys' windows.)
+	assert_lt(int(tris[false]), homes * 320 + blocks * 160, "a home near is a few boxes and a door (%d triangles a home)" % (int(tris[false]) / homes))
 	assert_lt(int(tris[true]), homes * 14, "far, one box (%d)" % (int(tris[true]) / homes))
 	# One wedge of it is that wedge's homes and no others.
 	var one := _kits(mats, 1)

@@ -831,7 +831,9 @@ static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dic
 			while a < PI * 0.5:
 				var lot := _lot(qd, st)
 				if row < tall.size():
-					_tall_lot(lot, tall[row], tall_w, dmax)
+					# Round a corner a block is a home's width and a little shallower:
+					# a wide box's back corners would reach into the row behind.
+					_tall_lot(lot, tall[row], 1.0, dmax - float(qd.get("tall_corner_cut", 1.5)))
 				var w: float = lot.w
 				var dp: float = lot.dp
 				var oc := off + dp * 0.5 if facing_in else off + dmax - dp * 0.5
@@ -845,6 +847,16 @@ static func quarter(kits: Array, mats: LookMaterials, frame: Transform3D, q: Dic
 				if a - float(lot.gap) / inner > PI * 0.5 or lot.yard:
 					continue
 				var u := Vector2.from_angle(a0 + ac)
+				if row == 0:
+					# The wall street turns a square corner: nothing stands in it.
+					var nx: Vector2 = (sides[(k + 1) % 4] as Array)[3]
+					var in_corner := false
+					for sgn in [-0.5, 0.5]:
+						var v: Vector2 = u * inner + u.orthogonal() * w * float(sgn)
+						if v.dot(outw) < off and v.dot(nx) < off:
+							in_corner = true
+					if in_corner:
+						continue
 				lot["row"] = row
 				_quarter_home(kits, mats, frame, q, out, corner + u * oc, u, lot, facing_in, far, only, ns, keep)
 		# Back to back, then a lane.
