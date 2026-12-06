@@ -450,6 +450,31 @@ func _set_weld_fx(on: bool) -> void:
 ## Issue #627: parked and settled (nobody aboard or boarding, not moving, on the
 ## ground) with the player more than sleep_distance away. A parked speeder only
 ## settles its hover; asleep it keeps where it is until someone comes near.
+## Traffic (src/systems/world/skyway_traffic.gd): scenery its owner carries
+## along a road, with no hover step of its own (its physics process is off).
+## Put it at `xf` doing `speed_ms`, rolled `lean` radians into its turn. The
+## model is told where it is, so a bolt that kills it blows up there and its
+## wreck carries on the way it was going.
+func carry(xf: Transform3D, speed_ms: float, lean: float, dt: float) -> void:
+	_t += dt
+	global_transform = xf
+	if model != null:
+		model.position = xf.origin
+		model._fwd = -xf.basis.z
+		model.speed = speed_ms
+	if visual != null:
+		_lean.y = lerpf(_lean.y, lean, 0.12)
+		visual.transform = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, _lean.y)), Vector3(0, 0.04 * sin(_t * 3.0), 0))
+	if _fan != null:
+		_fan.rotation.z += 0.3 + absf(speed_ms) * 0.02
+	if _glow_mat != null:
+		_glow_mat.emission_energy_multiplier = 1.5 + absf(speed_ms) / 10.0
+	if _engine != null:
+		if not _engine.playing:
+			_engine.play()
+		_engine.pitch_scale = 1.1 + clampf(absf(speed_ms) / 40.0, 0.0, 1.0) * 0.6
+
+
 func _sleeps() -> bool:
 	if riding or autopilot != null or not npc_seats.is_empty() or not _boarding.is_empty():
 		return false
