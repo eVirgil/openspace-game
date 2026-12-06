@@ -14,7 +14,9 @@ extends Node3D
 ## cells (cell_m); every cell's rocks come from its own seed, so a cell is the
 ## same every time. Only the cells within build_m of the camera are built, and
 ## let go once they are release_m past that (render rules: build by sight, draw
-## by distance). Rocks are thicker in the middle of the band and thin out to its
+## by distance). Each rock's flat top faces away from the planet, so a ship sets
+## down on it; the rocks within feet_m of the camera also get a body (feet) so
+## you can step out onto one, or jetpack into one. Rocks are thicker in the middle of the band and thin out to its
 ## edges; none lie in a clear sector of the ring facing each neighbour planet
 ## (lane_half_deg), so a straight flight in from any of them meets no rock.
 ##
@@ -35,6 +37,9 @@ const DEFAULTS := {
 	"cells_per_tick": 6,       ## new cells added a tick at most (build over ticks)
 	"tick_s": 0.25,            ## how often the camera's cells are checked
 	"lane_half_deg": 25.0,     ## the clear sector each side of a neighbour's direction
+	"tilt_deg": 25.0,          ## a rock's flat top faces away from the planet, leaning up to this
+	"feet_m": 220.0,           ## rocks this close to the camera get a body you can stand on
+	"feet_per_tick": 16,       ## bodies added a tick at most
 	"look": { "rock": "#8f7f72", "rock_dark": "#3a302c", "dust": "#c9b29c" },
 }
 
@@ -54,6 +59,7 @@ var _mm: Array = []              ## per variant: MultiMeshInstance3D
 var _left := 0.0
 var _dirty := false
 var eye_override := Vector3.INF  ## tests: the camera's place (INF = the viewport's camera)
+var feet: Dictionary = {}        ## rock id -> StaticBody3D: the rocks near you, solid to your body
 
 
 ## The ring's rocks block of a planet (PlanetGen.build), merged over DEFAULTS, or
@@ -156,8 +162,10 @@ static func cell_rocks(c: Dictionary, ring_cfg: Dictionary, planet_r: float, cel
 				break
 		if not clear:
 			continue
-		var axis := Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5)
-		var basis := Basis(axis.normalized() if axis.length() > 0.01 else Vector3.UP, rng.randf() * TAU)
+		# Its flat top faces away from the planet (the way the ball's up points
+		# there), leaning a little: a ship sets down on it, you stand on it.
+		var out_up := at.normalized()
+		var basis := Basis(Quaternion(Vector3.UP, out_up)) * FieldRocks._tilt(rng, float(c.get("tilt_deg", 25.0)))
 		out.append({ "id": "%d_%d_%d" % [cell.x, cell.y, i], "c": at, "r": r, "basis": basis,
 			"v": rng.randi_range(0, FieldRocks.VARIANTS - 1) })
 	return out
@@ -221,6 +229,46 @@ func setup(center: Vector3, planet_r: float, ring_cfg: Dictionary, rocks_cfg: Di
 func _exit_tree() -> void:
 	if ground != null:
 		ground.extra.erase(self)
+
+
+## The rocks within feet_m of `eye` get a body (their hull, as a field rock's in
+## WorldScenery) so you can stand on one you landed on, or jetpack into one; the
+## ones left behind lose it. A body a rock (Jolt builds a body once, when it goes
+## in), a few a tick. Ships don't need them: they fly on the boxes.
+func _update_feet(eye: Vector3) -> void:
+	var near := float(cfg.get("feet_m", 220.0))
+	var want := {}
+	for rk in built():
+		var reach := near + float(rk.r)
+		if (rk.xf as Transform3D).origin.distance_squared_to(eye) <= reach * reach:
+			want[rk.id] = rk
+	for id in feet.keys():
+		if not want.has(id):
+			var gone: Node = feet[id]
+			feet.erase(id)
+			if is_instance_valid(gone):
+				gone.queue_free()
+	var added := 0
+	for id in want:
+		if feet.has(id):
+			continue
+		if added >= int(cfg.get("feet_per_tick", 16)):
+			break
+		var rk: Dictionary = want[id]
+		var hull := ConvexPolygonShape3D.new()
+		var pts := PackedVector3Array()
+		for q in (FieldRocks.unit(int(rk.v)).points as PackedVector3Array):
+			pts.append(q * float(rk.r))
+		hull.points = pts
+		var cs := CollisionShape3D.new()
+		cs.shape = hull
+		var body := StaticBody3D.new()
+		body.name = "Feet_" + str(id).replace("/", "_")
+		body.add_child(cs)
+		body.transform = rk.xf
+		add_child(body)
+		feet[id] = body
+		added += 1
 
 
 ## WorldGround's extra source: the boxes of the rocks in the cells within `reach`
@@ -291,6 +339,8 @@ func update(eye: Vector3) -> bool:
 		_dirty = true
 	if _dirty:
 		_commit()
+	if is_inside_tree():
+		_update_feet(eye)
 	return done
 
 
