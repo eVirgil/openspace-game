@@ -2531,6 +2531,18 @@ func _hud_page(page: VBoxContainer) -> void:
 
 func _keys_page(page: VBoxContainer) -> void:
 	var v := _group(page, "Controls", "controls", "Every key")
+	# Sneak (the crouch key): held or a toggle, saved per machine.
+	var sneak := Button.new()
+	sneak.custom_minimum_size = Vector2(340, 0)
+	var sneak_text := func():
+		sneak.text = "Toggle - press to crouch or stand" if ControlPrefs.sneak_toggle() else "Hold - hold to crouch"
+	sneak_text.call()
+	sneak.pressed.connect(func():
+		ControlPrefs.set_sneak_toggle(not ControlPrefs.sneak_toggle())
+		sneak_text.call())
+	_row(v, "Sneak [C]", sneak, "Click to switch between toggle and hold")
+	_note(v, "As a toggle, a sprint slide ends crouched; jump or sprint to stand.")
+	_refreshers.append(sneak_text)
 	for group in KEYS:
 		_heading(v, group[0])
 		var grid := GridContainer.new()
