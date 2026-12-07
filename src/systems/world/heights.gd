@@ -59,6 +59,7 @@ var homes := 0                     ## homes in the quarters on the tops
 var sky: Dictionary = {}           ## the skyway (skyway_of), {} with none
 var traffic                        ## the skyway's traffic (SkywayTraffic), null with none
 var street                         ## issue #1103: street events (StreetEvents), null till a quarter has life
+var heat                           ## issue #1102: the city's guards after a stolen speeder (CityHeat), null with none
 var _queue: Array = []
 var _watched: Array = []           ## the centres with `hide` (see _process)
 var _started := false
@@ -1059,6 +1060,11 @@ func _sky_ground(w: Dictionary) -> void:
 		traffic = Traffic.new()
 		traffic.setup(demo, ground, w, tc)
 		add_child(traffic)
+	var hc := heat_of(planet)
+	if demo != null and not hc.is_empty() and heat == null:
+		heat = load("res://src/systems/world/city_heat.gd").new()
+		heat.setup_city(demo, ground, hc)
+		add_child(heat)
 
 
 ## The skyway as meshes, a material each: the deck's slabs, its kerbs and piers,
@@ -1277,6 +1283,12 @@ func stalls() -> Array:
 
 
 ## What drives the skyway: the planet's `skyway_traffic` block ({} with none).
+## Issue #1102: the city's heat, the planet's `city_heat` block ({} with none).
+static func heat_of(planet_cfg: Dictionary) -> Dictionary:
+	var all = (planet_cfg.get("cfg", planet_cfg) as Dictionary).get("city_heat", {})
+	return all if all is Dictionary else {}
+
+
 static func traffic_of(planet_cfg: Dictionary) -> Dictionary:
 	var all = (planet_cfg.get("cfg", planet_cfg) as Dictionary).get("skyway_traffic", {})
 	return all if all is Dictionary else {}

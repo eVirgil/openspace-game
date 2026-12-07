@@ -250,6 +250,28 @@ func _parked_step(eye: Vector3) -> void:
 			parked[best.id] = s
 
 
+## Issue #1101: parked speeder `s` was hijacked (Hijack): its slot stays empty
+## this visit. Gives where its owner comes out: the nearest door a walker's
+## route starts from (or beside it, with no route near).
+func take(s: SpeederNode) -> Vector3:
+	var at := s.global_position
+	for id in parked.keys():
+		if parked[id] == s:
+			gone[id] = true
+			parked.erase(id)
+			break
+	var door := at
+	var best := 45.0
+	for slot in plan.get("walkers", []):
+		var p := world((slot.pts as Array)[0])
+		var d := p.distance_to(at)
+		if d < best:
+			best = d
+			door = p
+	s.queue_free()
+	return door
+
+
 ## A speeder left standing: stock, in one of its paints, nobody's to ride. It
 ## never moves, so it is not ticked.
 func _speeder(model: String, paint: String, at: Vector3, nose: Vector3, node_name: String, parent: Node = null) -> SpeederNode:

@@ -180,3 +180,44 @@ func test_keep_it_or_let_them_go() -> void:
 	assert_eq(t.get("THIEF_AWAY_RUNNING"), "true")
 	assert_eq(t.get("THIEF_GOT_AWAY"), "true", "past got_away_m they are gone")
 	assert_eq(t.get("THIEF_ENDED"), "true")
+
+
+func test_a_traffic_speeder_can_be_hijacked() -> void:
+	# Issue #1101.
+	assert_eq(t.get("HIJACK_NODE"), "true")
+	assert_eq(t.get("HIJACK_SEEN"), "scenery", "[E] by a moving traffic speeder offers the hop")
+	assert_eq(t.get("HIJACK_STARTED"), "true")
+	assert_eq(t.get("HIJACK_RIDING"), "true", "you ride a speeder at the end of it")
+	assert_eq(t.get("HIJACK_SAME_LOOK"), "true", "of that model and paint")
+	assert_gt(_n("HIJACK_SPEED"), 1.0, "still moving")
+	assert_eq(t.get("HIJACK_CAR_OFF_ROAD"), "true", "its car is off the road")
+	assert_eq(_n("HIJACK_CARS_OUT"), 1.0, "one car fewer")
+	assert_eq(t.get("HIJACK_DRIVER"), "true", "its driver is on the ground beside it")
+	assert_string_starts_with(str(t.get("HIJACK_DRIVER_PROFILE")), "red_local_driver", "one of the red locals")
+	assert_eq(t.get("HIJACK_STOLEN"), "true", "and the speeder is stolen")
+	assert_ne(t.get("HIJACK_SECOND_WHILE_RIDING"), "scenery", "a second hop while riding is refused")
+
+
+func test_a_parked_speeder_can_be_taken_and_its_owner_comes_out() -> void:
+	assert_gt(_n("HIJACK_PARKED_NEAR"), 0.0)
+	assert_eq(t.get("HIJACK_PARKED_STARTED"), "true")
+	assert_eq(t.get("HIJACK_PARKED_RIDING"), "true")
+	assert_eq(_n("HIJACK_PARKED_SLOT_GONE"), 1.0, "its slot stays empty")
+	assert_eq(_n("HIJACK_OWNER_OUT"), 1.0, "its owner comes out")
+
+
+func test_heat_a_seen_theft_brings_the_city_s_guards() -> void:
+	# Issue #1102.
+	assert_eq(t.get("HEAT_NODE"), "true")
+	assert_eq(t.get("HEAT_UNSEEN"), "1/0/0", "stolen on the deck with nobody watching: no chase")
+	assert_eq(t.get("HEAT_UNSEEN_HOT"), "false")
+	assert_eq(t.get("HEAT_GARRISON"), "true")
+	assert_eq(t.get("HEAT_SEEN"), "true", "stolen in front of a guard: seen")
+	assert_eq(t.get("HEAT_HOT"), "true", "and hot")
+	assert_eq(t.get("HEAT_ALARM"), "true", "the alarm is up")
+	assert_eq(_n("HEAT_CHASES"), 1.0, "one chase")
+	assert_gte(_n("HEAT_ESCAPES"), 1.0, "a kilometre off, they give up")
+	assert_gte(_n("HEAT_SPOTS"), 1.0, "back past a guard on it: spotted")
+	assert_eq(t.get("HEAT_ALARM_AGAIN"), "true")
+	assert_eq(t.get("HEAT_COOLED"), "true", "a respray cools it")
+	assert_eq(_n("HEAT_SPOTS_AFTER_RESPRAY"), 0.0, "and the same ride past the guard does nothing")
