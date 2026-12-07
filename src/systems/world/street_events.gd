@@ -4,7 +4,10 @@ extends Node
 ## their stroll, walks up to you and starts talking, unasked: an event from
 ## content/core/flow/street_events.json, picked by weight. The first is the grudge:
 ## a reason, then calm, pay or push back; push back (or walking off) and that one
-## person fights you.
+## person fights you. The second is the thief (issue #1104): the victim comes to
+## you, another walker runs (StreetThief), you run them down, and what they took
+## goes back to the victim for a reward or stays with you and the market's keepers
+## shut you out for a while.
 ##
 ## One at a time, gap_s game seconds apart, only on foot with walkers near. Heights
 ## makes one for the planet once a quarter has life; it looks at every centre's.
@@ -14,8 +17,9 @@ extends Node
 ## step once a talk can end in a fight (issue #980's go_hostile).
 
 const CFG_PATH := "res://content/core/flow/street_events.json"
+const Thief := preload("res://src/systems/world/street_thief.gd")
 
-enum Phase { IDLE, WALK, TALK }
+enum Phase { IDLE, WALK, TALK, CHASE, RETURN }
 
 static var _cfg: Dictionary = {}
 
@@ -34,6 +38,9 @@ var pick_n := 0                 ## events picked (the weighted pick walks on wit
 var started := 0                ## events that reached the talk (traces, tests)
 var ended: Array = []           ## [event id, choice id] each, in order (traces, tests)
 var fighters: Array = []        ## NpcBody: people who fought you over one
+var runner: NpcBody             ## the thief's walker, picked with the victim (thief events)
+var chase                       ## the StreetThief under way, else null
+var goods: Dictionary = {}      ## what the thief took: { label, credits | item, count, pickup_id }
 var _t := 0.0                   ## seconds in this phase
 var _tick := 0.0
 
@@ -45,6 +52,14 @@ static func cfg() -> Dictionary:
 			var d = JSON.parse_string(f.get_as_text())
 			_cfg = d if d is Dictionary else {}
 	return _cfg
+
+
+## A line of the event's `lines` (a string, or a list: one by the events so far).
+func line(ev: Dictionary, key: String) -> String:
+	var l = (ev.get("lines", {}) as Dictionary).get(key, "")
+	if l is Array:
+		return str(l[started % l.size()]) if not (l as Array).is_empty() else ""
+	return str(l)
 
 
 func setup(town_demo, heights_node) -> void:
@@ -114,6 +129,10 @@ func near_walkers(at: Vector3) -> Array:
 	return out
 
 
+func _exit_tree() -> void:
+	Objective.street = {}
+
+
 func busy() -> bool:
 	return phase != Phase.IDLE
 
@@ -128,6 +147,10 @@ func _physics_process(dt: float) -> void:
 			_walk_step()
 		Phase.TALK:
 			_talk_step()
+		Phase.CHASE:
+			_chase_step()
+		Phase.RETURN:
+			_return_step()
 		_:
 			_tick += dt
 			if _tick >= 0.5:
@@ -159,6 +182,19 @@ func try_start() -> bool:
 		ev = pick(events, pick_n)
 	if ev.is_empty():
 		return false
+	runner = null
+	if str(ev.get("kind", "talk")) == "thief":
+		# The runner: another walker on the same quarter, not on top of you.
+		for n in near.slice(1):
+			if n[1] == near[0][1] and n[0].global_position.distance_to(p.global_position) >= float(ev.get("run", {}).get("from_m", 6.0)):
+				runner = n[0]
+				break
+		if runner == null:
+			return false
+		var took: Array = ev.get("stolen", [])
+		goods = (took[pick_n % took.size()] as Dictionary).duplicate() if not took.is_empty() else { "credits": 50, "label": "purse" }
+		if goods.get("credits") is Array:
+			goods.credits = int(snappedi(roundi(lerpf(float(goods.credits[0]), float(goods.credits[1]), fposmod(pick_n * 0.37, 1.0))), 10))
 	pick_n += 1
 	event = ev
 	who = near[0][0]
@@ -169,6 +205,7 @@ func try_start() -> bool:
 	if life.folk != null and is_instance_valid(life.folk):
 		life.folk.remove_member(who)
 	who.set_meta("street_event", str(ev.get("id", "")))
+	who.command.crouch = false
 	_go(Phase.WALK)
 	return true
 
@@ -200,20 +237,117 @@ func _walk_step() -> void:
 func _open() -> void:
 	started += 1
 	var say_s := float(cfg().get("say_s", 4.0))
+	if str(event.get("kind", "talk")) == "thief":
+		_open_thief(say_s)
+		return
 	var line := str(event.get("opening", "%s"))
 	line = line % reason if "%s" in line else line
 	who.say(line, say_s)
 	hud.say(_name(), line, say_s)
+	_card()
+	_go(Phase.TALK)
+
+
+func _card() -> void:
 	var list: Array = []
 	for ch in event.get("choices", []):
 		var label := str(ch.get("label", ch.get("id", "")))
 		var cr := int(ch.get("pay_cr", 0))
-		if cr > 0:
-			label = label % cr if "%d" in label else label
-		list.append({ "id": str(ch.id), "label": label, "enabled": cr <= 0 or WorldState.credits >= cr })
+		var reward := int(ch.get("reward_cr", 0))
+		if cr > 0 or reward > 0:
+			label = label % (cr if cr > 0 else reward) if "%d" in label else label
+		var ok := cr <= 0 or WorldState.credits >= cr
+		if bool(ch.get("give_back", false)):
+			ok = has_goods()
+		list.append({ "id": str(ch.id), "label": label, "enabled": ok })
 	var title := str(event.get("title", "%s"))
 	hud.show_card(title % _name() if "%s" in title else title, list)
-	_go(Phase.TALK)
+
+
+## The victim says what was taken and by whom, and the runner goes.
+func _open_thief(say_s: float) -> void:
+	if runner == null or not is_instance_valid(runner) or runner.dead:
+		_call_off()
+		return
+	var by := runner.display_name if runner.display_name != "" else line(event, "someone")
+	var said := line(event, "opening")
+	said = said % [str(goods.get("label", "")), by] if said.count("%s") == 2 else said
+	who.say(said, say_s, true)
+	hud.say(_name(), said, say_s)
+	chase = Thief.new()
+	chase.setup(self, life, runner, event, goods)
+	add_child(chase)
+	Objective.street = { "text": line(event, "pointer") % by if "%s" in line(event, "pointer") else line(event, "pointer"),
+		"target": "street:thief", "key": "street" }
+	_go(Phase.CHASE)
+
+
+## Where the pointer points: the runner while they run, then the goods, then the victim.
+func mark_pos() -> Vector3:
+	match phase:
+		Phase.CHASE:
+			return runner.global_position if runner != null and is_instance_valid(runner) else Vector3.INF
+		Phase.RETURN, Phase.TALK:
+			if chase != null and is_instance_valid(chase.drop):
+				return chase.drop.global_position
+			return who.global_position if _still_on() else Vector3.INF
+	return Vector3.INF
+
+
+func _chase_step() -> void:
+	if not _still_on():
+		_end()
+		return
+	who.face_point(_player().global_position if _player() != null else who.global_position)
+	match chase.state:
+		Thief.State.GONE:
+			var l := line(event, "got_away")
+			who.say(l, float(cfg().get("say_s", 4.0)))
+			hud.say(_name(), l, float(cfg().get("say_s", 4.0)))
+			ended.append([str(event.get("id", "")), "got_away"])
+			_give_back()
+			_end()
+		Thief.State.DROPPED:
+			Objective.street = { "text": line(event, "pointer_back") % _name() if "%s" in line(event, "pointer_back") else line(event, "pointer_back"),
+				"target": "street:thief", "key": "street" }
+			_go(Phase.RETURN)
+
+
+## Do you have what was taken? (Picked up off the street, and still on you.)
+func has_goods() -> bool:
+	var gear = demo.get("gear")
+	var pid := str(goods.get("pickup_id", ""))
+	# Picked up: the pickup is off the street (a loose one is never marked taken).
+	var picked: bool = chase != null and is_instance_valid(chase) and chase.drops > 0 and (not is_instance_valid(chase.drop) or chase.drop.is_queued_for_deletion())
+	if gear == null or pid == "" or bool(goods.get("handed", false)) or not picked:
+		return false
+	if goods.has("credits"):
+		return WorldState.credits >= int(goods.credits)
+	return gear.inv().count(str(goods.item)) >= int(goods.get("count", 1))
+
+
+## The goods are down: bring them to the victim (the card), or walk off with them.
+func _return_step() -> void:
+	var p := _player()
+	if not _still_on() or p == null:
+		_end()
+		return
+	var d := who.global_position.distance_to(p.global_position)
+	var leave := float(event.get("keep_m", 90.0))
+	if has_goods():
+		if d <= float(cfg().get("talk_m", 2.4)) + 1.0:
+			who.face_point(p.global_position)
+			var said := line(event, "thanks_due")
+			who.say(said, float(cfg().get("say_s", 4.0)))
+			hud.say(_name(), said, float(cfg().get("say_s", 4.0)))
+			_card()
+			_go(Phase.TALK)
+		elif d > leave:
+			_choose_now("keep", true)
+	elif d > leave or _t > float(event.get("return_s", 240.0)):
+		ended.append([str(event.get("id", "")), "left"])
+		_give_back()
+		_end()
 
 
 func _talk_step() -> void:
@@ -253,6 +387,14 @@ func choose(id: String, walked_off := false) -> bool:
 		if WorldState.credits < cr:
 			return false
 		WorldState.credits -= cr
+	if bool(ch.get("give_back", false)):
+		if not has_goods():
+			return false
+		_hand_over()
+	WorldState.credits += int(ch.get("reward_cr", 0))
+	var shut_s := float(ch.get("shut_s", 0.0))
+	if shut_s > 0.0 and life != null and is_instance_valid(life):
+		life.shut(shut_s, line(event, "shut"))
 	var delta := int(ch.get("standing", 0))
 	if delta != 0:
 		WorldState.change_standing("locals", delta, str(event.get("id", "")))
@@ -268,6 +410,23 @@ func choose(id: String, walked_off := false) -> bool:
 	ended.append([str(event.get("id", "")), id])
 	_end()
 	return true
+
+
+## Choose from code, out of a talk (walking off with the goods is keeping them).
+func _choose_now(id: String, walked_off: bool) -> void:
+	_go(Phase.TALK)
+	choose(id, walked_off)
+
+
+## The goods back to the victim: out of your purse or your pack.
+func _hand_over() -> void:
+	var gear = demo.get("gear")
+	goods["handed"] = true
+	if goods.has("credits"):
+		WorldState.credits -= int(goods.credits)
+	elif gear != null:
+		gear.inv().remove(str(goods.item), int(goods.get("count", 1)))
+		gear.sync_gear()
 
 
 ## Push back: that one person, with an alarm of their own already up (as a
@@ -300,6 +459,13 @@ func _call_off() -> void:
 func _end() -> void:
 	if hud != null:
 		hud.hide_card()
+	Objective.street = {}
+	if chase != null and is_instance_valid(chase):
+		if chase.state == Thief.State.RUN:
+			chase._gone()            # (called off mid-chase: they are away)
+		chase.queue_free()
+	chase = null
+	runner = null
 	if _still_on():
 		who.remove_meta("street_event")
 	event = {}

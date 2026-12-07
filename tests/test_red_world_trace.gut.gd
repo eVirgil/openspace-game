@@ -144,3 +144,39 @@ func test_paying_ends_it_and_pushing_back_starts_one_fight() -> void:
 	assert_eq(t.get("STREET_FOLK_CALM"), "true", "the street does not join in")
 	assert_eq(t.get("STREET_ENDED_LOG"), "grudge/pay,grudge/push")
 	assert_eq(t.get("STREET_WALKED_OFF"), "true", "walking off mid-talk is pushing back")
+
+
+## Issue #1104: the thief.
+func test_a_thief_runs_the_streets() -> void:
+	assert_eq(t.get("THIEF_RUNNING"), "true", "the victim walks up and the thief runs")
+	assert_eq(t.get("THIEF_CAST"), "true", "victim and thief are two walkers already there")
+	assert_gt(_n("THIEF_CORNERS"), 10.0, "the streets as a graph")
+	assert_eq(t.get("THIEF_POINTER"), "true", "the waypoint is on them")
+	assert_eq(t.get("THIEF_ON_MINIMAP"), "true", "an enemy (red dot) on the minimap while they run")
+	assert_gt(_n("THIEF_RAN_M"), 15.0, "they run")
+	assert_gt(_n("THIEF_TRAIL"), 5.0)
+	assert_eq(_n("THIEF_OFF_STREET"), 0.0, "never off the street plan")
+
+
+func test_hit_them_and_bring_it_back() -> void:
+	assert_eq(t.get("THIEF_GAVE_UP"), "true", "hit, they give up")
+	assert_eq(_n("THIEF_DROPS"), 1.0, "the goods drop once")
+	assert_eq(t.get("THIEF_OFF_MINIMAP_AFTER"), "true", "no longer an enemy once they give up")
+	assert_eq(t.get("THIEF_BACK_AMONG_LOCALS"), "true", "a thief who gave up is a local again")
+	assert_eq(t.get("THIEF_PICKED_UP"), "true")
+	assert_eq(t.get("THIEF_CARD"), "true", "back at the victim, the card")
+	assert_eq(t.get("THIEF_GIVEN"), "true")
+	assert_eq(_n("THIEF_REWARD_CR"), 40.0, "the reward (the goods themselves gone back)")
+	assert_eq(_n("THIEF_STANDING_UP"), 2.0)
+	assert_eq(t.get("THIEF_GOODS_GONE"), "true")
+
+
+func test_keep_it_or_let_them_go() -> void:
+	assert_eq(t.get("THIEF_KEEP_RUNNING"), "true")
+	assert_eq(t.get("THIEF_KEPT"), "true", "walking off with it is keeping it")
+	assert_eq(_n("THIEF_STANDING_DOWN"), -3.0)
+	assert_gt(_n("THIEF_SHUT_S"), 500.0, "the market will not deal with you for a while")
+	assert_eq(t.get("THIEF_STALL_SHUT"), "true")
+	assert_eq(t.get("THIEF_AWAY_RUNNING"), "true")
+	assert_eq(t.get("THIEF_GOT_AWAY"), "true", "past got_away_m they are gone")
+	assert_eq(t.get("THIEF_ENDED"), "true")

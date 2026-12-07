@@ -413,6 +413,18 @@ func drop_item(entry: Dictionary, at: Vector3) -> Node3D:
 	return node
 
 
+## Issue #1104: a stack of credits dropped on the street (a credit case, as on a
+## wreck): straight into the purse when taken.
+func drop_credits(pickup_id: String, n: int, at: Vector3) -> Node3D:
+	if inv().is_taken(pickup_id) or pickup_node(pickup_id) != null:
+		return null
+	var node = PickupNode.new()
+	node.setup(items, { "id": pickup_id, "credits": n, "reach": 2.2, "loose": true }, { "look": CREDIT_LOOK }, at)
+	add_child(node)
+	pickups.append(node)
+	return node
+
+
 func pickup_node(pickup_id: String) -> Node3D:
 	for n in pickups:
 		if is_instance_valid(n) and str(n.pickup.get("id", "")) == pickup_id:

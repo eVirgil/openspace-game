@@ -49,6 +49,8 @@ var _queue: Array = []
 var _vendors_given := 0
 var _wrapped := false
 var _tick := 0
+var shut_left := 0.0                    ## issue #1104: seconds the market's keepers will not deal with you
+var shut_line := ""                     ## what they say meanwhile
 
 
 func setup(town_demo, world_ground: WorldGround, heights_node, centre: Dictionary) -> void:
@@ -106,7 +108,8 @@ func _eye() -> Vector3:
 	return demo.sight_eye() if demo != null and demo.is_inside_tree() and demo.has_method("sight_eye") else Vector3.INF
 
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
+	shut_left = maxf(shut_left - dt, 0.0)
 	if demo == null or plan.is_empty():
 		return
 	_give_vendors()
@@ -405,6 +408,13 @@ func _sleep_step(eye: Vector3) -> void:
 
 # ------------------------------------------------------------------ trade
 
+## Issue #1104: the market's keepers will not deal with you for `secs` (you
+## kept what a thief took from one of theirs).
+func shut(secs: float, line: String) -> void:
+	shut_left = maxf(shut_left, secs)
+	shut_line = line
+
+
 ## The stalls' vendors to the port's GearController as they are built, and its
 ## "is this stall open" asked of our own Townsfolk for our posts.
 func _give_vendors() -> void:
@@ -422,9 +432,13 @@ func _give_vendors() -> void:
 	var was_line: Callable = gear.closed_line
 	gear.vendor_open = func(marker: String) -> bool:
 		if marker.begins_with(mine):
+			if shut_left > 0.0:
+				return false
 			return folk == null or not is_instance_valid(folk) or bool(folk.vendor_open(marker))
 		return not was_open.is_valid() or bool(was_open.call(marker))
 	gear.closed_line = func(marker: String) -> String:
 		if marker.begins_with(mine):
+			if shut_left > 0.0:
+				return shut_line
 			return str(folk.closed_line(marker)) if folk != null and is_instance_valid(folk) else ""
 		return str(was_line.call(marker)) if was_line.is_valid() else ""

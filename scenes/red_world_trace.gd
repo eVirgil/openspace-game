@@ -137,6 +137,7 @@ func _city_life() -> void:
 	if tr != null:
 		tr.set_physics_process(false)
 	await _street(life)
+	await _street_thief(life)
 	if tr != null:
 		tr.set_physics_process(true)
 	# Walk away: they are let go, and the squares' people sleep.
@@ -148,6 +149,114 @@ func _city_life() -> void:
 	out("LIFE_FREES", life.frees)
 	out("LIFE_PEOPLE_ASLEEP", life.people.filter(func(g): return g.process_mode == Node.PROCESS_MODE_DISABLED).size())
 	demo.npc_brains = false
+
+
+## Issue #1104: the thief. Waits for two walkers near (you back where you stood),
+## starts one by name and walks the victim up; out("<key>_...") for each run.
+func _thief_start(st, life, spot: Vector3) -> bool:
+	place(spot)
+	var n := 0
+	while st.near_walkers(spot).size() < 2 and n < 900:
+		await physics_frame
+		place(spot)
+		n += 1
+	WorldState.credits = 100
+	st.force = "thief"
+	if not st.try_start():
+		return false
+	n = 0
+	while st.phase == st.Phase.WALK and n < 1600:
+		await physics_frame
+		n += 1
+	return st.phase == st.Phase.CHASE
+
+
+func _locals() -> int:
+	return int(WorldState.standing.get("locals", 0))
+
+
+## Run them down and give it back; again and keep it; again and let them go.
+func _street_thief(life) -> void:
+	var st = demo.heights.street
+	if st == null:
+		return
+	var pl = demo._player
+	var spot: Vector3 = pl.global_position
+	var gear = demo.gear
+	# Give it back.
+	var ok: bool = await _thief_start(st, life, spot)
+	out("THIEF_RUNNING", ok)
+	if not ok:
+		return
+	var runner: NpcBody = st.runner
+	var victim: NpcBody = st.who
+	out("THIEF_CAST", runner != null and runner != victim and life.walkers.values().has(runner) and life.walkers.values().has(victim))
+	out("THIEF_CORNERS", st.chase.corners())
+	var at_runner := true
+	if demo.get("objective_hud") != null:
+		at_runner = demo.objective_hud.where("street:thief").distance_to(runner.global_position) < 0.1
+	out("THIEF_ON_MINIMAP", runner.hostile)
+	out("THIEF_POINTER", str(Objective.current().get("target", "")) == "street:thief" and at_runner)
+	var from: Vector3 = runner.global_position
+	await frames(300)
+	out("THIEF_RAN_M", snappedf(runner.global_position.distance_to(from), 0.1))
+	var off := 0
+	for q in st.chase.trail:
+		off += 0 if st.chase.on_street(q, 1.5) else 1
+	out("THIEF_TRAIL", st.chase.trail.size())
+	out("THIEF_OFF_STREET", off)
+	# Run them down (stand by them) and hit them: they give up and drop it, once.
+	place(runner.global_position + (spot - runner.global_position).normalized() * 3.0)
+	runner.apply_damage(4.0)
+	await frames(2)
+	runner.apply_damage(4.0)
+	await frames(2)
+	out("THIEF_GAVE_UP", st.chase.gave_up and not runner.dead and st.phase == st.Phase.RETURN)
+	out("THIEF_DROPS", st.chase.drops)
+	out("THIEF_OFF_MINIMAP_AFTER", not runner.hostile)
+	out("THIEF_BACK_AMONG_LOCALS", life.folk.brains.has(runner))
+	var goods: Dictionary = st.goods.duplicate()
+	out("THIEF_GOODS", str(goods.get("label", "")))
+	var cr0: int = WorldState.credits
+	gear._take(st.chase.drop)
+	out("THIEF_PICKED_UP", st.has_goods())
+	var s0 := _locals()
+	place(victim.global_position + victim.global_transform.basis.z * 1.6)
+	await frames(10)
+	out("THIEF_CARD", st.phase == st.Phase.TALK and st.hud.card.visible)
+	out("THIEF_GIVEN", st.choose("give"))
+	out("THIEF_REWARD_CR", WorldState.credits - cr0)
+	out("THIEF_STANDING_UP", _locals() - s0)
+	out("THIEF_GOODS_GONE", not st.has_goods())
+	# Keep it: walk off with it.
+	ok = await _thief_start(st, life, spot)
+	out("THIEF_KEEP_RUNNING", ok)
+	if ok:
+		victim = st.who
+		st.runner.apply_damage(4.0)
+		await frames(2)
+		out("THIEF_KEEP_TAKE", str(gear._take(st.chase.drop)) if st.chase.drop != null else "no drop")
+		s0 = _locals()
+		place(victim.global_position + (spot - victim.global_position).normalized() * -95.0 + Vector3.UP * 0.3)
+		await frames(10)
+		out("THIEF_KEPT", str(st.ended[-1]) == str(["thief", "keep"]))
+		out("THIEF_STANDING_DOWN", _locals() - s0)
+		out("THIEF_SHUT_S", snappedf(life.shut_left, 1.0))
+		var mk := str(life.vendors[0].cfg.marker) if not life.vendors.is_empty() else ""
+		out("THIEF_STALL_SHUT", mk != "" and not bool(gear.vendor_open.call(mk)))
+		life.shut_left = 0.0
+	# Let them go.
+	ok = await _thief_start(st, life, spot)
+	out("THIEF_AWAY_RUNNING", ok)
+	if ok:
+		var r: NpcBody = st.runner
+		place(r.global_position + (r.global_position - spot).normalized() * -130.0 + Vector3.UP * 0.3)
+		await frames(5)
+		out("THIEF_GOT_AWAY", str(st.ended[-1]) == str(["thief", "got_away"]) and (not is_instance_valid(r) or r.is_queued_for_deletion()))
+		out("THIEF_ENDED", not st.busy() and Objective.street.is_empty())
+	place(spot)
+	WorldState.credits = 60
+	await frames(2)
 
 
 ## Issue #1103: street events among the walkers. None inside the gap or while you

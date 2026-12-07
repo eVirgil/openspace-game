@@ -126,11 +126,20 @@ func tick(dt: float) -> void:
 
 ## Full tilt at first; eased off while you are far behind; pushing when you close.
 func pace_for(gap: float, t: float) -> float:
-	if t < n("start_s", 6.0) or gap < n("push_m", 90.0):
+	return pace_of(cfg, gap, t)
+
+
+## The same from any runner's numbers (start_s, push_m, ease_from_m, min_pace):
+## issue #1104's street thief runs on foot by it.
+static func pace_of(c: Dictionary, gap: float, t: float) -> float:
+	var push := float(c.get("push_m", 90.0))
+	var ease := float(c.get("ease_from_m", 150.0))
+	var low := float(c.get("min_pace", 0.55))
+	if t < float(c.get("start_s", 6.0)) or gap < push:
 		return 1.0
-	if gap > n("ease_from_m", 150.0):
-		return n("min_pace", 0.55)
-	return lerpf(1.0, n("min_pace", 0.55), (gap - n("push_m", 90.0)) / maxf(n("ease_from_m", 150.0) - n("push_m", 90.0), 1.0))
+	if gap > ease:
+		return low
+	return lerpf(1.0, low, (gap - push) / maxf(ease - push, 1.0))
 
 
 func _got_away() -> void:

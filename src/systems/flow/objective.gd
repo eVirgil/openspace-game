@@ -48,6 +48,8 @@ const AUTO := ["bounty", "heist", "field", "smuggle", "supply", "story", "cruise
 ## the autopilot bringing the ship down, until E gets you out).
 ## Issue #611: set by a race while you race it: { text, target: "race:<course>:<gate>", key }.
 static var race: Dictionary = {}
+## Issue #1104: a street event's runner while you chase them: { text, target: "street:thief", key }.
+static var street: Dictionary = {}
 ## Issue #711: metres from the player to the bounty's outpost while its officer is
 ## out there (RemnantOutposts sets it each tick; INF otherwise). Within the bounty
 ## data's mark_near_m the pointer moves from the outpost to the officer.
@@ -62,6 +64,8 @@ static func current() -> Dictionary:
 		return {}                         # the opening landing's shots: no quest line, no waypoint till you get out
 	if not race.is_empty():
 		return race                       # issue #611: racing, the pointer is the next gate
+	if not street.is_empty():
+		return street                     # issue #1104: a thief to run down, here and now
 	var mark := GlobeMap.waypoint()
 	if not mark.is_empty():
 		mark["key"] = "map"
