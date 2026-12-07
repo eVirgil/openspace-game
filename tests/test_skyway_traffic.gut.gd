@@ -10,6 +10,8 @@ const Landforms := preload("res://src/systems/look/desert_landforms.gd")
 const Heights := preload("res://src/systems/world/heights.gd")
 const Routes := preload("res://src/systems/world/skyway_routes.gd")
 const Sim := preload("res://src/systems/world/traffic_sim.gd")
+const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
+const RampCheckpoint := preload("res://src/systems/world/ramp_checkpoint.gd")
 
 var planet: Dictionary
 var sp: PlanetSphere
@@ -312,3 +314,88 @@ func test_they_stop_for_you_and_go_round_a_speeder_left_in_the_lane() -> void:
 	for c in open.cars:
 		plain += c.passes if c.track == tracks.find(t) else 0
 	assert_eq(before, plain, "standing on the kerb changes nothing")
+
+
+## Issue #1107: a Remnant checkpoint at a ramp's foot, some visits.
+func test_a_checkpoint_stands_at_one_ramp_foot_holds_traffic_and_searches_you() -> void:
+	var kc: Dictionary = Heights.checkpoint_of(planet)
+	assert_false(kc.is_empty(), "the red world has a skyway_checkpoint block")
+	# The roll: off is none, forced is there, and about one visit in three otherwise.
+	RampCheckpoint.force = "off"
+	assert_eq(RampCheckpoint.roll(kc, 0.0, 0.0), "", "forced off: none")
+	RampCheckpoint.force = ""
+	assert_eq(RampCheckpoint.roll(kc, 0.9, 0.0), "", "a roll over chance: none")
+	assert_true((kc.ramps as Array).has(RampCheckpoint.roll(kc, 0.1, 0.5)), "under it: at one of the ramps")
+	RampCheckpoint.force = "east"
+	var traffic = Traffic.new()
+	traffic.cfg = cfg
+	traffic.tracks = tracks
+	traffic.sim = Sim.new(tracks, cfg)
+	var cp = RampCheckpoint.new()
+	cp.setup(null, null, sky, kc, traffic)
+	RampCheckpoint.force = ""
+	assert_eq(cp.ramp_id, "east", "forced: it stands at the east ramp")
+	var feet := {}
+	for r in sky.ramps:
+		feet[str(r.id)] = (r.path as PackedVector3Array)[int(r.foot)]
+	assert_lt(cp.xf.origin.distance_to(feet.east), 12.0, "at its foot")
+	for id in feet:
+		if id != "east":
+			assert_gt(cp.xf.origin.distance_to(feet[id]), 150.0, "and nowhere near the %s ramp" % id)
+	assert_gt(cp.tracks_stopped, 0, "the traffic coming down the east ramp stops at it")
+	for ti in traffic.sim.stop_s:
+		var tr: Dictionary = tracks[ti]
+		var at: Vector3 = (tr.pts as PackedVector3Array)[int(float(traffic.sim.stop_s[ti]) / float(tr.step))]
+		assert_lt(at.distance_to(cp.xf.origin), float(kc.stop_r_m), "%s stops at the barrier" % tr.id)
+	# Traffic: each car reaching it stops and goes on within its hold time.
+	var sim = traffic.sim
+	sim.awake_all = true
+	var held := {}            # car id -> seconds stood at the barrier this time
+	var longest := 0.0
+	var dt := 1.0 / 30.0
+	for k in int(240.0 / dt):
+		sim.step(dt, Vector3.INF, [])
+		for c in sim.cars:
+			if not sim.stop_s.has(c.track):
+				continue
+			var d: float = (c.pos as Vector3).distance_to(cp.lane)
+			if d < 4.0 and c.v < 0.5:
+				held[c.id] = float(held.get(c.id, 0.0)) + dt
+				longest = maxf(longest, held[c.id])
+			elif d > 12.0:
+				held.erase(c.id)
+	assert_gt(sim.holds, 3, "cars were held at the barrier and waved on (%d)" % sim.holds)
+	assert_lt(longest, float(kc.hold_s[1]) + 1.5, "none stands at it longer than its hold (%.1f s)" % longest)
+	assert_eq(sim.forced, 0, "and nobody queues so long they are let through")
+	# You: halted coming down, stopping gets the talk, a search takes contraband.
+	var down: Vector3 = -cp.xf.basis.z
+	cp.step_player(0.1, cp.lane - down * 30.0, down * 12.0)
+	assert_eq(cp.state, RampCheckpoint.State.HALTED, "halted on the way down")
+	cp.step_player(0.1, cp.lane - down * 6.0, Vector3.ZERO)
+	assert_eq(cp.state, RampCheckpoint.State.TALK, "stopping at the barrier gets the talk")
+	WorldState.inventory.add("holocrystals", 1)
+	var before := int(WorldState.standing.get("imperial_remnant", 0))
+	assert_true(cp.decide("search"))
+	assert_false(WorldState.inventory.has("holocrystals"), "search with contraband takes it")
+	assert_eq(int(WorldState.standing.get("imperial_remnant", 0)), before + int(kc.standing.search_found))
+	WorldState.standing["imperial_remnant"] = before
+	cp.step_player(0.1, cp.lane + down * 3.0, down * 8.0)
+	assert_eq(cp.runs, 0, "waved on, you drive through")
+	# A stranger again, riding straight through: one chase.
+	cp.step_player(0.1, cp.lane + down * 400.0, Vector3.ZERO)
+	assert_eq(cp.state, RampCheckpoint.State.IDLE)
+	cp.step_player(0.1, cp.lane - down * 60.0, down * 25.0)
+	cp.step_player(0.1, cp.lane - down * 5.0, down * 25.0)
+	cp.step_player(0.1, cp.lane + down * 2.0, down * 25.0)
+	assert_eq(cp.runs, 1, "riding through without stopping starts one chase")
+	cp.step_player(0.1, cp.lane + down * 8.0, down * 25.0)
+	assert_eq(cp.runs, 1, "only one")
+	cp.free()
+	traffic.free()
+	# Forced off: none.
+	RampCheckpoint.force = "off"
+	var none = RampCheckpoint.new()
+	none.setup(null, null, sky, kc, null)
+	RampCheckpoint.force = ""
+	assert_eq(none.ramp_id, "")
+	none.free()

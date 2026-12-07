@@ -12,6 +12,8 @@ extends RefCounted
 ##              half to a ramp) it waits until that stretch of deck is empty
 ##   passes     held up by something slower on plain deck, with the passing lane
 ##              empty, it pulls out, goes by and pulls back in
+##   stops      at a stop (add_stop: issue #1107's checkpoint barrier) it brakes
+##              to a stand, is held a few seconds and is waved on; those behind queue
 ## Asleep it only moves, so far-off traffic costs nothing; waking, it is set
 ## down clear of the others.
 
@@ -47,6 +49,9 @@ class Car:
 	var slow_s := 0.0            ## how long it has been held up by something slower
 	var passes := 0
 	var laps := 0
+	var stop_t := 0.0            ## how long it has been held at a stop
+	var stop_done := false       ## waved through the stop on its track this time round
+	var stop_hold := 0.0         ## how long it will be held there
 
 
 var tracks: Array = []
@@ -56,6 +61,10 @@ var awake_all := false           ## tests: every car thinks, wherever the eye is
 var passes := 0                  ## times a car pulled out to pass
 var forced := 0                  ## times a car stood so long it was let through
 var steps := 0
+var holds := 0                   ## cars held at a stop and waved on
+var stop_s: Dictionary = {}      ## track index -> m along it where its stop is
+var _stop_hold := [3.0, 5.0]
+var _stop_rng := RandomNumberGenerator.new()
 
 var _accel := 3.5
 var _brake := 5.0
@@ -152,6 +161,36 @@ func step(dt: float, eye: Vector3, others: Array = []) -> void:
 		elif (steps + c.id) % EVERY == 0:
 			_think(c, awake, others, dt * float(EVERY))
 		_move(c, dt)
+
+
+## A stop (issue #1107: a checkpoint's barrier): every track that passes within
+## `r` m of `at` going `toward` (the way traffic is made to stop) gets one there.
+## A car there brakes to a stand, waits `hold` ([least, most] s) and goes on.
+## Returns how many tracks it is on.
+func add_stop(at: Vector3, r: float, toward: Vector3, hold: Array = [3.0, 5.0]) -> int:
+	_stop_hold = hold
+	_stop_rng.seed = int(cfg.get("seed", 1)) * 17 + 1107
+	for ti in tracks.size():
+		var tr: Dictionary = tracks[ti]
+		var pts: PackedVector3Array = tr.pts
+		var tans: PackedVector3Array = tr.tans
+		var best := -1
+		var bd := r
+		for i in int(tr.n):
+			var d := pts[i].distance_to(at)
+			if d < bd and tans[i].dot(toward) > 0.5:
+				bd = d
+				best = i
+		if best >= 0:
+			stop_s[ti] = float(best) * float(tr.step)
+	return stop_s.size()
+
+
+func clear_stops() -> void:
+	stop_s.clear()
+	for c: Car in cars:
+		c.stop_done = false
+		c.stop_t = 0.0
 
 
 ## Take a car off the road for `seconds` (its speeder was shot to bits).
@@ -255,6 +294,25 @@ func _think(c: Car, awake: Array, others: Array, dt: float) -> void:
 			var safe := minf(sqrt(lead_v * lead_v + 2.0 * _brake * room), lead_v + room / _gap_s)
 			goal = minf(goal, safe)
 			hard = c.v > sqrt(lead_v * lead_v + 2.0 * _hard * 0.6 * room) + 0.5
+	# A stop on its track: to a stand at it, held there, then waved on.
+	if stop_s.has(c.track):
+		var d := fposmod(float(stop_s[c.track]) - c.s + 6.0, float(tr.len)) - 6.0
+		if c.stop_done:
+			if d > 60.0 and d < float(tr.len) - 60.0:
+				c.stop_done = false        # well away from it: next time round it stops again
+		elif d < -3.0:
+			c.stop_done = true             # (it slipped past)
+		elif d < 130.0:
+			goal = minf(goal, sqrt(2.0 * _brake * maxf(0.0, d - 0.6)))
+			if d < 2.5 and c.v < 0.8:
+				if c.stop_t == 0.0:
+					c.stop_hold = _stop_rng.randf_range(float(_stop_hold[0]), float(_stop_hold[1]))
+				c.stop_t += dt
+				goal = 0.0
+				if c.stop_t >= c.stop_hold:
+					c.stop_done = true
+					c.stop_t = 0.0
+					holds += 1
 	# Giving way.
 	var zones: Array = tr.zones
 	if c.zone >= 0:

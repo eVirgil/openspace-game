@@ -460,6 +460,41 @@
       { "id": "racer", "weight": 2, "pace": 1.15, "paints": ["race", "gold", "dune"] }
     ]
   },
+  "skyway_checkpoint": {
+    "note": "Issue #1107 (src/systems/world/ramp_checkpoint.gd): some visits the Remnant put a checkpoint at the foot of one of the skyway's ramps. Each visit rolls chance; if it stands, which of ramps is rolled too. A barrier across the lane coming down (at_m along the ramp from its foot, back up it), a booth, an officer and two troopers, a parked Remnant speeder. Every car coming down stops at the barrier (stop_r_m: how near a traffic line must pass) for hold_s and is waved on, so there is a short queue. You: within halt_m on the way down the officer halts you; stop within talk_m (slower than stop_ms) and the talk opens (the officer's card, talk.card). He lets you go (let_go) or has you searched (search: contraband taken, standing.search_found, or search_clean when there was nothing). With AI characters off his lines are written ones and after talk.turns_offline of them the game gives talk.default; talk.search_after insults (each standing.insult) and he searches you. Cleared, you drive on; past clear_m away you are a stranger again. Run the barrier (cross it on the way down without being cleared) and the troopers fire (the garrison's alarm) and the speeder comes after you with chase.crew aboard, a driver and a gunner, until you are escape_m off for give_up_s. One chase a visit. Shoot them and it is what killing Remnant troopers always is. Off in a LAN game.",
+    "chance": 0.33,
+    "ramps": ["west", "east", "north"],
+    "at_m": 3.0,
+    "stop_r_m": 9.0,
+    "hold_s": [3.0, 5.0],
+    "officer": "checkpoint_officer",
+    "troopers": ["outpost_trooper", "outpost_trooper"],
+    "paint": "remnant",
+    "halt_m": 34.0,
+    "talk_m": 10.0,
+    "stop_ms": 1.6,
+    "clear_m": 220.0,
+    "talk": {
+      "card": "res://content/core/npcs/checkpoint_officer_card.json",
+      "reach": 4.0,
+      "turns": 4,
+      "turns_offline": 3,
+      "default": "search",
+      "search_after": 2,
+      "end_delay": 2.5
+    },
+    "standing": { "let_go": 1, "search_clean": 0, "search_found": -6, "insult": -3 },
+    "chase": { "crew": ["gate_guard", "gate_guard"], "skill": "chaser", "escape_m": 320.0, "give_up_s": 6.0 },
+    "lines": {
+      "halt": "Remnant checkpoint! Stop at the barrier.",
+      "hold": "The lieutenant has not waved you through.",
+      "search_took": "Search this one! ... Took: %s.",
+      "search_clean": "Search this one! ... Clean. On your way.",
+      "let_go": "On your way, driver.",
+      "run": "They ran the barrier! After them!",
+      "lost_them": "You lost the checkpoint's speeder."
+    }
+  },
   "settlements": {
     "clutter": { "on": true, "goods_odds": 0.8, "washing_odds": 0.5, "note": "Issue #944: the villages' lanes and stalls dressed like the port city's, a little fuller (town_kit.json clutter)." },
     "note": "Issue #877: the mountain country's towns, each on a flat-topped peak of its own (DesertLandforms.settlement_buttes adds the peak; SettlementGen lays the town out; Settlements builds, dresses and peoples it by sight). kind: town (TownGen with no landing bay, the place's kit laid over the shared one), ring (ranch houses round a yard in one round wall) or ledge (a hamlet on a low shelf). palette: its colours (content/look/settlements.json). folk: its people, <folk>_resident and so on in content/core/soldiers/. lift: a glass lift from the sand by its foot to the top. ramp: a lit road curling up round its peak, speeder wide. butte: its peak's numbers laid over the look file's (radius, top_radius, seed). Issue #944: a ring's houses (up to 8), residents, stalls (1 or 2) and well; a ledge's half (its size), houses (up to 5), residents, stalls and well; a town's size and residents.",
