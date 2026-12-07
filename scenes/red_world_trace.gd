@@ -257,6 +257,16 @@ func _street_stolen(tr, cam: Camera3D) -> void:
 	await frames(2)
 
 
+## Speeder `r` held 8 m in front of `guard` for `n` frames, wherever they look
+## (awake, a guard turns: a spot picked once is soon behind them).
+func _in_front_of(guard: NpcBody, r: SpeederNode, n: int) -> void:
+	for k in n:
+		var fwd: Vector3 = -guard.global_transform.basis.z
+		fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+		r.place(guard.global_position + fwd * 8.0, r.model.yaw)
+		await physics_frame
+
+
 ## Issue #1102: the theft on the deck was unseen (no chase, not hot); the same
 ## speeder stolen in front of a guard is hot and starts one chase; 1,600 m off
 ## they give up; ridden back past a guard it is spotted; resprayed, it is not.
@@ -284,6 +294,11 @@ func _heat(r: SpeederNode, tr) -> void:
 	var near: Vector3 = guard.global_position + fwd * 8.0
 	r.place(near, r.model.yaw)
 	await frames(2)
+	# (Where the guard faces now: awake, they may have turned in those frames.)
+	fwd = -guard.global_transform.basis.z
+	fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+	near = guard.global_position + fwd * 8.0
+	r.place(near, r.model.yaw)
 	out("HEAT_SEEN", heat.on_theft(r, near))
 	await frames(60)
 	out("HEAT_HOT", heat.is_hot(r))
@@ -302,8 +317,11 @@ func _heat(r: SpeederNode, tr) -> void:
 	out("HEAT_ESCAPES", heat.escapes)
 	# Back past a guard on the hot speeder: spotted.
 	g.alarm.stand_down()
-	r.place(near, r.model.yaw)
-	await frames(90)
+	out("HEAT_STATE_BEFORE_SPOT", "%d/%s" % [heat.state, str(heat.alarm_up())])
+	for k in 8:                               # (the check is every 0.5 s; up to 4 s for it)
+		await _in_front_of(guard, r, 30)
+		if heat.spots > 0:
+			break
 	out("HEAT_SPOTS", heat.spots)
 	out("HEAT_ALARM_AGAIN", heat.alarm_up())
 	# Resprayed: the same ride past the guard does nothing.
@@ -312,8 +330,7 @@ func _heat(r: SpeederNode, tr) -> void:
 	r.place(far, r.model.yaw)
 	await frames(10)
 	var spots_was: int = heat.spots
-	r.place(near, r.model.yaw)
-	await frames(90)
+	await _in_front_of(guard, r, 240)        # (as long as the spot above may take)
 	out("HEAT_SPOTS_AFTER_RESPRAY", heat.spots - spots_was)
 	g.alarm.stand_down()
 
