@@ -152,6 +152,20 @@ func clear_external_command() -> void:
 	use_external_command = false
 
 
+## Sneak as a toggle (ControlPrefs.sneak_toggle): true while crouch is on.
+var sneak_on := false
+
+## One frame of the toggle: the crouch key flips it (a press while sprinting is
+## still the slide's press), a jump or a fresh sprint press stands you back up.
+## Returns what the controller should see as "crouch held".
+func sneak_toggle_input(crouch_pressed: bool, jump_pressed: bool, sprint_pressed: bool) -> bool:
+	if crouch_pressed:
+		sneak_on = not sneak_on
+	elif sneak_on and (jump_pressed or (sprint_pressed and not controller.is_sliding())):
+		sneak_on = false
+	return sneak_on
+
+
 func _physics_process(delta: float) -> void:
 	if _unbury_next_tick:
 		_unbury_next_tick = false
@@ -170,10 +184,18 @@ func _physics_process(delta: float) -> void:
 			-Input.get_axis(move_actions[0], move_actions[1])
 		)
 		var g: Dictionary = gait.update(delta, dir_in, Input.is_action_pressed(sprint_action))
+		var toggle := ControlPrefs.sneak_toggle()
+		controller.slide_ends_crouched = toggle
+		var crouch_in := Input.is_action_pressed(crouch_action)  # held, not one frame
+		if toggle:
+			crouch_in = sneak_toggle_input(Input.is_action_just_pressed(crouch_action),
+				Input.is_action_just_pressed(jump_action), Input.is_action_just_pressed(sprint_action))
+		else:
+			sneak_on = false
 		controller.set_command(
 			g.dir,
 			g.run,
-			Input.is_action_pressed(crouch_action),  # held, not one frame
+			crouch_in,
 			Input.is_action_just_pressed(jump_action),
 			Input.is_action_pressed(jump_action),    # M13: held, for the jetpack
 			g.dash
@@ -652,6 +674,7 @@ func down_now() -> bool:
 func revive(grace_s: float = 3.0) -> void:
 	health = HealthT.new(max_health)
 	is_downed = false
+	sneak_on = false
 	invulnerable_left = grace_s
 	_since_hit = 999.0
 

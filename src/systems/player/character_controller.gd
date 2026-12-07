@@ -63,6 +63,9 @@ var _prev_crouch := false
 ## After a slide crouch is "spent": the pose is STAND even though the key is still
 ## down. The player has to let go and press again to crouch.
 var _crouch_spent := false
+## Sneak as a toggle (ControlPrefs): a slide that runs out leaves you crouched
+## while crouch is still on, instead of standing.
+var slide_ends_crouched := false
 
 var on_ground := true
 var velocity := Vector3.ZERO
@@ -107,6 +110,9 @@ func slide_progress() -> float:
 func _end_slide() -> void:
 	sliding = false
 	slide_time = 0.0
+	if slide_ends_crouched and bool(command.crouch):
+		_crouch_spent = false      # stay down: crouch speed from here
+		return
 	_crouch_spent = bool(command.crouch)
 	if pose == Pose.CROUCH:
 		pose = Pose.STAND
