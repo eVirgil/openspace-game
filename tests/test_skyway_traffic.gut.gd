@@ -10,6 +10,7 @@ const Landforms := preload("res://src/systems/look/desert_landforms.gd")
 const Heights := preload("res://src/systems/world/heights.gd")
 const Routes := preload("res://src/systems/world/skyway_routes.gd")
 const Sim := preload("res://src/systems/world/traffic_sim.gd")
+const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
 
 var planet: Dictionary
 var sp: PlanetSphere
@@ -312,3 +313,93 @@ func test_they_stop_for_you_and_go_round_a_speeder_left_in_the_lane() -> void:
 	for c in open.cars:
 		plain += c.passes if c.track == tracks.find(t) else 0
 	assert_eq(before, plain, "standing on the kerb changes nothing")
+
+
+## Issue #1106: what the wrecked car's crates fall into (GearController.drop_item).
+class FakeGear:
+	extends Node
+	var pickups: Array = []
+	func drop_item(entry: Dictionary, at: Vector3) -> Node3D:
+		var n := Node3D.new()
+		n.set_meta("entry", entry)
+		add_child(n)
+		n.position = at
+		pickups.append(n)
+		return n
+
+
+class FakeDemo:
+	extends Node
+	var gear
+
+
+func test_a_robbed_hauler_drops_its_load_on_the_deck_and_comes_back_empty() -> void:
+	var demo := FakeDemo.new()
+	demo.gear = FakeGear.new()
+	demo.add_child(demo.gear)
+	add_child_autofree(demo)
+	var traffic = Traffic.new()
+	traffic.demo = demo
+	traffic.cfg = cfg
+	traffic.tracks = tracks
+	traffic.sim = Sim.new(tracks, cfg)
+	add_child_autofree(traffic)
+	var ring := tracks.find(_by_id("ring_with"))
+	var hauler = null
+	var speeder = null
+	var loaded := 0
+	for c in traffic.sim.cars:
+		if c.model == "hauler":
+			assert_gte(int(c.cargo), 0, "every hauler carries something")
+			assert_between(int(c.crates), 2, 4)
+			loaded += 1
+			if hauler == null and c.track == ring:
+				hauler = c
+		else:
+			assert_eq(int(c.cargo), -1, "%s carries nothing" % c.model)
+			if speeder == null:
+				speeder = c
+	assert_gt(loaded, 5, "about three cars in ten are haulers (%d)" % loaded)
+	assert_not_null(hauler)
+	# A speeder shot to bits drops nothing and nobody minds.
+	var locals := int(WorldState.standing.get("locals", 0))
+	traffic._on_wreck(Vector3.ZERO, speeder.id)
+	assert_eq(traffic.crates.size(), 0, "a speeder carries nothing")
+	assert_eq(int(WorldState.standing.get("locals", 0)), locals)
+	# A hauler drops two to four crates round where it was, on the deck.
+	var at: Vector3 = hauler.pos
+	var n := int(hauler.crates)
+	traffic._on_wreck(at, hauler.id)
+	assert_eq(traffic.crates.size(), n, "its %d crates" % n)
+	assert_between(demo.gear.pickups.size(), 2, 4)
+	var half := float(sky.width) * 0.5
+	for p in demo.gear.pickups:
+		var e: Dictionary = p.get_meta("entry")
+		assert_true(e.has("credits") or e.has("item"), "a crate holds goods or credits")
+		assert_true(bool(e.get("loose", false)), "and is not saved")
+		assert_lt((p.position as Vector3).distance_to(at), 6.0, "within 6 m of the wreck")
+		var mid: Vector3 = Routes.at(deck, Routes.nearest(deck, p.position))[0]
+		var flat: Vector3 = (p.position as Vector3) - mid
+		flat -= sp.up_at(mid) * flat.dot(sp.up_at(mid))
+		assert_lt(flat.length(), half - 0.3, "on the deck, not off its edge")
+	assert_eq(int(WorldState.standing.get("locals", 0)), locals + int(cfg.cargo_standing.locals), "standing moves down once")
+	WorldState.standing["locals"] = locals
+	# The crates are in the road: traffic near them sees them, as it sees you.
+	var others: Array = traffic._others(at)
+	assert_eq(others.size(), n, "each crate is something to go round")
+	# The car that takes its place in traffic carries nothing until cargo_respawn_s.
+	var sim = traffic.sim
+	var t := 0.0
+	while t < float(cfg.respawn_s) + 5.0:
+		sim.step(0.5, Vector3.INF, [])
+		t += 0.5
+	assert_lte(float(hauler.out_s), 0.0, "it is back on the road")
+	assert_eq(int(hauler.cargo), -1, "and empty")
+	assert_true(sim.rob(hauler.id).is_empty(), "nothing to rob")
+	while t < float(cfg.respawn_s) + 5.0 + float(cfg.cargo_respawn_s):
+		sim.step(0.5, Vector3.INF, [])
+		t += 0.5
+	assert_gte(int(hauler.cargo), 0, "after cargo_respawn_s it is loaded again")
+	# They lie there for cargo_keep_s, then are gone.
+	traffic._keep_crates(float(cfg.cargo_keep_s) + 1.0)
+	assert_eq(traffic.crates.size(), 0, "gone after cargo_keep_s")

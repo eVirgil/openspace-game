@@ -11,6 +11,12 @@ extends Node3D
 ## never one appearing within `pop_seen_m` in front of the camera. Shoot one to
 ## bits and its car is off the road for `respawn_s`. Off in a LAN game, like the
 ## other people built by distance.
+##
+## Issue #1106, highway robbery: a hauler carries a load (TrafficSim.rob). Wreck
+## one and its two to four crates land on the deck round where it was, lie there
+## for `cargo_keep_s` for you to pick up (GearController.drop_item, not saved),
+## and the traffic goes round them. Robbing one costs `cargo_standing`. A loaded
+## hauler rides `cargo_ride_low_m` lower, so you can tell which are worth it.
 
 const Routes := preload("res://src/systems/world/skyway_routes.gd")
 const Sim := preload("res://src/systems/world/traffic_sim.gd")
@@ -24,6 +30,9 @@ var nodes := {}                  ## car id -> its SpeederNode
 var builds := 0
 var frees := 0
 var wrecks := 0
+var robbed := 0                  ## loaded haulers shot to bits
+var crates: Array = []           ## the crates lying on the deck: [node, seconds left, where, had a node]
+var _drops := 0
 
 var _tick := 0
 var _speeders: Array = []        ## the rideable speeders in the world, looked up now and then
@@ -95,6 +104,7 @@ func _physics_process(dt: float) -> void:
 		_clear()
 		return
 	_tick += 1
+	_keep_crates(dt)
 	var eye := _eye()
 	sim.step(dt, eye, _others(eye))
 	if _tick % 4 == 0 and eye != Vector3.INF:
@@ -120,6 +130,8 @@ func _others(eye: Vector3) -> Array:
 	for s in _speeders:
 		if is_instance_valid(s) and s.model != null and (s.model.position as Vector3).distance_squared_to(eye) < reach * reach:
 			out.append([s.model.position, s.threat_velocity()])
+	for e in crates:
+		out.append([e[2], Vector3.ZERO])       # a crate in the lane: they go round it
 	return out
 
 
@@ -178,13 +190,76 @@ func _carry(c, s: SpeederNode, dt: float) -> void:
 		b = (_basis[c.id] as Basis).slerp(b, 0.3).orthonormalized()
 	_basis[c.id] = b
 	var lean := clampf(float(c.turn) * float(c.v) * float(c.v) * 0.03 - float(c.lat_v) * 0.05, -0.3, 0.3)
-	s.carry(Transform3D(b, (c.pos as Vector3) + up * float(_hover.get(c.model, 1.05))), float(c.v), lean, dt)
+	var ride := float(_hover.get(c.model, 1.05)) - (float(cfg.get("cargo_ride_low_m", 0.0)) if int(c.cargo) >= 0 else 0.0)
+	s.carry(Transform3D(b, (c.pos as Vector3) + up * ride), float(c.v), lean, dt)
 
 
 func _on_wreck(_at: Vector3, id: int) -> void:
 	wrecks += 1
+	var c = sim.cars[id]
+	var load: Array = sim.rob(id)
+	if not load.is_empty():
+		_spill(c, load)
 	sim.wreck(id, float(cfg.get("respawn_s", 90.0)))
 	_forget(id)
+
+
+## A hauler's load on the deck: each crate a pickup within `cargo_scatter_m` of
+## where it was, along its lane and towards the deck's middle (never off the
+## edge; on a ramp, along its line only), turned to the deck's up. Robbing it is
+## a crime the locals hear about.
+func _spill(c, load: Array) -> void:
+	robbed += 1
+	var tr: Dictionary = tracks[int(c.track)]
+	var on_deck := int((tr.kind as PackedByteArray)[int(float(c.s) / float(tr.step)) % int(tr.n)]) == Routes.DECK
+	var up: Vector3 = c.up
+	var fwd: Vector3 = (c.fwd as Vector3).normalized()
+	var right := fwd.cross(up).normalized()
+	var reach := float(cfg.get("cargo_scatter_m", 4.5))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(cfg.get("seed", 1)) + robbed * 7919 + int(c.id)
+	var gear = demo.get("gear") if demo != null else null
+	var n := load.size()
+	var line: Vector3 = (c.pos as Vector3) - right * float(c.lat)    # its lane's own line
+	for k in n:
+		# Nose to tail along the lane, a little to either side of it: on the deck
+		# towards its middle (the kerb is nearer on the right), on a ramp only along it.
+		var along := (float(k) - float(n - 1) * 0.5) * 1.8 + rng.randf_range(-0.4, 0.4)
+		var side := rng.randf_range(-3.0, 0.8) if on_deck else rng.randf_range(-0.4, 0.4)
+		var off := line + fwd * along + right * side - (c.pos as Vector3)
+		if off.length() > reach:
+			off = off.normalized() * reach      # towards where it was, which is on the road
+		var at: Vector3 = (c.pos as Vector3) + off
+		_drops += 1
+		var e: Dictionary = (load[k] as Dictionary).duplicate()
+		e["id"] = "skyway_cargo_%d" % _drops
+		e["reach"] = float(cfg.get("cargo_reach_m", 2.4))
+		e["loose"] = true
+		e["still"] = true
+		var node: Node3D = gear.drop_item(e, at) if gear != null and gear.has_method("drop_item") else null
+		if node != null:
+			node.basis = Basis.looking_at(fwd, up)
+			node.position = at
+		crates.append([node, float(cfg.get("cargo_keep_s", 120.0)), at, node != null])
+	for f in (cfg.get("cargo_standing", {}) as Dictionary):
+		WorldState.change_standing(str(f), int(cfg.cargo_standing[f]), "A hauler was robbed on the skyway." if f == "locals" else "")
+
+
+## Crates lie on the deck for `cargo_keep_s`, then are gone (and so is one you took).
+func _keep_crates(dt: float) -> void:
+	for k in range(crates.size() - 1, -1, -1):
+		var e: Array = crates[k]
+		var node = e[0]
+		e[1] = float(e[1]) - dt
+		var taken: bool = bool(e[3]) and not is_instance_valid(node)
+		if float(e[1]) > 0.0 and not taken:
+			continue
+		if bool(e[3]) and is_instance_valid(node):
+			var gear = demo.get("gear") if demo != null else null
+			if gear != null and "pickups" in gear:
+				gear.pickups.erase(node)
+			node.queue_free()
+		crates.remove_at(k)
 
 
 func _forget(id: int) -> void:
@@ -193,6 +268,7 @@ func _forget(id: int) -> void:
 
 
 func _clear() -> void:
+	_keep_crates(INF)
 	for id in nodes.keys():
 		if is_instance_valid(nodes[id]):
 			nodes[id].queue_free()

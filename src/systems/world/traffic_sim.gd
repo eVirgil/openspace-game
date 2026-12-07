@@ -14,6 +14,11 @@ extends RefCounted
 ##              empty, it pulls out, goes by and pulls back in
 ## Asleep it only moves, so far-off traffic costs nothing; waking, it is set
 ## down clear of the others.
+##
+## Issue #1106: a car whose model is in `cargo_carriers` (the haulers) carries a
+## load rolled from the `cargo` table (its own seed, so the driving is the same
+## with or without it). Robbed (shot to bits), it is empty for `cargo_respawn_s`,
+## whatever car takes its place in traffic, and then loads again.
 
 const Routes := preload("res://src/systems/world/skyway_routes.gd")
 
@@ -47,6 +52,9 @@ class Car:
 	var slow_s := 0.0            ## how long it has been held up by something slower
 	var passes := 0
 	var laps := 0
+	var cargo := -1              ## the row of the cargo table it carries (-1: nothing)
+	var crates := 0              ## how many crates that load is
+	var cargo_s := 0.0           ## robbed: seconds until it carries anything again
 
 
 var tracks: Array = []
@@ -68,6 +76,9 @@ var _awake2 := 450.0 * 450.0
 var _pass_m := 3.4
 var _lat_rate := 2.2
 var _weave := 11.0
+var _cargo: Array = []           ## the cargo table's rows
+var _carriers: Array = []        ## the models that carry cargo
+var _cargo_rng := RandomNumberGenerator.new()
 
 
 func _init(track_list: Array, traffic_cfg: Dictionary) -> void:
@@ -86,6 +97,9 @@ func _init(track_list: Array, traffic_cfg: Dictionary) -> void:
 	_weave = maxf(2.0, float((cfg.get("speed", {}) as Dictionary).get("weave", 11.0)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(cfg.get("seed", 1))
+	_cargo = cfg.get("cargo", [])
+	_carriers = cfg.get("cargo_carriers", ["hauler"])
+	_cargo_rng.seed = int(cfg.get("seed", 1)) * 31 + 1106
 	var models: Array = cfg.get("models", [])
 	var weight := 0.0
 	for m in models:
@@ -112,6 +126,7 @@ func _init(track_list: Array, traffic_cfg: Dictionary) -> void:
 			c.cruise = rng.randf_range(float(deck[0]), float(deck[1])) * float(mc.get("pace", 1.0))
 			_place(c)
 			_settle(c, cars)
+			_load(c)
 			cars.append(c)
 
 
@@ -126,6 +141,10 @@ func step(dt: float, eye: Vector3, others: Array = []) -> void:
 	var awake: Array = []
 	var seen := eye != Vector3.INF
 	for c: Car in cars:
+		if c.cargo_s > 0.0:
+			c.cargo_s -= dt
+			if c.cargo_s <= 0.0:
+				_load(c)
 		if c.out_s > 0.0:
 			c.out_s -= dt
 			if c.out_s <= 0.0 and seen and c.pos.distance_squared_to(eye) < _awake2:
@@ -164,6 +183,52 @@ func wreck(id: int, seconds: float) -> void:
 		c.waiting = false
 		c.lat = 0.0
 		c.lat_to = 0.0
+
+
+## A hauler's load: a row of the cargo table, by weight, and how many crates it
+## comes to (`cargo_crates`, two to four). Nothing for anything else.
+func _load(c: Car) -> void:
+	c.cargo = -1
+	c.crates = 0
+	if _cargo.is_empty() or not _carriers.has(c.model):
+		return
+	var weight := 0.0
+	for row in _cargo:
+		weight += float(row.get("weight", 1.0))
+	var pick := _cargo_rng.randf() * weight
+	c.cargo = _cargo.size() - 1
+	for k in _cargo.size():
+		pick -= float(_cargo[k].get("weight", 1.0))
+		if pick <= 0.0:
+			c.cargo = k
+			break
+	var n: Array = cfg.get("cargo_crates", [2, 4])
+	c.crates = _cargo_rng.randi_range(int(n[0]), int(n[1]))
+
+
+## Rob a car (its speeder was shot to bits): what was in it, one entry a crate,
+## { item, count } or { credits } ([] when it carried nothing). It carries nothing
+## more for `cargo_respawn_s`.
+func rob(id: int) -> Array:
+	var out: Array = []
+	if id < 0 or id >= cars.size():
+		return out
+	var c: Car = cars[id]
+	if c.cargo >= 0:
+		var row: Dictionary = _cargo[c.cargo]
+		for k in c.crates:
+			if row.has("credits"):
+				var cr: Array = row.credits
+				out.append({ "credits": int(snappedi(_cargo_rng.randi_range(int(cr[0]), int(cr[1])), 5)) })
+			else:
+				var items: Array = row.get("items", [row.get("item", "")])
+				var cn: Array = row.get("count", [1, 1])
+				out.append({ "item": str(items[_cargo_rng.randi() % items.size()]), "count": _cargo_rng.randi_range(int(cn[0]), int(cn[1])) })
+	if _carriers.has(c.model):
+		c.cargo = -1
+		c.crates = 0
+		c.cargo_s = maxf(float(cfg.get("cargo_respawn_s", 600.0)), 0.1)
+	return out
 
 
 func _move(c: Car, dt: float) -> void:
