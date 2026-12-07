@@ -385,9 +385,16 @@ func _read_rides(p, inv: Basis, here: Vector3, racing: Dictionary) -> void:
 	var neutral := Color(str(GlobeMap.look().get("roles", {}).get("neutral", "#b8ad98")))
 	var tilt := _tilt(here)
 	var near := ride_px() * 1.2       # closer than this sits under your mark
+	# A Map vehicle that is not rideable (issue #1105: a street event's stolen
+	# speeder in the skyway's traffic) is in no group: drawn with the speeders.
+	var extra: Array = kinds.keys().filter(func(v): return v is SpeederNode and is_instance_valid(v) \
+		and not (v as Node).is_in_group(SpeederNode.GROUP))
 	for group in [SpeederNode.GROUP, ShipHull.GROUP]:
 		var ship: bool = group == ShipHull.GROUP
-		for v in get_tree().get_nodes_in_group(group):
+		var list: Array = get_tree().get_nodes_in_group(group)
+		if not ship:
+			list.append_array(extra)
+		for v in list:
 			var node := v as Node3D
 			if node == null or node == p.vehicle or not node.is_visible_in_tree() or racing.has(node):
 				continue

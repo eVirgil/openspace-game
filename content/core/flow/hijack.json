@@ -1,5 +1,5 @@
 {
-  "note": "Hijacking (src/systems/vehicles/hijack.gd). On foot or on your own speeder, within reach of a ship or speeder someone else sits in, E hops you up onto it (hop_s seconds, an arc hop_arc_m above the line), then the one at the controls is thrown out and you take them. ship_reach_m / speeder_reach_m: how far from the vehicle's middle across the ground you may be; ship_rise_m / speeder_rise_m: how far above or below it (a jetpack gets you up to a ship hovering low). ship_top_m / speeder_top_m: where on the vehicle you land, above its middle. The thrown-out pilot lands on their feet on the ground beside it, victim_damage hurt, pushed away at victim_push m/s (fading by victim_push_fade). Over LAN the vehicle's own game decides: the hijacker waits at most wait_s on top for its answer, then drops off. The ship or speeder you take is theirs: when you get out (or eject) it is back in their game where you left it, on the ground below; crash it and it is wrecked in theirs too (their primary waits for T-89's patch-up). An AI pilot (the Remnant interceptor, while it flies low enough to reach) is thrown clear and the ship is stolen, as one taken off its pad. cooldown_s: after a hop ends, how long before another.",
+  "note": "Hijacking (src/systems/vehicles/hijack.gd). On foot or on your own speeder, within reach of a ship or speeder someone else sits in, E hops you up onto it (hop_s seconds, an arc hop_arc_m above the line), then the one at the controls is thrown out and you take them. ship_reach_m / speeder_reach_m: how far from the vehicle's middle across the ground you may be; ship_rise_m / speeder_rise_m: how far above or below it (a jetpack gets you up to a ship hovering low). ship_top_m / speeder_top_m: where on the vehicle you land, above its middle. The thrown-out pilot lands on their feet on the ground beside it, victim_damage hurt, pushed away at victim_push m/s (fading by victim_push_fade). Over LAN the vehicle's own game decides: the hijacker waits at most wait_s on top for its answer, then drops off. The ship or speeder you take is theirs: when you get out (or eject) it is back in their game where you left it, on the ground below; crash it and it is wrecked in theirs too (their primary waits for T-89's patch-up). An AI pilot (the Remnant interceptor, while it flies low enough to reach) is thrown clear and the ship is stolen, as one taken off its pad. cooldown_s: after a hop ends, how long before another. Issue #1101, scenery: on foot (not from a speeder), a traffic speeder on the skyway or one parked on a quarter's street is taken with the speeder numbers: its car leaves the road for the traffic's respawn_s (or its slot stays empty), a rideable speeder of the same model and paint is under you doing its speed, and drivers (soldier profiles, by weight) says who was at the controls, thrown out beside it, or for a parked one comes out of the nearest door. An armed one (sidearm) fights you, an unarmed one cowers; either shouts one of shouts. The speeder is stolen: yours (counted, saved) if you own fewer than you may, else a loose one.",
   "ship_reach_m": 7.0,
   "ship_rise_m": 6.0,
   "ship_top_m": 1.6,
@@ -14,6 +14,14 @@
   "victim_push": 6.0,
   "victim_push_fade": 10.0,
   "victim_kick": 3.0,
+  "scenery": {
+    "drivers": [
+      { "soldier": "red_local_driver", "weight": 1 },
+      { "soldier": "red_local_driver_timid", "weight": 2 }
+    ],
+    "shouts": ["Hey! That's mine!", "Get off my speeder!", "Thief! Somebody stop them!", "You'll pay for that!"],
+    "place": "the skyway"
+  },
   "labels": {
     "prompt": "[E] Hijack  ·  %s",
     "ship_of": "%s's ship",
@@ -27,6 +35,8 @@
     "ai_thrown": "You threw the pilot out of the %s.",
     "ship": "ship",
     "speeder": "speeder",
-    "speeder_tag": "%s's speeder"
+    "speeder_tag": "%s's speeder",
+    "scenery_of": "the %s",
+    "shout": "%s: \"%s\""
   }
 }

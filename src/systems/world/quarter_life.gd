@@ -51,6 +51,8 @@ var _queue: Array = []
 var _vendors_given := 0
 var _wrapped := false
 var _tick := 0
+var shut_left := 0.0                    ## issue #1104: seconds the market's keepers will not deal with you
+var shut_line := ""                     ## what they say meanwhile
 
 
 func setup(town_demo, world_ground: WorldGround, heights_node, centre: Dictionary) -> void:
@@ -108,7 +110,8 @@ func _eye() -> Vector3:
 	return demo.sight_eye() if demo != null and demo.is_inside_tree() and demo.has_method("sight_eye") else Vector3.INF
 
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
+	shut_left = maxf(shut_left - dt, 0.0)
 	if demo == null or plan.is_empty():
 		return
 	_give_vendors()
@@ -147,7 +150,7 @@ func _walkers_step(eye: Vector3) -> void:
 			gone[id] = true           # it lies where it fell; nobody new takes the slot
 			walkers.erase(id)
 			_forget(g)
-		elif let_go < 2 and _reach(eye, g.global_position, g.get_meta("slot"), hidden_x) > out_m:
+		elif let_go < 2 and not g.has_meta("street_event") and _reach(eye, g.global_position, g.get_meta("slot"), hidden_x) > out_m:   # (issue #1105: one in a street event waits)
 			walkers.erase(id)
 			_forget(g)
 			g.queue_free()
@@ -247,6 +250,28 @@ func _parked_step(eye: Vector3) -> void:
 		else:
 			s.set_meta("slot", best)
 			parked[best.id] = s
+
+
+## Issue #1101: parked speeder `s` was hijacked (Hijack): its slot stays empty
+## this visit. Gives where its owner comes out: the nearest door a walker's
+## route starts from (or beside it, with no route near).
+func take(s: SpeederNode) -> Vector3:
+	var at := s.global_position
+	for id in parked.keys():
+		if parked[id] == s:
+			gone[id] = true
+			parked.erase(id)
+			break
+	var door := at
+	var best := 45.0
+	for slot in plan.get("walkers", []):
+		var p := world((slot.pts as Array)[0])
+		var d := p.distance_to(at)
+		if d < best:
+			best = d
+			door = p
+	s.queue_free()
+	return door
 
 
 ## A speeder left standing: stock, in one of its paints, nobody's to ride. It
@@ -490,6 +515,13 @@ func _sleep_step(eye: Vector3) -> void:
 
 # ------------------------------------------------------------------ trade
 
+## Issue #1104: the market's keepers will not deal with you for `secs` (you
+## kept what a thief took from one of theirs).
+func shut(secs: float, line: String) -> void:
+	shut_left = maxf(shut_left, secs)
+	shut_line = line
+
+
 ## The stalls' vendors to the port's GearController as they are built, and its
 ## "is this stall open" asked of our own Townsfolk for our posts.
 func _give_vendors() -> void:
@@ -507,9 +539,13 @@ func _give_vendors() -> void:
 	var was_line: Callable = gear.closed_line
 	gear.vendor_open = func(marker: String) -> bool:
 		if marker.begins_with(mine):
+			if shut_left > 0.0:
+				return false
 			return folk == null or not is_instance_valid(folk) or bool(folk.vendor_open(marker))
 		return not was_open.is_valid() or bool(was_open.call(marker))
 	gear.closed_line = func(marker: String) -> String:
 		if marker.begins_with(mine):
+			if shut_left > 0.0:
+				return shut_line
 			return str(folk.closed_line(marker)) if folk != null and is_instance_valid(folk) else ""
 		return str(was_line.call(marker)) if was_line.is_valid() else ""

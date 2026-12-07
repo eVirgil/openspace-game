@@ -1,0 +1,6 @@
+{
+  "id": "red_local_driver_timid",
+  "base": "red_local_resident",
+  "sidearm": false,
+  "note": "Issue #1101: someone thrown off their speeder by a hijacker on the red world, unarmed: they shout and cower (a local with no gun, under an alarm). red_local_resident ('base') otherwise."
+}

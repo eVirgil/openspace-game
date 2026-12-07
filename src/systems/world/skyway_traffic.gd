@@ -24,6 +24,7 @@ var nodes := {}                  ## car id -> its SpeederNode
 var builds := 0
 var frees := 0
 var wrecks := 0
+var taken := 0                   ## issue #1101: cars hijacked off the road
 
 var _tick := 0
 var _speeders: Array = []        ## the rideable speeders in the world, looked up now and then
@@ -189,6 +190,19 @@ func _on_wreck(_at: Vector3, id: int) -> void:
 	wrecks += 1
 	sim.wreck(id, float(cfg.get("respawn_s", 90.0)))
 	_forget(id)
+
+
+## Issue #1101: car `id`'s speeder was hijacked (Hijack): its car is off the
+## road for `respawn_s` (then another drives it), its scenery let go.
+func take(id: int) -> void:
+	if sim == null or id < 0 or id >= sim.cars.size():
+		return
+	sim.wreck(id, float(cfg.get("respawn_s", 90.0)))
+	var s = nodes.get(id)
+	if s != null and is_instance_valid(s):
+		s.queue_free()
+	_forget(id)
+	taken += 1
 
 
 func _forget(id: int) -> void:

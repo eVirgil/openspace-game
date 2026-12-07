@@ -166,6 +166,12 @@ func remove_member(g: NpcBody) -> void:
 	members.erase(g)
 	brains.erase(g)
 	claimed.erase(g)
+	# Ours no more: let go of their signals too, so they can join again (issue #1103).
+	if is_instance_valid(g):
+		for sig in [g.died, g.hit_by]:
+			for c in (sig as Signal).get_connections():
+				if (c.callable as Callable).get_object() == self:
+					(sig as Signal).disconnect(c.callable)
 
 
 var _alarm_in := {}                  ## what TownAlarm.update reads each tick (it keeps nothing)
