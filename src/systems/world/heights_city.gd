@@ -94,7 +94,7 @@ static func _noise(mats: LookMaterials) -> Texture2D:
 ## Every kind of floor the city lays; each has a surface in heights_city.json
 ## `floors` (tests/test_heights_paint.gut.gd checks the table has them all).
 const FLOORS := ["terrace", "wall_street", "avenue", "square", "shelf_stone", "shelf_noir", "shelf_works",
-	"shelf_market", "plaza", "plaza_noir", "footbridge", "deck", "ramp", "way", "kerb", "pier", "pad", "pad_rim"]
+	"shelf_market", "plaza", "plaza_noir", "footbridge", "deck", "ramp", "way", "kerb", "pier", "pad", "pad_rim", "forecourt"]
 ## The surfaces a look can name besides the metal shader's finishes.
 const PLASTERS := ["plaster", "paint", "stone", "flags", "slabs"]
 const KINDS := ["plaster", "paint", "stone", "flags", "slabs", "paving", "wood", "enamel"]
@@ -1122,9 +1122,11 @@ static func _home_door(kit, on: Transform3D, i: int) -> void:
 ## square, each in its own surface (floors: wall_street, avenue, square). The
 ## lanes are the paving itself. Each kind lies at its own height over the
 ## paving, so where an avenue crosses the wall street no two share a plane
-## (RENDER_RULES 7b); what walks there stands on the paving under it. `only`:
+## (RENDER_RULES 7b); what walks there stands on the paving under it. A
+## forecourt (`q.forecourts`: the ground out front of the town's gate, which
+## the town leaves as sand) is paved the same way, over them all. `only`:
 ## one wedge's. How many slabs.
-const STREET_LIFT := { "wall": 0.02, "avenue": 0.035, "square": 0.05 }
+const STREET_LIFT := { "wall": 0.02, "avenue": 0.035, "square": 0.05, "forecourt": 0.065 }
 static func street_paint(kit, mats: LookMaterials, frame: Transform3D, q: Dictionary, plan: Dictionary, only := -1) -> int:
 	var ns := int(data().far.sectors)
 	var c: Vector2 = q.centre
@@ -1161,6 +1163,22 @@ static func street_paint(kit, mats: LookMaterials, frame: Transform3D, q: Dictio
 		kit._xf = frame * Transform3D(Basis.IDENTITY, Vector3(m.x, y, m.y))
 		kit.part(kit.box(snappedf(r.size.x, 0.01), 0.1, snappedf(r.size.y, 0.01)), floor_mat(mats, "square"), Vector3(0, float(STREET_LIFT.square) - 0.05, 0))
 		made += 1
+	for fc in q.get("forecourts", []):
+		# In pieces of 24 m or so along its length, each in the wedge its middle is in.
+		var r: Rect2 = fc
+		var long_z := r.size.y >= r.size.x
+		var length := r.size.y if long_z else r.size.x
+		var n := maxi(1, int(ceil(length / 24.0)))
+		var piece := snappedf(length / float(n), 0.01)
+		for i in n:
+			var t := (float(i) + 0.5) * length / float(n)
+			var m := r.position + (Vector2(r.size.x * 0.5, t) if long_z else Vector2(t, r.size.y * 0.5))
+			if only >= 0 and sector_of(m - c, ns) != only:
+				continue
+			kit._xf = frame * Transform3D(Basis.IDENTITY, Vector3(m.x, y, m.y))
+			kit.part(kit.box(snappedf(r.size.x, 0.01) if long_z else piece, 0.1, piece if long_z else snappedf(r.size.y, 0.01)),
+				floor_mat(mats, "forecourt"), Vector3(0, float(STREET_LIFT.forecourt) - 0.05, 0))
+			made += 1
 	return made
 
 
@@ -1196,8 +1214,11 @@ static func terrace_mesh(q: Dictionary) -> ArrayMesh:
 		var dir := Vector2.from_angle(a)
 		var tx := ((rect.end.x if dir.x > 0.0 else rect.position.x) - c.x) / dir.x if absf(dir.x) > 1e-6 else INF
 		var tz := ((rect.end.y if dir.y > 0.0 else rect.position.y) - c.y) / dir.y if absf(dir.y) > 1e-6 else INF
-		var pi: Vector2 = c + dir * minf(tx, tz)
-		var po: Vector2 = c + dir * terrace_edge(q, a)
+		# (A hole that reaches the rim, an outpost's yard on a village's top:
+		# nothing is paved past the edge.)
+		var edge := terrace_edge(q, a)
+		var pi: Vector2 = c + dir * minf(minf(tx, tz), edge)
+		var po: Vector2 = c + dir * edge
 		ring.append([Vector3(pi.x, y, pi.y), Vector3(po.x, y, po.y)])
 	for i in ring.size():
 		var p: Array = ring[i]

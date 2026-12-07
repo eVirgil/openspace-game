@@ -184,7 +184,8 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 	h.setup(null, g, planet)
 	var before := g.boxes.size()
 	assert_false(h.build_step(), "the first step is one centre's far version")
-	assert_eq(h.centres.size(), 4)
+	var cities := (data.centres as Array).map(func(c): return str(c.id))
+	assert_eq(h.centres.size(), cities.size() + (data.villages as Array).size(), "the four centres, then the villages' rocks (issue #1111)")
 	var n := int(City.data().far.sectors)
 	assert_eq((h.centres[0].wedges as Array).size(), n, "a far version a wedge")
 	assert_gt(g.boxes.size() - before, 200, "its blocks and towers are in the ship's ground")
@@ -192,7 +193,7 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 	assert_gt(h.boxes, 4000, "four centres of blocks and shacks")
 	assert_gt(h.shacks, 2000, "a shanty belt round each")
 	for e in h.centres:
-		assert_gt(int(e.shacks), 500, "%s has its belt" % e.id)
+		assert_gt(int(e.shacks), 500 if cities.has(str(e.id)) else 250, "%s has its belt" % e.id)
 		assert_gt((e.keep as Array).size(), 3, "and keeps it off its neighbours and roads")
 	assert_eq(g.boxes.size() - before, h.boxes)
 	assert_gt(h.shapes, 3000, "the near wedges' colliders")

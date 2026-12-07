@@ -321,6 +321,135 @@ func test_the_towns_tops_are_neighbourhoods() -> void:
 ## the home world's building and a refinery beside the houses, on a yard of
 ## sand level with the top; one pin on the map for the outpost and its village,
 ## "Outpost" and the village's name.
+## The ground out front of the port's gate is paved (a forecourt over the
+## apron's sand), so the gate's street runs on into the quarter's streets.
+func test_the_crown_s_gate_opens_onto_a_paved_forecourt() -> void:
+	var sp: PlanetSphere = PlanetTerrain.for_planet(planet).sphere
+	var data: Dictionary = Landforms.heights_of(planet.cfg)
+	var spots := {}
+	for m in Landforms.mountain_spots(Landforms.load_for(planet), sp):
+		spots[str(m.id)] = m
+	var c: Dictionary = data.centres[0]
+	var e: Dictionary = Heights.site(c, sp, spots[str(c.rock)], 1)
+	var q := Heights.quarter_of(c, sp, e, planet.town, data.get("crown", {}), Heights.life_of(planet, "crown"))
+	assert_eq((q.forecourts as Array).size(), 1, "one apron, one forecourt")
+	var fc: Rect2 = q.forecourts[0]
+	var rect: Rect2 = q.rect
+	assert_almost_eq(fc.position.x, rect.end.x, 0.5, "it starts at the town's gate side")
+	assert_gt(fc.size.x, 20.0, "and is a square's depth")
+	assert_true((q.hole as Rect2).grow(0.01).encloses(fc), "the top's paving butts it")
+	assert_true(City.FLOORS.has("forecourt") and City.data().floors.has("forecourt"), "it has its own surface")
+	var mats := LookMaterials.new()
+	mats.style = TownStyle.parse("red_rock")
+	var kit = Kit.new(mats, null)
+	var made := City.street_paint(kit, mats, e.rock, q, { "stretches": [], "squares": [] })
+	assert_gt(made, 3, "laid in pieces (%d)" % made)
+	assert_almost_eq(float(made) * 24.0, maxf(fc.size.x, fc.size.y), 24.0, "of 24 m or so along it")
+	assert_gt(float(City.STREET_LIFT.forecourt), float(City.STREET_LIFT.square), "over the streets and squares that reach it, never level with one")
+
+
+## Issue #1111: a village's rock wears the city as a centre's does (blocks on its
+## shelves, the shanty at its foot), and the two with room have rows of homes on
+## their tops round the village, off the outpost's yard, with people walking.
+func test_the_villages_are_neighbourhoods() -> void:
+	var sp: PlanetSphere = PlanetTerrain.for_planet(planet).sphere
+	var data: Dictionary = Landforms.heights_of(planet.cfg)
+	var cc = CoreScript.new()
+	cc.load_from()
+	var villages: Array = data.get("villages", [])
+	var places := {}
+	for p in st.places:
+		places[str(p.id)] = p
+	var dressed := {}
+	for c in villages:
+		var id := str(c.rock).trim_prefix("butte_")
+		assert_true(str(c.rock).begins_with("butte_") and places.has(id), "%s is a place's rock" % c.rock)
+		assert_false((data.centres as Array).any(func(k): return str(k.rock) == str(c.rock)), "%s is not a centre too" % c.rock)
+		assert_true(City.data().has(str(c.look)), "%s wears a look the city has" % c.id)
+		assert_true(not c.has("district") or City.data().districts.has(str(c.district)), "%s: and a district it has" % c.id)
+		dressed[id] = c
+	for p in st.places:
+		if str(p.kind) != "town":
+			assert_true(dressed.has(str(p.id)), "%s is dressed" % p.id)
+	PlanetSphere.current = sp
+	var g := WorldGround.new()
+	g.setup({ "terrain": { "sphere_radius": sp.radius } })
+	var h = Heights.new()
+	add_child_autofree(h)
+	h.setup(null, g, planet)
+	h.build()
+	var tops := 0
+	for c in villages:
+		var id := str(c.rock).trim_prefix("butte_")
+		var e: Dictionary = h.centre(str(c.id))
+		assert_false(e.is_empty(), "%s is built" % c.id)
+		if e.is_empty():
+			continue
+		assert_gt(int(e.blocks), 10, "%s: blocks on its shelves (%d)" % [c.id, int(e.blocks)])
+		assert_gt(int(e.shacks), 250, "%s: a shanty at its foot (%d)" % [c.id, int(e.shacks)])
+		assert_eq(int(e.unseated), 0, "%s: no shack off its ground" % c.id)
+		assert_eq((e.towers as Array).size(), 0, "%s: a village has no towers" % c.id)
+		if not c.has("quarter"):
+			assert_false(e.has("quarter"))
+			continue
+		tops += 1
+		var q: Dictionary = e.quarter
+		var hole: Rect2 = q.hole
+		var tier: Dictionary = q.tier
+		assert_gt(int(e.homes), 8, "%s: homes round the village (%d)" % [c.id, int(e.homes)])
+		assert_true(bool(places[id].get("paved_top", false)) or not places[id].has("lift"), "%s: its lift's bridge starts at the rim" % id)
+		# An outpost on this top: its yard is cleared, so no home or street is on it.
+		var yards: Array = c.get("yards", [])
+		for lm in planet.get("world", {}).get("landmarks", []):
+			if str(lm.get("top_of", "")) != id:
+				continue
+			assert_eq(yards.size(), 1, "%s names the outpost's yard" % c.id)
+			var loc: Dictionary = cc.get_location(str(lm.location))
+			var reach := float(loc.pad_half) + float(loc.pad_blend)
+			var inv: Transform3D = (e.rock as Transform3D).affine_inverse()
+			var at: Vector3 = inv * sp.surface_at(float(lm.at[0]), float(lm.at[2]))
+			for yd in yards:
+				assert_lt(Vector2(at.x - float(yd[0]), at.z - float(yd[1])).length(), 1.0, "%s: the yard is where the outpost is" % c.id)
+				assert_gte(float(yd[2]), reach, "%s: and as wide as its pad" % c.id)
+				var yard := Rect2(float(yd[0]) - reach, float(yd[1]) - reach, reach * 2.0, reach * 2.0)
+				assert_true((q.clear as Array).any(func(cr): return (cr as Rect2).grow(0.01).encloses(yard)), "%s: the yard is cleared" % c.id)
+				assert_almost_eq(PlanetTerrain.TOP_YARD_LIFT - (float(q.y) - float(e.plan.height)), 0.04, 0.021, "%s: its sand lies over the paving, not level with it" % c.id)
+		var mats := LookMaterials.new()
+		mats.style = TownStyle.parse("red_rock")
+		var kits: Array = []
+		for i in int(City.data().far.sectors):
+			kits.append(Kit.new(mats, null))
+		var in_hole := 0
+		var off := 0
+		for b in City.quarter(kits, mats, e.rock, q, int(e.seed), true, -1, e.get("bins", [])).boxes:
+			var o: Vector3 = (b[0] as Transform3D).origin
+			var p2 := Vector2(o.x, o.z)
+			in_hole += 1 if hole.grow(-0.5).has_point(p2) else 0
+			for cr in q.clear:
+				in_hole += 1 if (cr as Rect2).grow(-0.5).has_point(p2) else 0
+			off += 1 if p2.length() > RockMountain.wall(tier, p2.angle(), float(tier.top)) else 0
+		assert_eq(in_hole, 0, "%s: no home in the village, on the yard or on the way in" % c.id)
+		assert_eq(off, 0, "%s: none past the rim" % c.id)
+		# The paving that is drawn stops at the hole and never runs past the rim.
+		var paved_in := 0
+		var past := 0
+		var arr: Array = City.terrace_mesh(q).surface_get_arrays(0)
+		for v in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var pv := Vector2(v.x, v.z)
+			paved_in += 1 if hole.grow(-0.5).has_point(pv) else 0
+			past += 1 if (pv - (q.centre as Vector2)).length() > City.terrace_edge(q, (pv - (q.centre as Vector2)).angle()) + 0.05 else 0
+		assert_eq(paved_in, 0, "%s: no paving in the village" % c.id)
+		assert_eq(past, 0, "%s: none past the rim" % c.id)
+		# People of the village's folk walk its streets.
+		var life := Heights.life_of(planet, str(c.id))
+		assert_false(life.is_empty(), "%s has street life" % c.id)
+		assert_gt((e.streets.walkers as Array).size(), 3, "%s: places to walk (%d)" % [c.id, (e.streets.walkers as Array).size()])
+		for sid in life.walkers.soldiers:
+			assert_false(cc.get_soldier(str(sid)).is_empty(), "%s walks there" % sid)
+			assert_true(str(sid).begins_with(str(places[id].folk)), "%s is one of %s's folk" % [sid, id])
+	assert_eq(tops, 2, "Highfold's and Scree Ledge's tops have room for homes")
+
+
 func test_two_outposts_stand_in_two_villages() -> void:
 	var sp: PlanetSphere = PlanetTerrain.for_planet(planet).sphere
 	var spots := {}

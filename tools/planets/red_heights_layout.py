@@ -111,28 +111,36 @@ VALLEY = [
 # Villages and outposts close round the city, each on a peak (or a knot of them)
 # of its own, its front gate toward its road and a front ramp up to it.
 VILLAGES = [
+    # Issue #1111: `dress`: the village's rock wears the city as a centre's does
+    # (blocks on its shelves, the shanty at its foot), in `look`; `quarter`: rows
+    # of homes on its top round the village too.
     {"id": "highfold", "place": "highfold", "name": "Highfold", "kind": "ring", "folk": "highfold", "at": (36, 1240), "road": "north_east_road", "cls": "L",
-     "ramp": True},
-    {"id": "scree", "place": "ledge_west", "name": "Scree Hold", "kind": "town", "size": 14, "folk": "highfold", "at": (-42, 1180), "road": "north_west_road", "cls": "L"},
-    {"id": "tarn", "place": "ledge_north", "name": "Tarn", "kind": "ledge", "folk": "pilgrim", "at": (-14, 1430), "road": "tunnel_road", "cls": "M"},
+     "ramp": True, "dress": {"look": "stone", "quarter": True}},
+    {"id": "scree", "place": "ledge_west", "name": "Scree Hold", "kind": "town", "size": 14, "folk": "highfold", "at": (-42, 1180), "road": "north_west_road", "cls": "L",
+     "dress": {"look": "stone", "quarter": True}},
+    {"id": "tarn", "place": "ledge_north", "name": "Tarn", "kind": "ledge", "folk": "pilgrim", "at": (-14, 1430), "road": "tunnel_road", "cls": "M",
+     "dress": {"look": "stone"}},
     {"id": "ashcombe", "name": "Ashcombe", "kind": "ledge", "folk": "soot", "at": (12, 1380), "road": "tunnel_road", "cls": "M"},
     {"id": "redstair", "name": "Redstair", "kind": "multi", "parts": 2, "folk": "highfold", "at": (-88, 1020), "road": "west_road", "cls": "L"},
     {"id": "gallow", "name": "Gallow Ring", "kind": "ring", "folk": "highfold", "at": (-110, 1320), "road": "west_road", "cls": "L"},
-    {"id": "kiln", "place": "ledge_south_east", "name": "Kiln Stair", "kind": "multi", "parts": 3, "folk": "soot", "at": (86, 1020), "road": "east_road", "cls": "M"},
+    {"id": "kiln", "place": "ledge_south_east", "name": "Kiln Stair", "kind": "multi", "parts": 3, "folk": "soot", "at": (86, 1020), "road": "east_road", "cls": "M",
+     "dress": {"look": "noir", "district": "works"}},
     {"id": "cinder", "name": "Cinderhook", "kind": "ledge", "folk": "soot", "at": (110, 1320), "road": "east_road", "cls": "M"},
-    {"id": "wren", "place": "ledge_south_west", "name": "Wren", "kind": "ledge", "folk": "pilgrim", "at": (-80, 1350), "road": "west_road", "cls": "M"},
+    {"id": "wren", "place": "ledge_south_west", "name": "Wren", "kind": "ledge", "folk": "pilgrim", "at": (-80, 1350), "road": "west_road", "cls": "M",
+     "dress": {"look": "stone"}},
     {"id": "dunewatch", "name": "Dunewatch", "kind": "ledge", "folk": "pilgrim", "at": (-142, 720), "road": "south_west_road", "cls": "M"},
     {"id": "brazier", "name": "Brazier", "kind": "ledge", "folk": "soot", "at": (142, 720), "road": "south_east_road", "cls": "M"},
     # Issue #1111: an outpost stands in a village, on that village's rock top
     # (`on`: the village's id here; `top_at`: where on the top, metres in the
     # rock's own frame, +x its gate's side; `top_m`: that rock's height in the
-    # game). Its pad below is still drawn for (the layout's random numbers are
+    # game; `top_r`: its yard's reach, which the village's homes and paving keep
+    # off). Its pad below is still drawn for (the layout's random numbers are
     # spent in the same order), an empty clearing now.
     {"id": "spur_outpost", "place": "remnant_outpost_red_spur", "name": "Outpost Scree", "kind": "outpost", "folk": "remnant", "at": (-62, 1250), "road": "west_road", "cls": "pad",
-     "on": "scree", "top_at": (-3.7, -42.0), "top_m": 98.8,
+     "on": "scree", "top_at": (-3.7, -42.0), "top_m": 98.8, "top_r": 20.0,
      "note": "remnant_outpost_red_spur moved in from 2.2 km, then onto Scree Ledge's top (issue #1111)"},
     {"id": "gorge_outpost", "place": "remnant_outpost_red_gorge", "name": "Outpost Highfold", "kind": "outpost", "folk": "remnant", "at": (62, 1250), "road": "east_road", "cls": "pad",
-     "on": "highfold", "top_at": (-4.8, -54.8), "top_m": 98.8,
+     "on": "highfold", "top_at": (-4.8, -54.8), "top_m": 98.8, "top_r": 20.0,
      "note": "remnant_outpost_red_gorge moved in from 5.6 km, then onto Highfold's top (issue #1111)"},
 ]
 
@@ -844,6 +852,22 @@ def write_game(L, byid):
         centres.append({"id": c["id"], "name": c["name"], "rock": rock, "look": c["look"], **extra,
                         "towers": [[round(t["x"] - cx, 1), round(t["z"] - cz, 1), t["h"], t["w"], t["look"]]
                                    for t in L["towers"] if t["centre"] == c["id"]]})
+    # Issue #1111: the villages' rocks dressed as the centres' are.
+    hoods = []
+    for v in VILLAGES:
+        d = v.get("dress")
+        if not d or not v.get("place"):
+            continue
+        h = {"id": v["id"], "name": v["name"], "rock": "butte_" + v["place"], "look": d["look"]}
+        if d.get("district"):
+            h["district"] = d["district"]
+        if d.get("quarter"):
+            h["quarter"] = {k: q for k, q in TOP_QUARTER.items() if k != "note"}   # (the note is on the centres')
+        yards = [[o["top_at"][0], o["top_at"][1], o["top_r"]] for o in VILLAGES if o.get("on") == v["id"]]
+        if yards:
+            h["yards"] = yards
+        h["towers"] = []
+        hoods.append(h)
     roads = []
     lead_of = {pl["place"]: byid[pl["peaks"][0]] for pl in L["places"] if pl["place"]}
     foot_r, foot_a = crown_road_foot()
@@ -909,6 +933,8 @@ def write_game(L, byid):
     out += ["    " + row(p) + ("," if i < len(peaks) - 1 else "") for i, p in enumerate(peaks)]
     out += ["  ],", '  "centres": [']
     out += ["    " + row(c) + ("," if i < len(centres) - 1 else "") for i, c in enumerate(centres)]
+    out += ["  ],", '  "villages_note": ' + json.dumps(HOODS_NOTE) + ",", '  "villages": [']
+    out += ["    " + row(c) + ("," if i < len(hoods) - 1 else "") for i, c in enumerate(hoods)]
     sk = L["skyway"]
     skyway = {"note": SKY_NOTE, "alt_m": SKY_GAME["alt_m"], "alt_at_m": SKY_GAME["ring_r"], "width_m": sk["width_m"], "ramp_width_m": RAMP_HALF * 2,
               "slip": SKY_SLIP, "pts": sk["pts"][:-1],
@@ -1027,8 +1053,9 @@ CROWN_QUARTER = {"note": "The quarter round the port's wall on the Crown's top (
                          "sizes in content/look/heights_city.json `quarter`): the port's small homes, in rings of lanes "
                          "from the wall to the rim, an avenue out from every gate in the wall. apron_keep: metres along "
                          "the wall from the main gate's middle [from, to] of the apron that stay clear (the gate's "
-                         "street, the speeder seller's post).",
-                 "apron_keep": [-22.0, 64.0]}
+                         "street, the speeder seller's post). pave_apron: the apron is paved as a forecourt "
+                         "(heights_city.json floors.forecourt), where the town itself leaves it as sand.",
+                 "apron_keep": [-22.0, 64.0], "pave_apron": True}
 
 # A mountain town's own top (issue #1111): the same rows of homes and streets
 # round the town, from its floor to the rock's rim, so the town is the middle of
@@ -1040,6 +1067,12 @@ TOP_QUARTER = {"note": "The quarter round a mountain town on its own rock's top 
                        "the main gate to the rim stays clear this far each side of the gate's line (the lift's deck, "
                        "the road's bridge).",
                "lift_m": 0.02, "way_half_m": 8.0}
+
+
+HOODS_NOTE = ("A village's rock dressed as a centre's is (issue #1111; the Heights node reads these after `centres`): "
+              "blocks on its shelves and the shanty at its foot in `look`, no towers. `quarter`: rows of homes and "
+              "streets on its top round the village. `yards`: [m along the rock's +x, m along its +z, reach] of an "
+              "outpost's yard on that top, which the homes and the paving keep off.")
 
 
 PLANET = os.path.join(os.path.dirname(__file__), "..", "..", "content", "core", "planets", "port_red.json")

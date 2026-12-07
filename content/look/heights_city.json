@@ -764,6 +764,11 @@
       "pavers",
       "#a85a3e"
     ],
+    "forecourt": [
+      "flags",
+      "#bd9873",
+      2.0
+    ],
     "shelf_stone": [
       "flags",
       "#a87c5e",

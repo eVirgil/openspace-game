@@ -123,7 +123,8 @@ func _start() -> void:
 	var roads: Array = demo.roads.roads if demo != null and demo.get("roads") != null else RoadNetwork.plan(planet, sp)
 	var k := 0
 	var ways: Array = []
-	for c in data.get("centres", []):
+	# (After the centres, the villages' rocks dressed as theirs are: issue #1111.)
+	for c in (data.get("centres", []) as Array) + (data.get("villages", []) as Array):
 		k += 1
 		var m: Dictionary = spots.get(str(c.rock), {})
 		if m.is_empty():
@@ -245,6 +246,7 @@ static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dic
 		if id == "gate":
 			main = at
 	var clear: Array = []
+	var forecourts: Array = []
 	var hole := rect
 	var keep: Array = qc.get("apron_keep", [-20.0, 20.0])
 	for bx in town.get("boxes", []):
@@ -252,13 +254,18 @@ static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dic
 			var p0 := inv * Vector3(float(bx.min[0]), 0.0, float(bx.min[2]))
 			var p1 := inv * Vector3(float(bx.max[0]), 0.0, float(bx.max[2]))
 			clear.append(Rect2(minf(p0.x, p1.x), main.y + float(keep[0]), absf(p1.x - p0.x), float(keep[1]) - float(keep[0])))
-			# The apron is the town's own paving: the top's paving butts it.
-			hole = hole.merge(Rect2(minf(p0.x, p1.x), minf(p0.z, p1.z), absf(p1.x - p0.x), absf(p1.z - p0.z)))
+			# The apron is the town's own ground: the top's paving butts it. A town
+			# that leaves it as sand (`pave_apron`): a forecourt is laid over it
+			# (HeightsCity.street_paint), so the gate's street runs on into the quarter's.
+			var apron := Rect2(minf(p0.x, p1.x), minf(p0.z, p1.z), absf(p1.x - p0.x), absf(p1.z - p0.z))
+			hole = hole.merge(apron)
+			if bool(qc.get("pave_apron", false)):
+				forecourts.append(apron)
 	# The squares of its life (markets, speeder stalls): no home stands on one.
 	var squares: Array = Streets.squares(life, rect, int(e.seed))
 	for s in squares:
 		clear.append(s.rect)
-	return { "y": y, "centre": tier.centre, "rect": rect, "hole": hole, "gates": gates, "clear": clear, "tier": tier,
+	return { "y": y, "centre": tier.centre, "rect": rect, "hole": hole, "gates": gates, "clear": clear, "tier": tier, "forecourts": forecourts,
 		"rim": float(crown.get("rim_m", 200.0)), "squares": squares, "life": life }
 
 
@@ -295,6 +302,13 @@ static func quarter_on_top(c: Dictionary, e: Dictionary, lay: Dictionary, life: 
 	var hole := SettlementGen._floors(lay)
 	hole.position -= mid
 	hole = hole.merge(rect)
+	# An outpost's yard on this top (`yards`: [x, z, reach]): no home or street on
+	# it (cleared, below). The paving runs on under its sand, which lies a few
+	# centimetres over it (PlanetTerrain.TOP_YARD_LIFT).
+	var yards: Array = []
+	for yd in c.get("yards", []):
+		var yr := float(yd[2])
+		yards.append(Rect2(float(yd[0]) - yr, float(yd[1]) - yr, yr * 2.0, yr * 2.0))
 	var gates: Array = []
 	var main := Vector2(rect.end.x, 0.0)
 	for m in lay.get("markers", []):
@@ -313,6 +327,7 @@ static func quarter_on_top(c: Dictionary, e: Dictionary, lay: Dictionary, life: 
 	# (The lift and the road's bridge are on the rock's own line, z 0.)
 	var z0 := minf(main.y, 0.0) - half
 	var clear: Array = [Rect2(minf(main.x, hole.end.x), z0, reach, maxf(main.y, 0.0) + half - z0)]
+	clear.append_array(yards)
 	var squares: Array = Streets.squares(life, rect, int(e.seed))
 	for s in squares:
 		clear.append(s.rect)
