@@ -4,7 +4,8 @@ extends SceneTree
 ## five Remnant outposts are built (OUTPOSTS_*), its own people walk the desert
 ## half (NATIVES_*), a skirmish waits on the way up (ENCOUNTER), and standing in
 ## the thickest mountain pocket costs no more frame than the street (FRAME_*),
-## the Crown's streets are lived in (LIFE_*) and the skyway carries traffic (TRAFFIC_*).
+## the Crown's streets are lived in (LIFE_*) and the skyway carries traffic (TRAFFIC_*)
+## you can hijack (HIJACK_*, issue #1101).
 ## Writes test_results/red_world_trace.txt for tests/test_red_world_trace.gut.gd.
 ##
 ## Run: godot --headless --fixed-fps 60 --path . -s res://scenes/red_world_trace.gd
@@ -64,6 +65,71 @@ func place(p: Vector3) -> void:
 	if "controller" in pl and pl.controller != null:
 		pl.controller.velocity = Vector3.ZERO
 		pl.controller.body_pos = p
+
+
+## Issue #1101: hop onto a moving traffic speeder: you ride one of its model and
+## paint, its car is off the road, its driver is on the ground, it is stolen; a
+## second hop while riding is refused. Then a parked one: its owner comes out.
+func _hijack(tr, cam: Camera3D) -> void:
+	var hj = demo.hijack
+	out("HIJACK_NODE", hj != null)
+	var ids: Array = tr.nodes.keys().filter(func(id): return is_instance_valid(tr.nodes[id]) and tr.nodes[id].model.speed > 5.0)
+	if hj == null or ids.is_empty():
+		return
+	var s: SpeederNode = tr.nodes[ids[0]]
+	var look := "%s/%s" % [s.cfg.get("id", ""), s.paint]
+	var car := int(ids[0])
+	var out_before: int = tr.sim.cars.filter(func(c): return c.out_s > 0.0).size()
+	var up: Vector3 = demo.pilot.ground.up_at(s.global_position)
+	place(s.global_position + s.global_transform.basis.x * 2.5 + up * 0.2)
+	await physics_frame
+	out("HIJACK_SEEN", str(hj.find().get("kind", "")))
+	out("HIJACK_STARTED", hj.start({ "kind": hj.SCENERY, "peer": 0, "node": s, "label": "", "dist": 0.0 }))
+	await frames(150)
+	var pl = demo._player
+	var r = pl.vehicle
+	out("HIJACK_RIDING", r is SpeederNode and r.riding and r == hj.last_taken)
+	out("HIJACK_SAME_LOOK", r is SpeederNode and "%s/%s" % [r.cfg.get("id", ""), r.paint] == look)
+	out("HIJACK_SPEED", snappedf(r.model.speed if r is SpeederNode else -1.0, 0.1))
+	out("HIJACK_CAR_OFF_ROAD", tr.sim.cars[car].out_s > 0.0 and not tr.nodes.has(car))
+	out("HIJACK_CARS_OUT", tr.sim.cars.filter(func(c): return c.out_s > 0.0).size() - out_before)
+	var g = hj.drivers.back() if not hj.drivers.is_empty() else null
+	out("HIJACK_DRIVER", g != null and is_instance_valid(g) and g.is_on_floor())
+	out("HIJACK_DRIVER_PROFILE", str(g.soldier_id) if g != null and is_instance_valid(g) else "")
+	out("HIJACK_STOLEN", r is SpeederNode and bool(r.get_meta("stolen", false)))
+	# Riding it, another traffic speeder in reach is not yours to hop at.
+	var others: Array = tr.nodes.values().filter(func(o): return is_instance_valid(o))
+	if not others.is_empty() and r is SpeederNode:
+		r.model.position = others[0].global_position + others[0].global_transform.basis.x * 2.5
+		await physics_frame
+	out("HIJACK_SECOND_WHILE_RIDING", str(hj.find().get("kind", "")))
+	if r is SpeederNode:
+		r.dismount()
+		await frames(5)
+	# A parked one on the Crown's street: nobody aboard, its owner comes out of a door.
+	var life = demo.heights.centre("crown").get("life")
+	place(Vector3(-45.0, 0.3, -117.0))
+	var cam_was := cam.global_position
+	cam.global_position = Vector3(-45.0, 4.0, -117.0)
+	await frames(240)
+	var parked: Array = life.parked.values().filter(func(o): return is_instance_valid(o))
+	out("HIJACK_PARKED_NEAR", parked.size())
+	if parked.is_empty():
+		return
+	var ps: SpeederNode = parked[0]
+	var slots_before: int = life.gone.size()
+	place(ps.global_position + ps.global_transform.basis.x * 2.5 + Vector3.UP * 0.2)
+	await physics_frame
+	var drivers_before: int = hj.drivers.size()
+	out("HIJACK_PARKED_STARTED", hj.start({ "kind": hj.SCENERY, "peer": 0, "node": ps, "label": "", "dist": 0.0 }))
+	await frames(150)
+	out("HIJACK_PARKED_RIDING", pl.vehicle is SpeederNode and pl.vehicle.riding)
+	out("HIJACK_PARKED_SLOT_GONE", life.gone.size() - slots_before)
+	out("HIJACK_OWNER_OUT", hj.drivers.size() - drivers_before)
+	if pl.vehicle is SpeederNode:
+		pl.vehicle.dismount()
+		await frames(5)
+	cam.global_position = cam_was
 
 
 ## City life on the Crown's quarter: stand on the wall street outside the north
@@ -252,6 +318,7 @@ func _traffic() -> void:
 			nearest = minf(nearest, d.length())
 	out("TRAFFIC_NEAREST_TO_YOU_M", snappedf(nearest, 0.01))
 	out("TRAFFIC_FORCED", tr.sim.forced)
+	await _hijack(tr, cam)
 	# Leave: they are let go.
 	place(Vector3(40.0, 0.3, 60.0))
 	cam.global_position += up * 900.0

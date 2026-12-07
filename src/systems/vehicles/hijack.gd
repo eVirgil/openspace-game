@@ -18,12 +18,22 @@ extends Node
 ##   - The Remnant interceptor, while it flies low enough to reach (coming down on
 ##     its pad, a jetpack's hop under it): its pilot is thrown clear and the ship is
 ##     stolen, as one taken off its pad (AtmoFighter.hijack).
+##   - Issue #1101, on foot only: a scenery speeder, one of the skyway's traffic
+##     (SkywayTraffic) or one parked on a quarter's street (QuarterLife). Its car
+##     leaves the road (or its slot stays empty), a rideable speeder of the same
+##     model and paint is under you where it was, doing its speed, and its driver
+##     (made then: one of the planet's locals, by `scenery.drivers`) stands up
+##     beside it, or for a parked one its owner comes out of the nearest door. By
+##     their profile they fight you or cower, and they shout a line. The speeder
+##     is stolen: yours (counted, saved) as SpeederPost.adopt keeps the gate
+##     speeder, or a loose one when you own all you can.
 ## The town builds one (TownDemo.hijack); ShipPilot and SpeederNode leave E to it
 ## while it has something to take (claims_e).
 
 const CFG_PATH := "res://content/core/flow/hijack.json"
 const SHIP := "ship"
 const SPEEDER := "speeder"
+const SCENERY := "scenery"     ## issue #1101: a traffic or parked speeder nobody plays (it uses the speeder numbers)
 
 static var _cfg: Dictionary = {}
 
@@ -32,6 +42,8 @@ var target: Dictionary = {}    ## what E would take now: { kind, peer (0: the AI
 var hops := 0                  ## hops started (traces, tests)
 var takes := 0                 ## vehicles taken (traces, tests)
 var thrown := 0                ## times you were thrown out of yours (traces, tests)
+var drivers: Array = []        ## issue #1101: the locals thrown out of (or come out for) scenery speeders
+var last_taken: SpeederNode    ## issue #1101: the speeder a scenery hijack last put you on
 var _hop: Dictionary = {}      ## the hop under way: { kind, peer, node, from, t, waiting, left }
 var _cool := 0.0
 var _prompt: Label
@@ -154,7 +166,37 @@ func find() -> Dictionary:
 	var foe = demo.get("interceptor")
 	if foe != null and is_instance_valid(foe) and foe.has_method("can_hijack") and foe.can_hijack():
 		best = _closer(best, me, SHIP, 0, foe, foe.position(), str(foe.cfg.get("label", "")))
+	if not on_speeder:
+		for s in scenery():
+			var b := _closer(best, me, SPEEDER, 0, s, s.global_position, _scenery_label(s))
+			if b != best:
+				b.kind = SCENERY
+				best = b
 	return best
+
+
+## Issue #1101: the scenery speeders built now (traffic near you, parked ones).
+func scenery() -> Array:
+	var out: Array = []
+	var h = demo.get("heights") if demo != null else null
+	if h == null or not is_instance_valid(h):
+		return out
+	var tr = h.traffic
+	if tr != null and is_instance_valid(tr):
+		for id in tr.nodes:
+			if is_instance_valid(tr.nodes[id]):
+				out.append(tr.nodes[id])
+	for e in h.centres:
+		var life = e.get("life")
+		if life != null and is_instance_valid(life):
+			for id in life.parked:
+				if is_instance_valid(life.parked[id]):
+					out.append(life.parked[id])
+	return out
+
+
+func _scenery_label(s: SpeederNode) -> String:
+	return fmt("scenery_of", [str(s.cfg.get("label", label("speeder")))])
 
 
 func _closer(best: Dictionary, me: Vector3, kind: String, peer: int, node: Node, at: Vector3, text: String) -> Dictionary:
@@ -218,6 +260,9 @@ func _hop_step(dt: float) -> void:
 	p.global_position = at
 	if f < 1.0:
 		return
+	if kind == SCENERY:
+		_take_scenery(node)
+		return
 	if int(_hop.peer) == 0:
 		_take_ai(node)
 		return
@@ -236,6 +281,8 @@ func _hop_step(dt: float) -> void:
 ## The vehicle hopped at is still taken by someone (they did not get out, or go).
 func _still_there() -> bool:
 	var peer := int(_hop.peer)
+	if str(_hop.kind) == SCENERY:
+		return true                     # nobody aboard to drive off: it is there while it exists
 	if peer == 0:
 		return bool(_hop.node.can_hijack()) or bool(_hop.waiting)
 	var link = _link()
@@ -280,6 +327,104 @@ func _take_ai(foe) -> void:
 	if foe.hijack():
 		takes += 1
 		_pilot().hud.toast(fmt("ai_thrown", [str(foe.cfg.get("label", ""))]), 4.0)
+
+
+# ------------------------------------------------------------------ scenery (issue #1101)
+
+## On top of scenery speeder `s`: it leaves the traffic (or its street), a
+## rideable one of the same model and paint is under you doing its speed, its
+## driver or owner is out, and it is stolen.
+func _take_scenery(s: SpeederNode) -> void:
+	_release()
+	var pilot = _pilot()
+	var p := _player()
+	if pilot == null or p == null or not is_instance_valid(s):
+		return
+	var xf := s.global_transform
+	var speed: float = s.model.speed if s.model != null else 0.0
+	var mc: Dictionary = s.cfg
+	var paint := s.paint
+	var fwd := -xf.basis.z
+	var up := _up(xf.origin)
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	var right := fwd.cross(up).normalized()
+	# Off the road, or out of its slot; who comes for it, from where.
+	var from := xf.origin - right * 2.4
+	var driven := s.has_meta("traffic")
+	var h = demo.get("heights")
+	if driven:
+		if h != null and h.traffic != null:
+			h.traffic.take(int(s.get_meta("traffic")))
+		else:
+			s.queue_free()
+	else:
+		var life = s.get_parent()
+		from = life.take(s) if life != null and life.has_method("take") else xf.origin - right * 6.0
+	var r := SpeederNode.new()
+	r.setup(demo, pilot.ground, mc, true, paint)
+	demo.add_child(r)
+	r.name = "Hijacked_%d" % takes
+	r.place(xf.origin - up * 0.6, atan2(-fwd.x, -fwd.z))
+	r.model.speed = speed
+	p.global_position = r.model.position
+	if not r.mount():
+		r.queue_free()
+		return
+	takes += 1
+	last_taken = r
+	_mark_stolen(r)
+	var g := _driver(from, xf.origin, driven)
+	_toast(fmt("took", [_scenery_label(r)]))
+	if g != null:
+		var lines: Array = (cfg().get("scenery", {}) as Dictionary).get("shouts", [])
+		if not lines.is_empty():
+			_toast(fmt("shout", [g.display_name, str(lines[takes % lines.size()])]), 3.0)
+
+
+## Stolen, not bought: yours if there is room in your row (counted against what
+## you may own, saved), else a loose one (not saved), as the gate speeder.
+func _mark_stolen(r: SpeederNode) -> void:
+	r.set_meta("stolen", true)
+	var post = demo.get("speeder_post")
+	var fit := SpeederUpgrades.new_fit(r.paint, str(r.cfg.get("id", "speeder")))
+	fit["stolen"] = true
+	if post != null and is_instance_valid(post) and post.adopt(r, fit):
+		r.set_meta("adopted", true)
+	else:
+		r.set_meta("loose", true)
+
+
+## The one at the controls (or its owner, out of a door at `at`): one of the
+## planet's locals by `scenery.drivers`, pushed clear of `from` if they were
+## aboard, then by their profile fighting you or cowering.
+func _driver(at: Vector3, from: Vector3, aboard: bool) -> NpcBody:
+	var sc: Dictionary = cfg().get("scenery", {})
+	var pool: Array = sc.get("drivers", [])
+	if pool.is_empty() or not demo.has_method("make_soldier"):
+		return null
+	var weight := 0.0
+	for d in pool:
+		weight += float(d.get("weight", 1.0))
+	var pick := fposmod(float(takes) * 0.618, 1.0) * weight
+	var soldier := str(pool[0].soldier)
+	for d in pool:
+		pick -= float(d.get("weight", 1.0))
+		if pick <= 0.0:
+			soldier = str(d.soldier)
+			break
+	var face := from - at
+	var post := "hijacked_driver_%d" % takes
+	var g: NpcBody = demo.make_soldier(soldier, at, atan2(face.x, face.z), post, "npc:" + post)
+	if g == null:
+		return null
+	g.set_meta("hijacked_driver", true)
+	drivers.append(g)
+	if aboard:
+		_shove(g, from)
+	if bool(demo.get("npc_brains")):
+		var folk = demo.make_townsfolk("HijackedFolk_%d" % takes, [g], str(sc.get("place", "")))
+		folk.provoke()               # their alarm: armed, they fight; unarmed, they cower
+	return g
 
 
 # ------------------------------------------------------------------ LAN: the hijacker's side

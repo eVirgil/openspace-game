@@ -116,3 +116,27 @@ func test_the_skyway_carries_traffic() -> void:
 	assert_gt(_n("TRAFFIC_FREES"), 4.0)
 	assert_lt(_n("FRAME_TRAFFIC_MS"), 50.0, "inside the frame budget")
 	assert_lt(_n("FRAME_TRAFFIC_BUILD_MS"), 60.0, "no hitch while they are built (one a tick)")
+
+
+func test_a_traffic_speeder_can_be_hijacked() -> void:
+	# Issue #1101.
+	assert_eq(t.get("HIJACK_NODE"), "true")
+	assert_eq(t.get("HIJACK_SEEN"), "scenery", "[E] by a moving traffic speeder offers the hop")
+	assert_eq(t.get("HIJACK_STARTED"), "true")
+	assert_eq(t.get("HIJACK_RIDING"), "true", "you ride a speeder at the end of it")
+	assert_eq(t.get("HIJACK_SAME_LOOK"), "true", "of that model and paint")
+	assert_gt(_n("HIJACK_SPEED"), 1.0, "still moving")
+	assert_eq(t.get("HIJACK_CAR_OFF_ROAD"), "true", "its car is off the road")
+	assert_eq(_n("HIJACK_CARS_OUT"), 1.0, "one car fewer")
+	assert_eq(t.get("HIJACK_DRIVER"), "true", "its driver is on the ground beside it")
+	assert_string_starts_with(str(t.get("HIJACK_DRIVER_PROFILE")), "red_local_driver", "one of the red locals")
+	assert_eq(t.get("HIJACK_STOLEN"), "true", "and the speeder is stolen")
+	assert_ne(t.get("HIJACK_SECOND_WHILE_RIDING"), "scenery", "a second hop while riding is refused")
+
+
+func test_a_parked_speeder_can_be_taken_and_its_owner_comes_out() -> void:
+	assert_gt(_n("HIJACK_PARKED_NEAR"), 0.0)
+	assert_eq(t.get("HIJACK_PARKED_STARTED"), "true")
+	assert_eq(t.get("HIJACK_PARKED_RIDING"), "true")
+	assert_eq(_n("HIJACK_PARKED_SLOT_GONE"), 1.0, "its slot stays empty")
+	assert_eq(_n("HIJACK_OWNER_OUT"), 1.0, "its owner comes out")

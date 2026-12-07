@@ -1,0 +1,5 @@
+{
+  "id": "red_local_driver",
+  "base": "red_local_resident",
+  "note": "Issue #1101: someone thrown off their speeder by a hijacker on the red world (the skyway's traffic, a speeder parked on the Crown's streets). red_local_resident ('base') with the holdout pistol out at once: they get up and fight you for it (Hijack._driver gives them an alarm of their own, already raised)."
+}
