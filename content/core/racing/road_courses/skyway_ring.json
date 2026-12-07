@@ -1,0 +1,31 @@
+{
+  "id": "skyway_ring",
+  "label": "the skyway ring",
+  "world": "port_red",
+  "note": "Issue #1108: a race that starts from the road, not a hangout (src/systems/world/skyway_race.gd). One lap of the Red Heights skyway's ring, through its traffic, from wherever you and the racer are when it starts back to that point. Not a gate course: road courses live here, apart from courses/ (the desert ladder reads every file there). circuits: the traffic lines it is raced on (the two rings, one each way: the rival is a racer already driving the one going your way). challenge: while you ride the deck faster than min_ms, every check_s there is a chance of an offer, never sooner than gap_s after the last; the rival is the nearest racer on your ring within find_m, and one nobody can see is set down drop_in_m behind you, in the lane you are not in; it matches your pace and once it has been within alongside_m of you for alongside_s it calls you; the offer stands offer_s, then it pulls away (pull_away_s at race pace). race: the rival drives at pace_ms with the ring's bend limits times limit_x, and passes like any car; count_s a count (3, 2, 1, go); lap_m (0: the ring's own length) is how far round it is; you forfeit off the deck (more than off_deck_up_m above or below its line, or further than off_deck_side_m from it, for off_deck_s: a ramp, the edge) or stopped (slower than stop_ms for stop_s), or off your speeder. chatter_s: a line from the rival this often in the lap.",
+  "circuits": ["ring_with", "ring_against"],
+  "challenge": {
+    "chance": 0.12,
+    "check_s": 2.0,
+    "gap_s": 240.0,
+    "min_ms": 16.0,
+    "find_m": 1200.0,
+    "drop_in_m": 45.0,
+    "alongside_m": 10.0,
+    "alongside_s": 1.5,
+    "offer_s": 8.0,
+    "pull_away_s": 8.0
+  },
+  "race": {
+    "pace_ms": 33.0,
+    "limit_x": 1.22,
+    "count_s": 1.0,
+    "lap_m": 0.0,
+    "off_deck_up_m": 3.0,
+    "off_deck_side_m": 13.0,
+    "off_deck_s": 1.2,
+    "stop_ms": 4.0,
+    "stop_s": 3.0,
+    "chatter_s": 11.0
+  }
+}

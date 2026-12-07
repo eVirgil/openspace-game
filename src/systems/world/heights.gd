@@ -42,6 +42,7 @@ const Streets := preload("res://src/systems/world/quarter_streets.gd")
 const Life := preload("res://src/systems/world/quarter_life.gd")
 const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
 const RampCheckpoint := preload("res://src/systems/world/ramp_checkpoint.gd")
+const SkywayRace := preload("res://src/systems/world/skyway_race.gd")
 ## How far before a wedge's full version shows it is built.
 const LEAD_M := 160.0
 ## Half the width kept clear along the gate's side of a place's rock.
@@ -59,6 +60,7 @@ var homes := 0                     ## homes in the quarters on the tops
 var sky: Dictionary = {}           ## the skyway (skyway_of), {} with none
 var traffic                        ## the skyway's traffic (SkywayTraffic), null with none
 var checkpoint                     ## issue #1107: the Remnant checkpoint at a ramp's foot (RampCheckpoint), null with no block
+var race                           ## issue #1108: a racer in its traffic who offers you a ring lap (SkywayRace), null with no traffic
 var _queue: Array = []
 var _watched: Array = []           ## the centres with `hide` (see _process)
 var _started := false
@@ -1054,6 +1056,9 @@ func _sky_ground(w: Dictionary) -> void:
 		traffic = Traffic.new()
 		traffic.setup(demo, ground, w, tc)
 		add_child(traffic)
+		race = SkywayRace.new()
+		race.setup(demo, traffic)
+		add_child(race)
 	# Issue #1107: some visits, a Remnant checkpoint at one of its ramps' feet.
 	var kc := checkpoint_of(planet)
 	if demo != null and not kc.is_empty() and checkpoint == null:

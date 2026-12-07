@@ -12,6 +12,7 @@ const Routes := preload("res://src/systems/world/skyway_routes.gd")
 const Sim := preload("res://src/systems/world/traffic_sim.gd")
 const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
 const RampCheckpoint := preload("res://src/systems/world/ramp_checkpoint.gd")
+const SkywayRace := preload("res://src/systems/world/skyway_race.gd")
 
 var planet: Dictionary
 var sp: PlanetSphere
@@ -487,3 +488,128 @@ func test_a_checkpoint_stands_at_one_ramp_foot_holds_traffic_and_searches_you() 
 	RampCheckpoint.force = ""
 	assert_eq(none.ramp_id, "")
 	none.free()
+
+
+## Issue #1108: you on the ring, `lat` m right of its line, going `v` m/s; one
+## step of the traffic and the race.
+func _ride(race, sim, t: Dictionary, s: float, lat: float, v: float, dt: float, lift := 0.0) -> void:
+	var n := int(t.n)
+	var f := fposmod(s, float(t.len)) / float(t.step)
+	var i := int(f) % n
+	var at: Vector3 = (t.pts[i] as Vector3).lerp(t.pts[(i + 1) % n], f - floorf(f)) + (t.rights[i] as Vector3) * lat + (t.ups[i] as Vector3) * (1.0 + lift)
+	var vel: Vector3 = (t.tans[i] as Vector3) * v
+	sim.step(dt, at, [[at, vel]])
+	race.step(dt, at, vel, true)
+
+
+func test_a_racer_pulls_alongside_races_one_lap_of_the_ring_and_pays_out() -> void:
+	var traffic = Traffic.new()
+	traffic.cfg = cfg
+	traffic.tracks = tracks
+	traffic.sim = Sim.new(tracks, cfg)
+	var race = SkywayRace.new()
+	race.setup(null, traffic)
+	assert_eq(race.rings.size(), 2, "raced on the two rings")
+	var t := _by_id("ring_with")
+	var sim = traffic.sim
+	var lane := 0.0          # the cruise lane: it comes up the passing lane beside you
+	var dt := 1.0 / 30.0
+	SkywayRace.force = true
+	# Riding the deck where the passing lane is open a good way: a racer comes
+	# alongside within 15 s and calls you.
+	var s := 0.0
+	var n := int(t.n)
+	for i in n:
+		var open := true
+		for m in range(-80, 420, 10):
+			open = open and int(t.pass[posmod(i + int(m / float(t.step)), n)]) == 1
+		if open:
+			s = float(i) * float(t.step)
+			break
+	var waited := 0.0
+	while waited < 15.0 and race.state != SkywayRace.State.OFFER:
+		s += 20.0 * dt
+		waited += dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+	assert_eq(race.state, SkywayRace.State.OFFER, "a racer alongside, calling you (%.1f s)" % waited)
+	assert_eq(sim.cars[race.rival].model, "racer")
+	assert_ne(race.said, "", "on the comms")
+	# Accepting takes the buy-in and starts the count, then the lap.
+	var buy := int(race.crew.rules.buy_in)
+	WorldState.credits = 1000
+	assert_true(race.accept())
+	assert_eq(WorldState.credits, 1000 - buy, "the buy-in is taken")
+	var k := 0
+	while race.state == SkywayRace.State.COUNT and k < 300:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+		k += 1
+	assert_eq(race.state, SkywayRace.State.RACE, "after the count, the lap")
+	# A clean lap on a stock speeder (36 m/s) beats it back to the start.
+	var lap_t := 0.0
+	while race.state == SkywayRace.State.RACE and lap_t < 200.0:
+		s += 36.0 * dt
+		lap_t += dt
+		_ride(race, sim, t, s, lane, 36.0, dt)
+	assert_eq(race.result, "win", "a clean lap wins (%.0f s; it had come %.0f of %.0f m)" % [lap_t, race.rival_m, race.lap_len])
+	assert_eq(WorldState.credits, 1000 - buy + buy * int(race.crew.rules.multiple), "paid the crew's multiple")
+	assert_gt(race.best_lap(), 0.0, "your best ring lap is kept")
+	# Again, and down a ramp: a forfeit.
+	for j in int(race._c("pull_away_s", 8.0) / dt) + 2:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+	assert_eq(race.state, SkywayRace.State.IDLE, "it goes back to the traffic")
+	race._last_t = -INF
+	waited = 0.0
+	while waited < 20.0 and race.state != SkywayRace.State.OFFER:
+		s += 20.0 * dt
+		waited += dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+	assert_true(race.accept())
+	k = 0
+	while race.state != SkywayRace.State.RACE and k < 300:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+		k += 1
+	var credits := WorldState.credits
+	for j in 90:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt, -6.0)    # below the deck: down a ramp
+	assert_eq(race.result, "forfeit", "taking a ramp forfeits")
+	assert_eq(WorldState.credits, credits, "and the stake is gone")
+	SkywayRace.force = false
+	race.free()
+	traffic.free()
+	WorldState.counters.erase("race_best_skyway_ring")
+
+
+func test_the_racer_laps_the_ring_through_traffic_without_touching_a_car() -> void:
+	var sim = Sim.new(tracks, cfg)
+	sim.awake_all = true
+	var ring := tracks.find(_by_id("ring_with"))
+	var rid := -1
+	for c in sim.cars:
+		if c.track == ring and c.model == "racer":
+			rid = c.id
+			break
+	assert_gt(rid, -1, "a racer on the ring")
+	var course: Dictionary = SkywayRace.read("res://content/core/racing/road_courses/skyway_ring.json")
+	sim.keen(rid, true, float(course.race.pace_ms), float(course.race.limit_x))
+	var me = sim.cars[rid]
+	var laps0: int = me.laps
+	var touches := 0
+	var t := 0.0
+	var dt := 1.0 / 60.0
+	var k := 0
+	while me.laps == laps0 and t < 240.0:
+		sim.step(dt, Vector3.INF, [])
+		t += dt
+		k += 1
+		if k % 6 == 0:
+			for c in sim.cars:
+				if c != me and c.out_s <= 0.0 and _touching(me, c):
+					touches += 1
+	assert_gt(me.laps, laps0, "it gets round (%.0f s)" % t)
+	assert_lt(t, 2.9 * 1000.0 / 20.0, "faster than the traffic")
+	assert_gt(me.passes, 0, "passing on the way")
+	assert_eq(touches, 0, "and never in a car")
