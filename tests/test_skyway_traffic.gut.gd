@@ -302,7 +302,7 @@ func test_they_stop_for_you_and_go_round_a_speeder_left_in_the_lane() -> void:
 	var calm = Sim.new(tracks, cfg)
 	calm.awake_all = true
 	var before := 0
-	_run(calm, 2.0, [[kerb + (t.ups[at] as Vector3) * 0.4, Vector3.ZERO]])
+	_run(calm, 2.0, [[kerb + (t.ups[at] as Vector3) * 0.4, Vector3.ZERO, Sim.PERSON]])
 	for c in calm.cars:
 		before += c.passes if c.track == tracks.find(t) else 0
 	var open = Sim.new(tracks, cfg)
@@ -312,3 +312,167 @@ func test_they_stop_for_you_and_go_round_a_speeder_left_in_the_lane() -> void:
 	for c in open.cars:
 		plain += c.passes if c.track == tracks.find(t) else 0
 	assert_eq(before, plain, "standing on the kerb changes nothing")
+
+
+## Issue #1100: a stretch of ring_with where they may pass, `before` m behind
+## and `after` m ahead of it all passing lane.
+func _open_deck(t: Dictionary, before := 120, after := 160) -> int:
+	for i in int(t.n):
+		var ok := true
+		for k in range(-before, after, 10):
+			ok = ok and int(t.pass[posmod(i + k, int(t.n))]) == 1
+		if ok:
+			return i
+	return -1
+
+
+## Someone in its passing lane beside it or coming up it (so it has to wait).
+func _lane_taken(sim, c) -> bool:
+	for o in sim.cars:
+		if o == c or o.track != c.track or o.lat > -1.5:
+			continue
+		var back := fposmod(c.s - o.s, float(tracks[c.track].len))
+		if back < 40.0 or fposmod(o.s - c.s, float(tracks[c.track].len)) < 18.0:
+			return true
+	return false
+
+
+func _slowest_by(t: Dictionary, at: int, others: Array) -> Dictionary:
+	var ti := tracks.find(t)
+	var thing: Vector3 = t.pts[at]
+	var sim = Sim.new(tracks, cfg)
+	sim.awake_all = true
+	var dt := 1.0 / 60.0
+	var slowest := INF
+	var passed := 0
+	var near := INF
+	for k in int(4.0 * 60.0 / dt):
+		sim.step(dt, Vector3.INF, others)
+		if float(k) * dt < 30.0:
+			continue
+		for c in sim.cars:
+			if c.track != ti:
+				continue
+			near = minf(near, (c.pos as Vector3).distance_to(thing))
+			# Coming up to it and going by: from 80 m before it to it.
+			var ahead := fposmod(float(at) * float(t.step) - c.s, float(t.len))
+			if ahead < 80.0 and ahead > 0.0 and not _lane_taken(sim, c):
+				slowest = minf(slowest, c.v / c.cruise)
+			if ahead < 1.0 and ahead > 0.0:
+				passed += 1
+	return { "slowest": slowest, "passed": passed, "near": near, "forced": sim.forced }
+
+
+func test_a_speeder_parked_in_the_lane_is_gone_round_at_speed() -> void:
+	var t: Dictionary = _by_id("ring_with")
+	var at := _open_deck(t, 200, 200)
+	assert_gt(at, -1)
+	var thing: Vector3 = t.pts[at]
+	var plain := _slowest_by(t, at, [])
+	var r := _slowest_by(t, at, [[thing, Vector3.ZERO, 0]])
+	assert_gt(float(r.near), 2.4, "nothing comes within a car's width of it (nearest %.2f m)" % r.near)
+	# (Behind a slow hauler a racer is held up anyway: what counts is what the speeder adds.)
+	assert_gt(float(r.slowest), minf(0.5, float(plain.slowest)) - 0.05,
+		"going round it, nobody whose passing lane is clear drops under half their pace (slowest %.0f%%, %.0f%% with nothing there)" % [float(r.slowest) * 100.0, float(plain.slowest) * 100.0])
+	assert_gt(int(r.passed), 20, "and they go by (%d)" % r.passed)
+	assert_eq(int(r.forced), 0)
+
+
+func _person_run(sim, at: Vector3, seconds: float, ti: int) -> Dictionary:
+	var dt := 1.0 / 60.0
+	var first = null
+	var stood_at := INF
+	var still_at_2s := false
+	var past_s := INF
+	var near := INF
+	var stop_t := -1.0
+	for k in int(seconds / dt):
+		var tt := float(k) * dt
+		sim.step(dt, Vector3.INF, [[at, Vector3.ZERO, Sim.PERSON]])
+		if tt > 3.0:                       # (one dealt out on top of you has no time to stop)
+			for c in sim.cars:
+				near = minf(near, (c.pos as Vector3).distance_to(at))
+		if first == null:
+			for c in sim.cars:
+				if c.track == ti and c.v < 0.3 and c.you_s > 0.0:
+					first = c
+					stop_t = tt
+					stood_at = (c.pos as Vector3).distance_to(at)
+		elif tt - stop_t > 2.0 and tt - stop_t < 2.1:
+			still_at_2s = (first.pos as Vector3).distance_to(at) > float(cfg.stop_for_you_m) - 1.0 and first.v < 1.0
+		elif past_s == INF and stop_t >= 0.0:
+			var rel: Vector3 = at - first.pos
+			if rel.dot(first.fwd) < -2.0:
+				past_s = tt - stop_t
+	return { "first": first, "stood_at": stood_at, "still": still_at_2s, "past_s": past_s, "near": near }
+
+
+func test_a_car_stops_dead_for_you_on_foot_waits_then_edges_round() -> void:
+	var t: Dictionary = _by_id("ring_with")
+	var ti := tracks.find(t)
+	var at := _open_deck(t)
+	var you: Vector3 = (t.pts[at] as Vector3) + (t.ups[at] as Vector3) * 0.3
+	var sim = Sim.new(tracks, cfg)
+	sim.awake_all = true
+	var r := _person_run(sim, you, 70.0, ti)
+	assert_not_null(r.first, "a car stops for you")
+	assert_gt(float(r.stood_at), float(cfg.stop_for_you_m) - 1.0, "short of you (%.1f m)" % r.stood_at)
+	assert_true(r.still, "and is still there after two seconds")
+	assert_lt(float(r.past_s), 10.0 + float(cfg.walk_wait_s), "then edges round and is past you (%.1f s)" % r.past_s)
+	assert_gt(float(r.near), 2.0, "never coming closer than 2 m (%.2f m)" % r.near)
+	assert_gt(sim.rounds, 1, "and the next ones do the same, one at a time (%d)" % sim.rounds)
+	assert_eq(sim.forced, 0, "nobody is waved through you")
+
+
+func test_step_out_of_the_way_and_it_goes_at_once() -> void:
+	var t: Dictionary = _by_id("ring_with")
+	var ti := tracks.find(t)
+	var at := _open_deck(t)
+	var you: Vector3 = (t.pts[at] as Vector3) + (t.ups[at] as Vector3) * 0.3
+	var sim = Sim.new(tracks, cfg)
+	sim.awake_all = true
+	var dt := 1.0 / 60.0
+	var first = null
+	for k in int(40.0 / dt):
+		sim.step(dt, Vector3.INF, [[you, Vector3.ZERO, Sim.PERSON]])
+		for c in sim.cars:
+			if c.track == ti and c.v < 0.3 and c.you_s > 0.0:
+				first = c
+		if first != null:
+			break
+	assert_not_null(first)
+	# Off to the kerb, well clear of its lane.
+	var kerb: Vector3 = you + (t.rights[at] as Vector3) * 2.6
+	for k in int(1.5 / dt):
+		sim.step(dt, Vector3.INF, [[kerb, Vector3.ZERO, Sim.PERSON]])
+	assert_gt(first.v, 2.0, "it is moving again before its wait is up (%.1f m/s)" % first.v)
+
+
+func test_on_a_ramp_nobody_ever_drives_through_you() -> void:
+	var t: Dictionary = _by_id("west_east")
+	var ti := tracks.find(t)
+	# The middle of its longest run of ramp.
+	var best_i := 0
+	var best_len := 0
+	var run := 0
+	for i in int(t.n) * 2:
+		var j := i % int(t.n)
+		run = run + 1 if int(t.kind[j]) == Routes.RAMP else 0
+		if run > best_len:
+			best_len = run
+			best_i = j - run / 2
+	var at := posmod(best_i, int(t.n))
+	for lat in [0.0, 1.4]:
+		var you: Vector3 = (t.pts[at] as Vector3) + (t.rights[at] as Vector3) * lat + (t.ups[at] as Vector3) * 0.3
+		var sim = Sim.new(tracks, cfg)
+		sim.awake_all = true
+		var near := INF
+		var stopped := false
+		for k in int(90.0 * 60.0):
+			sim.step(1.0 / 60.0, Vector3.INF, [[you, Vector3.ZERO, Sim.PERSON]])
+			if k % 6 == 0 and k > 3 * 60:
+				for c in sim.cars:
+					near = minf(near, (c.pos as Vector3).distance_to(you))
+					stopped = stopped or c.you_s > 0.0
+		assert_true(stopped, "%.1f m off its line: they stop for you" % lat)
+		assert_gt(near, 2.0, "%.1f m off its line: in a minute nobody comes closer than 2 m (%.2f m)" % [lat, near])

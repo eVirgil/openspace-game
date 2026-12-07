@@ -134,7 +134,7 @@ static func ramp_of(deck: Dictionary, sp: PlanetSphere, sky: Dictionary, r: Dict
 	var f := _frame(deck, sp, u0)
 	var off := (path[0] - (f[0] as Vector3)).dot(f[3])
 	return { "id": str(r.id), "ln": ln, "u0": u0, "d": 1 if run >= 0.0 else -1, "lane": absf(run), "side": 1 if off >= 0.0 else -1,
-		"rho": absf(off), "mid": _frame(deck, sp, u0 + run * 0.5)[0] }
+		"rho": absf(off), "mid": _frame(deck, sp, u0 + run * 0.5)[0], "half": float(sky.get("ramp_width", 9.0)) * 0.5 }
 
 
 ## The tracks of `cfg.circuits` on `sky` ([] with no skyway or no numbers).
@@ -142,12 +142,13 @@ static func plan(sky: Dictionary, sp: PlanetSphere, cfg: Dictionary) -> Array:
 	if sky.is_empty() or cfg.is_empty() or sp == null or (sky.get("path", PackedVector3Array()) as PackedVector3Array).size() < 3:
 		return []
 	var deck := line(smooth(sky.path, true), true)
+	deck["half"] = float(sky.get("width", 16.0)) * 0.5
 	var ramps := {}
 	for r in sky.get("ramps", []):
 		ramps[str(r.id)] = ramp_of(deck, sp, sky, r)
 	var out: Array = []
 	for c in cfg.get("circuits", []):
-		var raw: Array = []                # [point, kind, du, dl, dd]
+		var raw: Array = []                # [point, kind, du, dl, dd, m (right of its road's middle), half its road's width]
 		var zones: Array = []              # enter and leave as places in raw
 		match str(c.get("kind", "ring")):
 			"ring":
@@ -189,7 +190,7 @@ static func _deck_run(raw: Array, deck: Dictionary, sp: PlanetSphere, u_from: fl
 		for kd in kinds:
 			if x >= float(kd[0]) and x < float(kd[1]):
 				kind = int(kd[2])
-		raw.append([(f[0] as Vector3) + (f[3] as Vector3) * l, kind, u, l, d])
+		raw.append([(f[0] as Vector3) + (f[3] as Vector3) * l, kind, u, l, d, -float(d) * l, float(deck.get("half", 8.0))])
 	return [first, k]
 
 
@@ -202,7 +203,8 @@ static func _ramp_run(raw: Array, sp: PlanetSphere, r: Dictionary, v_from: float
 		var x := dist * float(i) / float(k)
 		var f := at(r.ln, lerpf(v_from, v_to, float(i) / float(k)))
 		var right := (f[1] as Vector3).cross(sp.up_at(f[0])).normalized()
-		raw.append([(f[0] as Vector3) + right * _lat(x, lat, moves), RAMP, NAN, 0.0, 0])
+		var l := _lat(x, lat, moves)
+		raw.append([(f[0] as Vector3) + right * l, RAMP, NAN, 0.0, 0, l if v_to >= v_from else -l, float(r.get("half", 4.5))])
 
 
 ## Up ramp `x` from its foot, onto the deck, along it to ramp `y`, down that and
@@ -284,7 +286,7 @@ static func _trip(raw: Array, zones: Array, deck: Dictionary, sp: PlanetSphere, 
 	var steps := maxi(6, ceili(PI * rt / (STEP_M * 0.5)))
 	for i in steps:
 		var a := PI * float(i) / float(steps)
-		raw.append([(f[0] as Vector3) + right * (hy * rt * cos(a)) + (f[1] as Vector3) * (rt * sin(a)), TURN, NAN, 0.0, 0])
+		raw.append([(f[0] as Vector3) + right * (hy * rt * cos(a)) + (f[1] as Vector3) * (rt * sin(a)), TURN, NAN, 0.0, 0, NAN, 0.0])
 
 
 ## raw as a track: a point every STEP_M, which way it runs and bends, what it
@@ -302,6 +304,12 @@ static func _track(raw: Array, zones: Array, sp: PlanetSphere, cfg: Dictionary, 
 	var du := PackedFloat32Array()
 	var dl := PackedFloat32Array()
 	var dd := PackedFloat32Array()
+	# How far it may move off its line to go round someone (issue #1100): - left,
+	# + right. On plain deck inside its own half, on a ramp up to the middle line;
+	# where it weaves or turns, nowhere.
+	var rlo := PackedFloat32Array()
+	var rhi := PackedFloat32Array()
+	var wm := float(cfg.get("car_wide_m", 2.7)) * 0.5 + 0.3
 	var j := 0
 	for i in n:
 		var s := step * float(i)
@@ -315,6 +323,18 @@ static func _track(raw: Array, zones: Array, sp: PlanetSphere, cfg: Dictionary, 
 		du.append(float(a[2]))
 		dl.append(float(a[3]))
 		dd.append(float(a[4]))
+		var mm := float(a[5]) if a.size() > 5 else NAN
+		var lo := 0.0
+		var hi := 0.0
+		if not is_nan(mm) and (int(a[1]) == DECK or int(a[1]) == RAMP):
+			var near := wm if int(a[1]) == DECK else 0.0
+			var far := float(a[6]) - wm
+			var r0 := near if mm >= 0.0 else -far
+			var r1 := far if mm >= 0.0 else -near
+			lo = minf(0.0, r0 - mm)
+			hi = maxf(0.0, r1 - mm)
+		rlo.append(lo)
+		rhi.append(hi)
 	# The parts meet a hand's width out: one pass of a soft filter takes the kink out.
 	var soft := PackedVector3Array()
 	for i in n:
@@ -365,4 +385,4 @@ static func _track(raw: Array, zones: Array, sp: PlanetSphere, cfg: Dictionary, 
 		zs.append(e)
 	zs.sort_custom(func(a, b): return float(a.enter) < float(b.enter))
 	return { "n": n, "step": step, "len": total, "pts": pts, "tans": tans, "ups": ups, "rights": rights, "turn": turn, "lim": lim,
-		"kind": kind, "pass": pass_ok, "du": du, "dl": dl, "dd": dd, "zones": zs }
+		"kind": kind, "pass": pass_ok, "du": du, "dl": dl, "dd": dd, "zones": zs, "rlo": rlo, "rhi": rhi }
