@@ -14,6 +14,12 @@ extends RefCounted
 ##              empty, it pulls out, goes by and pulls back in
 ## Asleep it only moves, so far-off traffic costs nothing; waking, it is set
 ## down clear of the others.
+##
+## Issue #1108: a car can be made keen (keen()): it thinks wherever the eye is,
+## drives at its own cruise with the track's limits scaled by `lim_x`, and,
+## while `chase_v` is set, no faster than that (pacing you). A skyway race's
+## rival is one of these, at race pace, getting through the traffic by the same
+## rules as everyone else.
 
 const Routes := preload("res://src/systems/world/skyway_routes.gd")
 
@@ -47,6 +53,10 @@ class Car:
 	var slow_s := 0.0            ## how long it has been held up by something slower
 	var passes := 0
 	var laps := 0
+	var base_cruise := 18.0      ## its own cruise, to go back to after a race
+	var keen := false            ## thinks wherever the eye is (a race's rival)
+	var lim_x := 1.0             ## the track's limits, scaled (a racer takes bends faster)
+	var chase_v := -1.0          ## not -1: no faster than this (pacing someone)
 
 
 var tracks: Array = []
@@ -110,6 +120,7 @@ func _init(track_list: Array, traffic_cfg: Dictionary) -> void:
 			var paints: Array = mc.get("paints", [])
 			c.paint = str(paints[rng.randi() % paints.size()]) if not paints.is_empty() else ""
 			c.cruise = rng.randf_range(float(deck[0]), float(deck[1])) * float(mc.get("pace", 1.0))
+			c.base_cruise = c.cruise
 			_place(c)
 			_settle(c, cars)
 			cars.append(c)
@@ -133,7 +144,7 @@ func step(dt: float, eye: Vector3, others: Array = []) -> void:
 			c.awake = false
 			continue
 		var was := c.awake
-		c.awake = awake_all or (seen and c.pos.distance_squared_to(eye) < _awake2 * (1.2 if was else 1.0))
+		c.awake = awake_all or c.keen or (seen and c.pos.distance_squared_to(eye) < _awake2 * (1.2 if was else 1.0))
 		if c.awake:
 			if not was:
 				_settle(c, awake)
@@ -152,6 +163,24 @@ func step(dt: float, eye: Vector3, others: Array = []) -> void:
 		elif (steps + c.id) % EVERY == 0:
 			_think(c, awake, others, dt * float(EVERY))
 		_move(c, dt)
+
+
+## Issue #1108: make car `id` keen at `cruise` m/s with the limits times `lim_x`
+## (a race's rival), or with `on` false back to its own ways.
+func keen(id: int, on: bool, cruise := 0.0, limit_x := 1.0) -> void:
+	if id < 0 or id >= cars.size():
+		return
+	var c: Car = cars[id]
+	c.keen = on
+	c.cruise = cruise if on else c.base_cruise
+	c.lim_x = limit_x if on else 1.0
+	c.chase_v = -1.0
+
+
+## The speed limit for car `c` at point `i` of its track.
+func _limit(c: Car, tr: Dictionary, i: int) -> float:
+	var v := minf(c.cruise, float((tr.lim as PackedFloat32Array)[i]) * c.lim_x)
+	return minf(v, c.chase_v) if c.chase_v >= 0.0 else v
 
 
 ## Take a car off the road for `seconds` (its speeder was shot to bits).
@@ -213,7 +242,7 @@ func _settle(c: Car, awake: Array) -> void:
 	for _k in 12:
 		# Clear of everything, and with room to stop for whatever goes its way
 		# (it may be standing in a queue).
-		c.v = minf(c.cruise, float((tr.lim as PackedFloat32Array)[_at(tr, c.s)]))
+		c.v = _limit(c, tr, _at(tr, c.s))
 		var need := 15.0 + c.v * c.v / (2.0 * _brake)
 		var clear := true
 		for o: Car in awake:
@@ -227,7 +256,7 @@ func _settle(c: Car, awake: Array) -> void:
 			break
 		c.s = fposmod(c.s - 17.0, float(tr.len))
 		_place(c)
-	c.v = minf(c.cruise, float((tr.lim as PackedFloat32Array)[_at(tr, c.s)]))
+	c.v = _limit(c, tr, _at(tr, c.s))
 	c.goal = c.v
 
 
@@ -236,7 +265,7 @@ func _think(c: Car, awake: Array, others: Array, dt: float) -> void:
 	var n := int(tr.n)
 	var step := float(tr.step)
 	var i := _at(tr, c.s)
-	var limit := minf(c.cruise, float((tr.lim as PackedFloat32Array)[i]))
+	var limit := _limit(c, tr, i)
 	var goal := limit
 	var hard := false
 	c.free_s = maxf(0.0, c.free_s - dt)
@@ -299,7 +328,8 @@ func _think(c: Car, awake: Array, others: Array, dt: float) -> void:
 			c.slow_s = 0.0
 	else:
 		var must := pass_ok[(i + int(70.0 / step)) % n] == 0
-		if _lane_clear(c, tr, i, 0.0, -10.0, 26.0, awake, others, 60.0):
+		# (Pacing someone, it stays out beside them until the passing lane ends.)
+		if (c.chase_v < 0.0 or must) and _lane_clear(c, tr, i, 0.0, -10.0, 26.0, awake, others, 60.0):
 			c.lat_to = 0.0
 		elif must:
 			goal = minf(goal, maxf(3.0, c.v - 4.0))    # no room to pull in and a ramp coming: it drops back

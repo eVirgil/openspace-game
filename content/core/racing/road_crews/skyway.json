@@ -1,0 +1,25 @@
+{
+  "id": "skyway",
+  "label": "a skyway racer",
+  "name": "Skyway racer",
+  "course": "skyway_ring",
+  "note": "Issue #1108: the racers already driving the Red Heights skyway's traffic (models), one of whom now and then pulls alongside and calls you on the comms: one lap of the ring for a stake (src/systems/world/skyway_race.gd, course road_courses/skyway_ring.json). Not a hangout crew: road crews live here, apart from crews/ (the desert ladder reads every file there). rules: buy_in is taken when you accept ([Z]); win and you are paid multiple times it, as the crews pay. voice_role: the comms voice, the race crews' (voice_profiles.json role_profiles). lines: what it says, in the crews' style: challenge when it calls you ({stake}, {pot}), prompt the [Z] caption, accept / poor / wave_off, count (one a count_s), chatter_ahead / chatter_behind in the lap (it ahead of you / behind), win (you won: {pot}), lose (it won), forfeit (you left the deck or stopped), best (a new best ring lap: {time}).",
+  "models": ["racer"],
+  "voice_role": "racer",
+  "voice_mood": "menacing",
+  "rules": { "buy_in": 250, "multiple": 3 },
+  "lines": {
+    "challenge": ["Nice ride. One lap of the ring, through all this? {stake} says you can't.", "You drive like you mean it. Once round the ring, {stake} on it. Winner takes {pot}.", "Hey. Ring lap, right here, right now. {stake} in, {pot} out."],
+    "prompt": "[Z] Race one lap for {stake} cr (win {pot} cr)",
+    "accept": ["Ha. On my count.", "Done. Keep up."],
+    "poor": "You can't cover {stake}? Come back when you've got the creds.",
+    "wave_off": ["Thought so.", "Scared of a little traffic?", "Another time, then."],
+    "count": ["Three.", "Two.", "One.", "Go!"],
+    "chatter_ahead": ["Mind the haulers.", "Still with me?", "This road's mine.", "Lane's open. For me."],
+    "chatter_behind": ["Not bad. Not good enough.", "Enjoy the view while it lasts.", "Watch your mirrors.", "Coming through!"],
+    "win": "Huh. You earned it. {pot} sent.",
+    "lose": "And that's the ring. Thanks for the creds.",
+    "forfeit": "Off the deck? That's a forfeit. I'll keep your stake.",
+    "best": "Best ring lap: {time}"
+  }
+}
