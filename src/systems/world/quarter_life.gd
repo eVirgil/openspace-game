@@ -27,6 +27,8 @@ extends Node3D
 const Streets := preload("res://src/systems/world/quarter_streets.gd")
 const Kit := preload("res://src/systems/world/town_buildings.gd")
 const Market := preload("res://src/systems/world/town_market.gd")
+const City := preload("res://src/systems/world/heights_city.gd")
+const Decor := preload("res://src/systems/world/town_decor.gd")
 
 var demo                               ## town_demo.gd
 var ground: WorldGround
@@ -270,7 +272,8 @@ func _squares_step(eye: Vector3) -> void:
 	for sq in plan.squares:
 		if built.has(sq.id):
 			continue
-		if eye.distance_to(world((sq.at as Vector2) + (sq.out as Vector2) * float(sq.depth) * 0.5)) > in_m:
+		# (A square can say its own `in_m`: a landing field is seen from the air.)
+		if eye.distance_to(world((sq.at as Vector2) + (sq.out as Vector2) * float(sq.depth) * 0.5)) > float(sq.cfg.get("in_m", in_m)):
 			continue
 		var root := Node3D.new()
 		root.name = "Square_" + str(sq.id)
@@ -278,6 +281,8 @@ func _squares_step(eye: Vector3) -> void:
 		built[sq.id] = root
 		if str(sq.kind) == "market":
 			_market(sq, root)
+		elif str(sq.kind) == "landing":
+			_landing(sq, root)
 		else:
 			_queue.append(_stall.bind(sq, root))
 		return
@@ -356,6 +361,86 @@ func _person(soldier: String, at: Vector3, face: Vector3, post: String) -> NpcBo
 	people.append(g)
 	_join(g)
 	return g
+
+
+## Issue #1111, a landing field: `pads` round pads along the square (the life
+## block's `landing`: pad_radius_m, the rim's width, the lamps), open for
+## whoever flies in, and the square's `ship` standing on pad `ship_pad` (a
+## ShipKit look, scenery: it is not a berth; a box to bump into and a box in the
+## ship's ground, so nobody sets down through it). Where the pads are:
+## landing_spots.
+func _landing(sq: Dictionary, root: Node3D) -> void:
+	var lc: Dictionary = cfg.get("landing", {})
+	var spots := landing_spots(sq)
+	var r := float(lc.get("pad_radius_m", 7.5))
+	_queue.append(_landing_look.bind(root, spots, r, lc))
+	var ship_id := str(sq.cfg.get("ship", ""))
+	var k := int(sq.cfg.get("ship_pad", 0))
+	if ship_id != "" and k >= 0 and k < spots.size():
+		_queue.append(_landing_ship.bind(sq, root, ship_id, spots[k], r))
+
+
+## A landing field's pads' middles in the world, on the square's paving.
+func landing_spots(sq: Dictionary) -> Array:
+	return Streets.pads(sq).map(func(p): return world(p, 0.0))
+
+
+## The pads: a rim disc and the pad's own on it (each 2 cm over the last: no
+## two faces on one plane), and low lamps round each. One merged mesh.
+func _landing_look(root: Node3D, spots: Array, r: float, lc: Dictionary) -> void:
+	if not demo.use_look or not is_instance_valid(root) or spots.is_empty():
+		return
+	var mats: LookMaterials = heights._mats()
+	var kit := Kit.new(mats, heights._look())
+	var pad := City.floor_mat(mats, "pad")
+	var rim := City.floor_mat(mats, "pad_rim")
+	var head := mats.glow(Color(str(lc.get("lamp", "#ffd9a0"))))
+	var up := _rock().basis.y.normalized()
+	var b := _rock().basis.orthonormalized()
+	var rw := float(lc.get("rim_m", 0.6))
+	var lamps := maxi(int(lc.get("lamps", 6)), 0)
+	var lh := float(lc.get("lamp_h_m", 0.7))
+	var o: Vector3 = spots[0]
+	for sp in spots:
+		var c: Vector3 = sp                    # (parts in the world; the mesh's own origin is the first pad)
+		kit.part(kit.cyl(r + rw, r + rw, 0.06, 40), rim, c + up * 0.05, b)    # the square's pavers top out at 0.05
+		kit.part(kit.cyl(r, r, 0.06, 40), pad, c + up * 0.07, b)
+		for i in lamps:
+			var a := TAU * (float(i) + 0.5) / float(lamps)
+			var at := c + b * Vector3(cos(a) * (r + rw + 0.5), 0.0, sin(a) * (r + rw + 0.5))
+			kit.part(kit.box(0.22, lh, 0.22), rim, at + up * (lh * 0.5), b)
+			kit.part(kit.box(0.34, 0.12, 0.34), head, at + up * (lh + 0.06), b)
+	kit.flush_merged(root, Transform3D(Basis.IDENTITY, o))
+	City.flat_shadows_off(root)
+	_watch(root)
+
+
+## The ship on its pad, nose to the street.
+func _landing_ship(sq: Dictionary, root: Node3D, ship_id: String, at: Vector3, r: float) -> void:
+	if not is_instance_valid(root):
+		return
+	var b := Basis(-_dir(sq.along), _rock().basis.y.normalized(), -_dir(sq.out)).orthonormalized()
+	var half := Vector3(r * 0.7, 1.6, r * 0.7)
+	if demo.use_look:
+		var look_id := str(demo._content().get_ship(ship_id).get("look", ""))
+		if look_id == "":
+			return
+		var ship: Node3D = ShipKit.new().build(look_id)
+		ship.name = "Parked_" + str(sq.id)
+		root.add_child(ship)
+		# Measured upright at the origin, then stood on the pad.
+		var a := Decor.visual_aabb(ship)
+		ship.global_transform = Transform3D(b, at + b * Vector3(-a.get_center().x, 0.1 - a.position.y, -a.get_center().z))
+		half = a.size * 0.5
+		_watch(ship)
+	builds += 1
+	var body := Kit._props_body()
+	var xf := Transform3D(b, at + b.y * (half.y + 0.1))
+	body.add_child(Kit._box_shape([xf, half * 2.0 * Vector3(0.8, 1.0, 0.8)]))
+	root.add_child(body)
+	if ground != null:
+		ground.add_box("%s/%s_ship" % [place, sq.id], "ship", -half, half, "", false, xf)
+		ground.invalidate_index()
 
 
 ## A speeder mechanic's stall on its square, its counter to the street, the lift

@@ -224,8 +224,11 @@ static func site(place: Dictionary, st: Dictionary, sp: PlanetSphere, m: Diction
 		for i in 9:
 			reach = maxf(reach, RockMountain._lobed(tiers[0], deg_to_rad(-8.0 + 2.0 * float(i))))
 		var x := reach + float(lc.get("out_m", 6.0)) + rr
+		# On a top the city paves (issue #1111, `paved_top`) the street runs to the
+		# rim, so the bridge and its rails start there, not at the town's apron.
+		var from := top_edge if bool(place.get("paved_top", false)) else minf(apron, top_edge)
 		s["lift"] = { "x": x, "bottom": float(sand.call(0.0, x)), "top": h,
-			"deck": [minf(apron, top_edge) - 0.5, x - rr - 0.35] }
+			"deck": [from - 0.5, x - rr - 0.35] }
 	if place.has("front") and (place.front is String or bool(place.front)):
 		# The front ramp: switchbacks up the gate's side ("front": true, centred on
 		# the gate's line; "left" or "right" of it as you come up to the gate).

@@ -58,10 +58,10 @@ CENTRES = [
      "levels": [0, 5], "look": "stone", "noir_below_m": 41.0,
      "towers_m": [120, 260], "towers": 14, "noir_below": 2, "shelf_towers": 16, "shelf_towers_m": [110, 190],
      "note": "The port city: the landing pit and the bays on the level-4 crown streets, the tallest towers on the planet round them, and the Underways (levels 0 to 2) beneath it in noir."},
-    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 256, "place": "sootwell", "version": "terrace_city", "gate_on": "north_west_road", "levels": [0, 4], "look": "noir", "district": "works",
+    {"id": "foundry", "name": "Sootwell Foundry", "at": (-58, 640), "r": 256, "place": "sootwell", "version": "terrace_city", "gate_on": "north_west_road", "levels": [0, 4], "look": "noir", "district": "works", "quarter": True,
      "towers_m": [130, 240], "towers": 8, "more_towers": 6,
      "note": "The old mining town grown into the city's works: metal-clad blocks, pipe bridges, stacks and neon over the bars. The dancer's bar is here."},
-    {"id": "old_town", "name": "the Pilgrims' Rest", "at": (0, 880), "r": 256, "place": "pilgrims_rest", "version": "terrace_city", "levels": [1, 5], "look": "stone",
+    {"id": "old_town", "name": "the Pilgrims' Rest", "at": (0, 880), "r": 256, "place": "pilgrims_rest", "version": "terrace_city", "levels": [1, 5], "look": "stone", "quarter": True,
      "towers_m": [70, 130], "towers": 4, "more_towers": 3,
      "note": "The old town, highest of the centres: stone terraces, stairs and shrines, no neon. The storyteller's cantina."},
     {"id": "lantern", "name": "Lantern Market", "at": (58, 640), "r": 256, "version": "terrace_city", "levels": [0, 4], "look": "noir", "district": "market",
@@ -803,6 +803,8 @@ def write_game(L, byid):
             extra["hide_low"] = {"note": "While the eye is within within_m of the middle and less than under_m over the top's "
                                          "ground, what stands with its top more than top_below_m under that ground is not drawn.",
                                  "within_m": CROWN["rim_m"] - 40.0, "under_m": 8.0, "top_below_m": 12.0}
+        if c.get("place") and c.get("quarter"):
+            extra["quarter"] = TOP_QUARTER
         if c.get("place"):
             # Its gate and lift on the port's side, or where its valley road passes
             # (the Foundry: the Crown's foot is 16 m off its port side).
@@ -1002,6 +1004,17 @@ CROWN_QUARTER = {"note": "The quarter round the port's wall on the Crown's top (
                          "the wall from the main gate's middle [from, to] of the apron that stay clear (the gate's "
                          "street, the speeder seller's post).",
                  "apron_keep": [-22.0, 64.0]}
+
+# A mountain town's own top (issue #1111): the same rows of homes and streets
+# round the town, from its floor to the rock's rim, so the town is the middle of
+# a neighbourhood and not a camp on a bare plateau.
+TOP_QUARTER = {"note": "The quarter round a mountain town on its own rock's top (Heights.quarter_on_top, "
+                       "HeightsCity.quarter; sizes in content/look/heights_city.json `quarter`): rows of homes and "
+                       "lanes from the town's floor to the rim, an avenue out from every gate. lift_m: the paving "
+                       "over the rock's top (the town's own paving is at the same level). way_half_m: the way from "
+                       "the main gate to the rim stays clear this far each side of the gate's line (the lift's deck, "
+                       "the road's bridge).",
+               "lift_m": 0.02, "way_half_m": 8.0}
 
 
 PLANET = os.path.join(os.path.dirname(__file__), "..", "..", "content", "core", "planets", "port_red.json")

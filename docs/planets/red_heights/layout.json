@@ -3415,6 +3415,7 @@
    ],
    "look": "noir",
    "district": "works",
+   "quarter": true,
    "towers_m": [
     130,
     240
@@ -3438,6 +3439,7 @@
     5
    ],
    "look": "stone",
+   "quarter": true,
    "towers_m": [
     70,
     130

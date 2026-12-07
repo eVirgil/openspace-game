@@ -744,7 +744,7 @@
     ]
   },
   "floors": {
-    "note": "Every kind of floor the city lays, each a surface [kind, colour, size] (HeightsCity.surface): `paving` the town's own slabs (size: a slab, no colour), `flags` flagstones and `slabs` plain slabs in the colour as written, or a finish of the metal shader we already compile (tile, plate, pavers, rubber, deck, grate, trim, hazard...). terrace: the paving a top's quarter stands on, which is also its lanes. wall_street, avenue, square: laid over it as thin slabs. shelf_<look>: a shelf street (stone, noir, or a district's own). plaza, plaza_noir: a block's roof plaza. deck, ramp: the skyway and its merge ramps; kerb and pier are theirs. way: a centre's road down.",
+    "note": "Every kind of floor the city lays, each a surface [kind, colour, size] (HeightsCity.surface): `paving` the town's own slabs (size: a slab, no colour), `flags` flagstones and `slabs` plain slabs in the colour as written, or a finish of the metal shader we already compile (tile, plate, pavers, rubber, deck, grate, trim, hazard...). terrace: the paving a top's quarter stands on, which is also its lanes. wall_street, avenue, square: laid over it as thin slabs. shelf_<look>: a shelf street (stone, noir, or a district's own). plaza, plaza_noir: a block's roof plaza. deck, ramp: the skyway and its merge ramps; kerb and pier are theirs. way: a centre's road down. pad, pad_rim: a landing pad on a top's square and its rim (issue #1111).",
     "terrace": [
       "flags",
       "#8f6250",
@@ -813,6 +813,14 @@
       "flags",
       "#9c7258",
       1.3
+    ],
+    "pad": [
+      "deck",
+      "#3b3938"
+    ],
+    "pad_rim": [
+      "hazard",
+      "#d8a43a"
     ]
   }
 }

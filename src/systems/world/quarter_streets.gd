@@ -86,7 +86,7 @@ static func on_top(q: Dictionary, p: Vector2, margin := 0.0) -> bool:
 ## width, cfg (its entry) }. `at_m` is where its middle is along its side of
 ## the wall (the top's x on the north and south sides, its z on the east and
 ## west), `ring` which pair of rows it takes the place of (0: on the wall
-## street).
+## street), `rings` how many pairs deep it is (1).
 static func squares(life: Dictionary, rect: Rect2, seed: int) -> Array:
 	var out: Array = []
 	var list: Array = life.get("squares", [])
@@ -110,12 +110,27 @@ static func squares(life: Dictionary, rect: Rect2, seed: int) -> Array:
 		var from: Vector2 = sd.from
 		var mid := from + along * (float(s.get("at_m", 0.0)) - from.dot(axis)) * along.dot(axis)
 		var at := mid + outw * float(band[0])
-		var depth := float(band[1]) - float(band[0])
+		# `rings`: how many pairs of rows deep (a landing field takes two, and the
+		# lane between them).
+		var last := mini(ring + maxi(int(s.get("rings", 1)), 1) - 1, (rg.bands as Array).size() - 1)
+		var depth := float(rg.bands[last][1]) - float(band[0])
 		var a := at - along * width * 0.5
 		var b := at + along * width * 0.5 + outw * depth
 		out.append({ "id": str(s.id), "kind": str(s.get("kind", "market")), "side": str(sd.id), "ring": ring,
 			"rect": Rect2(minf(a.x, b.x), minf(a.y, b.y), absf(b.x - a.x), absf(b.y - a.y)),
 			"at": at, "out": outw, "along": along, "depth": depth, "width": width, "cfg": s })
+	return out
+
+
+## A landing field's pads' middles (a square of kind `landing`, its `pads`), in
+## the top's frame: along its width, half its depth out.
+static func pads(sq: Dictionary) -> Array:
+	var n := maxi(1, int((sq.cfg as Dictionary).get("pads", 3)))
+	var step := float(sq.width) / float(n)
+	var out: Array = []
+	for i in n:
+		out.append((sq.at as Vector2) + (sq.out as Vector2) * float(sq.depth) * 0.5
+			+ (sq.along as Vector2) * (step * (float(i) + 0.5) - float(sq.width) * 0.5))
 	return out
 
 

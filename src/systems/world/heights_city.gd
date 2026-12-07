@@ -94,7 +94,7 @@ static func _noise(mats: LookMaterials) -> Texture2D:
 ## Every kind of floor the city lays; each has a surface in heights_city.json
 ## `floors` (tests/test_heights_paint.gut.gd checks the table has them all).
 const FLOORS := ["terrace", "wall_street", "avenue", "square", "shelf_stone", "shelf_noir", "shelf_works",
-	"shelf_market", "plaza", "plaza_noir", "footbridge", "deck", "ramp", "way", "kerb", "pier"]
+	"shelf_market", "plaza", "plaza_noir", "footbridge", "deck", "ramp", "way", "kerb", "pier", "pad", "pad_rim"]
 ## The surfaces a look can name besides the metal shader's finishes.
 const PLASTERS := ["plaster", "paint", "stone", "flags", "slabs"]
 const KINDS := ["plaster", "paint", "stone", "flags", "slabs", "paving", "wood", "enamel"]

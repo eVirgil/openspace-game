@@ -130,7 +130,12 @@ func _start() -> void:
 			continue
 		var e := site(c, sp, m, k)
 		var town: Dictionary = demo.town.data if demo != null and demo.get("town") != null else planet.get("town", {})
-		var q := quarter_of(c, sp, e, town, data.get("crown", {}), life_of(planet, str(c.id)))
+		var q := {}
+		if str(c.rock).begins_with("butte_"):
+			# A mountain town's own top (issue #1111): the rows stand round its layout.
+			q = quarter_on_top(c, e, place_layout(planet, str(c.rock).trim_prefix("butte_")), life_of(planet, str(c.id)))
+		else:
+			q = quarter_of(c, sp, e, town, data.get("crown", {}), life_of(planet, str(c.id)))
 		if not q.is_empty():
 			e["quarter"] = q
 		var w := way_of(c, sp, m)
@@ -255,6 +260,64 @@ static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dic
 		clear.append(s.rect)
 	return { "y": y, "centre": tier.centre, "rect": rect, "hole": hole, "gates": gates, "clear": clear, "tier": tier,
 		"rim": float(crown.get("rim_m", 200.0)), "squares": squares, "life": life }
+
+
+## A mountain town's layout by its place id (SettlementGen's: y 0 on its top,
+## its floors' middle over the rock's), {} with no such place.
+static func place_layout(planet_cfg: Dictionary, id: String) -> Dictionary:
+	var st = (planet_cfg.get("cfg", planet_cfg) as Dictionary).get("settlements", {})
+	if not (st is Dictionary):
+		return {}
+	for p in (st as Dictionary).get("places", []):
+		if str(p.get("id", "")) == id:
+			return SettlementGen.layout(p, st)
+	return {}
+
+
+## Issue #1111: a centre's quarter on a mountain town's own top (its `quarter`
+## block), as quarter_of makes the Crown's: the same rows of homes, streets and
+## paving round the town's layout `lay`, out to the rock's rim, all in the
+## rock's frame. The paving is level with the town's own (`lift_m` over the
+## rock's top) and is the floor everywhere (no level ground under it: `rim`
+## is past the edge). clear: the way in from the gate to the rim, `way_half_m`
+## each side of the gate's line (the lift's deck or the road's bridge lands
+## there). {} with no quarter or no layout.
+static func quarter_on_top(c: Dictionary, e: Dictionary, lay: Dictionary, life: Dictionary = {}) -> Dictionary:
+	var bd: Dictionary = lay.get("bounds", {})
+	if not c.has("quarter") or bd.is_empty():
+		return {}
+	var qc: Dictionary = c.quarter
+	var mid := SettlementGen.centre(lay)
+	var tiers: Array = e.plan.tiers
+	var tier: Dictionary = tiers[tiers.size() - 1]
+	var rect := Rect2(float(bd.min[0]) - mid.x, float(bd.min[1]) - mid.y, float(bd.max[0]) - float(bd.min[0]),
+		float(bd.max[1]) - float(bd.min[1]))
+	var hole := SettlementGen._floors(lay)
+	hole.position -= mid
+	hole = hole.merge(rect)
+	var gates: Array = []
+	var main := Vector2(rect.end.x, 0.0)
+	for m in lay.get("markers", []):
+		var id := str(m.get("id", ""))
+		if id != "gate" and not id.begins_with("gate_"):
+			continue
+		var at := Vector2(float(m.pos[0]) - mid.x, float(m.pos[2]) - mid.y)
+		var sides := [[at.x - rect.position.x, Vector2.LEFT], [rect.end.x - at.x, Vector2.RIGHT],
+			[at.y - rect.position.y, Vector2.UP], [rect.end.y - at.y, Vector2.DOWN]]
+		sides.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
+		gates.append([at, sides[0][1]])
+		if id == "gate":
+			main = at
+	var half := float(qc.get("way_half_m", 8.0))
+	var reach := RockMountain.wall(tier, 0.0, float(tier.top)) + 20.0
+	# (The lift and the road's bridge are on the rock's own line, z 0.)
+	var z0 := minf(main.y, 0.0) - half
+	var clear: Array = [Rect2(minf(main.x, hole.end.x), z0, reach, maxf(main.y, 0.0) + half - z0)]
+	var squares: Array = Streets.squares(life, rect, int(e.seed))
+	for s in squares:
+		clear.append(s.rect)
+	return { "y": float(e.plan.height) + float(qc.get("lift_m", 0.02)), "centre": tier.centre, "rect": rect, "hole": hole,
+		"gates": gates, "clear": clear, "tier": tier, "rim": 1.0e6, "squares": squares, "life": life }
 
 
 ## What lives on a centre's quarter: the planet's `city_life` block for it ({} with none).

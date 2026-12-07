@@ -10,6 +10,8 @@ const City := preload("res://src/systems/world/heights_city.gd")
 const Kit := preload("res://src/systems/world/town_buildings.gd")
 const Landforms := preload("res://src/systems/look/desert_landforms.gd")
 const Layout := preload("res://src/systems/world/town_layout.gd")
+const Heights := preload("res://src/systems/world/heights.gd")
+const Streets := preload("res://src/systems/world/quarter_streets.gd")
 
 var planet: Dictionary
 var st: Dictionary
@@ -217,3 +219,99 @@ func test_a_shack_stands_on_its_ground() -> void:
 		if foot - lo > 0.5:
 			floating += 1
 	assert_eq(floating, 0, "no shack's foot is over its ground (the worst is %.2f m)" % worst)
+
+
+## The two mountain towns' tops are neighbourhoods: rows of homes and streets
+## round the town out to the rim, the way from the gate to the lift left open,
+## people on the streets in the town's own folk, and a landing field with a
+## few pads and one ship parked.
+func test_the_towns_tops_are_neighbourhoods() -> void:
+	var sp: PlanetSphere = PlanetTerrain.for_planet(planet).sphere
+	var data: Dictionary = Landforms.heights_of(planet.cfg)
+	var spots := {}
+	for m in Landforms.mountain_spots(Landforms.load_for(planet), sp):
+		spots[str(m.id)] = m
+	var mats := LookMaterials.new()
+	mats.style = TownStyle.parse("red_rock")
+	var cc = CoreScript.new()
+	cc.load_from()
+	var seen := 0
+	for c in data.centres:
+		if not str(c.rock).begins_with("butte_"):
+			continue
+		var id := str(c.rock).trim_prefix("butte_")
+		seen += 1
+		assert_true(c.has("quarter"), "%s has a quarter in the heights file" % id)
+		var e: Dictionary = Heights.site(c, sp, spots[str(c.rock)], 1)
+		var life := Heights.life_of(planet, str(c.id))
+		var q := Heights.quarter_on_top(c, e, Heights.place_layout(planet, id), life)
+		assert_false(q.is_empty(), "%s: a quarter on its top" % id)
+		if q.is_empty():
+			continue
+		var lay: Dictionary = lays[id]
+		assert_almost_eq(float(q.y), float(e.plan.height) + 0.02, 0.001, "%s: the paving is level with the town's own" % id)
+		var kits: Array = []
+		for i in int(City.data().far.sectors):
+			kits.append(Kit.new(mats, null))
+		var keep = City.keep_bins([])
+		var homes: Array = City.quarter(kits, mats, e.rock, q, int(e.seed), true, -1, keep).boxes
+		assert_gt(homes.size(), 150, "%s: rows of homes round the town (%d)" % [id, homes.size()])
+		var hole: Rect2 = q.hole
+		var tier: Dictionary = q.tier
+		var in_town := 0
+		var in_clear := 0
+		var off := 0
+		for h in homes:
+			var o: Vector3 = (h[0] as Transform3D).origin
+			var p := Vector2(o.x, o.z)
+			if hole.grow(-0.5).has_point(p):
+				in_town += 1
+			for cr in q.clear:
+				if (cr as Rect2).grow(-0.5).has_point(p):
+					in_clear += 1
+			if p.length() > RockMountain.wall(tier, p.angle(), float(tier.top)):
+				off += 1
+		assert_eq(in_town, 0, "%s: no home stands in the town" % id)
+		assert_eq(in_clear, 0, "%s: none on the way to the lift or on a square" % id)
+		assert_eq(off, 0, "%s: none past the rim" % id)
+		# The way in: from the gate's side of the town to past the rim, on the lift's line.
+		var way: Rect2 = q.clear[0]
+		assert_true(way.has_point(Vector2(hole.end.x + 1.0, 0.0)), "%s: the way starts at the town" % id)
+		assert_true(way.has_point(Vector2(RockMountain.wall(tier, 0.0, float(tier.top)) + 1.0, 0.0)), "%s: and runs to the rim" % id)
+		# Its lift's bridge starts at the rim (the place's paved_top).
+		var place := {}
+		for p in st.places:
+			if str(p.id) == id:
+				place = p
+		assert_true(bool(place.get("paved_top", false)), "%s is a paved top" % id)
+		# People in the town's own folk, on streets planned from the same rows.
+		var plan := Streets.plan(q, int(e.seed), life, keep)
+		assert_gt((plan.walkers as Array).size(), 20, "%s: places to walk (%d)" % [id, (plan.walkers as Array).size()])
+		for sid in life.walkers.soldiers:
+			assert_false(cc.get_soldier(str(sid)).is_empty(), "%s walks there" % sid)
+			assert_true(str(sid).begins_with(str(place.folk)), "%s is one of %s's folk" % [sid, id])
+		# The landing field.
+		var fields := 0
+		for sq in q.squares:
+			if str(sq.kind) != "landing":
+				continue
+			fields += 1
+			var pads := Streets.pads(sq)
+			var r := float(life.landing.pad_radius_m) + float(life.landing.rim_m)
+			assert_gte(pads.size(), 3, "%s: a few pads (%d)" % [id, pads.size()])
+			for i in pads.size():
+				var pp: Vector2 = pads[i]
+				assert_true((sq.rect as Rect2).grow(-r).has_point(pp), "%s: pad %d is on its square" % [id, i])
+				assert_true(Streets.on_top(q, pp, r), "%s: pad %d is on the top" % [id, i])
+				for j in i:
+					assert_gt(pp.distance_to(pads[j]), 2.0 * r + 1.0, "%s: pads %d and %d stand apart" % [id, i, j])
+			var ship := str(sq.cfg.get("ship", ""))
+			assert_false(cc.get_ship(ship).is_empty(), "%s: the parked ship %s is a ship we have" % [id, ship])
+			var k := int(sq.cfg.get("ship_pad", 0))
+			assert_true(k >= 0 and k < pads.size(), "it stands on one of the pads")
+			assert_gte(pads.size() - 1, 2, "%s: the others are open" % id)
+		assert_eq(fields, 1, "%s has one landing field" % id)
+	assert_eq(seen, 2, "Sootwell and the Pilgrims' Rest")
+	# The pads' two surfaces are in the look file.
+	for k in ["pad", "pad_rim"]:
+		assert_true((City.data().floors as Dictionary).has(k), "floors.%s" % k)
