@@ -140,3 +140,20 @@ func test_a_parked_speeder_can_be_taken_and_its_owner_comes_out() -> void:
 	assert_eq(t.get("HIJACK_PARKED_RIDING"), "true")
 	assert_eq(_n("HIJACK_PARKED_SLOT_GONE"), 1.0, "its slot stays empty")
 	assert_eq(_n("HIJACK_OWNER_OUT"), 1.0, "its owner comes out")
+
+
+func test_heat_a_seen_theft_brings_the_city_s_guards() -> void:
+	# Issue #1102.
+	assert_eq(t.get("HEAT_NODE"), "true")
+	assert_eq(t.get("HEAT_UNSEEN"), "1/0/0", "stolen on the deck with nobody watching: no chase")
+	assert_eq(t.get("HEAT_UNSEEN_HOT"), "false")
+	assert_eq(t.get("HEAT_GARRISON"), "true")
+	assert_eq(t.get("HEAT_SEEN"), "true", "stolen in front of a guard: seen")
+	assert_eq(t.get("HEAT_HOT"), "true", "and hot")
+	assert_eq(t.get("HEAT_ALARM"), "true", "the alarm is up")
+	assert_eq(_n("HEAT_CHASES"), 1.0, "one chase")
+	assert_gte(_n("HEAT_ESCAPES"), 1.0, "a kilometre off, they give up")
+	assert_gte(_n("HEAT_SPOTS"), 1.0, "back past a guard on it: spotted")
+	assert_eq(t.get("HEAT_ALARM_AGAIN"), "true")
+	assert_eq(t.get("HEAT_COOLED"), "true", "a respray cools it")
+	assert_eq(_n("HEAT_SPOTS_AFTER_RESPRAY"), 0.0, "and the same ride past the guard does nothing")

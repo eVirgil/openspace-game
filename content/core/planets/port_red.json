@@ -460,6 +460,20 @@
       { "id": "racer", "weight": 2, "pace": 1.15, "paints": ["race", "gold", "dune"] }
     ]
   },
+  "city_heat": {
+    "note": "Issue #1102: heat in the city (src/systems/world/city_heat.gd, the gate chase pointed at the Red Heights). A speeder stolen (hijacked off the skyway or a street) counts when a guard or a local is within witness_m and facing it (witness_fov_deg wide). Seen, the speeder is hot and the alarm of whoever holds the port goes up: a chase speeder (made then, stand_out_m out from the guard post nearest the port's middle) with two riders comes after you, the gate chase from there (content/core/flow/gate_chase.json: escape_m, give_up_s, pull_up_m, respawn_s). Ride a hot speeder within spot_m of a guard facing it and the alarm goes up again. New paint at a tuner's bench or a seller's lot cools it; a hot one you keep is hot in the save. Each chase costs the locals chased_standing. riders: the two soldier profiles. lines: the toasts.",
+    "witness_m": 30.0,
+    "witness_fov_deg": 140.0,
+    "spot_m": 25.0,
+    "stand_out_m": 6.0,
+    "chased_standing": -3,
+    "riders": ["local_gate_guard", "local_gate_guard"],
+    "lines": {
+      "seen": "Somebody saw that.",
+      "spotted": "That's the stolen speeder! After them!",
+      "standing": "The city's guards chased a speeder thief."
+    }
+  },
   "settlements": {
     "clutter": { "on": true, "goods_odds": 0.8, "washing_odds": 0.5, "note": "Issue #944: the villages' lanes and stalls dressed like the port city's, a little fuller (town_kit.json clutter)." },
     "note": "Issue #877: the mountain country's towns, each on a flat-topped peak of its own (DesertLandforms.settlement_buttes adds the peak; SettlementGen lays the town out; Settlements builds, dresses and peoples it by sight). kind: town (TownGen with no landing bay, the place's kit laid over the shared one), ring (ranch houses round a yard in one round wall) or ledge (a hamlet on a low shelf). palette: its colours (content/look/settlements.json). folk: its people, <folk>_resident and so on in content/core/soldiers/. lift: a glass lift from the sand by its foot to the top. ramp: a lit road curling up round its peak, speeder wide. butte: its peak's numbers laid over the look file's (radius, top_radius, seed). Issue #944: a ring's houses (up to 8), residents, stalls (1 or 2) and well; a ledge's half (its size), houses (up to 5), residents, stalls and well; a town's size and residents.",

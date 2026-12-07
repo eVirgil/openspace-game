@@ -374,6 +374,8 @@ func _take_scenery(s: SpeederNode) -> void:
 	last_taken = r
 	_mark_stolen(r)
 	var g := _driver(from, xf.origin, driven)
+	if h != null and h.get("heat") != null:
+		h.heat.on_theft(r, xf.origin)    # issue #1102: seen, and the city's guards come after you
 	_toast(fmt("took", [_scenery_label(r)]))
 	if g != null:
 		var lines: Array = (cfg().get("scenery", {}) as Dictionary).get("shouts", [])

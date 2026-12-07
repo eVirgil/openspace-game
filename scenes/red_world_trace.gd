@@ -5,7 +5,8 @@ extends SceneTree
 ## half (NATIVES_*), a skirmish waits on the way up (ENCOUNTER), and standing in
 ## the thickest mountain pocket costs no more frame than the street (FRAME_*),
 ## the Crown's streets are lived in (LIFE_*) and the skyway carries traffic (TRAFFIC_*)
-## you can hijack (HIJACK_*, issue #1101).
+## you can hijack (HIJACK_*, issue #1101), with the city's guards after you when
+## somebody sees (HEAT_*, issue #1102).
 ## Writes test_results/red_world_trace.txt for tests/test_red_world_trace.gut.gd.
 ##
 ## Run: godot --headless --fixed-fps 60 --path . -s res://scenes/red_world_trace.gd
@@ -104,6 +105,7 @@ func _hijack(tr, cam: Camera3D) -> void:
 		await physics_frame
 	out("HIJACK_SECOND_WHILE_RIDING", str(hj.find().get("kind", "")))
 	if r is SpeederNode:
+		await _heat(r, tr)
 		r.dismount()
 		await frames(5)
 	# A parked one on the Crown's street: nobody aboard, its owner comes out of a door.
@@ -130,6 +132,67 @@ func _hijack(tr, cam: Camera3D) -> void:
 		pl.vehicle.dismount()
 		await frames(5)
 	cam.global_position = cam_was
+
+
+## Issue #1102: the theft on the deck was unseen (no chase, not hot); the same
+## speeder stolen in front of a guard is hot and starts one chase; 1,600 m off
+## they give up; ridden back past a guard it is spotted; resprayed, it is not.
+func _heat(r: SpeederNode, tr) -> void:
+	var heat = demo.heights.heat
+	out("HEAT_NODE", heat != null)
+	if heat == null:
+		return
+	out("HEAT_UNSEEN", "%d/%d/%d" % [heat.thefts, heat.witnessed, heat.chases])
+	out("HEAT_UNSEEN_HOT", heat.is_hot(r))
+	if demo.garrison == null:
+		# (This trace builds the town with brains off; the game makes its garrison so.)
+		var troops: Array = demo.npcs.filter(func(n): return is_instance_valid(n) and not n.has_meta("outpost"))
+		demo.garrison = demo._make_garrison("Garrison", troops, true, Vector3.INF, false, demo._town_zones())
+	var g = heat._any_garrison()
+	out("HEAT_GARRISON", g != null)
+	if g == null:
+		return
+	var guard = null
+	for m in g.members:
+		if is_instance_valid(m) and not m.dead and (guard == null or m.global_position.y < guard.global_position.y):
+			guard = m
+	var fwd: Vector3 = -guard.global_transform.basis.z
+	fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+	var near: Vector3 = guard.global_position + fwd * 8.0
+	r.place(near, r.model.yaw)
+	await frames(2)
+	out("HEAT_SEEN", heat.on_theft(r, near))
+	await frames(60)
+	out("HEAT_HOT", heat.is_hot(r))
+	out("HEAT_ARMED", heat.armed)
+	out("HEAT_ALARM", heat.alarm_up())
+	out("HEAT_CHASES", heat.chases)
+	out("HEAT_CHASE_STATE", heat.state)
+	# Far off: the ground 1,600 m away (past escape_m from wherever they got to).
+	var sp: PlanetSphere = PlanetSphere.current
+	var m0 := sp.world_to_map(near)
+	var far := sp.surface_at(m0.x + 1600.0, m0.y)
+	far += sp.up_at(far) * 1.0
+	for k in int((GateChase.n("give_up_s", 6.0) + 3.0) * 60.0):
+		r.place(far, r.model.yaw)
+		await physics_frame
+	out("HEAT_ESCAPES", heat.escapes)
+	# Back past a guard on the hot speeder: spotted.
+	g.alarm.stand_down()
+	r.place(near, r.model.yaw)
+	await frames(90)
+	out("HEAT_SPOTS", heat.spots)
+	out("HEAT_ALARM_AGAIN", heat.alarm_up())
+	# Resprayed: the same ride past the guard does nothing.
+	g.alarm.stand_down()
+	out("HEAT_COOLED", heat.cool(r) and not heat.is_hot(r))
+	r.place(far, r.model.yaw)
+	await frames(10)
+	var spots_was: int = heat.spots
+	r.place(near, r.model.yaw)
+	await frames(90)
+	out("HEAT_SPOTS_AFTER_RESPRAY", heat.spots - spots_was)
+	g.alarm.stand_down()
 
 
 ## City life on the Crown's quarter: stand on the wall street outside the north
