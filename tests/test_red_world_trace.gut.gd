@@ -116,3 +116,31 @@ func test_the_skyway_carries_traffic() -> void:
 	assert_gt(_n("TRAFFIC_FREES"), 4.0)
 	assert_lt(_n("FRAME_TRAFFIC_MS"), 50.0, "inside the frame budget")
 	assert_lt(_n("FRAME_TRAFFIC_BUILD_MS"), 60.0, "no hitch while they are built (one a tick)")
+
+
+## Issue #1103: street events.
+func test_a_walker_walks_up_with_a_grudge() -> void:
+	assert_eq(t.get("STREET_NODE"), "true", "Heights made the street events")
+	assert_gte(_n("STREET_NEAR"), 2.0, "walkers near enough for one")
+	assert_eq(t.get("STREET_NONE_IN_GAP"), "true", "none before the first gap is up")
+	assert_eq(t.get("STREET_NONE_RIDING"), "true", "none while you ride")
+	assert_eq(t.get("STREET_NONE_FLYING"), "true", "or fly")
+	assert_eq(t.get("STREET_CAST"), "true", "one of the walkers already there is cast")
+	assert_eq(t.get("STREET_CAST_LEFT_STROLL"), "true", "they leave their stroll")
+	assert_eq(t.get("STREET_TALK_OPEN"), "true", "they walk up and the talk opens, no [E]")
+	assert_lt(_n("STREET_TALK_M"), 3.0, "face to face")
+	assert_eq(t.get("STREET_REASON"), "true", "a reason, from data")
+
+
+func test_paying_ends_it_and_pushing_back_starts_one_fight() -> void:
+	assert_eq(t.get("STREET_PAID"), "true", "pay takes pay_cr (40 of 100)")
+	assert_eq(t.get("STREET_ENDED"), "true", "and ends it")
+	assert_eq(t.get("STREET_BACK_TO_STROLL"), "true", "they go back to their stroll")
+	assert_eq(t.get("STREET_NONE_AFTER_IN_GAP"), "true", "nothing again inside gap_s")
+	assert_eq(t.get("STREET_PUSH_OPEN"), "true")
+	assert_eq(t.get("STREET_PUSHED"), "true")
+	assert_eq(_n("STREET_HOSTILE"), 1.0, "exactly one hostile")
+	assert_eq(t.get("STREET_HOSTILE_IS_CAST"), "true", "and it is the one you pushed")
+	assert_eq(t.get("STREET_FOLK_CALM"), "true", "the street does not join in")
+	assert_eq(t.get("STREET_ENDED_LOG"), "grudge/pay,grudge/push")
+	assert_eq(t.get("STREET_WALKED_OFF"), "true", "walking off mid-talk is pushing back")

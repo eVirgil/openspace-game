@@ -1,0 +1,33 @@
+{
+  "note": "Issue #1103: street events on a city's streets (Red Heights: the Crown's quarter). StreetEvents (src/systems/world/street_events.gd) waits gap_s game seconds after the last one ended, then, while you are on foot (never riding or flying) with at least min_walkers of the quarter's walkers within near_m, picks one of `events` by weight. It casts the nearest of those walkers (someone already walking there; nobody is built for it), who leaves their stroll, walks up to you (walk_up_s at most, else it is off) and opens the talk without [E]: a line, then the choice card. One at a time. Walking off past leave_m mid-talk counts as the event's `walk_off` choice. Each choice's `standing` moves the locals' standing; `pay_cr` takes that many credits (greyed out without them); `fight` gives that one person an alarm of their own, already raised (as a hijacked driver: Hijack._driver), so they fight you and nobody else joins in.",
+  "gap_s": 300.0,
+  "first_s": 60.0,
+  "near_m": 30.0,
+  "min_walkers": 2,
+  "walk_up_s": 25.0,
+  "talk_m": 2.4,
+  "leave_m": 12.0,
+  "say_s": 4.0,
+  "events": [
+    {
+      "id": "grudge",
+      "weight": 1.0,
+      "title": "%s has a grudge",
+      "opening": "%s",
+      "reasons": [
+        "You. You're the one who scraped my speeder on the deck last week.",
+        "Your face is on every wall in the Heights. Folk like you bring the guard down on all of us.",
+        "My cousin lost a month's pay on a race you flew. I want it back.",
+        "You took the last berth at the yard and left my brother walking.",
+        "You stepped on my stall's cloth and never said a word."
+      ],
+      "walk_off": "push",
+      "choices": [
+        { "id": "calm", "label": "Easy. I don't want trouble.", "reply": "...Fine. Keep out of my way.", "standing": 0 },
+        { "id": "pay", "label": "Here, for your trouble (%d cr)", "pay_cr": 40, "reply": "That'll do. We're square.", "standing": 1 },
+        { "id": "push", "label": "Get out of my face.", "reply": "That's it. You and me, now!", "standing": -2, "fight": true }
+      ],
+      "walked_off": "Don't you walk away from me!"
+    }
+  ]
+}

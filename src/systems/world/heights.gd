@@ -40,6 +40,7 @@ const City := preload("res://src/systems/world/heights_city.gd")
 const Kit := preload("res://src/systems/world/town_buildings.gd")
 const Streets := preload("res://src/systems/world/quarter_streets.gd")
 const Life := preload("res://src/systems/world/quarter_life.gd")
+const Street := preload("res://src/systems/world/street_events.gd")
 const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
 ## How far before a wedge's full version shows it is built.
 const LEAD_M := 160.0
@@ -57,6 +58,7 @@ var shacks := 0                    ## shacks in the shanty belts
 var homes := 0                     ## homes in the quarters on the tops
 var sky: Dictionary = {}           ## the skyway (skyway_of), {} with none
 var traffic                        ## the skyway's traffic (SkywayTraffic), null with none
+var street                         ## issue #1103: street events (StreetEvents), null till a quarter has life
 var _queue: Array = []
 var _watched: Array = []           ## the centres with `hide` (see _process)
 var _started := false
@@ -983,6 +985,11 @@ func _terrace(e: Dictionary) -> void:
 		life.setup(demo, ground, self, e)
 		add_child(life)
 		e["life"] = life
+		# Issue #1103: and now and then one of them walks up to you (one for the planet).
+		if street == null and not (Street.cfg().get("events", []) as Array).is_empty():
+			street = Street.new()
+			street.setup(demo, self)
+			add_child(street)
 
 
 ## One wedge's far version as meshes, a material each.

@@ -132,6 +132,13 @@ func _city_life() -> void:
 	out("LIFE_WALKERS_KEPT", was.keys().filter(func(id): return life.walkers.has(id)).size())
 	out("LIFE_WALKERS_STUCK", stuck)
 	out("LIFE_WALKERS_OFF_FLOOR", fell)
+	# (The skyway holds still meanwhile: the traffic section after finds it as it would.)
+	var tr = demo.heights.traffic
+	if tr != null:
+		tr.set_physics_process(false)
+	await _street(life)
+	if tr != null:
+		tr.set_physics_process(true)
 	# Walk away: they are let go, and the squares' people sleep.
 	place(Vector3(0.0, 0.3, 0.0))
 	await frames(40)
@@ -141,6 +148,101 @@ func _city_life() -> void:
 	out("LIFE_FREES", life.frees)
 	out("LIFE_PEOPLE_ASLEEP", life.people.filter(func(g): return g.process_mode == Node.PROCESS_MODE_DISABLED).size())
 	demo.npc_brains = false
+
+
+## Issue #1103: street events among the walkers. None inside the gap or while you
+## ride; then a grudge (picked by name): a walker walks up and the talk opens with
+## no [E]; paying takes the credits and ends it; pushing back makes that one person
+## fight and nobody else.
+func _street(life) -> void:
+	var st = demo.heights.street
+	out("STREET_NODE", st != null)
+	if st == null:
+		return
+	var pl = demo._player
+	out("STREET_NEAR", st.near_walkers(pl.global_position).size())
+	out("STREET_NONE_IN_GAP", not st.try_start() and st.started == 0)
+	var rides: Array = demo.get_tree().get_nodes_in_group(SpeederNode.GROUP)
+	var s = rides[0] if not rides.is_empty() else null
+	out("STREET_RIDEABLE_SPEEDERS", rides.size())
+	if s != null:
+		s.riding = true
+		st.force = "grudge"
+		out("STREET_NONE_RIDING", not st.try_start())
+		s.riding = false
+	pl.piloting = true
+	st.force = "grudge"
+	out("STREET_NONE_FLYING", not st.try_start())
+	pl.piloting = false
+	st.force = ""
+	# Pay.
+	WorldState.credits = 100
+	st.force = "grudge"
+	out("STREET_CAST", st.try_start() and life.walkers.values().has(st.who))
+	var g: NpcBody = st.who
+	var from: float = g.global_position.distance_to(pl.global_position) if g != null else -1.0
+	out("STREET_CAST_FROM_M", snappedf(from, 0.1))
+	out("STREET_CAST_LEFT_STROLL", g != null and not life.folk.brains.has(g))
+	var n := 0
+	while st.phase == st.Phase.WALK and n < 1600:
+		await physics_frame
+		n += 1
+	out("STREET_WALK_UP_S", snappedf(n / 60.0, 0.1))
+	out("STREET_TALK_OPEN", st.phase == st.Phase.TALK and st.hud.card.visible)
+	out("STREET_TALK_M", snappedf(g.global_position.distance_to(pl.global_position), 0.1) if g != null else -1.0)
+	out("STREET_REASON", st.reason != "")
+	out("STREET_PAID", st.choose("pay") and WorldState.credits == 60)
+	out("STREET_ENDED", not st.busy() and not st.hud.card.visible)
+	out("STREET_BACK_TO_STROLL", g != null and life.folk.brains.has(g))
+	out("STREET_NONE_AFTER_IN_GAP", not st.try_start())
+	# Push back.
+	st.force = "grudge"
+	st.try_start()
+	n = 0
+	while st.phase == st.Phase.WALK and n < 1600:
+		await physics_frame
+		n += 1
+	var f: NpcBody = st.who
+	out("STREET_PUSH_OPEN", st.phase == st.Phase.TALK)
+	out("STREET_PUSHED", st.choose("push"))
+	await frames(120)
+	var hostile := {}
+	for w in life.walkers.values() + st.fighters:
+		if is_instance_valid(w) and w.hostile:
+			hostile[w] = true
+	out("STREET_HOSTILE", hostile.size())
+	out("STREET_HOSTILE_IS_CAST", hostile.has(f))
+	out("STREET_FOLK_CALM", not life.folk.alarm.active())
+	out("STREET_ENDED_LOG", ",".join(st.ended.map(func(e): return "%s/%s" % e)))
+	# Off the street before they shoot: the rest of the trace is not a fight.
+	var fight = demo.get_node_or_null("StreetFight_1")
+	if fight != null:
+		fight.queue_free()
+	if is_instance_valid(f):
+		life.walkers.erase(life.walkers.find_key(f))
+		f.queue_free()
+	await frames(2)
+	# Walk off mid-talk: that is pushing back.
+	st.force = "grudge"
+	st.try_start()
+	n = 0
+	while st.phase == st.Phase.WALK and n < 1600:
+		await physics_frame
+		n += 1
+	var w2: NpcBody = st.who
+	var back: Vector3 = pl.global_position
+	place(back + Vector3(16.0, 0.0, 0.0))
+	await frames(30)
+	out("STREET_WALKED_OFF", str(st.ended[-1]) == str(["grudge", "push"]) and st.fighters.has(w2))
+	place(back)
+	fight = demo.get_node_or_null("StreetFight_2")
+	if fight != null:
+		fight.queue_free()
+	if is_instance_valid(w2):
+		life.walkers.erase(life.walkers.find_key(w2))
+		w2.queue_free()
+	WorldState.credits = 60
+	await frames(2)
 
 
 ## Traffic on the skyway: its lines lie on the deck and the ramps (TRAFFIC_OFF_*),
