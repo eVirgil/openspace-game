@@ -22,6 +22,8 @@
       "talk": "[E] Talk to %s (speeder parts)",
       "menu_title": "%s  -  you have %d cr",
       "menu_paint": "Paint",
+      "menu_paint_hot": "Paint (she's hot: new paint and nobody knows her)",
+      "cooled": "Fresh paint. Nobody'll know her now.",
       "menu_looks": "Looks",
       "menu_performance": "Performance",
       "menu_race": "Race gear",

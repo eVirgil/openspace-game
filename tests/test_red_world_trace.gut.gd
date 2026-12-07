@@ -116,3 +116,141 @@ func test_the_skyway_carries_traffic() -> void:
 	assert_gt(_n("TRAFFIC_FREES"), 4.0)
 	assert_lt(_n("FRAME_TRAFFIC_MS"), 50.0, "inside the frame budget")
 	assert_lt(_n("FRAME_TRAFFIC_BUILD_MS"), 60.0, "no hitch while they are built (one a tick)")
+
+
+## Issue #1103: street events.
+func test_a_walker_walks_up_with_a_grudge() -> void:
+	assert_eq(t.get("STREET_NODE"), "true", "Heights made the street events")
+	assert_gte(_n("STREET_NEAR"), 2.0, "walkers near enough for one")
+	assert_eq(t.get("STREET_NONE_IN_GAP"), "true", "none before the first gap is up")
+	assert_eq(t.get("STREET_NONE_RIDING"), "true", "none while you ride")
+	assert_eq(t.get("STREET_NONE_FLYING"), "true", "or fly")
+	assert_eq(t.get("STREET_CAST"), "true", "one of the walkers already there is cast")
+	assert_eq(t.get("STREET_CAST_LEFT_STROLL"), "true", "they leave their stroll")
+	assert_eq(t.get("STREET_TALK_OPEN"), "true", "they walk up and the talk opens, no [E]")
+	assert_lt(_n("STREET_TALK_M"), 3.0, "face to face")
+	assert_eq(t.get("STREET_REASON"), "true", "a reason, from data")
+
+
+func test_paying_ends_it_and_pushing_back_starts_one_fight() -> void:
+	assert_eq(t.get("STREET_PAID"), "true", "pay takes pay_cr (40 of 100)")
+	assert_eq(t.get("STREET_ENDED"), "true", "and ends it")
+	assert_eq(t.get("STREET_BACK_TO_STROLL"), "true", "they go back to their stroll")
+	assert_eq(t.get("STREET_NONE_AFTER_IN_GAP"), "true", "nothing again inside gap_s")
+	assert_eq(t.get("STREET_PUSH_OPEN"), "true")
+	assert_eq(t.get("STREET_PUSHED"), "true")
+	assert_eq(_n("STREET_HOSTILE"), 1.0, "exactly one hostile")
+	assert_eq(t.get("STREET_HOSTILE_IS_CAST"), "true", "and it is the one you pushed")
+	assert_eq(t.get("STREET_FOLK_CALM"), "true", "the street does not join in")
+	assert_eq(t.get("STREET_ENDED_LOG"), "grudge/pay,grudge/push")
+	assert_eq(t.get("STREET_WALKED_OFF"), "true", "walking off mid-talk is pushing back")
+
+
+## Issue #1104: the thief.
+func test_a_thief_runs_the_streets() -> void:
+	assert_eq(t.get("THIEF_RUNNING"), "true", "the victim walks up and the thief runs")
+	assert_eq(t.get("THIEF_CAST"), "true", "victim and thief are two walkers already there")
+	assert_gt(_n("THIEF_CORNERS"), 10.0, "the streets as a graph")
+	assert_eq(t.get("THIEF_POINTER"), "true", "the waypoint is on them")
+	assert_eq(t.get("THIEF_ON_MINIMAP"), "true", "an enemy (red dot) on the minimap while they run")
+	assert_gt(_n("THIEF_RAN_M"), 15.0, "they run")
+	assert_gt(_n("THIEF_TRAIL"), 5.0)
+	assert_eq(_n("THIEF_OFF_STREET"), 0.0, "never off the street plan")
+
+
+func test_hit_them_and_bring_it_back() -> void:
+	assert_eq(t.get("THIEF_GAVE_UP"), "true", "hit, they give up")
+	assert_eq(_n("THIEF_DROPS"), 1.0, "the goods drop once")
+	assert_eq(t.get("THIEF_OFF_MINIMAP_AFTER"), "true", "no longer an enemy once they give up")
+	assert_eq(t.get("THIEF_BACK_AMONG_LOCALS"), "true", "a thief who gave up is a local again")
+	assert_eq(t.get("THIEF_PICKED_UP"), "true")
+	assert_eq(t.get("THIEF_CARD"), "true", "back at the victim, the card")
+	assert_eq(t.get("THIEF_GIVEN"), "true")
+	assert_eq(_n("THIEF_REWARD_CR"), 40.0, "the reward (the goods themselves gone back)")
+	assert_eq(_n("THIEF_STANDING_UP"), 2.0)
+	assert_eq(t.get("THIEF_GOODS_GONE"), "true")
+
+
+func test_keep_it_or_let_them_go() -> void:
+	assert_eq(t.get("THIEF_KEEP_RUNNING"), "true")
+	assert_eq(t.get("THIEF_KEPT"), "true", "walking off with it is keeping it")
+	assert_eq(_n("THIEF_STANDING_DOWN"), -3.0)
+	assert_gt(_n("THIEF_SHUT_S"), 500.0, "the market will not deal with you for a while")
+	assert_eq(t.get("THIEF_STALL_SHUT"), "true")
+	assert_eq(t.get("THIEF_AWAY_RUNNING"), "true")
+	assert_eq(t.get("THIEF_GOT_AWAY"), "true", "past got_away_m they are gone")
+	assert_eq(t.get("THIEF_ENDED"), "true")
+
+
+func test_a_traffic_speeder_can_be_hijacked() -> void:
+	# Issue #1101.
+	assert_eq(t.get("HIJACK_NODE"), "true")
+	assert_eq(t.get("HIJACK_SEEN"), "scenery", "[E] by a moving traffic speeder offers the hop")
+	assert_eq(t.get("HIJACK_STARTED"), "true")
+	assert_eq(t.get("HIJACK_RIDING"), "true", "you ride a speeder at the end of it")
+	assert_eq(t.get("HIJACK_SAME_LOOK"), "true", "of that model and paint")
+	assert_gt(_n("HIJACK_SPEED"), 1.0, "still moving")
+	assert_eq(t.get("HIJACK_CAR_OFF_ROAD"), "true", "its car is off the road")
+	assert_eq(_n("HIJACK_CARS_OUT"), 1.0, "one car fewer")
+	assert_eq(t.get("HIJACK_DRIVER"), "true", "its driver is on the ground beside it")
+	assert_string_starts_with(str(t.get("HIJACK_DRIVER_PROFILE")), "red_local_driver", "one of the red locals")
+	assert_eq(t.get("HIJACK_STOLEN"), "true", "and the speeder is stolen")
+	assert_ne(t.get("HIJACK_SECOND_WHILE_RIDING"), "scenery", "a second hop while riding is refused")
+
+
+func test_a_parked_speeder_can_be_taken_and_its_owner_comes_out() -> void:
+	assert_gt(_n("HIJACK_PARKED_NEAR"), 0.0)
+	assert_eq(t.get("HIJACK_PARKED_STARTED"), "true")
+	assert_eq(t.get("HIJACK_PARKED_RIDING"), "true")
+	assert_eq(_n("HIJACK_PARKED_SLOT_GONE"), 1.0, "its slot stays empty")
+	assert_eq(_n("HIJACK_OWNER_OUT"), 1.0, "its owner comes out")
+
+
+func test_heat_a_seen_theft_brings_the_city_s_guards() -> void:
+	# Issue #1102.
+	assert_eq(t.get("HEAT_NODE"), "true")
+	assert_eq(t.get("HEAT_UNSEEN"), "1/0/0", "stolen on the deck with nobody watching: no chase")
+	assert_eq(t.get("HEAT_UNSEEN_HOT"), "false")
+	assert_eq(t.get("HEAT_GARRISON"), "true")
+	assert_eq(t.get("HEAT_SEEN"), "true", "stolen in front of a guard: seen")
+	assert_eq(t.get("HEAT_HOT"), "true", "and hot")
+	assert_eq(t.get("HEAT_ALARM"), "true", "the alarm is up")
+	assert_eq(_n("HEAT_CHASES"), 1.0, "one chase")
+	assert_gte(_n("HEAT_ESCAPES"), 1.0, "a kilometre off, they give up")
+	assert_gte(_n("HEAT_SPOTS"), 1.0, "back past a guard on it: spotted")
+	assert_eq(t.get("HEAT_ALARM_AGAIN"), "true")
+	assert_eq(t.get("HEAT_COOLED"), "true", "a respray cools it")
+	assert_eq(_n("HEAT_SPOTS_AFTER_RESPRAY"), 0.0, "and the same ride past the guard does nothing")
+
+
+## Issue #1105: the stolen speeder.
+func test_a_stolen_speeder_in_the_traffic() -> void:
+	assert_eq(t.get("STOLEN_RUNNING"), "true", "the owner walks up and it is on the road")
+	assert_eq(t.get("STOLEN_MARKED"), "true", "one car wears its model and paint, quicker")
+	assert_eq(t.get("STOLEN_SLOT_EMPTY"), "true", "gone from outside their door")
+	assert_eq(t.get("STOLEN_POINTER"), "true", "the waypoint")
+	assert_eq(t.get("STOLEN_DRAWN"), "true")
+	assert_eq(t.get("STOLEN_LOOK"), "true")
+	assert_eq(t.get("STOLEN_ON_MAP"), "true", "an enemy speeder on the map and minimap")
+	assert_eq(t.get("STOLEN_POINTER_ON_IT"), "true", "the waypoint is on it")
+
+
+func test_take_it_back_and_ride_it_home() -> void:
+	assert_eq(t.get("STOLEN_SEEN_FROM_SPEEDER"), "true", "[E] from your own speeder alongside")
+	assert_eq(t.get("STOLEN_HOP"), "true")
+	assert_eq(t.get("STOLEN_RIDING"), "true")
+	assert_eq(t.get("STOLEN_RIDING_LOOK"), "true", "that model and paint")
+	assert_eq(t.get("STOLEN_THIEF_THROWN"), "true", "the thief is on the deck")
+	assert_eq(t.get("STOLEN_NOT_A_THEFT"), "true", "taking it back is not stealing it")
+	assert_eq(t.get("STOLEN_POINTER_HOME"), "true", "the waypoint goes to the owner's door")
+	assert_eq(t.get("STOLEN_BACK"), "true", "ridden to the door")
+	assert_eq(_n("STOLEN_REWARD_CR"), 120.0)
+	assert_eq(_n("STOLEN_STANDING_UP"), 3.0)
+	assert_eq(t.get("STOLEN_PARKED_AGAIN"), "true", "it stands in its slot again")
+	assert_eq(t.get("STOLEN_ENDED"), "true")
+
+
+func test_wreck_it_or_let_it_go() -> void:
+	assert_eq(t.get("STOLEN_WRECKED"), "true", "shot to bits: unpaid")
+	assert_eq(t.get("STOLEN_GOT_AWAY"), "true", "left alone, off the road at the limit")
+	assert_eq(t.get("STOLEN_CAR_LOOK_BACK"), "true", "the car is its own again")

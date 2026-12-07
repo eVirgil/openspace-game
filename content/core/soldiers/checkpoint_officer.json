@@ -1,0 +1,9 @@
+{
+  "id": "checkpoint_officer",
+  "base": "outpost_trooper",
+  "label": "Checkpoint officer",
+  "archetype": "remnant_commander",
+  "note": "Issue #1107: the Remnant officer at a skyway ramp's checkpoint (src/systems/world/ramp_checkpoint.gd). He halts you and talks (npcs/checkpoint_officer_card.json); otherwise an outpost trooper in a gunmetal officer's kit. Only the blocks below differ from outpost_trooper.json.",
+  "outfit": { "head": "guard:gunmetal", "torso": "guard:gunmetal", "legs": "guard:gunmetal" },
+  "combat": { "hold_radius": 2.0 }
+}

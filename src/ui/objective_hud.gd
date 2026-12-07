@@ -231,6 +231,11 @@ func where(target: String) -> Vector3:
 					if is_instance_valid(c) and c.id == id and c.found:
 						var l = c.leader()
 						return l.global_position if l != null else c.xf.origin
+		"street":
+			# Issue #1104: a street event's runner, wherever they are now.
+			var h = demo.get("heights")
+			var se = h.street if h != null and is_instance_valid(h) else null
+			return se.mark_pos() if se != null else Vector3.INF
 		"race":
 			# Issue #611: a race's next gate ("race:<course>:<gate>").
 			var rc = demo.race_course(id) if demo.has_method("race_course") else null

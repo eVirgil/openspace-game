@@ -143,7 +143,10 @@ func top_options() -> Array:
 	var opts := []
 	for g in ["paint", "looks", "performance", "race"]:   # issue #616: race gear
 		if groups.has(g):
-			opts.append({ "id": "group:" + g, "text": label("menu_" + g) })
+			var text := label("menu_" + g)
+			if g == "paint" and bool(fit.get("hot", false)):
+				text = label("menu_paint_hot")    # issue #1102: a respray cools a hot one
+			opts.append({ "id": "group:" + g, "text": text })
 	for p in SpeederUpgrades.in_group_for("lifter", model):
 		opts.append(_row(fit, p))
 	opts.append({ "id": "scrap", "text": label("menu_scrap") % SpeederUpgrades.scrap_value(fit) })
@@ -298,6 +301,10 @@ func buy(id: String) -> String:
 	fitted += 1
 	WorldState.log_event(label("event_bought") % str(p.get("label", id)).to_lower())
 	demo.speeder_post.refit(s)
+	# Issue #1102: new paint cools a hot speeder (nobody knows her now).
+	if str(p.get("slot", "")) == "paint" and load("res://src/systems/world/city_heat.gd").cool(s):
+		_say(label("cooled"))
+		return "bought"
 	_say(_line("bought"))
 	return "bought"
 

@@ -851,7 +851,7 @@
     }
   },
   "skyway_traffic": {
-    "note": "Traffic on the skyway (src/systems/world/skyway_traffic.gd; its lines are SkywayRoutes', its driving TrafficSim's). It keeps right: a cruise lane lane_m from the deck's middle and a passing lane pass_m from it, each way; a ramp is one lane both ways, ramp_lane_m each side of its middle. circuits: closed lines, so what drives one drives for ever. A ring goes once round the deck (dir 1 the way the skyway's points run, -1 against). A shuttle goes up one ramp, along the deck, down the other, round at its foot (turn_radius_m) and back; of its two ramps one must be an exit for the way the other is an entry (the West ramp pairs with either of the others). count: how many cars are on it (16 on a ring and 9 on a shuttle run for ever without a queue; at 24 on a ring the ramps jam). speed (m/s): on plain deck a car cruises at its own pace, picked between deck[0] and deck[1] and times its model's pace; ramp, weave (coming on or going off) and turn (round at a ramp's foot) are limits, and so is side_accel (m/s2) through a bend. accel, brake, hard_brake: m/s2. A car keeps gap_m and gap_s behind what is ahead (car_long_m and car_wide_m: what a car takes up). Passing: held up for pass_after_s within pass_gap_m of something at least pass_dv slower, with pass_room_m of passing lane ahead and none of it within pass_clear_m of a ramp, it pulls out at lane_change_ms. Behind something that is not traffic on plain deck it pulls out round it the same way. A car that has stood still for hold_max_s behind something that is not traffic (you, a speeder left in the road) goes round the rules for a moment, and so does one that has stood wait_max_s giving way or in a queue (that should never happen; the test counts them). Built by distance: a car thinks within awake_m of you, has a speeder within in_m, loses it past out_m, never gets one within pop_seen_m in front of the camera, and there are max speeders at most. One shot to bits is off the road for respawn_s. models: as city_life's parked speeders (stock, a paint each).",
+    "note": "Traffic on the skyway (src/systems/world/skyway_traffic.gd; its lines are SkywayRoutes', its driving TrafficSim's). It keeps right: a cruise lane lane_m from the deck's middle and a passing lane pass_m from it, each way; a ramp is one lane both ways, ramp_lane_m each side of its middle. circuits: closed lines, so what drives one drives for ever. A ring goes once round the deck (dir 1 the way the skyway's points run, -1 against). A shuttle goes up one ramp, along the deck, down the other, round at its foot (turn_radius_m) and back; of its two ramps one must be an exit for the way the other is an entry (the West ramp pairs with either of the others). count: how many cars are on it (16 on a ring and 9 on a shuttle run for ever without a queue; at 24 on a ring the ramps jam). speed (m/s): on plain deck a car cruises at its own pace, picked between deck[0] and deck[1] and times its model's pace; ramp, weave (coming on or going off) and turn (round at a ramp's foot) are limits, and so is side_accel (m/s2) through a bend. accel, brake, hard_brake: m/s2. A car keeps gap_m and gap_s behind what is ahead (car_long_m and car_wide_m: what a car takes up). Passing: held up for pass_after_s within pass_gap_m of something at least pass_dv slower, with pass_room_m of passing lane ahead and none of it within pass_clear_m of a ramp, it pulls out at lane_change_ms. Behind something that is not traffic on plain deck it pulls out round it the same way. Behind a vehicle that is not traffic (yours, a wreck) on plain deck it pulls out early and keeps its speed when the passing lane is clear. A person on foot on its line (issue #1100) it stops for, its middle stop_for_you_m short of them; after walk_wait_s it edges round at edge_ms, clear_of_you_m past its side, where the road has room (its own half of the deck, a ramp up to its middle line) and nothing is coming, and waits where there is none: it never goes through a person. A car that has stood still for hold_max_s behind a vehicle that is not traffic goes round the rules for a moment, and so does one that has stood wait_max_s giving way or in a queue (that should never happen; the test counts them). Built by distance: a car thinks within awake_m of you, has a speeder within in_m, loses it past out_m, never gets one within pop_seen_m in front of the camera, and there are max speeders at most. One shot to bits is off the road for respawn_s. models: as city_life's parked speeders (stock, a paint each).",
     "seed": 4107,
     "lane_m": 5.4,
     "pass_m": 2.0,
@@ -873,8 +873,27 @@
     "pass_room_m": 160.0,
     "pass_clear_m": 150.0,
     "hold_max_s": 18.0,
+    "stop_for_you_m": 7.0,
+    "walk_wait_s": 3.0,
+    "edge_ms": 2.5,
+    "clear_of_you_m": 1.2,
     "wait_max_s": 60.0,
     "respawn_s": 90.0,
+    "cargo_note": "Issue #1106, highway robbery. A car whose model is in cargo_carriers carries a load: a row of cargo, by weight (items: one of them a crate, count of it; or credits a crate). Shot to bits, its cargo_crates crates land on the deck within cargo_scatter_m of it, never off the edge, and lie there cargo_keep_s for you to take (reach cargo_reach_m); the traffic goes round them. Every loaded hauler robbed costs cargo_standing. Its place in traffic carries nothing for cargo_respawn_s, whatever car comes back in it, so shooting your way round the ring pays less and less. A loaded hauler rides cargo_ride_low_m lower.",
+    "cargo_carriers": ["hauler"],
+    "cargo": [
+      { "id": "food", "weight": 5, "items": ["food"], "count": [2, 4] },
+      { "id": "trade", "weight": 4, "items": ["quartz"], "count": [1, 2] },
+      { "id": "credits", "weight": 2, "credits": [25, 60] },
+      { "id": "contraband", "weight": 1, "items": ["unmarked_cells", "holocrystals", "refined_quantonium"], "count": [1, 1] }
+    ],
+    "cargo_crates": [2, 4],
+    "cargo_scatter_m": 4.5,
+    "cargo_reach_m": 2.4,
+    "cargo_keep_s": 120.0,
+    "cargo_respawn_s": 600.0,
+    "cargo_ride_low_m": 0.18,
+    "cargo_standing": { "locals": -2 },
     "awake_m": 450.0,
     "in_m": 320.0,
     "out_m": 380.0,
@@ -891,6 +910,55 @@
       { "id": "hauler", "weight": 3, "pace": 0.82, "paints": ["work", "rust", "gunmetal"] },
       { "id": "racer", "weight": 2, "pace": 1.15, "paints": ["race", "gold", "dune"] }
     ]
+  },
+  "city_heat": {
+    "note": "Issue #1102: heat in the city (src/systems/world/city_heat.gd, the gate chase pointed at the Red Heights). A speeder stolen (hijacked off the skyway or a street) counts when a guard or a local is within witness_m and facing it (witness_fov_deg wide). Seen, the speeder is hot and the alarm of whoever holds the port goes up: a chase speeder (made then, stand_out_m out from the guard post nearest the port's middle) with two riders comes after you, the gate chase from there (content/core/flow/gate_chase.json: escape_m, give_up_s, pull_up_m, respawn_s). Ride a hot speeder within spot_m of a guard facing it and the alarm goes up again. New paint at a tuner's bench or a seller's lot cools it; a hot one you keep is hot in the save. Each chase costs the locals chased_standing. riders: the two soldier profiles. lines: the toasts.",
+    "witness_m": 30.0,
+    "witness_fov_deg": 140.0,
+    "spot_m": 25.0,
+    "stand_out_m": 6.0,
+    "chased_standing": -3,
+    "riders": ["local_gate_guard", "local_gate_guard"],
+    "lines": {
+      "seen": "Somebody saw that.",
+      "spotted": "That's the stolen speeder! After them!",
+      "standing": "The city's guards chased a speeder thief."
+    }
+  },
+  "skyway_checkpoint": {
+    "note": "Issue #1107 (src/systems/world/ramp_checkpoint.gd): some visits the Remnant put a checkpoint at the foot of one of the skyway's ramps. Each visit rolls chance; if it stands, which of ramps is rolled too. A barrier across the lane coming down (at_m along the ramp from its foot, back up it), a booth, an officer and two troopers, a parked Remnant speeder. Every car coming down stops at the barrier (stop_r_m: how near a traffic line must pass) for hold_s and is waved on, so there is a short queue. You: within halt_m on the way down the officer halts you; stop within talk_m (slower than stop_ms) and the talk opens (the officer's card, talk.card). He lets you go (let_go) or has you searched (search: contraband taken, standing.search_found, or search_clean when there was nothing). With AI characters off his lines are written ones and after talk.turns_offline of them the game gives talk.default; talk.search_after insults (each standing.insult) and he searches you. Cleared, you drive on; past clear_m away you are a stranger again. Run the barrier (cross it on the way down without being cleared) and the troopers fire (the garrison's alarm) and the speeder comes after you with chase.crew aboard, a driver and a gunner, until you are escape_m off for give_up_s. One chase a visit. Shoot them and it is what killing Remnant troopers always is. Off in a LAN game.",
+    "chance": 0.33,
+    "ramps": ["west", "east", "north"],
+    "at_m": 3.0,
+    "stop_r_m": 9.0,
+    "hold_s": [3.0, 5.0],
+    "officer": "checkpoint_officer",
+    "troopers": ["outpost_trooper", "outpost_trooper"],
+    "paint": "remnant",
+    "halt_m": 34.0,
+    "talk_m": 10.0,
+    "stop_ms": 1.6,
+    "clear_m": 220.0,
+    "talk": {
+      "card": "res://content/core/npcs/checkpoint_officer_card.json",
+      "reach": 4.0,
+      "turns": 4,
+      "turns_offline": 3,
+      "default": "search",
+      "search_after": 2,
+      "end_delay": 2.5
+    },
+    "standing": { "let_go": 1, "search_clean": 0, "search_found": -6, "insult": -3 },
+    "chase": { "crew": ["gate_guard", "gate_guard"], "skill": "chaser", "escape_m": 320.0, "give_up_s": 6.0 },
+    "lines": {
+      "halt": "Remnant checkpoint! Stop at the barrier.",
+      "hold": "The lieutenant has not waved you through.",
+      "search_took": "Search this one! ... Took: %s.",
+      "search_clean": "Search this one! ... Clean. On your way.",
+      "let_go": "On your way, driver.",
+      "run": "They ran the barrier! After them!",
+      "lost_them": "You lost the checkpoint's speeder."
+    }
   },
   "settlements": {
     "clutter": { "on": true, "goods_odds": 0.8, "washing_odds": 0.5, "note": "Issue #944: the villages' lanes and stalls dressed like the port city's, a little fuller (town_kit.json clutter)." },

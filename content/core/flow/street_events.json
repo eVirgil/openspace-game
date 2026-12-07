@@ -1,0 +1,147 @@
+{
+  "note": "Issue #1103: street events on a city's streets (Red Heights: the Crown's quarter). StreetEvents (src/systems/world/street_events.gd) waits gap_s game seconds after the last one ended, then, while you are on foot (never riding or flying) with at least min_walkers of the quarter's walkers within near_m (an event's own min_walkers wins: the stolen speeder only needs its owner), picks one of `events` by weight. It casts the nearest of those walkers (someone already walking there; nobody is built for it), who leaves their stroll, walks up to you (walk_up_s at most, else it is off) and opens the talk without [E]: a line, then the choice card. One at a time. Walking off past leave_m mid-talk counts as the event's `walk_off` choice. Each choice's `standing` moves the locals' standing; `pay_cr` takes that many credits (greyed out without them); `fight` gives that one person an alarm of their own, already raised (as a hijacked driver: Hijack._driver), so they fight you and nobody else joins in. Issue #1104, kind \"thief\": the victim (the nearest walker) comes to you and the `run` block's runner (another walker on the same quarter, at least from_m from you) breaks into a run as they speak (StreetThief: the quarter's streets as a graph, the bounty runner's pacing on foot: speed_ms at full tilt for start_s, easing to min_pace past ease_from_m behind, full again inside push_m; past got_away_m they are gone). Hit them and they give up, kill them and they fall: one of `stolen` drops where they are (credits, a [min, max] range rounded to tens, or an item and count). Bring it back to the victim: the `give_back` choice hands it over, pays reward_cr and moves standing; keep it (or walk off past keep_m with it) and standing drops and the quarter's market keepers will not deal with you for shut_s. Goods left lying past keep_m or return_s: it ends, nobody remembers. Issue #1105, kind \"stolen_speeder\": the owner (the nearest walker) says their speeder (the model and paint of the parked slot nearest them, within door_near_m; that slot stands empty) is going; one of the skyway's traffic cars, one not drawn now and nearest you, wears it and cruises pace times quicker (StreetStolen). It is an enemy speeder on the map and the pointer is on it. Take it back with the hijack hop (from your own speeder too): ride it within door_m of the owner's door for reward_cr and standing_back. Shot to bits: nothing. Not back within keep_s of taking it: kept, a stolen speeder with a witness (hot: CityHeat), standing_keep. After `laps` of its route or got_away_s on the road it leaves the skyway.",
+  "gap_s": 300.0,
+  "first_s": 60.0,
+  "near_m": 30.0,
+  "min_walkers": 2,
+  "walk_up_s": 25.0,
+  "talk_m": 2.4,
+  "leave_m": 12.0,
+  "say_s": 4.0,
+  "events": [
+    {
+      "id": "grudge",
+      "weight": 1.0,
+      "title": "%s has a grudge",
+      "opening": "%s",
+      "reasons": [
+        "You. You're the one who scraped my speeder on the deck last week.",
+        "Your face is on every wall in the Heights. Folk like you bring the guard down on all of us.",
+        "My cousin lost a month's pay on a race you flew. I want it back.",
+        "You took the last berth at the yard and left my brother walking.",
+        "You stepped on my stall's cloth and never said a word."
+      ],
+      "walk_off": "push",
+      "choices": [
+        {
+          "id": "calm",
+          "label": "Easy. I don't want trouble.",
+          "reply": "...Fine. Keep out of my way.",
+          "standing": 0
+        },
+        {
+          "id": "pay",
+          "label": "Here, for your trouble (%d cr)",
+          "pay_cr": 40,
+          "reply": "That'll do. We're square.",
+          "standing": 1
+        },
+        {
+          "id": "push",
+          "label": "Get out of my face.",
+          "reply": "That's it. You and me, now!",
+          "standing": -2,
+          "fight": true
+        }
+      ],
+      "walked_off": "Don't you walk away from me!"
+    },
+    {
+      "id": "thief",
+      "kind": "thief",
+      "weight": 1.0,
+      "title": "%s wants it back",
+      "stolen": [
+        {
+          "label": "purse",
+          "credits": [
+            60,
+            140
+          ]
+        },
+        {
+          "label": "supper",
+          "item": "food",
+          "count": 3
+        },
+        {
+          "label": "takings",
+          "credits": [
+            100,
+            200
+          ]
+        }
+      ],
+      "run": {
+        "from_m": 6.0,
+        "speed_ms": 7.4,
+        "start_s": 5.0,
+        "push_m": 14.0,
+        "ease_from_m": 35.0,
+        "min_pace": 0.6,
+        "got_away_m": 120.0,
+        "link_m": 6.0
+      },
+      "keep_m": 90.0,
+      "return_s": 240.0,
+      "walk_off": "keep",
+      "choices": [
+        {
+          "id": "give",
+          "label": "Here, it's yours (+%d cr)",
+          "give_back": true,
+          "reward_cr": 40,
+          "standing": 2,
+          "reply": "You brought it back. Bless you, stranger."
+        },
+        {
+          "id": "keep",
+          "label": "Finders keepers.",
+          "standing": -3,
+          "shut_s": 600.0,
+          "reply": "Thief! I'll make sure every stall knows your face."
+        }
+      ],
+      "walked_off": "Hey! That's mine!",
+      "lines": {
+        "opening": "Help! They took my %s! That's %s, there, running!",
+        "someone": "that one",
+        "pointer": "Run down %s",
+        "pointer_back": "Take it back to %s",
+        "gave_up": [
+          "All right, all right! Take it!",
+          "Don't shoot! It's there, take it!"
+        ],
+        "got_away": "Gone. That was everything I had.",
+        "thanks_due": "You got it? Give it here!",
+        "shut": "Not to you. Word gets round."
+      }
+    },
+    {
+      "id": "stolen_speeder",
+      "kind": "stolen_speeder",
+      "weight": 1.0,
+      "door_near_m": 80.0,
+      "model": "speeder",
+      "paint": "steel",
+      "pace": 1.3,
+      "laps": 2,
+      "got_away_s": 240.0,
+      "door_m": 10.0,
+      "keep_s": 300.0,
+      "reward_cr": 120,
+      "standing_back": 3,
+      "standing_keep": -4,
+      "lines": {
+        "opening": "That's mine! My %s %s, someone's took it, up onto the skyway! Get it back!",
+        "pointer": "Catch the stolen %s on the skyway",
+        "pointer_back": "Bring the %s back to its owner's door",
+        "back": "You got it back! Here, for your trouble.",
+        "wrecked": "You wrecked it? That was all I had to get about on.",
+        "got_away": "Gone. I'll never see it again.",
+        "kept": "I saw you on it! That's my speeder, thief!"
+      },
+      "min_walkers": 1
+    }
+  ]
+}
