@@ -63,6 +63,7 @@ var _flat_frames: Array = []          ## per pad: its frame (framed_site) or nul
 ## Heights; "the first pad a point is inside wins" left a cliff between two).
 var _flat_rounds := PackedVector3Array()
 var _flat_soft := PackedByteArray()
+var _flat_near := PackedByteArray()  ## 1: a near_only pad (not for a coarse mesh)
 var _flat_levels := PackedFloat64Array()
 var _flat_any_soft := false
 var _flat_indexed := -1              ## flat_sites.size() when binned; -1 = not binned
@@ -332,20 +333,20 @@ func elevation(dir: Vector3, grow: float = 2.0, soft: float = 0.0) -> float:
 	var m := dir_map(dir)
 	var p := dir * radius
 	if not site_rect.has_area() or dir.y < 0.5:   # the town is never 60 degrees round
-		return _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset)
+		return _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset, soft)
 	if crown_rim > 0.0:
 		var r := m.length()
 		if r < crown_pad + crown_pad_blend:
 			return _crown(dir, m, p, r, grow, soft)
-		return _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset)
+		return _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset, soft)
 	var d := _rect_dist(site_rect, m)
 	var k := smoothstep(pad_margin, pad_margin + blend, d)
 	var flat := 0.0
 	if k < 1.0:
 		flat = _plateau(dir) + _site_y(m.x, m.y, d, p, grow)
 	if k <= 0.0:
-		return _apply_flat_sites(m.x, m.y, flat)
-	return _apply_flat_sites(m.x, m.y, lerpf(flat, _dunes(p, soft) - dune_offset, k))
+		return _apply_flat_sites(m.x, m.y, flat, soft)
+	return _apply_flat_sites(m.x, m.y, lerpf(flat, _dunes(p, soft) - dune_offset, k), soft)
 
 
 ## The ground on and round the Crown, `r` map metres from the port: the town's
@@ -369,7 +370,7 @@ func _crown(dir: Vector3, m: Vector2, p: Vector3, r: float, grow: float, soft: f
 	var low := (radius + crown_base_y) / maxf(dir.y, 0.05) - radius
 	var w := smoothstep(crown_pad, crown_pad + crown_pad_blend, r)
 	if w > 0.0:
-		low = lerpf(low, _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset), w)
+		low = lerpf(low, _apply_flat_sites(m.x, m.y, _dunes(p, soft) - dune_offset, soft), w)
 	return lerpf(top, low, k) if k < 1.0 else low
 
 
@@ -417,6 +418,7 @@ func _index_flat_sites() -> void:
 	_flat_frames = []
 	_flat_rounds = PackedVector3Array()
 	_flat_soft = PackedByteArray()
+	_flat_near = PackedByteArray()
 	_flat_levels = PackedFloat64Array()
 	_flat_any_soft = false
 	for i in flat_sites.size():
@@ -429,6 +431,7 @@ func _index_flat_sites() -> void:
 		_flat_rounds.append(site.get("round", Vector3.ZERO))
 		var soft := bool(site.get("soft", false))
 		_flat_soft.append(1 if soft else 0)
+		_flat_near.append(1 if bool(site.get("near_only", false)) else 0)
 		_flat_levels.append(float(site.get("y", 0.0)))
 		_flat_any_soft = _flat_any_soft or soft
 		var reach := rect.grow(b)
@@ -441,11 +444,15 @@ func _index_flat_sites() -> void:
 	_flat_indexed = flat_sites.size()
 
 
-func _apply_flat_sites(x: float, z: float, base_height: float) -> float:
+## `soft` > 0 is a coarse mesh asking (elevation): a `near_only` pad is not for
+## it (a yard raised to a rock's top inside the rock: only the real ground, and
+## the fine mesh round the player, has it; a coarse cell would spread its sides
+## out through the rock).
+func _apply_flat_sites(x: float, z: float, base_height: float, soft: float = 0.0) -> float:
 	if flat_sites.is_empty():
 		return base_height
 	if _flat_indexed != flat_sites.size():
-		return _apply_flat_sites_all(x, z, base_height)   # appended to in place: not binned
+		return _apply_flat_sites_all(x, z, base_height, soft)   # appended to in place: not binned
 	var found = _flat_grid.get(_flat_key(floori(x / FLAT_CELL), floori(z / FLAT_CELL)))
 	if found == null:
 		return base_height                 # no pad reaches this square (almost everywhere)
@@ -474,7 +481,7 @@ func _apply_flat_sites(x: float, z: float, base_height: float) -> float:
 			h = sy + (1.0 - sw) * base_height
 	var dir := Vector3.ZERO                 # map_dir(x, z), worked out once for the framed pads
 	for i in list:
-		if _flat_soft[i] != 0:
+		if _flat_soft[i] != 0 or (soft > 0.0 and _flat_near[i] != 0):
 			continue
 		var distance := 0.0
 		var fr = _flat_frames[i]
@@ -500,7 +507,7 @@ func _apply_flat_sites(x: float, z: float, base_height: float) -> float:
 
 
 ## The same pads tested one by one (the binned path gives the same answer).
-func _apply_flat_sites_all(x: float, z: float, base_height: float) -> float:
+func _apply_flat_sites_all(x: float, z: float, base_height: float, soft: float = 0.0) -> float:
 	var h := base_height
 	var p := Vector2(x, z)
 	var sw := 0.0
@@ -519,7 +526,7 @@ func _apply_flat_sites_all(x: float, z: float, base_height: float) -> float:
 	elif sw > 0.0:
 		h = sy + (1.0 - sw) * base_height
 	for site in flat_sites:
-		if bool(site.get("soft", false)):
+		if bool(site.get("soft", false)) or (soft > 0.0 and bool(site.get("near_only", false))):
 			continue
 		var distance := _site_dist(site, p)
 		var blend_distance := maxf(0.1, float(site.get("blend", 8.0)))

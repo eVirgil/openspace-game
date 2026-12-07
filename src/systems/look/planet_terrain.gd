@@ -310,6 +310,13 @@ static func for_planet(planet: Dictionary) -> PlanetTerrain:
 			+ outposts + speeder_pad_site(planet, pt.sphere) \
 			+ DesertLandforms.mountain_flat_sites(planet, pt.sphere) \
 			+ RaceCourse.flat_sites(str(planet.get("world", {}).get("id", "")), pt.sphere)
+		# Issue #1111: an outpost on a village's rock top: its yard is level with
+		# that top, which wants the rock's own seat on the ground the pads above
+		# make. So they go in first, the yards are worked out, and those lead.
+		pt.configure_flat_sites(_flat_kept[pt.cache_key])
+		var tops := top_outpost_sites(planet, pt.sphere)
+		if not tops.is_empty():
+			_flat_kept[pt.cache_key] = tops + (_flat_kept[pt.cache_key] as Array)
 	pt.configure_flat_sites(_flat_kept[pt.cache_key])       # (it takes a copy)
 	return pt
 
@@ -408,10 +415,55 @@ const SEA_PAD_HALF := 26.0
 const SEA_PAD_LIFT := 1.5
 const SEA_PAD_BLEND := 14.0
 
+## Issue #1111: an outpost that stands in a mountain village (its landmark's
+## `top_of`: the place's id) has its yard on that village's rock top: a round pad
+## of the location's `pad_half` at the landmark, `TOP_YARD_LIFT` over the top in
+## the rock's own frame, falling away inside the rock over the location's
+## `pad_blend`. `near_only`: the real ground and the fine mesh round the player
+## have it, a coarse mesh does not (PlanetSphere._apply_flat_sites). So the
+## outpost, its troopers, its droids and its nav stand on sand as every outpost
+## does, on the top.
+const TOP_YARD_LIFT := 0.06
+static func top_outpost_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
+	var sites: Array = []
+	var spots := {}
+	for lm in planet.get("world", {}).get("landmarks", []):
+		var place := str(lm.get("top_of", ""))
+		if place == "":
+			continue
+		if spots.is_empty():
+			for m in DesertLandforms.mountain_spots(DesertLandforms.load_for(planet), sp):
+				spots[str(m.id)] = m
+		var m: Dictionary = spots.get("butte_" + place, {})
+		var loc = CoreContent.read_json("res://content/core/locations/%s.json" % str(lm.get("location", "")))
+		if m.is_empty() or not (loc is Dictionary):
+			continue
+		var pl := RockMountain.placement(sp, m.map, m.plan)
+		var g: Transform3D = pl.frame
+		var up := g.basis.y.normalized()
+		var top := g.origin + up * (float(m.plan.height) - float(pl.sink) + TOP_YARD_LIFT)
+		var at := WorldGround._v3(lm.get("at", [0, 0, 0]))
+		var half := float(loc.get("pad_half", 16.0))
+		var blend := float(loc.get("pad_blend", 2.0))
+		var du := sp.map_dir(at.x, at.z).dot(up)
+		sites.append({
+			"rect": Rect2(at.x - half, at.z - half, half * 2.0, half * 2.0),
+			"round": Vector3(at.x, at.z, half),
+			"y": (top - sp.center).dot(up) / maxf(du, 0.1) - sp.radius,
+			"plane_c": top,
+			"plane_u": up,
+			"blend": blend,
+			"near_only": true,
+		})
+	return sites
+
+
 static func outpost_flat_sites(planet: Dictionary, sp: PlanetSphere) -> Array:
 	var sites: Array = []                # the port's outposts and ranches, the racers' outpost, and the moons' (remnant_outpost_moon_*, _lava_*)
 	for lm in planet.get("world", {}).get("landmarks", []):
 		var location_id := str(lm.get("location", ""))
+		if lm.has("top_of"):
+			continue                     # its yard is a rock's top: top_outpost_sites
 		if not (location_id.begins_with("remnant_outpost_") or location_id.begins_with("ranch_") or location_id == "outpost" or location_id.begins_with("racers_camp_")):
 			continue
 		var loc = CoreContent.read_json("res://content/core/locations/%s.json" % location_id)

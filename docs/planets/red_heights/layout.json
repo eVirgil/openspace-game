@@ -3415,6 +3415,7 @@
    ],
    "look": "noir",
    "district": "works",
+   "quarter": true,
    "towers_m": [
     130,
     240
@@ -3438,6 +3439,7 @@
     5
    ],
    "look": "stone",
+   "quarter": true,
    "towers_m": [
     70,
     130
@@ -4229,7 +4231,7 @@
   {
    "id": "spur_outpost",
    "place": "remnant_outpost_red_spur",
-   "name": "Remnant outpost (Spur)",
+   "name": "Outpost Scree",
    "kind": "outpost",
    "folk": "remnant",
    "size": null,
@@ -4237,12 +4239,12 @@
     "pad_spur_outpost"
    ],
    "road": "west_road",
-   "note": "remnant_outpost_red_spur moved in from 2.2 km"
+   "note": "remnant_outpost_red_spur moved in from 2.2 km, then onto Scree Ledge's top (issue #1111)"
   },
   {
    "id": "gorge_outpost",
    "place": "remnant_outpost_red_gorge",
-   "name": "Remnant outpost (Gorge)",
+   "name": "Outpost Highfold",
    "kind": "outpost",
    "folk": "remnant",
    "size": null,
@@ -4250,7 +4252,7 @@
     "pad_gorge_outpost"
    ],
    "road": "east_road",
-   "note": "remnant_outpost_red_gorge moved in from 5.6 km"
+   "note": "remnant_outpost_red_gorge moved in from 5.6 km, then onto Highfold's top (issue #1111)"
   }
  ],
  "front_ramps": [

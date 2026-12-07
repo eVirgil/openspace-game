@@ -123,14 +123,20 @@ func _start() -> void:
 	var roads: Array = demo.roads.roads if demo != null and demo.get("roads") != null else RoadNetwork.plan(planet, sp)
 	var k := 0
 	var ways: Array = []
-	for c in data.get("centres", []):
+	# (After the centres, the villages' rocks dressed as theirs are: issue #1111.)
+	for c in (data.get("centres", []) as Array) + (data.get("villages", []) as Array):
 		k += 1
 		var m: Dictionary = spots.get(str(c.rock), {})
 		if m.is_empty():
 			continue
 		var e := site(c, sp, m, k)
 		var town: Dictionary = demo.town.data if demo != null and demo.get("town") != null else planet.get("town", {})
-		var q := quarter_of(c, sp, e, town, data.get("crown", {}), life_of(planet, str(c.id)))
+		var q := {}
+		if str(c.rock).begins_with("butte_"):
+			# A mountain town's own top (issue #1111): the rows stand round its layout.
+			q = quarter_on_top(c, e, place_layout(planet, str(c.rock).trim_prefix("butte_")), life_of(planet, str(c.id)))
+		else:
+			q = quarter_of(c, sp, e, town, data.get("crown", {}), life_of(planet, str(c.id)))
 		if not q.is_empty():
 			e["quarter"] = q
 		var w := way_of(c, sp, m)
@@ -240,6 +246,7 @@ static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dic
 		if id == "gate":
 			main = at
 	var clear: Array = []
+	var forecourts: Array = []
 	var hole := rect
 	var keep: Array = qc.get("apron_keep", [-20.0, 20.0])
 	for bx in town.get("boxes", []):
@@ -247,14 +254,85 @@ static func quarter_of(c: Dictionary, sp: PlanetSphere, e: Dictionary, town: Dic
 			var p0 := inv * Vector3(float(bx.min[0]), 0.0, float(bx.min[2]))
 			var p1 := inv * Vector3(float(bx.max[0]), 0.0, float(bx.max[2]))
 			clear.append(Rect2(minf(p0.x, p1.x), main.y + float(keep[0]), absf(p1.x - p0.x), float(keep[1]) - float(keep[0])))
-			# The apron is the town's own paving: the top's paving butts it.
-			hole = hole.merge(Rect2(minf(p0.x, p1.x), minf(p0.z, p1.z), absf(p1.x - p0.x), absf(p1.z - p0.z)))
+			# The apron is the town's own ground: the top's paving butts it. A town
+			# that leaves it as sand (`pave_apron`): a forecourt is laid over it
+			# (HeightsCity.street_paint), so the gate's street runs on into the quarter's.
+			var apron := Rect2(minf(p0.x, p1.x), minf(p0.z, p1.z), absf(p1.x - p0.x), absf(p1.z - p0.z))
+			hole = hole.merge(apron)
+			if bool(qc.get("pave_apron", false)):
+				forecourts.append(apron)
 	# The squares of its life (markets, speeder stalls): no home stands on one.
 	var squares: Array = Streets.squares(life, rect, int(e.seed))
 	for s in squares:
 		clear.append(s.rect)
-	return { "y": y, "centre": tier.centre, "rect": rect, "hole": hole, "gates": gates, "clear": clear, "tier": tier,
+	return { "y": y, "centre": tier.centre, "rect": rect, "hole": hole, "gates": gates, "clear": clear, "tier": tier, "forecourts": forecourts,
 		"rim": float(crown.get("rim_m", 200.0)), "squares": squares, "life": life }
+
+
+## A mountain town's layout by its place id (SettlementGen's: y 0 on its top,
+## its floors' middle over the rock's), {} with no such place.
+static func place_layout(planet_cfg: Dictionary, id: String) -> Dictionary:
+	var st = (planet_cfg.get("cfg", planet_cfg) as Dictionary).get("settlements", {})
+	if not (st is Dictionary):
+		return {}
+	for p in (st as Dictionary).get("places", []):
+		if str(p.get("id", "")) == id:
+			return SettlementGen.layout(p, st)
+	return {}
+
+
+## Issue #1111: a centre's quarter on a mountain town's own top (its `quarter`
+## block), as quarter_of makes the Crown's: the same rows of homes, streets and
+## paving round the town's layout `lay`, out to the rock's rim, all in the
+## rock's frame. The paving is level with the town's own (`lift_m` over the
+## rock's top) and is the floor everywhere (no level ground under it: `rim`
+## is past the edge). clear: the way in from the gate to the rim, `way_half_m`
+## each side of the gate's line (the lift's deck or the road's bridge lands
+## there). {} with no quarter or no layout.
+static func quarter_on_top(c: Dictionary, e: Dictionary, lay: Dictionary, life: Dictionary = {}) -> Dictionary:
+	var bd: Dictionary = lay.get("bounds", {})
+	if not c.has("quarter") or bd.is_empty():
+		return {}
+	var qc: Dictionary = c.quarter
+	var mid := SettlementGen.centre(lay)
+	var tiers: Array = e.plan.tiers
+	var tier: Dictionary = tiers[tiers.size() - 1]
+	var rect := Rect2(float(bd.min[0]) - mid.x, float(bd.min[1]) - mid.y, float(bd.max[0]) - float(bd.min[0]),
+		float(bd.max[1]) - float(bd.min[1]))
+	var hole := SettlementGen._floors(lay)
+	hole.position -= mid
+	hole = hole.merge(rect)
+	# An outpost's yard on this top (`yards`: [x, z, reach]): no home or street on
+	# it (cleared, below). The paving runs on under its sand, which lies a few
+	# centimetres over it (PlanetTerrain.TOP_YARD_LIFT).
+	var yards: Array = []
+	for yd in c.get("yards", []):
+		var yr := float(yd[2])
+		yards.append(Rect2(float(yd[0]) - yr, float(yd[1]) - yr, yr * 2.0, yr * 2.0))
+	var gates: Array = []
+	var main := Vector2(rect.end.x, 0.0)
+	for m in lay.get("markers", []):
+		var id := str(m.get("id", ""))
+		if id != "gate" and not id.begins_with("gate_"):
+			continue
+		var at := Vector2(float(m.pos[0]) - mid.x, float(m.pos[2]) - mid.y)
+		var sides := [[at.x - rect.position.x, Vector2.LEFT], [rect.end.x - at.x, Vector2.RIGHT],
+			[at.y - rect.position.y, Vector2.UP], [rect.end.y - at.y, Vector2.DOWN]]
+		sides.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
+		gates.append([at, sides[0][1]])
+		if id == "gate":
+			main = at
+	var half := float(qc.get("way_half_m", 8.0))
+	var reach := RockMountain.wall(tier, 0.0, float(tier.top)) + 20.0
+	# (The lift and the road's bridge are on the rock's own line, z 0.)
+	var z0 := minf(main.y, 0.0) - half
+	var clear: Array = [Rect2(minf(main.x, hole.end.x), z0, reach, maxf(main.y, 0.0) + half - z0)]
+	clear.append_array(yards)
+	var squares: Array = Streets.squares(life, rect, int(e.seed))
+	for s in squares:
+		clear.append(s.rect)
+	return { "y": float(e.plan.height) + float(qc.get("lift_m", 0.02)), "centre": tier.centre, "rect": rect, "hole": hole,
+		"gates": gates, "clear": clear, "tier": tier, "rim": 1.0e6, "squares": squares, "life": life }
 
 
 ## What lives on a centre's quarter: the planet's `city_life` block for it ({} with none).
@@ -906,13 +984,14 @@ func _far(e: Dictionary) -> void:
 		kits.append(Kit.new(mats, _look()))
 	var rock: Transform3D = e.rock
 	var st: Dictionary = City.dress_centre(kits, mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, true, -1,
-		GATE_KEEP_M if e.gate else 0.0, e.get("bins", []))
+		GATE_KEEP_M if e.gate else 0.0, e.get("bins", []), null, -INF, ground_of(e))
 	var all: Array = st.boxes
 	City.use_frame(rock)
 	for t in e.towers:
 		for b in City.tower(kits[int(t.sector)], mats, rock * (t.xf as Transform3D), float(t.h), float(t.w), str(t.look), int(t.i), true):
 			all.append([(t.xf as Transform3D) * (b[0] as Transform3D), b[1]])
-	var sh: Dictionary = City.shanty(kits, mats, e.plan, rock, e.look, e.seed, true, -1, e.gate, e.get("bins", []))
+	var sh: Dictionary = City.shanty(kits, mats, e.plan, rock, e.look, e.seed, true, -1, e.gate, e.get("bins", []), ground_of(e))
+	e["unseated"] = int(sh.get("unseated", 0))
 	all.append_array(sh.boxes)
 	e["shacks"] = int(sh.shacks)
 	shacks += int(sh.shacks)
@@ -1184,7 +1263,7 @@ func _near(e: Dictionary, j: int) -> void:
 	var rock: Transform3D = e.rock
 	var low = Kit.new(mats, _look()) if e.has("hide") else null
 	City.dress_centre([kit], mats, e.plan, rock, e.look, float(e.get("noir_below", 0.0)), e.seed, false, j, GATE_KEEP_M if e.gate else 0.0,
-		e.get("bins", []), low, float(e.hide.low_y) if e.has("hide") else -INF)
+		e.get("bins", []), low, float(e.hide.low_y) if e.has("hide") else -INF, ground_of(e))
 	City.use_frame(rock)
 	for t in e.towers:
 		if int(t.sector) == j:
@@ -1197,11 +1276,24 @@ func _near(e: Dictionary, j: int) -> void:
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Near"))
 
 
+## The land's height under a point of centre `e`'s rock frame ([x, z]), in that
+## frame: what a shack stands on (HeightsCity.shanty). Not valid with no ball.
+func ground_of(e: Dictionary) -> Callable:
+	var sp := ground.sphere() if ground != null else null
+	if sp == null:
+		return Callable()
+	var rock: Transform3D = e.rock
+	var inv := rock.affine_inverse()
+	return func(p: Vector2) -> float:
+		var q := sp.world_to_map(rock * Vector3(p.x, 0.0, p.y))
+		return (inv * sp.surface_at(q.x, q.y)).y
+
+
 ## One wedge of the shanty belt planned; its meshes and colliders after it.
 func _shanty(e: Dictionary, j: int) -> void:
 	var mats := _mats()
 	var kit = Kit.new(mats, _look())
-	City.shanty([kit], mats, e.plan, e.rock, e.look, e.seed, false, j, e.gate, e.get("bins", []))
+	City.shanty([kit], mats, e.plan, e.rock, e.look, e.seed, false, j, e.gate, e.get("bins", []), ground_of(e))
 	_queue.push_front(_near_mesh.bind(e, j, kit, "Shanty"))
 
 

@@ -184,7 +184,8 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 	h.setup(null, g, planet)
 	var before := g.boxes.size()
 	assert_false(h.build_step(), "the first step is one centre's far version")
-	assert_eq(h.centres.size(), 4)
+	var cities := (data.centres as Array).map(func(c): return str(c.id))
+	assert_eq(h.centres.size(), cities.size() + (data.villages as Array).size(), "the four centres, then the villages' rocks (issue #1111)")
 	var n := int(City.data().far.sectors)
 	assert_eq((h.centres[0].wedges as Array).size(), n, "a far version a wedge")
 	assert_gt(g.boxes.size() - before, 200, "its blocks and towers are in the ship's ground")
@@ -192,7 +193,7 @@ func test_the_city_builds_in_wedges_with_every_block_in_the_ship_s_ground() -> v
 	assert_gt(h.boxes, 4000, "four centres of blocks and shacks")
 	assert_gt(h.shacks, 2000, "a shanty belt round each")
 	for e in h.centres:
-		assert_gt(int(e.shacks), 500, "%s has its belt" % e.id)
+		assert_gt(int(e.shacks), 500 if cities.has(str(e.id)) else 250, "%s has its belt" % e.id)
 		assert_gt((e.keep as Array).size(), 3, "and keeps it off its neighbours and roads")
 	assert_eq(g.boxes.size() - before, h.boxes)
 	assert_gt(h.shapes, 3000, "the near wedges' colliders")
@@ -522,28 +523,26 @@ func test_the_skyway_is_a_level_loop_with_merge_ramps_and_a_slip() -> void:
 	assert_lt(absf((loop[j] - (slip.at as Vector3)).dot(sp.up_at(loop[j]))), 2.0, "where the road is at the deck's height")
 
 
-## The port on the Crown keeps its wall, with more ways through it (gates,
-## doorways under a lintel, open gaps), and only fine houses stand inside: the
-## ranch's casa and the tall blocks.
-func test_the_port_s_wall_has_more_ways_through_and_fine_houses_inside() -> void:
+## The port on the Crown has no wall (issue #1111): its streets run out into
+## the quarter where the gates were, the way points stay, and what stands in
+## it is the city's: tower houses on both sides and the ranch's casa.
+func test_the_port_has_no_wall_and_city_houses() -> void:
 	var town: Dictionary = planet.town
 	var tl = load("res://src/systems/world/town_layout.gd").new()
 	tl.load_from_dict(town)
 	assert_eq(tl.validate(), [], "the town is still a valid town")
-	var pieces := {}
+	var walls := 0
 	var lintels := 0
 	var villas := 0
 	var plain := 0
 	var towers := 0
+	var tower_sides := {}
 	for b in town.boxes:
 		var id := str(b.id)
-		for side in ["west", "north", "south"]:
-			if id.begins_with("wall_%s_" % side):
-				pieces[side] = int(pieces.get(side, 0)) + 1
+		if id.begins_with("wall_") or str(b.get("zone", "")) == "perimeter":
+			walls += 1
 		if id.ends_with("_lintel") and id.begins_with("gate_"):
 			lintels += 1
-			assert_eq(str(b.kind), "overhead")
-			assert_gte(float(b.min[1]), 2.2, "%s is over a head" % id)
 		if b.has("look") and str(b.look).begins_with("hut_"):
 			if b.has("villa"):
 				villas += 1
@@ -551,19 +550,24 @@ func test_the_port_s_wall_has_more_ways_through_and_fine_houses_inside() -> void
 				plain += 1
 		if b.has("look") and str(b.look).begins_with("tower_"):
 			towers += 1
-	assert_eq(int(pieces.get("north", 0)), 4, "three ways through the north wall")
-	assert_eq(int(pieces.get("south", 0)), 4, "three through the south")
-	assert_eq(int(pieces.get("west", 0)), 3, "two through the west")
-	assert_eq(lintels, 7, "the main gate, the new gates and doorways have a lintel; gaps are open")
-	assert_gt(villas, 40, "the houses inside are the ranch's casa (%d; the two landing pits take a fifth of the ground)" % villas)
-	assert_eq(plain, 0, "no plain hut inside the wall")
-	assert_gt(towers, 20, "and the tall blocks (%d; the palace, its forecourt and the cantina's yard took the west end's lots)" % towers)
+			tower_sides[signf(float(b.min[2]) + float(b.max[2]))] = true
+	assert_eq(walls, 0, "no piece of a wall")
+	assert_eq(lintels, 0, "and no gate's lintel")
+	assert_gt(villas, 12, "the ranch's casa between the towers (%d)" % villas)
+	assert_eq(plain, 0, "no plain hut in the port")
+	assert_gt(towers, 50, "tower houses, more than anything else (%d)" % towers)
+	assert_gt(towers, villas * 2)
+	assert_true(tower_sides.has(1.0) and tower_sides.has(-1.0), "on both sides of the main street")
 	var ways := 0
 	for m in town.markers:
 		if str(m.id).begins_with("gate_"):
 			ways += 1
-	assert_gte(ways, 8, "a way point at every new opening")
-	# A town that asks for none keeps its plain three walls.
+	assert_gte(ways, 8, "a way point where every gate was: the quarter's avenues start at them")
+	var ids_here := {}
+	for b in town.boxes:
+		ids_here[str(b.id)] = true
+	assert_true(ids_here.has("gate_apron"), "the apron is still there")
+	# Another planet's town keeps its plain three walls.
 	var other: Dictionary = PlanetGen.build("port_tide", CoreScript.shared())
 	var ids := {}
 	for b in other.get("town", {}).get("boxes", []):
@@ -903,6 +907,11 @@ func test_the_crown_s_palace_is_walk_in_with_stairs_terraces_and_balconies() -> 
 			continue
 		var before := float(b.min[0]) < float(z.max[0]) + float(pk.forecourt) and float(b.max[0]) > float(z.min[0]) \
 			and float(b.min[2]) < float(z.max[1]) and float(b.max[2]) > float(z.min[1])
+		if str(b.id).begins_with("palace_tower_"):
+			# The palace's own towers (issue #1111): at its front corners, off the door's line.
+			assert_gt(absf(float(b.min[2]) + float(b.max[2])) * 0.5, 20.0, "%s stands at a corner of the face" % b.id)
+			assert_gt(float(b.max[1]), float(_box(town, "palace_back_hall").max[1]) + 8.0, "and over the palace's roof")
+			continue
 		assert_false(before, "%s stands in the palace or right before it" % b.id)
 
 

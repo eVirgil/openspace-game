@@ -80,10 +80,12 @@ func test_the_mountains_keep_to_pockets_with_sand_between() -> void:
 			var gap := sp.ground_dist(a.map, b.map) - float(a.plan.radius) - float(b.plan.radius)
 			tight = minf(tight, gap)
 	assert_gt(tight, 20.0, "no two mountains run into each other")
-	# Clear of the port and of every outpost pad.
+	# Clear of the port and of every outpost pad (but an outpost that stands in
+	# a village, on that village's own rock: issue #1111).
 	var keep: Array = [Vector2.ZERO]
 	for lm in planet.get("world", {}).get("landmarks", []):
-		keep.append(Vector2(float(lm.at[0]), float(lm.at[2])))
+		if not lm.has("top_of"):
+			keep.append(Vector2(float(lm.at[0]), float(lm.at[2])))
 	for m in spots:
 		if (m.plan as Dictionary).has("seat"):
 			continue                     # the Crown: the port stands on it

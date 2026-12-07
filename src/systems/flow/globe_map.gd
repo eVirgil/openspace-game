@@ -165,8 +165,16 @@ static func settlement_pins(planet: Dictionary) -> Array:
 	var sp := PlanetTerrain.for_planet(planet).sphere
 	if sp == null:
 		return []
+	# Issue #1111: a village an outpost stands in (the outpost's landmark names
+	# it, `top_of`) has no pin of its own: the outpost's is the one for both.
+	var held := {}
+	for lm in planet.get("world", {}).get("landmarks", []):
+		if lm.has("top_of"):
+			held[str(lm.top_of)] = true
 	var out: Array = []
 	for p in places:
+		if held.has(str(p.id)):
+			continue
 		out.append(_pin("settlement_" + str(p.id), "village", _cap(str(p.get("name", p.id))),
 			sp.map_from_lat_lon(float(p.get("lat", 0.0)), float(p.get("lon", 0.0)))))
 	return out

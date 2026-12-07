@@ -338,6 +338,7 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 	var n := int(City.data().far.sectors)
 	var tris := {}
 	var homes := 0
+	var blocks := 0
 	for far in [false, true]:
 		Kit.audit = []
 		var kits := _kits(mats, n)
@@ -354,7 +355,16 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 		assert_eq(shown, 0, "no two finishes on one plane show (%s)" % ("far" if far else "near"))
 		tris[far] = _tris(roots)
 		homes = int(st.homes)
+		blocks = int(st.get("blocks", 0))
 		assert_gt(homes, 900, "a dense quarter (%d)" % homes)
+		# The first rows round the town are city blocks, taller than any home.
+		assert_gt(int(st.get("blocks", 0)), 150, "rows of blocks round the town (%d)" % int(st.get("blocks", 0)))
+		var tallest_home := float((City.data().quarter.heights as Array).max()) + float(City.data().quarter.upper_m)
+		var over := 0
+		for b in st.boxes:
+			if float((b[1] as Vector3).y) > tallest_home + 0.5:
+				over += 1
+		assert_gte(over, int(st.blocks) / 2, "and they stand over the homes (%d)" % over)
 		if far:
 			assert_eq((st.boxes as Array).size(), homes, "far, a box a home")
 			assert_eq(solids, 0, "and nothing solid")
@@ -363,14 +373,17 @@ func test_the_quarter_is_rows_of_small_homes_with_no_two_finishes_on_one_plane()
 				draws += root.find_children("*", "GeometryInstance3D", true, false).size()
 			# (A far home wears its near wall, so nothing changes colour as you
 			# walk up: issue #1098. The list is short, tests/test_heights_paint.)
-			assert_lte(draws, (City.data().quarter.walls as Array).size() * n, "a mesh a wall a wedge (%d)" % draws)
+			# The first rows' blocks wear a few of the stone look's walls (#1111).
+			var qd: Dictionary = City.data().quarter
+			assert_lte(draws, ((qd.walls as Array).size() + (qd.tall_walls as Array).size()) * n, "a mesh a wall a wedge (%d)" % draws)
 		else:
 			assert_between(solids, homes, homes * 2, "a home is solid: a box, two with an upper storey")
 			var quiet := 0
 			for root in roots:
 				quiet += City.body_shadows_only(root)
 			assert_gt(quiet, n, "what is not a home's body throws no shadow")
-	assert_lt(int(tris[false]), homes * 320, "a home near is a few boxes and a door (%d triangles a home)" % (int(tris[false]) / homes))
+	# (A block of the first rows is a home's budget and half again: its storeys' windows.)
+	assert_lt(int(tris[false]), homes * 320 + blocks * 160, "a home near is a few boxes and a door (%d triangles a home)" % (int(tris[false]) / homes))
 	assert_lt(int(tris[true]), homes * 14, "far, one box (%d)" % (int(tris[true]) / homes))
 	# One wedge of it is that wedge's homes and no others.
 	var one := _kits(mats, 1)

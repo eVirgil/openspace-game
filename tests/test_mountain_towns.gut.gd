@@ -107,7 +107,13 @@ func test_the_lift_stands_clear_and_its_bridge_reaches_the_town() -> void:
 		assert_gt(float(l.x) - float(st.lift.car_radius) - 0.35, most + 2.0, id + ": the tube stands off the rock")
 		assert_gt(float(l.top) - float(l.bottom), 20.0, id + ": a real ride")
 		var apron := float(s.lay.bounds.max[0]) - float(s.centre.x)
-		assert_lte(float(l.deck[0]), apron, id + ": the bridge reaches the apron")
+		if bool(s.place.get("paved_top", false)):
+			# Issue #1111: the city paves this top to its rim, so the bridge starts there.
+			var edge := RockMountain.wall((s.plan.tiers as Array)[-1], 0.0, float(s.height))
+			assert_lte(float(l.deck[0]), edge, id + ": the bridge reaches the paved top")
+			assert_gt(float(l.deck[0]), apron, id + ": and does not run on across its street")
+		else:
+			assert_lte(float(l.deck[0]), apron, id + ": the bridge reaches the apron")
 	assert_eq(lifts, 6, "the two centres and the four ledge hamlets ride up; Highfold has only its road")
 
 
@@ -321,7 +327,9 @@ func test_a_centred_front_ramp_meets_its_road_square() -> void:
 
 func test_every_place_has_its_pin() -> void:
 	var pins := GlobeMap.settlement_pins(planet)
-	assert_eq(pins.size(), 7)
+	# Issue #1111: two of the seven are outposts now, and an outpost's pin is the
+	# one for it and its village (tests/test_city_plan.gut.gd).
+	assert_eq(pins.size(), 5)
 	for p in pins:
 		assert_eq(str(p.kind), "village")
 		var id := str(p.id).trim_prefix("settlement_")

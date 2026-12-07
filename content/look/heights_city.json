@@ -47,6 +47,8 @@
   "rail": {
     "note": "Along every shelf's edge: a low rail, lamps on a stone street, a neon strip on a noir one. step_deg: a rail piece every so many degrees round the rock.",
     "step_deg": 4.0,
+    "gate_half_m": 4.0,
+    "gate_note": "Issue #1111: no rail piece or lamp post stands across a way through (HeightsCity.rail_open): where a road's or a bridge's deck meets a shelf's edge, and gate_half_m each side of the gate's line on a place's rock (its lift and its bridge).",
     "height": 1.0,
     "lamp_every": 5
   },
@@ -500,6 +502,8 @@
   },
   "shanty": {
     "note": "The shanty belt round a centre's foot, past its foot row of blocks: rows of small shacks from in_m to out_m beyond the rock's foot, row_m apart, stacked 1 to storeys_in floors against the rock and 1 to storeys_out at the belt's edge. Each floor is its own box, shoved a little off the one under it, often in its own colour; a sheet roof over each, a lit window on some, a tank on some roofs. `walls`: [plaster or a metal finish we already compile, colour]. No shack on the lift's side (gate_half_m each way), on a road or in a neighbouring rock.",
+    "seat_m": 1.5,
+    "seat_note": "Issue #1111: a shack stands on the ground under it, its floor at its lowest corner's ground; where the ground falls more than seat_m across a shack there is none.",
     "in_m": 13.0,
     "out_m": 50.0,
     "row_m": 6.2,
@@ -708,6 +712,12 @@
         0.5
       ]
     ],
+    "tall_rows": [[4, 6], [4, 5], [2, 3], [2, 3]],
+    "tall_width": 1.6,
+    "tall_pad": 0.6,
+    "tall_walls": [0, 3, 6, 4],
+    "tall_walls_note": "tall_pad: metres more between two blocks of a tall row (their ledges and parapets stand out from the body). tall_walls: which of the stone look's walls a tall row's block wears (by place in that list); a short list keeps the far quarter a few meshes a wedge.",
+    "tall_note": "Issue #1111: the first rows round the town are city blocks (HeightsCity.block in the stone look), not homes: tall_rows is [storeys from, to] a row, counting out from the town, and the rows past the list are the homes; a block's lot is tall_width times a home's and the row's full depth. So the middle of the city is its tallest part and it steps down to the rim.",
     "per_street": 5,
     "street_step": 2,
     "doors": [
@@ -734,7 +744,7 @@
     ]
   },
   "floors": {
-    "note": "Every kind of floor the city lays, each a surface [kind, colour, size] (HeightsCity.surface): `paving` the town's own slabs (size: a slab, no colour), `flags` flagstones and `slabs` plain slabs in the colour as written, or a finish of the metal shader we already compile (tile, plate, pavers, rubber, deck, grate, trim, hazard...). terrace: the paving a top's quarter stands on, which is also its lanes. wall_street, avenue, square: laid over it as thin slabs. shelf_<look>: a shelf street (stone, noir, or a district's own). plaza, plaza_noir: a block's roof plaza. deck, ramp: the skyway and its merge ramps; kerb and pier are theirs. way: a centre's road down.",
+    "note": "Every kind of floor the city lays, each a surface [kind, colour, size] (HeightsCity.surface): `paving` the town's own slabs (size: a slab, no colour), `flags` flagstones and `slabs` plain slabs in the colour as written, or a finish of the metal shader we already compile (tile, plate, pavers, rubber, deck, grate, trim, hazard...). terrace: the paving a top's quarter stands on, which is also its lanes. wall_street, avenue, square: laid over it as thin slabs. shelf_<look>: a shelf street (stone, noir, or a district's own). plaza, plaza_noir: a block's roof plaza. deck, ramp: the skyway and its merge ramps; kerb and pier are theirs. way: a centre's road down. pad, pad_rim: a landing pad on a top's square and its rim (issue #1111).",
     "terrace": [
       "flags",
       "#8f6250",
@@ -753,6 +763,11 @@
     "square": [
       "pavers",
       "#a85a3e"
+    ],
+    "forecourt": [
+      "flags",
+      "#bd9873",
+      2.0
     ],
     "shelf_stone": [
       "flags",
@@ -803,6 +818,14 @@
       "flags",
       "#9c7258",
       1.3
+    ],
+    "pad": [
+      "deck",
+      "#3b3938"
+    ],
+    "pad_rim": [
+      "hazard",
+      "#d8a43a"
     ]
   }
 }

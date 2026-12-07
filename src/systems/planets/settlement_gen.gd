@@ -62,6 +62,10 @@ static func kit_for(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 			kit[k] = d
 		else:
 			kit[k] = over[k]
+	if is_open(place, cfg):
+		var w: Dictionary = (kit.get("wall", {}) as Dictionary).duplicate(true)
+		w["open"] = true
+		kit["wall"] = w
 	var dims: Dictionary = cfg.get("cantinas", {}).get(str(place.get("cantina", "small")), {})
 	if not dims.is_empty():
 		var c: Dictionary = (kit.get("cantina", {}) as Dictionary).duplicate(true)
@@ -74,6 +78,12 @@ static func kit_for(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 		c["stage"] = st
 		kit["cantina"] = c
 	return kit
+
+
+## Issue #1111: a place with no wall round it (its own "open", or the planet's
+## settlements block's for every place): a neighbourhood of the city, not a fort.
+static func is_open(place: Dictionary, cfg: Dictionary = {}) -> bool:
+	return bool(place.get("open", cfg.get("open", false)))
 
 
 # ------------------------------------------------------------------ town
@@ -242,8 +252,9 @@ static func ring(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 	var apron := float(place.get("apron", 6.0))
 	var inner := r - t
 	g._layout_box("ground", "ground", "floor", [-r - 3.0, -0.5, -r - 3.0], [r + apron, 0, r + 3.0])
-	g._layout_box("ring_wall", "perimeter", "ring", [-r, 0, -r], [r, h, r],
-		{ "thickness": t, "hollow": true, "piece": 4.0, "gaps": [{ "deg": 0, "half": gate }], "look": "ring_wall" })
+	if not is_open(place, cfg):
+		g._layout_box("ring_wall", "perimeter", "ring", [-r, 0, -r], [r, h, r],
+			{ "thickness": t, "hollow": true, "piece": 4.0, "gaps": [{ "deg": 0, "half": gate }], "look": "ring_wall" })
 	g._marker("gate", [r - t * 0.5, 0, 0], "waypoint")
 	g._marker("desert_exit", [r + apron * 0.5, 0, 0], "waypoint")
 	g._zones.append({ "id": "yard", "min": [-inner, -inner], "max": [inner, inner] })
@@ -321,6 +332,8 @@ static func ring(place: Dictionary, cfg: Dictionary = {}) -> Dictionary:
 		var p: Array = loop[k * 4]
 		g._markers.append({ "id": "roamer_%d" % (k + 1), "pos": [p[0], 0, p[1]], "role": "ambient",
 			"soldier": "local_resident", "patrol": "yard_loop" })
+	_walks(g, [fire + Vector2(0.0, 3.6), fire + Vector2(0.0, -3.6), fire + Vector2(-3.6, 0.0), Vector2(inner - 7.0, 0.0),
+		Vector2(float(cantina.end) + 3.0, 0.0)])
 	return _finish(g, place, Rect2(-r - 3.0, -r - 3.0, 2.0 * r + 3.0 + apron, 2.0 * r + 6.0))
 
 
@@ -390,7 +403,56 @@ static func ledge(place: Dictionary) -> Dictionary:
 		g._markers.append({ "id": "vendor_%d" % (i + 1), "pos": [x0 + 2.0, 0, zf + s * 2.1], "role": "ambient",
 			"soldier": "local_merchant", "face": [x0 + 2.0, 0, 0] })
 	g._marker("gate", [l - 1.0, 0, 0], "waypoint")
+	var mid := snappedf(l * 0.2 + 1.0, 0.5)
+	_walks(g, [Vector2(mid, 0.0), Vector2(l - 4.0, 0.0), Vector2(mid, -l * 0.3), Vector2(mid, l * 0.3)])
 	return _finish(g, place, Rect2(-l, -l, 2.0 * l, 2.0 * l))
+
+
+## Issue #1111: nobody only stands at a door. Every resident with no route of
+## their own gets one: from their door to one of the place's `spots` (its fire,
+## its square, its gate; each resident starts a spot further down the list) and
+## back, the first the way is clear to (rule V8, with room to spare).
+static func _walks(g: TownGen, spots: Array) -> void:
+	var k := 0
+	var floor := Rect2()
+	for bx in g._boxes:
+		if str(bx.kind) == "floor":
+			floor = Rect2(float(bx.min[0]), float(bx.min[2]), float(bx.max[0]) - float(bx.min[0]),
+				float(bx.max[2]) - float(bx.min[2])).grow(-1.5)
+			break
+	for m in g._markers:
+		if not str(m.get("id", "")).begins_with("resident_") or m.has("patrol"):
+			continue
+		var from := Vector2(float(m.pos[0]), float(m.pos[2]))
+		# (With no clear way to any spot: a few steps from the door, on the paving.)
+		var tries: Array = []
+		for j in spots.size():
+			tries.append(spots[(j + k) % spots.size()])
+		for j in 8:
+			tries.append(from + Vector2.from_angle(TAU * float(j + k) / 8.0) * 6.0)
+		for to: Vector2 in tries:
+			if from.distance_to(to) < 5.0 or not floor.has_point(to) or not _way_clear(g, from, to, 1.1):
+				continue
+			var id := "walk_" + str(m.id)
+			g._routes.append({ "id": id, "points": [[from.x, from.y], [snappedf(to.x, 0.1), snappedf(to.y, 0.1)], [from.x, from.y]] })
+			m["patrol"] = id
+			m.erase("face")
+			break
+		k += 1
+
+
+## Whether the straight walk from `a` to `b` keeps `room` m off every box that blocks.
+static func _way_clear(g: TownGen, a: Vector2, b: Vector2, room: float) -> bool:
+	var n := maxi(1, int(ceil(a.distance_to(b) / 0.25)))
+	for bx in g._boxes:
+		if not (str(bx.kind) in ["wall", "solid", "cover", "counter", "ship"]) or float(bx.min[1]) >= 2.2:
+			continue
+		var r := Rect2(float(bx.min[0]), float(bx.min[2]), float(bx.max[0]) - float(bx.min[0]),
+			float(bx.max[2]) - float(bx.min[2])).grow(room)
+		for i in n + 1:
+			if r.has_point(a.lerp(b, float(i) / float(n))):
+				return false
+	return true
 
 
 static func _finish(g: TownGen, place: Dictionary, bounds: Rect2) -> Dictionary:

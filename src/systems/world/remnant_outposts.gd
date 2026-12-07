@@ -838,11 +838,15 @@ func _exit_tree() -> void:
 
 ## Outpost `o`'s refineries: [{ style, at (its frame, on y = 0) }], territory.json
 ## outposts.refinery "units", each moved by the location's "refinery_<style>" point.
+## A location's "refineries" (a list of styles) keeps only those.
 func refinery_units(o: Dictionary) -> Array:
 	var pts: Dictionary = o.cfg.get("points", {})
 	var out: Array = []
+	var only = o.cfg.get("refineries")           # issue #1111: a small yard says which stand in it
 	for u in QuantoniumRefinery.game_cfg().get("units", [{ "style": "globe", "at": [-8, 0, -17] }]):
 		var st := str(u.get("style", "globe"))
+		if only is Array and not (only as Array).has(st):
+			continue
 		var v := WorldGround._v3(pts.get("refinery_" + st, u.get("at", [0, 0, 0])))
 		out.append({ "style": st, "at": Vector3(v.x, 0.0, v.z) })
 	return out
