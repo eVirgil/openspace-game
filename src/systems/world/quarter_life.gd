@@ -148,7 +148,7 @@ func _walkers_step(eye: Vector3) -> void:
 			gone[id] = true           # it lies where it fell; nobody new takes the slot
 			walkers.erase(id)
 			_forget(g)
-		elif let_go < 2 and _reach(eye, g.global_position, g.get_meta("slot"), hidden_x) > out_m:
+		elif let_go < 2 and not g.has_meta("street_event") and _reach(eye, g.global_position, g.get_meta("slot"), hidden_x) > out_m:   # (issue #1105: one in a street event waits)
 			walkers.erase(id)
 			_forget(g)
 			g.queue_free()

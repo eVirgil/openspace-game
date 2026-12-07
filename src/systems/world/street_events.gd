@@ -18,6 +18,7 @@ extends Node
 
 const CFG_PATH := "res://content/core/flow/street_events.json"
 const Thief := preload("res://src/systems/world/street_thief.gd")
+const Stolen := preload("res://src/systems/world/street_stolen.gd")
 
 enum Phase { IDLE, WALK, TALK, CHASE, RETURN }
 
@@ -40,6 +41,8 @@ var ended: Array = []           ## [event id, choice id] each, in order (traces,
 var fighters: Array = []        ## NpcBody: people who fought you over one
 var runner: NpcBody             ## the thief's walker, picked with the victim (thief events)
 var chase                       ## the StreetThief under way, else null
+var stolen                      ## the StreetStolen under way (issue #1105), else null
+var owner_slot: Dictionary = {} ## its owner's parked slot
 var goods: Dictionary = {}      ## what the thief took: { label, credits | item, count, pickup_id }
 var _t := 0.0                   ## seconds in this phase
 var _tick := 0.0
@@ -148,7 +151,10 @@ func _physics_process(dt: float) -> void:
 		Phase.TALK:
 			_talk_step()
 		Phase.CHASE:
-			_chase_step()
+			if stolen != null:
+				_stolen_step()
+			else:
+				_chase_step()
 		Phase.RETURN:
 			_return_step()
 		_:
@@ -169,7 +175,7 @@ func try_start() -> bool:
 	if p == null or not on_foot():
 		return false
 	var near := near_walkers(p.global_position)
-	if near.size() < int(c.get("min_walkers", 2)):
+	if near.is_empty():
 		return false
 	var events: Array = c.get("events", [])
 	var ev := {}
@@ -180,7 +186,7 @@ func try_start() -> bool:
 		force = ""
 	else:
 		ev = pick(events, pick_n)
-	if ev.is_empty():
+	if ev.is_empty() or near.size() < int(ev.get("min_walkers", c.get("min_walkers", 2))):
 		return false
 	runner = null
 	if str(ev.get("kind", "talk")) == "thief":
@@ -195,6 +201,18 @@ func try_start() -> bool:
 		goods = (took[pick_n % took.size()] as Dictionary).duplicate() if not took.is_empty() else { "credits": 50, "label": "purse" }
 		if goods.get("credits") is Array:
 			goods.credits = int(snappedi(roundi(lerpf(float(goods.credits[0]), float(goods.credits[1]), fposmod(pick_n * 0.37, 1.0))), 10))
+	if str(ev.get("kind", "talk")) == "stolen_speeder":
+		# Their speeder, from outside their door, on the skyway's traffic.
+		var tr = heights.traffic if heights != null else null
+		if tr == null or not is_instance_valid(tr) or tr.sim == null:
+			return false
+		owner_slot = {}
+		var best := float(ev.get("door_near_m", 80.0))
+		for sl in near[0][1].plan.get("parked", []):
+			var d: float = near[0][1].world(sl.at).distance_to(near[0][0].global_position)
+			if d < best:
+				best = d
+				owner_slot = sl
 	pick_n += 1
 	event = ev
 	who = near[0][0]
@@ -240,6 +258,9 @@ func _open() -> void:
 	if str(event.get("kind", "talk")) == "thief":
 		_open_thief(say_s)
 		return
+	if str(event.get("kind", "talk")) == "stolen_speeder":
+		_open_stolen(say_s)
+		return
 	var line := str(event.get("opening", "%s"))
 	line = line % reason if "%s" in line else line
 	who.say(line, say_s)
@@ -282,8 +303,80 @@ func _open_thief(say_s: float) -> void:
 	_go(Phase.CHASE)
 
 
+## Issue #1105: the owner says it is their speeder going, and it is in the traffic.
+func _open_stolen(say_s: float) -> void:
+	stolen = Stolen.new()
+	if not stolen.setup(self, life, event, owner_slot):
+		stolen = null
+		_call_off()
+		return
+	add_child(stolen)
+	var mc := HoverModel.load_config(stolen.model)
+	var what := str(mc.get("label", stolen.model)).to_lower()
+	var said := line(event, "opening")
+	said = said % [stolen.paint, what] if said.count("%s") == 2 else said
+	who.say(said, say_s, true)
+	hud.say(_name(), said, say_s)
+	Objective.street = { "text": line(event, "pointer") % what if "%s" in line(event, "pointer") else line(event, "pointer"),
+		"target": "street:thief", "key": "street" }
+	who.go_to(stolen.door, false)               # back to their door to wait
+	_go(Phase.CHASE)
+
+
+## The stolen speeder while the thief drives it (an enemy on the map), else null.
+func enemy_speeder() -> SpeederNode:
+	if stolen != null and is_instance_valid(stolen) and stolen.state == Stolen.State.RUN:
+		return stolen.node()
+	return null
+
+
+## Hijack: you took the stolen speeder back.
+func on_retaken(r: SpeederNode, g: NpcBody) -> void:
+	if stolen != null and is_instance_valid(stolen):
+		stolen.on_retaken(r, g)
+		var what := str(r.cfg.get("label", "speeder")).to_lower()
+		Objective.street = { "text": line(event, "pointer_back") % what if "%s" in line(event, "pointer_back") else line(event, "pointer_back"),
+			"target": "street:thief", "key": "street" }
+
+
+func _stolen_step() -> void:
+	if not _still_on():
+		_end()
+		return
+	var say_s := float(cfg().get("say_s", 4.0))
+	var id := str(event.get("id", ""))
+	var key := ""
+	match stolen.state:
+		Stolen.State.BACK:
+			key = "back"
+			WorldState.credits += int(event.get("reward_cr", 100))
+			WorldState.change_standing("locals", int(event.get("standing_back", 3)), id)
+		Stolen.State.WRECKED:
+			key = "wrecked"
+		Stolen.State.GONE:
+			key = "got_away"
+		Stolen.State.KEPT:
+			key = "kept"
+			WorldState.change_standing("locals", int(event.get("standing_keep", -4)), id)
+	if key == "":
+		if who.arrived():
+			who.stop()
+			if _player() != null:
+				who.face_point(_player().global_position)
+		return
+	var l := line(event, key)
+	if l != "":
+		who.say(l, say_s, key != "back")
+		hud.say(_name(), l, say_s)
+	ended.append([id, key])
+	_give_back()
+	_end()
+
+
 ## Where the pointer points: the runner while they run, then the goods, then the victim.
 func mark_pos() -> Vector3:
+	if stolen != null and is_instance_valid(stolen):
+		return stolen.mark_pos()
 	match phase:
 		Phase.CHASE:
 			return runner.global_position if runner != null and is_instance_valid(runner) else Vector3.INF
@@ -466,6 +559,10 @@ func _end() -> void:
 		chase.queue_free()
 	chase = null
 	runner = null
+	if stolen != null and is_instance_valid(stolen):
+		stolen._give_car_back()
+		stolen.queue_free()
+	stolen = null
 	if _still_on():
 		who.remove_meta("street_event")
 	event = {}

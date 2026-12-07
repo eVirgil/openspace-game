@@ -134,6 +134,129 @@ func _hijack(tr, cam: Camera3D) -> void:
 	cam.global_position = cam_was
 
 
+## Issue #1105: a stolen speeder event from the Crown's street; the eye goes to
+## the skyway to see the car. True once it is on the road.
+func _stolen_start(st, life, cam: Camera3D) -> bool:
+	var spot := Vector3(-45.0, 0.3, -117.0)
+	var pl = demo._player
+	if pl.vehicle is SpeederNode and pl.vehicle.riding:
+		pl.vehicle.dismount()
+		await frames(3)
+	place(spot)
+	cam.global_position = spot + Vector3.UP * 4.0
+	var n := 0
+	while st.near_walkers(spot).size() < 2 and n < 900:
+		await physics_frame
+		place(spot)
+		n += 1
+	st.force = "stolen_speeder"
+	if not st.try_start():
+		return false
+	n = 0
+	while st.phase == st.Phase.WALK and n < 1600:
+		await physics_frame
+		n += 1
+	return st.phase == st.Phase.CHASE and st.stolen != null
+
+
+## The eye (and you) by the stolen car till it is drawn: its speeder, or null.
+func _stolen_node(st, tr, cam: Camera3D) -> SpeederNode:
+	for k in 400:
+		var car = tr.sim.cars[st.stolen.car_id]
+		var up: Vector3 = demo.pilot.ground.up_at(car.pos)
+		cam.global_position = (car.pos as Vector3) + up * 6.0
+		place((car.pos as Vector3) + up * 30.0)
+		await physics_frame
+		if st.stolen.node() != null:
+			return st.stolen.node()
+	return null
+
+
+## Issue #1105: the stolen speeder. One car on the road wears the owner's model
+## and paint, quicker, an enemy on the map; hopped at from your own speeder, you
+## ride it and the thief is on the deck, and it is not a theft; ridden to the
+## door it pays. Shot to bits: unpaid. Left alone: off the road at the limit.
+func _street_stolen(tr, cam: Camera3D) -> void:
+	var st = demo.heights.street
+	var hj = demo.hijack
+	var life = demo.heights.centre("crown").get("life")
+	if st == null or hj == null or life == null:
+		out("STOLEN_RUNNING", false)
+		return
+	var pl = demo._player
+	var ok: bool = await _stolen_start(st, life, cam)
+	out("STOLEN_RUNNING", ok)
+	if not ok:
+		return
+	var ss = st.stolen
+	var car = tr.sim.cars[ss.car_id]
+	out("STOLEN_MARKED", car.model == ss.model and car.paint == ss.paint and car.cruise > float(ss._was.cruise) * 1.2)
+	out("STOLEN_SLOT_EMPTY", ss.slot.has("id") and life.gone.has(ss.slot.id) and not life.parked.has(ss.slot.id))
+	out("STOLEN_POINTER", str(Objective.current().get("target", "")) == "street:thief")
+	var s: SpeederNode = await _stolen_node(st, tr, cam)
+	out("STOLEN_DRAWN", s != null)
+	if s == null:
+		return
+	out("STOLEN_LOOK", "%s/%s" % [s.cfg.get("id", ""), s.paint] == "%s/%s" % [ss.model, ss.paint])
+	out("STOLEN_ON_MAP", GlobeMap.vehicles(demo).any(func(v): return v.get("node") == s and str(v.kind) == "speeder_enemy"))
+	out("STOLEN_POINTER_ON_IT", st.mark_pos().distance_to(s.global_position) < 0.5)
+	# From your own speeder, alongside.
+	var mine: Array = demo.get_tree().get_nodes_in_group(SpeederNode.GROUP).filter(func(o): return is_instance_valid(o) and not o.riding)
+	var up: Vector3 = demo.pilot.ground.up_at(s.global_position)
+	if not mine.is_empty():
+		var m: SpeederNode = mine[0]
+		m.model.position = s.global_position + s.global_transform.basis.x * 2.5 + up * 0.2
+		m.mount()
+		await physics_frame
+		m.model.position = s.global_position + s.global_transform.basis.x * 2.5 + up * 0.2
+		pl.global_position = m.model.position
+		await physics_frame
+		var f: Dictionary = hj.find()
+		out("STOLEN_SEEN_FROM_SPEEDER", str(f.get("kind", "")) == hj.SCENERY and f.get("node") == s)
+	else:
+		place(s.global_position + s.global_transform.basis.x * 2.5 + up * 0.2)
+		await physics_frame
+	out("STOLEN_HOP", hj.start({ "kind": hj.SCENERY, "peer": 0, "node": s, "label": "", "dist": 0.0 }))
+	await frames(150)
+	var r = pl.vehicle
+	out("STOLEN_RIDING", r is SpeederNode and r.riding and r == ss.ridden)
+	out("STOLEN_RIDING_LOOK", r is SpeederNode and "%s/%s" % [r.cfg.get("id", ""), r.paint] == "%s/%s" % [ss.model, ss.paint])
+	out("STOLEN_THIEF_THROWN", ss.thief != null and is_instance_valid(ss.thief))
+	out("STOLEN_NOT_A_THEFT", r is SpeederNode and not bool(r.get_meta("stolen", false)) and not demo.heights.heat.is_hot(r))
+	out("STOLEN_POINTER_HOME", ss.state == ss.State.TAKEN and st.mark_pos().distance_to(ss.door) < 0.5)
+	# Ride it home.
+	var slot_id := str(ss.slot.get("id", ""))
+	var cr0: int = WorldState.credits
+	var s0 := _locals()
+	if r is SpeederNode:
+		r.model.position = ss.door + demo.pilot.ground.up_at(ss.door) * 1.0
+		await frames(5)
+	out("STOLEN_BACK", str(st.ended[-1]) == str(["stolen_speeder", "back"]))
+	out("STOLEN_REWARD_CR", WorldState.credits - cr0)
+	out("STOLEN_STANDING_UP", _locals() - s0)
+	out("STOLEN_PARKED_AGAIN", slot_id != "" and not life.gone.has(slot_id))   # (built again as the street builds them: the eye is up on the skyway now)
+	out("STOLEN_ENDED", not st.busy() and Objective.street.is_empty())
+	# Shoot it to bits.
+	ok = await _stolen_start(st, life, cam)
+	if ok:
+		cr0 = WorldState.credits
+		var s2: SpeederNode = await _stolen_node(st, tr, cam)
+		if s2 != null:
+			s2.apply_damage(float(s2.model.max_hp) * 2.0)
+			await frames(5)
+		out("STOLEN_WRECKED", str(st.ended[-1]) == str(["stolen_speeder", "wrecked"]) and WorldState.credits == cr0)
+	# Left alone, to the limit.
+	ok = await _stolen_start(st, life, cam)
+	if ok:
+		var id: int = st.stolen.car_id
+		st.stolen._t = float(st.stolen.ev.get("got_away_s", 240.0)) + 1.0
+		await frames(3)
+		out("STOLEN_GOT_AWAY", str(st.ended[-1]) == str(["stolen_speeder", "got_away"]) and tr.sim.cars[id].out_s > 0.0)
+		out("STOLEN_CAR_LOOK_BACK", tr.sim.cars[id].cruise < 40.0)
+	place(Vector3(-45.0, 0.3, -117.0))
+	await frames(2)
+
+
 ## Issue #1102: the theft on the deck was unseen (no chase, not hot); the same
 ## speeder stolen in front of a guard is hot and starts one chase; 1,600 m off
 ## they give up; ridden back past a guard it is spotted; resprayed, it is not.
@@ -593,6 +716,7 @@ func _traffic() -> void:
 	out("TRAFFIC_NEAREST_TO_YOU_M", snappedf(nearest, 0.01))
 	out("TRAFFIC_FORCED", tr.sim.forced)
 	await _hijack(tr, cam)
+	await _street_stolen(tr, cam)
 	# Leave: they are let go.
 	place(Vector3(40.0, 0.3, 60.0))
 	cam.global_position += up * 900.0

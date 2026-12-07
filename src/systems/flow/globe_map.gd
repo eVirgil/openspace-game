@@ -699,6 +699,13 @@ static func vehicles(demo) -> Array:
 			if not _speeder_ok(s) or s in mine or s.riding or (gc != null and is_instance_valid(gc) and s == gc.stolen):
 				continue             # the one you took is not theirs any more
 			out.append(_speeder(s, "speeder_enemy", line("enemy_vehicle")))
+	# Issue #1105: a street event's stolen speeder on the skyway, while the thief has it.
+	var hts = demo.get("heights")
+	var se = hts.street if hts != null and is_instance_valid(hts) and hts.get("street") != null else null
+	if se != null and is_instance_valid(se):
+		var stolen = se.enemy_speeder()
+		if _speeder_ok(stolen) and not stolen in mine:
+			out.append(_speeder(stolen, "speeder_enemy", line("enemy_vehicle")))
 	var crews = demo.get("race_crews")
 	if crews is Array:
 		for c in crews:

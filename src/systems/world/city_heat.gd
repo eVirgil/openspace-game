@@ -131,7 +131,7 @@ func seen_by(at: Vector3, reach := -1.0, guards_only := false) -> NpcBody:
 					who.append_array(life.walkers.values())
 					who.append_array(life.people)
 	for b in who:
-		if not (b is NpcBody) or not is_instance_valid(b) or b.dead or riders.has(b):
+		if not is_instance_valid(b) or not (b is NpcBody) or b.dead or riders.has(b):   # (validity first: `is` on a freed one is an error)
 			continue
 		var rel: Vector3 = at - b.global_position
 		if rel.length() > r or rel.length() < 0.1:

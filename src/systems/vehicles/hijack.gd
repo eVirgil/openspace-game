@@ -166,8 +166,9 @@ func find() -> Dictionary:
 	var foe = demo.get("interceptor")
 	if foe != null and is_instance_valid(foe) and foe.has_method("can_hijack") and foe.can_hijack():
 		best = _closer(best, me, SHIP, 0, foe, foe.position(), str(foe.cfg.get("label", "")))
-	if not on_speeder:
-		for s in scenery():
+	for s in scenery():
+		# On foot only, but a street event's stolen speeder from your own too (issue #1105).
+		if not on_speeder or s.has_meta("street_stolen"):
 			var b := _closer(best, me, SPEEDER, 0, s, s.global_position, _scenery_label(s))
 			if b != best:
 				b.kind = SCENERY
@@ -372,9 +373,15 @@ func _take_scenery(s: SpeederNode) -> void:
 		return
 	takes += 1
 	last_taken = r
-	_mark_stolen(r)
+	# Issue #1105: a street event's stolen speeder, taken back: not a theft (yet).
+	var street = h.street if h != null and h.get("street") != null else null
+	var back: bool = street != null and s.has_meta("street_stolen")
+	if not back:
+		_mark_stolen(r)
 	var g := _driver(from, xf.origin, driven)
-	if h != null and h.get("heat") != null:
+	if back:
+		street.on_retaken(r, g)
+	elif h != null and h.get("heat") != null:
 		h.heat.on_theft(r, xf.origin)    # issue #1102: seen, and the city's guards come after you
 	_toast(fmt("took", [_scenery_label(r)]))
 	if g != null:

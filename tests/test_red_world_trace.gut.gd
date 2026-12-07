@@ -221,3 +221,36 @@ func test_heat_a_seen_theft_brings_the_city_s_guards() -> void:
 	assert_eq(t.get("HEAT_ALARM_AGAIN"), "true")
 	assert_eq(t.get("HEAT_COOLED"), "true", "a respray cools it")
 	assert_eq(_n("HEAT_SPOTS_AFTER_RESPRAY"), 0.0, "and the same ride past the guard does nothing")
+
+
+## Issue #1105: the stolen speeder.
+func test_a_stolen_speeder_in_the_traffic() -> void:
+	assert_eq(t.get("STOLEN_RUNNING"), "true", "the owner walks up and it is on the road")
+	assert_eq(t.get("STOLEN_MARKED"), "true", "one car wears its model and paint, quicker")
+	assert_eq(t.get("STOLEN_SLOT_EMPTY"), "true", "gone from outside their door")
+	assert_eq(t.get("STOLEN_POINTER"), "true", "the waypoint")
+	assert_eq(t.get("STOLEN_DRAWN"), "true")
+	assert_eq(t.get("STOLEN_LOOK"), "true")
+	assert_eq(t.get("STOLEN_ON_MAP"), "true", "an enemy speeder on the map and minimap")
+	assert_eq(t.get("STOLEN_POINTER_ON_IT"), "true", "the waypoint is on it")
+
+
+func test_take_it_back_and_ride_it_home() -> void:
+	assert_eq(t.get("STOLEN_SEEN_FROM_SPEEDER"), "true", "[E] from your own speeder alongside")
+	assert_eq(t.get("STOLEN_HOP"), "true")
+	assert_eq(t.get("STOLEN_RIDING"), "true")
+	assert_eq(t.get("STOLEN_RIDING_LOOK"), "true", "that model and paint")
+	assert_eq(t.get("STOLEN_THIEF_THROWN"), "true", "the thief is on the deck")
+	assert_eq(t.get("STOLEN_NOT_A_THEFT"), "true", "taking it back is not stealing it")
+	assert_eq(t.get("STOLEN_POINTER_HOME"), "true", "the waypoint goes to the owner's door")
+	assert_eq(t.get("STOLEN_BACK"), "true", "ridden to the door")
+	assert_eq(_n("STOLEN_REWARD_CR"), 120.0)
+	assert_eq(_n("STOLEN_STANDING_UP"), 3.0)
+	assert_eq(t.get("STOLEN_PARKED_AGAIN"), "true", "it stands in its slot again")
+	assert_eq(t.get("STOLEN_ENDED"), "true")
+
+
+func test_wreck_it_or_let_it_go() -> void:
+	assert_eq(t.get("STOLEN_WRECKED"), "true", "shot to bits: unpaid")
+	assert_eq(t.get("STOLEN_GOT_AWAY"), "true", "left alone, off the road at the limit")
+	assert_eq(t.get("STOLEN_CAR_LOOK_BACK"), "true", "the car is its own again")

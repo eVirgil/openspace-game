@@ -1,5 +1,5 @@
 {
-  "note": "Issue #1103: street events on a city's streets (Red Heights: the Crown's quarter). StreetEvents (src/systems/world/street_events.gd) waits gap_s game seconds after the last one ended, then, while you are on foot (never riding or flying) with at least min_walkers of the quarter's walkers within near_m, picks one of `events` by weight. It casts the nearest of those walkers (someone already walking there; nobody is built for it), who leaves their stroll, walks up to you (walk_up_s at most, else it is off) and opens the talk without [E]: a line, then the choice card. One at a time. Walking off past leave_m mid-talk counts as the event's `walk_off` choice. Each choice's `standing` moves the locals' standing; `pay_cr` takes that many credits (greyed out without them); `fight` gives that one person an alarm of their own, already raised (as a hijacked driver: Hijack._driver), so they fight you and nobody else joins in. Issue #1104, kind \"thief\": the victim (the nearest walker) comes to you and the `run` block's runner (another walker on the same quarter, at least from_m from you) breaks into a run as they speak (StreetThief: the quarter's streets as a graph, the bounty runner's pacing on foot: speed_ms at full tilt for start_s, easing to min_pace past ease_from_m behind, full again inside push_m; past got_away_m they are gone). Hit them and they give up, kill them and they fall: one of `stolen` drops where they are (credits, a [min, max] range rounded to tens, or an item and count). Bring it back to the victim: the `give_back` choice hands it over, pays reward_cr and moves standing; keep it (or walk off past keep_m with it) and standing drops and the quarter's market keepers will not deal with you for shut_s. Goods left lying past keep_m or return_s: it ends, nobody remembers.",
+  "note": "Issue #1103: street events on a city's streets (Red Heights: the Crown's quarter). StreetEvents (src/systems/world/street_events.gd) waits gap_s game seconds after the last one ended, then, while you are on foot (never riding or flying) with at least min_walkers of the quarter's walkers within near_m (an event's own min_walkers wins: the stolen speeder only needs its owner), picks one of `events` by weight. It casts the nearest of those walkers (someone already walking there; nobody is built for it), who leaves their stroll, walks up to you (walk_up_s at most, else it is off) and opens the talk without [E]: a line, then the choice card. One at a time. Walking off past leave_m mid-talk counts as the event's `walk_off` choice. Each choice's `standing` moves the locals' standing; `pay_cr` takes that many credits (greyed out without them); `fight` gives that one person an alarm of their own, already raised (as a hijacked driver: Hijack._driver), so they fight you and nobody else joins in. Issue #1104, kind \"thief\": the victim (the nearest walker) comes to you and the `run` block's runner (another walker on the same quarter, at least from_m from you) breaks into a run as they speak (StreetThief: the quarter's streets as a graph, the bounty runner's pacing on foot: speed_ms at full tilt for start_s, easing to min_pace past ease_from_m behind, full again inside push_m; past got_away_m they are gone). Hit them and they give up, kill them and they fall: one of `stolen` drops where they are (credits, a [min, max] range rounded to tens, or an item and count). Bring it back to the victim: the `give_back` choice hands it over, pays reward_cr and moves standing; keep it (or walk off past keep_m with it) and standing drops and the quarter's market keepers will not deal with you for shut_s. Goods left lying past keep_m or return_s: it ends, nobody remembers. Issue #1105, kind \"stolen_speeder\": the owner (the nearest walker) says their speeder (the model and paint of the parked slot nearest them, within door_near_m; that slot stands empty) is going; one of the skyway's traffic cars, one not drawn now and nearest you, wears it and cruises pace times quicker (StreetStolen). It is an enemy speeder on the map and the pointer is on it. Take it back with the hijack hop (from your own speeder too): ride it within door_m of the owner's door for reward_cr and standing_back. Shot to bits: nothing. Not back within keep_s of taking it: kept, a stolen speeder with a witness (hot: CityHeat), standing_keep. After `laps` of its route or got_away_s on the road it leaves the skyway.",
   "gap_s": 300.0,
   "first_s": 60.0,
   "near_m": 30.0,
@@ -116,6 +116,32 @@
         "thanks_due": "You got it? Give it here!",
         "shut": "Not to you. Word gets round."
       }
+    },
+    {
+      "id": "stolen_speeder",
+      "kind": "stolen_speeder",
+      "weight": 1.0,
+      "door_near_m": 80.0,
+      "model": "speeder",
+      "paint": "steel",
+      "pace": 1.3,
+      "laps": 2,
+      "got_away_s": 240.0,
+      "door_m": 10.0,
+      "keep_s": 300.0,
+      "reward_cr": 120,
+      "standing_back": 3,
+      "standing_keep": -4,
+      "lines": {
+        "opening": "That's mine! My %s %s, someone's took it, up onto the skyway! Get it back!",
+        "pointer": "Catch the stolen %s on the skyway",
+        "pointer_back": "Bring the %s back to its owner's door",
+        "back": "You got it back! Here, for your trouble.",
+        "wrecked": "You wrecked it? That was all I had to get about on.",
+        "got_away": "Gone. I'll never see it again.",
+        "kept": "I saw you on it! That's my speeder, thief!"
+      },
+      "min_walkers": 1
     }
   ]
 }
