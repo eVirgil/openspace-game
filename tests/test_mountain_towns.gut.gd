@@ -327,7 +327,9 @@ func test_a_centred_front_ramp_meets_its_road_square() -> void:
 
 func test_every_place_has_its_pin() -> void:
 	var pins := GlobeMap.settlement_pins(planet)
-	assert_eq(pins.size(), 7)
+	# Issue #1111: two of the seven are outposts now, and an outpost's pin is the
+	# one for it and its village (tests/test_city_plan.gut.gd).
+	assert_eq(pins.size(), 5)
 	for p in pins:
 		assert_eq(str(p.kind), "village")
 		var id := str(p.id).trim_prefix("settlement_")

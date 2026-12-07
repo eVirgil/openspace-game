@@ -1,8 +1,8 @@
 {
   "id": "remnant_outpost_red_gorge",
   "kind": "remnant_outpost",
-  "label": "the gorge outpost",
-  "note": "Issue #875: one of the Remnant's five outposts on the red world (Territory's 'red' front, content/core/story/territory.json), in a wide valley deep in the eastern mountain pockets. The same building, troopers, droids and rules as the port's outposts (this file is remnant_outpost_lava_caldera.json's, renamed), on a level pad (PlanetTerrain.outpost_flat_sites), set out as a landmark in content/core/planets/port_red.json. Kill every trooper here and the locals move in; hold all five at once and the Remnant are driven off the red world. Local frame: +x faces the port.",
+  "label": "Outpost Highfold",
+  "note": "Issue #875, issue #1111: one of the Remnant's five outposts on the red world (Territory's 'red' front, content/core/story/territory.json), and the one that stands in Highfold: the home world's outpost building and one refinery on that village's rock top, beside its houses (the landmark's `top_of` in content/core/planets/port_red.json; its yard is a pad of sand level with the top, PlanetTerrain.top_outpost_sites, `pad_half` metres round and `pad_blend` to its edge inside the rock). The map shows one pin for the two, this label. The same troopers, droids and rules as every outpost: kill every trooper here and the locals move in; hold all five and the Remnant are driven off the red world. Everything is inside the yard: no ship parks here (no room on the top), one refinery (`refineries`: which of territory.json's units stand here), and it is not a heist's or a bounty's outpost (their waves and speeders come in over open ground). Local frame: +x, its door, faces the village.",
   "buildings": [
     {
       "id": "block",
@@ -21,14 +21,18 @@
       "room": {}
     }
   ],
-  "ship": "remnant_interceptor",
   "look": {
     "mast": false,
     "tower": false
   },
+  "pad_half": 17.0,
+  "pad_blend": 2.0,
+  "refineries": [
+    "globe"
+  ],
   "zone": {
     "note": "Issue #308: a ring of radius metres round the outpost is a checkpoint zone. Below the wave band the nearest trooper (a role below) who sees you walks up and the gate's card opens, on the gate's rules (content/core/soldiers/gate_guard.json checkpoint block; anything in this checkpoint block wins). Leave the ring and the card closes; cleared, the outpost leaves you alone for cleared_s.",
-    "radius": 18.0,
+    "radius": 14.0,
     "roles": [
       "sentry"
     ],
@@ -57,11 +61,6 @@
       0,
       7
     ],
-    "ship": [
-      -14,
-      0,
-      2
-    ],
     "patrol": [
       [
         9,
@@ -74,12 +73,12 @@
         -9
       ],
       [
-        -9,
+        -3,
         0,
         -9
       ],
       [
-        -9,
+        -3,
         0,
         9
       ]
@@ -112,6 +111,11 @@
         0,
         -6.6
       ]
+    ],
+    "refinery_globe": [
+      -11.0,
+      0,
+      0.0
     ]
   },
   "props": [
@@ -154,9 +158,9 @@
     {
       "kind": "drum",
       "at": [
-        -5.6,
+        -4.9,
         0,
-        1.5
+        -4.8
       ],
       "yaw": 70,
       "lying": true
@@ -164,9 +168,9 @@
     {
       "kind": "canister",
       "at": [
-        -5.4,
+        -4.7,
         0,
-        -1.2
+        5.0
       ]
     },
     {

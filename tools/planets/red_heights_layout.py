@@ -123,10 +123,17 @@ VILLAGES = [
     {"id": "wren", "place": "ledge_south_west", "name": "Wren", "kind": "ledge", "folk": "pilgrim", "at": (-80, 1350), "road": "west_road", "cls": "M"},
     {"id": "dunewatch", "name": "Dunewatch", "kind": "ledge", "folk": "pilgrim", "at": (-142, 720), "road": "south_west_road", "cls": "M"},
     {"id": "brazier", "name": "Brazier", "kind": "ledge", "folk": "soot", "at": (142, 720), "road": "south_east_road", "cls": "M"},
-    {"id": "spur_outpost", "place": "remnant_outpost_red_spur", "name": "Remnant outpost (Spur)", "kind": "outpost", "folk": "remnant", "at": (-62, 1250), "road": "west_road", "cls": "pad",
-     "note": "remnant_outpost_red_spur moved in from 2.2 km"},
-    {"id": "gorge_outpost", "place": "remnant_outpost_red_gorge", "name": "Remnant outpost (Gorge)", "kind": "outpost", "folk": "remnant", "at": (62, 1250), "road": "east_road", "cls": "pad",
-     "note": "remnant_outpost_red_gorge moved in from 5.6 km"},
+    # Issue #1111: an outpost stands in a village, on that village's rock top
+    # (`on`: the village's id here; `top_at`: where on the top, metres in the
+    # rock's own frame, +x its gate's side; `top_m`: that rock's height in the
+    # game). Its pad below is still drawn for (the layout's random numbers are
+    # spent in the same order), an empty clearing now.
+    {"id": "spur_outpost", "place": "remnant_outpost_red_spur", "name": "Outpost Scree", "kind": "outpost", "folk": "remnant", "at": (-62, 1250), "road": "west_road", "cls": "pad",
+     "on": "scree", "top_at": (-3.7, -42.0), "top_m": 98.8,
+     "note": "remnant_outpost_red_spur moved in from 2.2 km, then onto Scree Ledge's top (issue #1111)"},
+    {"id": "gorge_outpost", "place": "remnant_outpost_red_gorge", "name": "Outpost Highfold", "kind": "outpost", "folk": "remnant", "at": (62, 1250), "road": "east_road", "cls": "pad",
+     "on": "highfold", "top_at": (-4.8, -54.8), "top_m": 98.8,
+     "note": "remnant_outpost_red_gorge moved in from 5.6 km, then onto Highfold's top (issue #1111)"},
 ]
 
 # Size classes of free peak: foot radius, height, flat-top radius.
@@ -772,13 +779,31 @@ def write_game(L, byid):
     the Heights node) and what port_red.json's places, roads and landmarks must
     match (tests/test_red_heights.gut.gd)."""
     held = {}                     # lead peak id -> the place that stands on it today
-    places, outposts = {}, {}
+    places, outposts, tops = {}, {}, {}
     for pl in L["places"]:
         lead = byid[pl["peaks"][0]]
         if not pl["place"]:
             continue
         if pl["kind"] == "outpost":
-            outposts[pl["place"]] = [lead["x"], lead["z"]]
+            v = next(v for v in VILLAGES if v["id"] == pl["id"])
+            if v.get("on"):
+                # On its village's top: the rock's +x is toward the village's
+                # turn off its road, and a point `top_m` up maps a little nearer
+                # the rock's middle (the ball is round). Its door (+x) faces the
+                # village.
+                host = next(p for p in L["places"] if p["id"] == v["on"])
+                hl = byid[host["peaks"][0]]
+                jn = next(f for f in L["front_ramps"] if f["place"] == host["id"])["junction"]
+                ux, uz = jn[0] - hl["x"], jn[1] - hl["z"]
+                ul = math.hypot(ux, uz)
+                ux, uz = ux / ul, uz / ul
+                k = R / (R + v["top_m"])
+                ox, oz = v["top_at"]
+                dx, dz = k * (ux * ox - uz * oz), k * (uz * ox + ux * oz)
+                outposts[pl["place"]] = [round(hl["x"] + dx, 1), round(hl["z"] + dz, 1)]
+                tops[pl["place"]] = {"place": host["place"], "yaw_deg": round(math.degrees(math.atan2(dz, -dx)), 1)}
+            else:
+                outposts[pl["place"]] = [lead["x"], lead["z"]]
             continue
         held[lead["id"]] = pl["place"]
         fr = next(f for f in L["front_ramps"] if f["place"] == pl["id"])
@@ -888,7 +913,7 @@ def write_game(L, byid):
     skyway = {"note": SKY_NOTE, "alt_m": SKY_GAME["alt_m"], "alt_at_m": SKY_GAME["ring_r"], "width_m": sk["width_m"], "ramp_width_m": RAMP_HALF * 2,
               "slip": SKY_SLIP, "pts": sk["pts"][:-1],
               "ramps": [{k: r[k] for k in ("id", "label", "side", "lane", "helix", "pts")} for r in L["merge_ramps"]]}
-    out += ["  ],", '  "places": ' + row(places) + ",", '  "outposts": ' + row(outposts) + ",",
+    out += ["  ],", '  "places": ' + row(places) + ",", '  "outposts": ' + row(outposts) + ",", '  "outpost_tops": ' + row(tops) + ",",
             '  "skyway": ' + row(skyway) + ",",
             '  "junctions": ' + row(junctions) + ",", '  "roads": [']
     out += ["    " + row(r) + ("," if i < len(roads) - 1 else "") for i, r in enumerate(roads)]
@@ -896,7 +921,7 @@ def write_game(L, byid):
     os.makedirs(os.path.dirname(GAME_OUT), exist_ok=True)
     with open(GAME_OUT, "w") as f:
         f.write("\n".join(out))
-    apply_planet(places, outposts, roads, junctions)
+    apply_planet(places, outposts, roads, junctions, tops)
 
 
 # The ground under packed peaks (DesertLandforms.mountain_flat_sites): a round,
@@ -1020,7 +1045,7 @@ TOP_QUARTER = {"note": "The quarter round a mountain town on its own rock's top 
 PLANET = os.path.join(os.path.dirname(__file__), "..", "..", "content", "core", "planets", "port_red.json")
 
 
-def apply_planet(places, outposts, roads, junctions):
+def apply_planet(places, outposts, roads, junctions, tops=None):
     """port_red.json kept in step: each place's lat, lon and butte, the two
     outposts' spots and the road list. Edits the text in place (the file is
     hand formatted), nothing else in it."""
@@ -1044,6 +1069,17 @@ def apply_planet(places, outposts, roads, junctions):
     for lid, (x, z) in outposts.items():
         k = t.index('"id": "%s"' % lid, at_marks)
         sub(k, r'"at": \[\s*-?[0-9.]+,\s*0,\s*-?[0-9.]+\s*\]', '"at": [\n        %s,\n        0,\n        %s\n      ]' % (x, z), 300)
+        top = (tops or {}).get(lid)
+        if top:
+            # In a village, on its rock's top: turned to it, `top_of` it, and no
+            # `clear` (that would keep the village's own rock off it).
+            sub(k, r'"yaw_deg": -?[0-9.]+', '"yaw_deg": %s' % top["yaw_deg"], 400)
+            end = t.index("}", k)
+            block = t[k:end]
+            block = re.sub(r',\s*"clear": [0-9.]+', "", block)
+            block = re.sub(r',\s*"top_of": "[^"]*"', "", block)
+            block = block.replace('"yaw_deg": %s' % top["yaw_deg"], '"yaw_deg": %s,\n      "top_of": "%s"' % (top["yaw_deg"], top["place"]), 1)
+            t = t[:k] + block + t[end:]
     a = t.index('"roads": [', t.index('"roads": {'))
     # the junctions line just before the road list (written fresh each time)
     line = '"junctions": %s,\n    ' % json.dumps(junctions)

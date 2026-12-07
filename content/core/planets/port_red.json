@@ -1092,25 +1092,25 @@
       "kind": "location",
       "location": "remnant_outpost_red_spur",
       "at": [
-        -1103.7,
+        -828.5,
         0,
-        -586.8
+        -902.8
       ],
-      "yaw_deg": 345,
-      "clear": 60,
-      "note": "Issue #875: the red world's five Remnant outposts (Territory's 'red' front), two in the mountain half, two on the open dunes and one on the far side, 2.2 to 7 km out along the ground, each on a level pad, its door (+x) toward the port. 'clear' keeps the mountains and spires off them."
+      "yaw_deg": -64.8,
+      "top_of": "ledge_west",
+      "note": "Issue #875: the red world's five Remnant outposts (Territory's 'red' front), two in the mountain half, two on the open dunes and one on the far side, 2.2 to 7 km out along the ground, each on a level pad, its door (+x) toward the port. 'clear' keeps the mountains and spires off them. Issue #1111: the spur and the gorge outposts stand in two villages now, on their rocks' tops ('top_of': the place's id; tools/planets/red_heights_layout.py puts them there): Outpost Scree Ledge and Outpost Highfold, one map pin each for the outpost and its village, and no 'clear' (it would keep the village's own rock off)."
     },
     {
       "id": "remnant_outpost_red_gorge",
       "kind": "location",
       "location": "remnant_outpost_red_gorge",
       "at": [
-        1103.7,
+        805.1,
         0,
-        -586.8
+        -857.9
       ],
-      "yaw_deg": 208,
-      "clear": 60
+      "yaw_deg": 73.2,
+      "top_of": "highfold"
     },
     {
       "id": "remnant_outpost_red_dunes",

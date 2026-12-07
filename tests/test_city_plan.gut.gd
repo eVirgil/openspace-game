@@ -315,3 +315,101 @@ func test_the_towns_tops_are_neighbourhoods() -> void:
 	# The pads' two surfaces are in the look file.
 	for k in ["pad", "pad_rim"]:
 		assert_true((City.data().floors as Dictionary).has(k), "floors.%s" % k)
+
+
+## Two of the Remnant's outposts stand in two villages, on their rocks' tops:
+## the home world's building and a refinery beside the houses, on a yard of
+## sand level with the top; one pin on the map for the outpost and its village,
+## "Outpost" and the village's name.
+func test_two_outposts_stand_in_two_villages() -> void:
+	var sp: PlanetSphere = PlanetTerrain.for_planet(planet).sphere
+	var spots := {}
+	for m in Landforms.mountain_spots(Landforms.load_for(planet), sp):
+		spots[str(m.id)] = m
+	var cc = CoreScript.new()
+	cc.load_from()
+	var names := {}
+	for p in st.places:
+		names[str(p.id)] = str(p.name)
+	var front: Array = Territory.outposts("red")
+	var village_pins := {}
+	for p in GlobeMap.settlement_pins(planet):
+		village_pins[str(p.id)] = p
+	var all_pins := {}
+	for p in GlobeMap.pins(planet.world, planet):
+		all_pins[str(p.id)] = p
+	var seen := 0
+	for lm in planet.world.landmarks:
+		if not lm.has("top_of"):
+			continue
+		seen += 1
+		var id := str(lm.id)
+		var place := str(lm.top_of)
+		assert_true(names.has(place), "%s stands in a place of the red world (%s)" % [id, place])
+		assert_true(front.has(id), "%s is still one of the red front's outposts" % id)
+		assert_false(lm.has("clear"), "%s: no clear circle (it would keep the village's own rock off)" % id)
+		var loc: Dictionary = cc.get_location(id)
+		assert_eq(str(loc.label), "Outpost " + str(names[place]), "one name for the two")
+		assert_true(all_pins.has(id), "%s has its pin" % id)
+		assert_eq(str(all_pins[id].label), "Outpost " + str(names[place]))
+		assert_false(village_pins.has("settlement_" + place), "%s has no second pin" % place)
+		# Where it stands: on the top, clear of the village's houses and inside the rim.
+		var m: Dictionary = spots["butte_" + place]
+		var pl := RockMountain.placement(sp, m.map, m.plan)
+		var g: Transform3D = pl.frame
+		var rock := Transform3D(g.basis * Basis(Vector3.UP, float(pl.yaw)), g.origin - g.basis.y * float(pl.sink))
+		var inv := rock.affine_inverse()
+		var h := float(m.plan.height)
+		var at := Vector2(float(lm.at[0]), float(lm.at[2]))
+		var o := inv * sp.surface_at(at.x, at.y)
+		assert_almost_eq(o.y, h + 0.06, 0.02, "%s: its yard is level with the top (%.2f over a %.2f m top)" % [id, o.y, h])
+		var half := float(loc.pad_half)
+		var lay: Dictionary = lays[place]
+		var c := SettlementGen.centre(lay)
+		var town := Rect2(float(lay.bounds.min[0]) - c.x, float(lay.bounds.min[1]) - c.y,
+			float(lay.bounds.max[0]) - float(lay.bounds.min[0]), float(lay.bounds.max[1]) - float(lay.bounds.min[1]))
+		var q := Vector2(o.x, o.z)
+		assert_gt(City._rect_dist(town, q), half, "%s: the yard is clear of the village's floor" % id)
+		var top: Dictionary = (m.plan.tiers as Array)[-1]
+		for i in 24:
+			var e := q + Vector2.from_angle(TAU * float(i) / 24.0) * (half + float(loc.pad_blend) + 1.0)
+			assert_lt(e.length(), RockMountain.wall(top, e.angle(), h), "%s: the yard and its edge are inside the rim" % id)
+		# Everything in its file stands on the yard, at the top's level.
+		var xf := Transform3D(PlanetSphere.tilt_to(sp.up_at(sp.surface_at(at.x, at.y))) * Basis(Vector3.UP, deg_to_rad(float(lm.yaw_deg))), sp.surface_at(at.x, at.y))
+		var pts: Array = []
+		for k in loc.points:
+			var v = loc.points[k]
+			if v is Array and not (v as Array).is_empty() and v[0] is Array:
+				pts.append_array(v)
+			else:
+				pts.append(v)
+		for b in loc.buildings:
+			pts.append([float(b.position[0]) + float(b.size[0]) * 0.5, 0, float(b.position[2]) + float(b.size[2]) * 0.5])
+			pts.append([float(b.position[0]) - float(b.size[0]) * 0.5, 0, float(b.position[2]) - float(b.size[2]) * 0.5])
+		for pr in loc.props:
+			pts.append(pr.at)
+		assert_gt(pts.size(), 12)
+		for v in pts:
+			var w := xf * Vector3(float(v[0]), 0.0, float(v[2]))
+			var mm := sp.world_to_map(w)
+			var on := inv * sp.surface_at(mm.x, mm.y)
+			assert_almost_eq(on.y, h + 0.06, 0.25, "%s: %s stands on the yard" % [id, v])
+		# Its door (+x) is turned to the village.
+		var door := inv * (xf * Vector3(10.0, 0.0, 0.0))
+		assert_lt(Vector2(door.x, door.z).length(), q.length() - 8.0, "%s: the door faces the village" % id)
+		# One refinery, no parked ship, and not a job's outpost (those come in over open ground).
+		assert_eq(loc.get("refineries"), ["globe"])
+		assert_true((loc.points as Dictionary).has("refinery_globe"))
+		assert_false(loc.has("ship"))
+		# A coarse mesh does not have the yard (it would spread out through the rock).
+		var dir := sp.map_dir(at.x, at.y)
+		assert_lt(sp.elevation(dir, 2.0, 0.2), sp.elevation(dir) - 50.0, "%s: the far ground under it is the valley's" % id)
+		# The rock is where it was: its own seat does not feel the yard.
+		assert_almost_eq((inv * sp.surface_at(m.map.x, m.map.y)).y, 0.0, 0.5 + float(pl.sink), "%s: the rock's middle is on the valley floor" % place)
+	assert_eq(seen, 2, "Outpost Scree Ledge and Outpost Highfold")
+	var board = CoreScript.read_json("res://content/core/board/bar_board.json")
+	assert_true(board is Dictionary and not (board.jobs as Array).is_empty())
+	for j in board.jobs:
+		for k in ["targets", "outposts"]:
+			for t in j.get(k, []):
+				assert_false(str(t) in ["remnant_outpost_red_spur", "remnant_outpost_red_gorge"], "%s does not send you to a village's outpost" % j.id)
