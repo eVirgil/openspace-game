@@ -961,9 +961,39 @@ walls down and runs the city through them. First part, built:
 
 ![the Crown's port: before, and with no wall](plan_crown_no_wall.jpg)
 
-Not built yet: the quarter's rows on Sootwell's and the Pilgrims' Rest's tops,
-the villages dressed in the city's pieces, and the two outposts merged into
-towns with one map pin.
+Second part, built:
+
+- **The towns' tops are neighbourhoods.** Sootwell's and the Pilgrims' Rest's
+  centres have a `quarter` (`Heights.quarter_on_top`): the Crown's rows of
+  homes, streets and paving round the town out to the rim, level with the
+  town's floor; the lift's bridge starts at the rim (`paved_top`). Walkers and
+  parked speeders in the town's folk (`city_life.foundry`, `city_life.old_town`).
+- **Landing fields.** A square of kind `landing` (`city_life.*.squares`): pads
+  along a field two rows deep, open, one ship parked (scenery, not a berth).
+- **Outposts in villages.** Spur and Gorge stand on Scree Ledge's and
+  Highfold's tops as "Outpost Scree Ledge" and "Outpost Highfold": one pin on
+  the map, an outpost building and one refinery on a 17 m yard, no ship. A
+  landmark's `top_of` names the place; its yard is a `near_only` terrain pad.
+  They are off the heist and bounty lists (waves and speeders need open ground).
+- **Villages dressed.** The heights file's `villages`: five village rocks wear
+  blocks on their shelves and a shanty at their foot; Highfold's and Scree
+  Ledge's tops have rows of homes round the village (`yards` keeps the outpost
+  clear) with their folk walking.
+- **The Crown's forecourt.** The gate's apron is paved (`quarter.pave_apron`,
+  `floors.forecourt`) so the gate's street runs on into the quarter's; the
+  palace's towers are 42 m.
+
+| | |
+|---|---|
+| ![the Crown's forecourt](plan_crown_forecourt.jpg) | ![the gate's view](plan_crown_gate.jpg) |
+| ![Sootwell's top](plan_sootwell_top.jpg) | ![the Pilgrims' Rest's top](plan_pilgrims_top.jpg) |
+| ![Highfold](plan_highfold.jpg) | ![Scree Ledge](plan_scree.jpg) |
+
+Left in each: before; right: now.
+
+Not done: the barracks view measured slower on some runs (noisy here; the
+physics tick with ~90 people awake is the likely cost), and the three small
+ledges have no room for homes on top.
 
 ## The city pieces
 
