@@ -879,6 +879,21 @@
     "clear_of_you_m": 1.2,
     "wait_max_s": 60.0,
     "respawn_s": 90.0,
+    "cargo_note": "Issue #1106, highway robbery. A car whose model is in cargo_carriers carries a load: a row of cargo, by weight (items: one of them a crate, count of it; or credits a crate). Shot to bits, its cargo_crates crates land on the deck within cargo_scatter_m of it, never off the edge, and lie there cargo_keep_s for you to take (reach cargo_reach_m); the traffic goes round them. Every loaded hauler robbed costs cargo_standing. Its place in traffic carries nothing for cargo_respawn_s, whatever car comes back in it, so shooting your way round the ring pays less and less. A loaded hauler rides cargo_ride_low_m lower.",
+    "cargo_carriers": ["hauler"],
+    "cargo": [
+      { "id": "food", "weight": 5, "items": ["food"], "count": [2, 4] },
+      { "id": "trade", "weight": 4, "items": ["quartz"], "count": [1, 2] },
+      { "id": "credits", "weight": 2, "credits": [25, 60] },
+      { "id": "contraband", "weight": 1, "items": ["unmarked_cells", "holocrystals", "refined_quantonium"], "count": [1, 1] }
+    ],
+    "cargo_crates": [2, 4],
+    "cargo_scatter_m": 4.5,
+    "cargo_reach_m": 2.4,
+    "cargo_keep_s": 120.0,
+    "cargo_respawn_s": 600.0,
+    "cargo_ride_low_m": 0.18,
+    "cargo_standing": { "locals": -2 },
     "awake_m": 450.0,
     "in_m": 320.0,
     "out_m": 380.0,
@@ -908,6 +923,41 @@
       "seen": "Somebody saw that.",
       "spotted": "That's the stolen speeder! After them!",
       "standing": "The city's guards chased a speeder thief."
+    }
+  },
+  "skyway_checkpoint": {
+    "note": "Issue #1107 (src/systems/world/ramp_checkpoint.gd): some visits the Remnant put a checkpoint at the foot of one of the skyway's ramps. Each visit rolls chance; if it stands, which of ramps is rolled too. A barrier across the lane coming down (at_m along the ramp from its foot, back up it), a booth, an officer and two troopers, a parked Remnant speeder. Every car coming down stops at the barrier (stop_r_m: how near a traffic line must pass) for hold_s and is waved on, so there is a short queue. You: within halt_m on the way down the officer halts you; stop within talk_m (slower than stop_ms) and the talk opens (the officer's card, talk.card). He lets you go (let_go) or has you searched (search: contraband taken, standing.search_found, or search_clean when there was nothing). With AI characters off his lines are written ones and after talk.turns_offline of them the game gives talk.default; talk.search_after insults (each standing.insult) and he searches you. Cleared, you drive on; past clear_m away you are a stranger again. Run the barrier (cross it on the way down without being cleared) and the troopers fire (the garrison's alarm) and the speeder comes after you with chase.crew aboard, a driver and a gunner, until you are escape_m off for give_up_s. One chase a visit. Shoot them and it is what killing Remnant troopers always is. Off in a LAN game.",
+    "chance": 0.33,
+    "ramps": ["west", "east", "north"],
+    "at_m": 3.0,
+    "stop_r_m": 9.0,
+    "hold_s": [3.0, 5.0],
+    "officer": "checkpoint_officer",
+    "troopers": ["outpost_trooper", "outpost_trooper"],
+    "paint": "remnant",
+    "halt_m": 34.0,
+    "talk_m": 10.0,
+    "stop_ms": 1.6,
+    "clear_m": 220.0,
+    "talk": {
+      "card": "res://content/core/npcs/checkpoint_officer_card.json",
+      "reach": 4.0,
+      "turns": 4,
+      "turns_offline": 3,
+      "default": "search",
+      "search_after": 2,
+      "end_delay": 2.5
+    },
+    "standing": { "let_go": 1, "search_clean": 0, "search_found": -6, "insult": -3 },
+    "chase": { "crew": ["gate_guard", "gate_guard"], "skill": "chaser", "escape_m": 320.0, "give_up_s": 6.0 },
+    "lines": {
+      "halt": "Remnant checkpoint! Stop at the barrier.",
+      "hold": "The lieutenant has not waved you through.",
+      "search_took": "Search this one! ... Took: %s.",
+      "search_clean": "Search this one! ... Clean. On your way.",
+      "let_go": "On your way, driver.",
+      "run": "They ran the barrier! After them!",
+      "lost_them": "You lost the checkpoint's speeder."
     }
   },
   "settlements": {

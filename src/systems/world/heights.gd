@@ -42,6 +42,8 @@ const Streets := preload("res://src/systems/world/quarter_streets.gd")
 const Life := preload("res://src/systems/world/quarter_life.gd")
 const Street := preload("res://src/systems/world/street_events.gd")
 const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
+const RampCheckpoint := preload("res://src/systems/world/ramp_checkpoint.gd")
+const SkywayRace := preload("res://src/systems/world/skyway_race.gd")
 ## How far before a wedge's full version shows it is built.
 const LEAD_M := 160.0
 ## Half the width kept clear along the gate's side of a place's rock.
@@ -60,6 +62,8 @@ var sky: Dictionary = {}           ## the skyway (skyway_of), {} with none
 var traffic                        ## the skyway's traffic (SkywayTraffic), null with none
 var street                         ## issue #1103: street events (StreetEvents), null till a quarter has life
 var heat                           ## issue #1102: the city's guards after a stolen speeder (CityHeat), null with none
+var checkpoint                     ## issue #1107: the Remnant checkpoint at a ramp's foot (RampCheckpoint), null with no block
+var race                           ## issue #1108: a racer in its traffic who offers you a ring lap (SkywayRace), null with no traffic
 var _queue: Array = []
 var _watched: Array = []           ## the centres with `hide` (see _process)
 var _started := false
@@ -1139,6 +1143,15 @@ func _sky_ground(w: Dictionary) -> void:
 		traffic = Traffic.new()
 		traffic.setup(demo, ground, w, tc)
 		add_child(traffic)
+		race = SkywayRace.new()
+		race.setup(demo, traffic)
+		add_child(race)
+	# Issue #1107: some visits, a Remnant checkpoint at one of its ramps' feet.
+	var kc := checkpoint_of(planet)
+	if demo != null and not kc.is_empty() and checkpoint == null:
+		checkpoint = RampCheckpoint.new()
+		add_child(checkpoint)
+		checkpoint.setup(demo, ground, w, kc, traffic)
 	var hc := heat_of(planet)
 	if demo != null and not hc.is_empty() and heat == null:
 		heat = load("res://src/systems/world/city_heat.gd").new()
@@ -1372,6 +1385,12 @@ func stalls() -> Array:
 		if life != null and is_instance_valid(life):
 			out.append_array(life.stalls())
 	return out
+
+
+## Issue #1107: the planet's `skyway_checkpoint` block ({} with none).
+static func checkpoint_of(planet_cfg: Dictionary) -> Dictionary:
+	var all = (planet_cfg.get("cfg", planet_cfg) as Dictionary).get("skyway_checkpoint", {})
+	return all if all is Dictionary else {}
 
 
 ## What drives the skyway: the planet's `skyway_traffic` block ({} with none).

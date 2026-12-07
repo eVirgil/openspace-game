@@ -400,10 +400,12 @@ func _place(entry: Dictionary) -> Vector3:
 
 
 ## Something dropped where it fell (the dark master's blade, issue #303): a pickup
-## entry ({ id, item, reach }) lying at `at` (world). Taken once, like the rest;
-## not saved while it lies there. Returns the node, or null (taken, unknown item).
+## entry ({ id, item, reach }, or { id, credits, reach } for a stack of credits)
+## lying at `at` (world). Taken once, like the rest; not saved while it lies
+## there. Returns the node, or null (taken, unknown item).
 func drop_item(entry: Dictionary, at: Vector3) -> Node3D:
-	var item: Dictionary = content.get_item(str(entry.get("item", ""))) if content != null else {}
+	var item: Dictionary = { "look": CREDIT_LOOK } if entry.has("credits") \
+		else (content.get_item(str(entry.get("item", ""))) if content != null else {})
 	if item.is_empty() or inv().is_taken(str(entry.get("id", ""))) or pickup_node(str(entry.get("id", ""))) != null:
 		return null
 	var node = PickupNode.new()
@@ -778,7 +780,8 @@ func _take_credits(node) -> String:
 	var pid := str(entry.get("id", ""))
 	if pid == "" or inv().is_taken(pid):
 		return ""
-	inv().taken[pid] = true
+	if not bool(entry.get("loose", false)):    # a stack dropped on the road is not remembered
+		inv().taken[pid] = true
 	WorldState.credits += int(entry.credits)
 	pickups.erase(node)
 	node.queue_free()

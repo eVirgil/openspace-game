@@ -16,8 +16,20 @@ extends RefCounted
 ##   passes     held up by something slower on plain deck, with the passing lane
 ##              empty, it pulls out, goes by and pulls back in; a vehicle that is
 ##              not traffic (yours, a wreck) it pulls out round early, at speed
+##   stops      at a stop (add_stop: issue #1107's checkpoint barrier) it brakes
+##              to a stand, is held a few seconds and is waved on; those behind queue
 ## Asleep it only moves, so far-off traffic costs nothing; waking, it is set
 ## down clear of the others.
+##
+## Issue #1106: a car whose model is in `cargo_carriers` (the haulers) carries a
+## load rolled from the `cargo` table (its own seed, so the driving is the same
+## with or without it). Robbed (shot to bits), it is empty for `cargo_respawn_s`,
+## whatever car takes its place in traffic, and then loads again.
+## Issue #1108: a car can be made keen (keen()): it thinks wherever the eye is,
+## drives at its own cruise with the track's limits scaled by `lim_x`, and,
+## while `chase_v` is set, no faster than that (pacing you). A skyway race's
+## rival is one of these, at race pace, getting through the traffic by the same
+## rules as everyone else.
 
 const Routes := preload("res://src/systems/world/skyway_routes.gd")
 
@@ -54,6 +66,16 @@ class Car:
 	var rounding := false        ## edging round a person at walking pace
 	var passes := 0
 	var laps := 0
+	var cargo := -1              ## the row of the cargo table it carries (-1: nothing)
+	var crates := 0              ## how many crates that load is
+	var cargo_s := 0.0           ## robbed: seconds until it carries anything again
+	var stop_t := 0.0            ## how long it has been held at a stop
+	var stop_done := false       ## waved through the stop on its track this time round
+	var stop_hold := 0.0         ## how long it will be held there
+	var base_cruise := 18.0      ## its own cruise, to go back to after a race
+	var keen := false            ## thinks wherever the eye is (a race's rival)
+	var lim_x := 1.0             ## the track's limits, scaled (a racer takes bends faster)
+	var chase_v := -1.0          ## not -1: no faster than this (pacing someone)
 
 
 var tracks: Array = []
@@ -65,6 +87,10 @@ var forced := 0                  ## times a car stood so long it was let through
 var stops := 0                   ## times a car stopped for a person
 var rounds := 0                  ## times a car edged round a person
 var steps := 0
+var holds := 0                   ## cars held at a stop and waved on
+var stop_s: Dictionary = {}      ## track index -> m along it where its stop is
+var _stop_hold := [3.0, 5.0]
+var _stop_rng := RandomNumberGenerator.new()
 
 var _accel := 3.5
 var _brake := 5.0
@@ -81,6 +107,9 @@ var _stop_m := 7.0
 var _walk_wait := 3.0
 var _edge_ms := 2.5
 var _clear_you := 1.2
+var _cargo: Array = []           ## the cargo table's rows
+var _carriers: Array = []        ## the models that carry cargo
+var _cargo_rng := RandomNumberGenerator.new()
 
 
 func _init(track_list: Array, traffic_cfg: Dictionary) -> void:
@@ -103,6 +132,9 @@ func _init(track_list: Array, traffic_cfg: Dictionary) -> void:
 	_clear_you = float(cfg.get("clear_of_you_m", 1.2))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(cfg.get("seed", 1))
+	_cargo = cfg.get("cargo", [])
+	_carriers = cfg.get("cargo_carriers", ["hauler"])
+	_cargo_rng.seed = int(cfg.get("seed", 1)) * 31 + 1106
 	var models: Array = cfg.get("models", [])
 	var weight := 0.0
 	for m in models:
@@ -127,8 +159,10 @@ func _init(track_list: Array, traffic_cfg: Dictionary) -> void:
 			var paints: Array = mc.get("paints", [])
 			c.paint = str(paints[rng.randi() % paints.size()]) if not paints.is_empty() else ""
 			c.cruise = rng.randf_range(float(deck[0]), float(deck[1])) * float(mc.get("pace", 1.0))
+			c.base_cruise = c.cruise
 			_place(c)
 			_settle(c, cars)
+			_load(c)
 			cars.append(c)
 
 
@@ -144,6 +178,10 @@ func step(dt: float, eye: Vector3, others: Array = []) -> void:
 	var awake: Array = []
 	var seen := eye != Vector3.INF
 	for c: Car in cars:
+		if c.cargo_s > 0.0:
+			c.cargo_s -= dt
+			if c.cargo_s <= 0.0:
+				_load(c)
 		if c.out_s > 0.0:
 			c.out_s -= dt
 			if c.out_s <= 0.0 and seen and c.pos.distance_squared_to(eye) < _awake2:
@@ -151,7 +189,7 @@ func step(dt: float, eye: Vector3, others: Array = []) -> void:
 			c.awake = false
 			continue
 		var was := c.awake
-		c.awake = awake_all or (seen and c.pos.distance_squared_to(eye) < _awake2 * (1.2 if was else 1.0))
+		c.awake = awake_all or c.keen or (seen and c.pos.distance_squared_to(eye) < _awake2 * (1.2 if was else 1.0))
 		if c.awake:
 			if not was:
 				_settle(c, awake)
@@ -174,6 +212,52 @@ func step(dt: float, eye: Vector3, others: Array = []) -> void:
 		_move(c, dt)
 
 
+## A stop (issue #1107: a checkpoint's barrier): every track that passes within
+## `r` m of `at` going `toward` (the way traffic is made to stop) gets one there.
+## A car there brakes to a stand, waits `hold` ([least, most] s) and goes on.
+## Returns how many tracks it is on.
+func add_stop(at: Vector3, r: float, toward: Vector3, hold: Array = [3.0, 5.0]) -> int:
+	_stop_hold = hold
+	_stop_rng.seed = int(cfg.get("seed", 1)) * 17 + 1107
+	for ti in tracks.size():
+		var tr: Dictionary = tracks[ti]
+		var pts: PackedVector3Array = tr.pts
+		var tans: PackedVector3Array = tr.tans
+		var best := -1
+		var bd := r
+		for i in int(tr.n):
+			var d := pts[i].distance_to(at)
+			if d < bd and tans[i].dot(toward) > 0.5:
+				bd = d
+				best = i
+		if best >= 0:
+			stop_s[ti] = float(best) * float(tr.step)
+	return stop_s.size()
+
+
+func clear_stops() -> void:
+	stop_s.clear()
+	for c: Car in cars:
+		c.stop_done = false
+		c.stop_t = 0.0
+## Issue #1108: make car `id` keen at `cruise` m/s with the limits times `lim_x`
+## (a race's rival), or with `on` false back to its own ways.
+func keen(id: int, on: bool, cruise := 0.0, limit_x := 1.0) -> void:
+	if id < 0 or id >= cars.size():
+		return
+	var c: Car = cars[id]
+	c.keen = on
+	c.cruise = cruise if on else c.base_cruise
+	c.lim_x = limit_x if on else 1.0
+	c.chase_v = -1.0
+
+
+## The speed limit for car `c` at point `i` of its track.
+func _limit(c: Car, tr: Dictionary, i: int) -> float:
+	var v := minf(c.cruise, float((tr.lim as PackedFloat32Array)[i]) * c.lim_x)
+	return minf(v, c.chase_v) if c.chase_v >= 0.0 else v
+
+
 ## Take a car off the road for `seconds` (its speeder was shot to bits).
 func wreck(id: int, seconds: float) -> void:
 	if id >= 0 and id < cars.size():
@@ -184,6 +268,52 @@ func wreck(id: int, seconds: float) -> void:
 		c.waiting = false
 		c.lat = 0.0
 		c.lat_to = 0.0
+
+
+## A hauler's load: a row of the cargo table, by weight, and how many crates it
+## comes to (`cargo_crates`, two to four). Nothing for anything else.
+func _load(c: Car) -> void:
+	c.cargo = -1
+	c.crates = 0
+	if _cargo.is_empty() or not _carriers.has(c.model):
+		return
+	var weight := 0.0
+	for row in _cargo:
+		weight += float(row.get("weight", 1.0))
+	var pick := _cargo_rng.randf() * weight
+	c.cargo = _cargo.size() - 1
+	for k in _cargo.size():
+		pick -= float(_cargo[k].get("weight", 1.0))
+		if pick <= 0.0:
+			c.cargo = k
+			break
+	var n: Array = cfg.get("cargo_crates", [2, 4])
+	c.crates = _cargo_rng.randi_range(int(n[0]), int(n[1]))
+
+
+## Rob a car (its speeder was shot to bits): what was in it, one entry a crate,
+## { item, count } or { credits } ([] when it carried nothing). It carries nothing
+## more for `cargo_respawn_s`.
+func rob(id: int) -> Array:
+	var out: Array = []
+	if id < 0 or id >= cars.size():
+		return out
+	var c: Car = cars[id]
+	if c.cargo >= 0:
+		var row: Dictionary = _cargo[c.cargo]
+		for k in c.crates:
+			if row.has("credits"):
+				var cr: Array = row.credits
+				out.append({ "credits": int(snappedi(_cargo_rng.randi_range(int(cr[0]), int(cr[1])), 5)) })
+			else:
+				var items: Array = row.get("items", [row.get("item", "")])
+				var cn: Array = row.get("count", [1, 1])
+				out.append({ "item": str(items[_cargo_rng.randi() % items.size()]), "count": _cargo_rng.randi_range(int(cn[0]), int(cn[1])) })
+	if _carriers.has(c.model):
+		c.cargo = -1
+		c.crates = 0
+		c.cargo_s = maxf(float(cfg.get("cargo_respawn_s", 600.0)), 0.1)
+	return out
 
 
 func _move(c: Car, dt: float) -> void:
@@ -233,7 +363,7 @@ func _settle(c: Car, awake: Array) -> void:
 	for _k in 12:
 		# Clear of everything, and with room to stop for whatever goes its way
 		# (it may be standing in a queue).
-		c.v = minf(c.cruise, float((tr.lim as PackedFloat32Array)[_at(tr, c.s)]))
+		c.v = _limit(c, tr, _at(tr, c.s))
 		var need := 15.0 + c.v * c.v / (2.0 * _brake)
 		var clear := true
 		for o: Car in awake:
@@ -247,7 +377,7 @@ func _settle(c: Car, awake: Array) -> void:
 			break
 		c.s = fposmod(c.s - 17.0, float(tr.len))
 		_place(c)
-	c.v = minf(c.cruise, float((tr.lim as PackedFloat32Array)[_at(tr, c.s)]))
+	c.v = _limit(c, tr, _at(tr, c.s))
 	c.goal = c.v
 
 
@@ -256,7 +386,7 @@ func _think(c: Car, awake: Array, others: Array, dt: float) -> void:
 	var n := int(tr.n)
 	var step := float(tr.step)
 	var i := _at(tr, c.s)
-	var limit := minf(c.cruise, float((tr.lim as PackedFloat32Array)[i]))
+	var limit := _limit(c, tr, i)
 	var goal := limit
 	var hard := false
 	c.free_s = maxf(0.0, c.free_s - dt)
@@ -315,6 +445,25 @@ func _think(c: Car, awake: Array, others: Array, dt: float) -> void:
 			goal = minf(goal, _edge_ms)
 		else:
 			c.rounding = false
+	# A stop on its track: to a stand at it, held there, then waved on.
+	if stop_s.has(c.track):
+		var d := fposmod(float(stop_s[c.track]) - c.s + 6.0, float(tr.len)) - 6.0
+		if c.stop_done:
+			if d > 60.0 and d < float(tr.len) - 60.0:
+				c.stop_done = false        # well away from it: next time round it stops again
+		elif d < -3.0:
+			c.stop_done = true             # (it slipped past)
+		elif d < 130.0:
+			goal = minf(goal, sqrt(2.0 * _brake * maxf(0.0, d - 0.6)))
+			if d < 2.5 and c.v < 0.8:
+				if c.stop_t == 0.0:
+					c.stop_hold = _stop_rng.randf_range(float(_stop_hold[0]), float(_stop_hold[1]))
+				c.stop_t += dt
+				goal = 0.0
+				if c.stop_t >= c.stop_hold:
+					c.stop_done = true
+					c.stop_t = 0.0
+					holds += 1
 	# Giving way.
 	var zones: Array = tr.zones
 	if c.zone >= 0:
@@ -358,7 +507,8 @@ func _think(c: Car, awake: Array, others: Array, dt: float) -> void:
 			c.slow_s = 0.0
 	elif not (c.rounding and person):
 		var must := pass_ok[(i + int(70.0 / step)) % n] == 0
-		if _lane_clear(c, tr, i, 0.0, -10.0, 26.0, awake, others, 60.0):
+		# (Pacing someone, it stays out beside them until the passing lane ends.)
+		if (c.chase_v < 0.0 or must) and _lane_clear(c, tr, i, 0.0, -10.0, 26.0, awake, others, 60.0):
 			c.lat_to = 0.0
 		elif must and not c.rounding:
 			goal = minf(goal, maxf(3.0, c.v - 4.0))    # no room to pull in and a ramp coming: it drops back

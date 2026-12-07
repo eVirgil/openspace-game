@@ -10,6 +10,9 @@ const Landforms := preload("res://src/systems/look/desert_landforms.gd")
 const Heights := preload("res://src/systems/world/heights.gd")
 const Routes := preload("res://src/systems/world/skyway_routes.gd")
 const Sim := preload("res://src/systems/world/traffic_sim.gd")
+const Traffic := preload("res://src/systems/world/skyway_traffic.gd")
+const RampCheckpoint := preload("res://src/systems/world/ramp_checkpoint.gd")
+const SkywayRace := preload("res://src/systems/world/skyway_race.gd")
 
 var planet: Dictionary
 var sp: PlanetSphere
@@ -476,3 +479,301 @@ func test_on_a_ramp_nobody_ever_drives_through_you() -> void:
 					stopped = stopped or c.you_s > 0.0
 		assert_true(stopped, "%.1f m off its line: they stop for you" % lat)
 		assert_gt(near, 2.0, "%.1f m off its line: in a minute nobody comes closer than 2 m (%.2f m)" % [lat, near])
+
+
+## Issue #1106: what the wrecked car's crates fall into (GearController.drop_item).
+class FakeGear:
+	extends Node
+	var pickups: Array = []
+	func drop_item(entry: Dictionary, at: Vector3) -> Node3D:
+		var n := Node3D.new()
+		n.set_meta("entry", entry)
+		add_child(n)
+		n.position = at
+		pickups.append(n)
+		return n
+
+
+class FakeDemo:
+	extends Node
+	var gear
+
+
+func test_a_robbed_hauler_drops_its_load_on_the_deck_and_comes_back_empty() -> void:
+	var demo := FakeDemo.new()
+	demo.gear = FakeGear.new()
+	demo.add_child(demo.gear)
+	add_child_autofree(demo)
+	var traffic = Traffic.new()
+	traffic.demo = demo
+	traffic.cfg = cfg
+	traffic.tracks = tracks
+	traffic.sim = Sim.new(tracks, cfg)
+	add_child_autofree(traffic)
+	var ring := tracks.find(_by_id("ring_with"))
+	var hauler = null
+	var speeder = null
+	var loaded := 0
+	for c in traffic.sim.cars:
+		if c.model == "hauler":
+			assert_gte(int(c.cargo), 0, "every hauler carries something")
+			assert_between(int(c.crates), 2, 4)
+			loaded += 1
+			if hauler == null and c.track == ring:
+				hauler = c
+		else:
+			assert_eq(int(c.cargo), -1, "%s carries nothing" % c.model)
+			if speeder == null:
+				speeder = c
+	assert_gt(loaded, 5, "about three cars in ten are haulers (%d)" % loaded)
+	assert_not_null(hauler)
+	# A speeder shot to bits drops nothing and nobody minds.
+	var locals := int(WorldState.standing.get("locals", 0))
+	traffic._on_wreck(Vector3.ZERO, speeder.id)
+	assert_eq(traffic.crates.size(), 0, "a speeder carries nothing")
+	assert_eq(int(WorldState.standing.get("locals", 0)), locals)
+	# A hauler drops two to four crates round where it was, on the deck.
+	var at: Vector3 = hauler.pos
+	var n := int(hauler.crates)
+	traffic._on_wreck(at, hauler.id)
+	assert_eq(traffic.crates.size(), n, "its %d crates" % n)
+	assert_between(demo.gear.pickups.size(), 2, 4)
+	var half := float(sky.width) * 0.5
+	for p in demo.gear.pickups:
+		var e: Dictionary = p.get_meta("entry")
+		assert_true(e.has("credits") or e.has("item"), "a crate holds goods or credits")
+		assert_true(bool(e.get("loose", false)), "and is not saved")
+		assert_lt((p.position as Vector3).distance_to(at), 6.0, "within 6 m of the wreck")
+		var mid: Vector3 = Routes.at(deck, Routes.nearest(deck, p.position))[0]
+		var flat: Vector3 = (p.position as Vector3) - mid
+		flat -= sp.up_at(mid) * flat.dot(sp.up_at(mid))
+		assert_lt(flat.length(), half - 0.3, "on the deck, not off its edge")
+	assert_eq(int(WorldState.standing.get("locals", 0)), locals + int(cfg.cargo_standing.locals), "standing moves down once")
+	WorldState.standing["locals"] = locals
+	# The crates are in the road: traffic near them sees them, as it sees you.
+	var others: Array = traffic._others(at)
+	assert_eq(others.size(), n, "each crate is something to go round")
+	# The car that takes its place in traffic carries nothing until cargo_respawn_s.
+	var sim = traffic.sim
+	var t := 0.0
+	while t < float(cfg.respawn_s) + 5.0:
+		sim.step(0.5, Vector3.INF, [])
+		t += 0.5
+	assert_lte(float(hauler.out_s), 0.0, "it is back on the road")
+	assert_eq(int(hauler.cargo), -1, "and empty")
+	assert_true(sim.rob(hauler.id).is_empty(), "nothing to rob")
+	while t < float(cfg.respawn_s) + 5.0 + float(cfg.cargo_respawn_s):
+		sim.step(0.5, Vector3.INF, [])
+		t += 0.5
+	assert_gte(int(hauler.cargo), 0, "after cargo_respawn_s it is loaded again")
+	# They lie there for cargo_keep_s, then are gone.
+	traffic._keep_crates(float(cfg.cargo_keep_s) + 1.0)
+	assert_eq(traffic.crates.size(), 0, "gone after cargo_keep_s")
+## Issue #1107: a Remnant checkpoint at a ramp's foot, some visits.
+func test_a_checkpoint_stands_at_one_ramp_foot_holds_traffic_and_searches_you() -> void:
+	var kc: Dictionary = Heights.checkpoint_of(planet)
+	assert_false(kc.is_empty(), "the red world has a skyway_checkpoint block")
+	# The roll: off is none, forced is there, and about one visit in three otherwise.
+	RampCheckpoint.force = "off"
+	assert_eq(RampCheckpoint.roll(kc, 0.0, 0.0), "", "forced off: none")
+	RampCheckpoint.force = ""
+	assert_eq(RampCheckpoint.roll(kc, 0.9, 0.0), "", "a roll over chance: none")
+	assert_true((kc.ramps as Array).has(RampCheckpoint.roll(kc, 0.1, 0.5)), "under it: at one of the ramps")
+	RampCheckpoint.force = "east"
+	var traffic = Traffic.new()
+	traffic.cfg = cfg
+	traffic.tracks = tracks
+	traffic.sim = Sim.new(tracks, cfg)
+	var cp = RampCheckpoint.new()
+	cp.setup(null, null, sky, kc, traffic)
+	RampCheckpoint.force = ""
+	assert_eq(cp.ramp_id, "east", "forced: it stands at the east ramp")
+	var feet := {}
+	for r in sky.ramps:
+		feet[str(r.id)] = (r.path as PackedVector3Array)[int(r.foot)]
+	assert_lt(cp.xf.origin.distance_to(feet.east), 12.0, "at its foot")
+	for id in feet:
+		if id != "east":
+			assert_gt(cp.xf.origin.distance_to(feet[id]), 150.0, "and nowhere near the %s ramp" % id)
+	assert_gt(cp.tracks_stopped, 0, "the traffic coming down the east ramp stops at it")
+	for ti in traffic.sim.stop_s:
+		var tr: Dictionary = tracks[ti]
+		var at: Vector3 = (tr.pts as PackedVector3Array)[int(float(traffic.sim.stop_s[ti]) / float(tr.step))]
+		assert_lt(at.distance_to(cp.xf.origin), float(kc.stop_r_m), "%s stops at the barrier" % tr.id)
+	# Traffic: each car reaching it stops and goes on within its hold time.
+	var sim = traffic.sim
+	sim.awake_all = true
+	var held := {}            # car id -> seconds stood at the barrier this time
+	var longest := 0.0
+	var dt := 1.0 / 30.0
+	for k in int(240.0 / dt):
+		sim.step(dt, Vector3.INF, [])
+		for c in sim.cars:
+			if not sim.stop_s.has(c.track):
+				continue
+			var d: float = (c.pos as Vector3).distance_to(cp.lane)
+			if d < 4.0 and c.v < 0.5:
+				held[c.id] = float(held.get(c.id, 0.0)) + dt
+				longest = maxf(longest, held[c.id])
+			elif d > 12.0:
+				held.erase(c.id)
+	assert_gt(sim.holds, 3, "cars were held at the barrier and waved on (%d)" % sim.holds)
+	assert_lt(longest, float(kc.hold_s[1]) + 1.5, "none stands at it longer than its hold (%.1f s)" % longest)
+	assert_eq(sim.forced, 0, "and nobody queues so long they are let through")
+	# You: halted coming down, stopping gets the talk, a search takes contraband.
+	var down: Vector3 = -cp.xf.basis.z
+	cp.step_player(0.1, cp.lane - down * 30.0, down * 12.0)
+	assert_eq(cp.state, RampCheckpoint.State.HALTED, "halted on the way down")
+	cp.step_player(0.1, cp.lane - down * 6.0, Vector3.ZERO)
+	assert_eq(cp.state, RampCheckpoint.State.TALK, "stopping at the barrier gets the talk")
+	WorldState.inventory.add("holocrystals", 1)
+	var before := int(WorldState.standing.get("imperial_remnant", 0))
+	assert_true(cp.decide("search"))
+	assert_false(WorldState.inventory.has("holocrystals"), "search with contraband takes it")
+	assert_eq(int(WorldState.standing.get("imperial_remnant", 0)), before + int(kc.standing.search_found))
+	WorldState.standing["imperial_remnant"] = before
+	cp.step_player(0.1, cp.lane + down * 3.0, down * 8.0)
+	assert_eq(cp.runs, 0, "waved on, you drive through")
+	# A stranger again, riding straight through: one chase.
+	cp.step_player(0.1, cp.lane + down * 400.0, Vector3.ZERO)
+	assert_eq(cp.state, RampCheckpoint.State.IDLE)
+	cp.step_player(0.1, cp.lane - down * 60.0, down * 25.0)
+	cp.step_player(0.1, cp.lane - down * 5.0, down * 25.0)
+	cp.step_player(0.1, cp.lane + down * 2.0, down * 25.0)
+	assert_eq(cp.runs, 1, "riding through without stopping starts one chase")
+	cp.step_player(0.1, cp.lane + down * 8.0, down * 25.0)
+	assert_eq(cp.runs, 1, "only one")
+	cp.free()
+	traffic.free()
+	# Forced off: none.
+	RampCheckpoint.force = "off"
+	var none = RampCheckpoint.new()
+	none.setup(null, null, sky, kc, null)
+	RampCheckpoint.force = ""
+	assert_eq(none.ramp_id, "")
+	none.free()
+
+
+## Issue #1108: you on the ring, `lat` m right of its line, going `v` m/s; one
+## step of the traffic and the race.
+func _ride(race, sim, t: Dictionary, s: float, lat: float, v: float, dt: float, lift := 0.0) -> void:
+	var n := int(t.n)
+	var f := fposmod(s, float(t.len)) / float(t.step)
+	var i := int(f) % n
+	var at: Vector3 = (t.pts[i] as Vector3).lerp(t.pts[(i + 1) % n], f - floorf(f)) + (t.rights[i] as Vector3) * lat + (t.ups[i] as Vector3) * (1.0 + lift)
+	var vel: Vector3 = (t.tans[i] as Vector3) * v
+	sim.step(dt, at, [[at, vel]])
+	race.step(dt, at, vel, true)
+
+
+func test_a_racer_pulls_alongside_races_one_lap_of_the_ring_and_pays_out() -> void:
+	var traffic = Traffic.new()
+	traffic.cfg = cfg
+	traffic.tracks = tracks
+	traffic.sim = Sim.new(tracks, cfg)
+	var race = SkywayRace.new()
+	race.setup(null, traffic)
+	assert_eq(race.rings.size(), 2, "raced on the two rings")
+	var t := _by_id("ring_with")
+	var sim = traffic.sim
+	var lane := 0.0          # the cruise lane: it comes up the passing lane beside you
+	var dt := 1.0 / 30.0
+	SkywayRace.force = true
+	# Riding the deck where the passing lane is open a good way: a racer comes
+	# alongside within 15 s and calls you.
+	var s := 0.0
+	var n := int(t.n)
+	for i in n:
+		var open := true
+		for m in range(-80, 420, 10):
+			open = open and int(t.pass[posmod(i + int(m / float(t.step)), n)]) == 1
+		if open:
+			s = float(i) * float(t.step)
+			break
+	var waited := 0.0
+	while waited < 15.0 and race.state != SkywayRace.State.OFFER:
+		s += 20.0 * dt
+		waited += dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+	assert_eq(race.state, SkywayRace.State.OFFER, "a racer alongside, calling you (%.1f s)" % waited)
+	assert_eq(sim.cars[race.rival].model, "racer")
+	assert_ne(race.said, "", "on the comms")
+	# Accepting takes the buy-in and starts the count, then the lap.
+	var buy := int(race.crew.rules.buy_in)
+	WorldState.credits = 1000
+	assert_true(race.accept())
+	assert_eq(WorldState.credits, 1000 - buy, "the buy-in is taken")
+	var k := 0
+	while race.state == SkywayRace.State.COUNT and k < 300:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+		k += 1
+	assert_eq(race.state, SkywayRace.State.RACE, "after the count, the lap")
+	# A clean lap on a stock speeder (36 m/s) beats it back to the start.
+	var lap_t := 0.0
+	while race.state == SkywayRace.State.RACE and lap_t < 200.0:
+		s += 36.0 * dt
+		lap_t += dt
+		_ride(race, sim, t, s, lane, 36.0, dt)
+	assert_eq(race.result, "win", "a clean lap wins (%.0f s; it had come %.0f of %.0f m)" % [lap_t, race.rival_m, race.lap_len])
+	assert_eq(WorldState.credits, 1000 - buy + buy * int(race.crew.rules.multiple), "paid the crew's multiple")
+	assert_gt(race.best_lap(), 0.0, "your best ring lap is kept")
+	# Again, and down a ramp: a forfeit.
+	for j in int(race._c("pull_away_s", 8.0) / dt) + 2:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+	assert_eq(race.state, SkywayRace.State.IDLE, "it goes back to the traffic")
+	race._last_t = -INF
+	waited = 0.0
+	while waited < 20.0 and race.state != SkywayRace.State.OFFER:
+		s += 20.0 * dt
+		waited += dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+	assert_true(race.accept())
+	k = 0
+	while race.state != SkywayRace.State.RACE and k < 300:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt)
+		k += 1
+	var credits := WorldState.credits
+	for j in 90:
+		s += 20.0 * dt
+		_ride(race, sim, t, s, lane, 20.0, dt, -6.0)    # below the deck: down a ramp
+	assert_eq(race.result, "forfeit", "taking a ramp forfeits")
+	assert_eq(WorldState.credits, credits, "and the stake is gone")
+	SkywayRace.force = false
+	race.free()
+	traffic.free()
+	WorldState.counters.erase("race_best_skyway_ring")
+
+
+func test_the_racer_laps_the_ring_through_traffic_without_touching_a_car() -> void:
+	var sim = Sim.new(tracks, cfg)
+	sim.awake_all = true
+	var ring := tracks.find(_by_id("ring_with"))
+	var rid := -1
+	for c in sim.cars:
+		if c.track == ring and c.model == "racer":
+			rid = c.id
+			break
+	assert_gt(rid, -1, "a racer on the ring")
+	var course: Dictionary = SkywayRace.read("res://content/core/racing/road_courses/skyway_ring.json")
+	sim.keen(rid, true, float(course.race.pace_ms), float(course.race.limit_x))
+	var me = sim.cars[rid]
+	var laps0: int = me.laps
+	var touches := 0
+	var t := 0.0
+	var dt := 1.0 / 60.0
+	var k := 0
+	while me.laps == laps0 and t < 240.0:
+		sim.step(dt, Vector3.INF, [])
+		t += dt
+		k += 1
+		if k % 6 == 0:
+			for c in sim.cars:
+				if c != me and c.out_s <= 0.0 and _touching(me, c):
+					touches += 1
+	assert_gt(me.laps, laps0, "it gets round (%.0f s)" % t)
+	assert_lt(t, 2.9 * 1000.0 / 20.0, "faster than the traffic")
+	assert_gt(me.passes, 0, "passing on the way")
+	assert_eq(touches, 0, "and never in a car")
