@@ -106,20 +106,24 @@ func _physics_process(dt: float) -> void:
 
 
 ## What else is on the road: you, and every speeder that can be ridden (yours,
-## wherever you left it). [where, velocity] each.
+## wherever you left it). [where, velocity, kind] each: you on foot are a person
+## (stopped for), a speeder is a vehicle (gone round; you riding it, too).
 func _others(eye: Vector3) -> Array:
 	var out: Array = []
 	if eye == Vector3.INF:
 		return out
-	var p = demo.get("_player")
-	if p is CharacterBody3D and is_instance_valid(p):
-		out.append([(p as CharacterBody3D).global_position, (p as CharacterBody3D).velocity])
-	if _tick % 30 == 1:
+	if _tick % 30 == 1 or _speeders.is_empty():
 		_speeders = get_tree().get_nodes_in_group(SpeederNode.GROUP)
 	var reach := float(cfg.get("awake_m", 450.0))
+	var riding := false
 	for s in _speeders:
-		if is_instance_valid(s) and s.model != null and (s.model.position as Vector3).distance_squared_to(eye) < reach * reach:
-			out.append([s.model.position, s.threat_velocity()])
+		if is_instance_valid(s) and s.model != null:
+			riding = riding or s.riding
+			if (s.model.position as Vector3).distance_squared_to(eye) < reach * reach:
+				out.append([s.model.position, s.threat_velocity(), 0])
+	var p = demo.get("_player")
+	if p is CharacterBody3D and is_instance_valid(p) and not riding and not bool(p.get("piloting")):
+		out.append([(p as CharacterBody3D).global_position, (p as CharacterBody3D).velocity, Sim.PERSON])
 	return out
 
 
